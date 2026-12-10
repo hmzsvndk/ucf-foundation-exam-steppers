@@ -1,0 +1,324 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>addItem Realloc Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: exam code on the left, live memory diagram on the right, stepper controls on top; stacks on phones. */
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --fg:#1b2130; --muted:#5d6577; --line:#d9dde7;
+  --ink:#c8322b; --ink-soft:#fbe9e7; --heap:#1d7486; --heap-soft:#e3f2f5;
+  --hl:#fff4c2; --ok:#257a3e; --ok-soft:#e4f4e8; --ghost:#9aa1b0;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --heap:#5cc3d6; --heap-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; --ghost:#5e6575; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --heap:#5cc3d6; --heap-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; --ghost:#5e6575; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.label{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+
+/* controls */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--heap);outline-offset:2px}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-family:var(--mono);font-size:.78rem;padding:3px 9px;border-radius:99px}
+.chip.on{background:var(--ink-soft);border-color:var(--ink);color:var(--ink)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+
+/* code */
+.code{font-family:var(--mono);font-size:.82rem;overflow-x:auto;margin-top:8px}
+.blk{padding:3px 8px;border-left:3px solid transparent;border-radius:4px;white-space:pre}
+.blk.cur{background:var(--hl);border-left-color:var(--ink)}
+.pts{color:var(--ink);font-weight:600}
+.red{color:var(--ink)}
+
+/* explanation */
+.step-title{font-weight:700;font-size:1.05rem;margin:4px 0 2px}
+.why{margin:0}
+.ret{display:inline-block;margin-top:8px;font-family:var(--mono);font-weight:600;padding:2px 10px;border-radius:6px}
+.ret.r1{background:var(--ok-soft);color:var(--ok)}
+.ret.r0{background:var(--ink-soft);color:var(--ink)}
+
+/* memory */
+.mem{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.struct{border:2px solid var(--fg);border-radius:6px;overflow:hidden;max-width:340px}
+.struct .hd{font-family:var(--mono);font-size:.75rem;padding:4px 8px;background:var(--fg);color:var(--bg)}
+.row{display:grid;grid-template-columns:120px 1fr;border-top:1px solid var(--line);font-family:var(--mono);font-size:.85rem}
+.row>div{padding:6px 8px}
+.row>div:first-child{color:var(--muted);border-right:1px solid var(--line)}
+.row.chg>div:last-child{background:var(--hl);font-weight:600}
+.arrow{font-family:var(--mono);font-size:.8rem;color:var(--heap);padding-left:8px}
+.block{border:2px solid var(--heap);border-radius:6px;padding:8px;background:var(--heap-soft)}
+.block.ghost{border-style:dashed;border-color:var(--ghost);background:transparent;color:var(--ghost)}
+.block .hd{font-family:var(--mono);font-size:.75rem;margin-bottom:6px;color:var(--heap)}
+.block.ghost .hd{color:var(--ghost)}
+.cells{display:flex;flex-wrap:wrap;gap:6px}
+.cell{border:1.5px solid currentColor;border-radius:4px;min-width:96px;font-family:var(--mono);font-size:.82rem;background:var(--panel)}
+.block .cell{color:var(--heap)}
+.block.ghost .cell{color:var(--ghost);background:transparent;text-decoration:line-through}
+.cell .ix{font-size:.68rem;padding:2px 6px;border-bottom:1px solid currentColor}
+.cell .v{padding:6px;color:var(--fg)}
+.block.ghost .cell .v{color:var(--ghost)}
+.cell.fresh{outline:3px solid var(--ink);outline-offset:1px}
+.cell.garb .v{color:var(--muted);font-style:italic}
+.null{color:var(--muted);font-family:var(--mono);font-size:.85rem;padding-left:8px}
+
+/* try-your-own + traps */
+form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin-top:8px}
+@media (max-width:760px){form{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+input{font:inherit;font-family:var(--mono);font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.err{color:var(--ink);font-size:.85rem;margin:6px 0 0}
+.traps{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.traps code{font-family:var(--mono);font-size:.82rem;background:var(--ink-soft);color:var(--ink);padding:0 4px;border-radius:3px}
+@media (prefers-reduced-motion:no-preference){.blk,.row>div,.cell{transition:background .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>addItem: realloc one slot at a time</h1>
+    <p class="sub">Spring 2026 · Section A Q1 (DSN, 10 pts). Example race: Mario picks up Shell, Banana, Mushroom, then tries a 4th item.</p>
+  </header>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chips" style="margin-top:10px">
+      <span class="label">Rubric line</span>
+      <span id="cpChips" class="chips"></span>
+    </div>
+    <div class="chips" style="margin-top:6px">
+      <span class="label">Call</span>
+      <span id="callChips" class="chips"></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Answer (as graded)</div>
+      <div class="code" id="code"></div>
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="label" id="stepLabel">Step</div>
+        <div class="step-title" id="title"></div>
+        <p class="why" id="why"></p>
+        <span id="ret"></span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="label">Memory</div>
+      <div class="mem" id="mem"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="label">Try your own</div>
+    <form id="own">
+      <label for="fName">driverName<input id="fName" value="Luigi" maxlength="19"></label>
+      <label for="fInit">items already held (comma list, 0–3)<input id="fInit" value="Star" placeholder="leave empty for none"></label>
+      <label for="fAdd">items to add (comma list)<input id="fAdd" value="Shell, Banana, Coin"></label>
+      <button class="primary" type="submit">Run</button>
+    </form>
+    <p class="err" id="err" hidden></p>
+  </div>
+
+  <div class="panel">
+    <div class="label">Where points get lost</div>
+    <ul class="traps">
+      <li><code>sizeof(item_t*)</code> or <code>sizeof(driver_t)</code> instead of <b>sizeof(item_t)</b>: wrong element size.</li>
+      <li>Forgetting <b>+1</b>: realloc to the same size, no room for the new item.</li>
+      <li><code>realloc(...)</code> without <b>driver-&gt;items =</b> in front: the new block is lost.</li>
+      <li><code>items[...].itemName = newItem-&gt;itemName</code>: arrays can't be assigned, use <b>strcpy</b>.</li>
+      <li><code>itemCount++</code> before strcpy: writes one slot past the end.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+var CODE = [
+  {id:'sig',  html:'int addItem(driver_t *driver, const item_t *newItem) {'},
+  {id:'if',   html:'    <span class="pts">// 2 pts: 1 for if, 1 for return</span>\n    <span class="red">if(driver-&gt;itemCount == 3)</span>'},
+  {id:'ret0', html:'        <span class="red">return 0;</span>'},
+  {id:'realloc', html:'    <span class="pts">// 3 pts: 1 LHS + realloc, 2 parameters</span>\n    <span class="red">driver-&gt;items = realloc(driver-&gt;items,\n                    sizeof(item_t) * (driver-&gt;itemCount+1));</span>'},
+  {id:'strcpy', html:'    <span class="pts">// 3 pts: strcpy, 1st param, 2nd param</span>\n    <span class="red">strcpy(driver-&gt;items[driver-&gt;itemCount].itemName,\n           newItem-&gt;itemName);</span>'},
+  {id:'inc',  html:'    <span class="pts">// 1 pt</span>\n    <span class="red">driver-&gt;itemCount++;</span>'},
+  {id:'ret1', html:'    <span class="pts">// 1 pt</span>\n    <span class="red">return 1;</span>'},
+  {id:'end',  html:'}'}
+];
+var CPS = [
+  {id:'if', label:'if check'}, {id:'realloc', label:'realloc'}, {id:'strcpy', label:'strcpy'},
+  {id:'inc', label:'itemCount++'}, {id:'ret1', label:'return 1'}, {id:'ret0', label:'return 0 (full)'}
+];
+
+var steps = [], cur = 0, callStarts = [];
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+function build(name, init, adds){
+  var addrBase = 0x4A20, addrN = 0;
+  function nextAddr(){ var a = '0x' + (addrBase + addrN * 0x60).toString(16).toUpperCase(); addrN++; return a; }
+  var items = init.slice(), count = init.length, addr = count ? nextAddr() : null;
+  var out = []; callStarts = [];
+  function push(o){
+    o.name = name; o.items = items.slice(); o.count = count; o.addr = addr;
+    out.push(o);
+  }
+  push({hl:null, title:'Start',
+    why: count ? name + ' already holds ' + count + ' item(s) in a heap block of ' + count + ' × 15 = ' + (15*count) + ' bytes.'
+               : name + ' has itemCount = 0 and items = NULL. Nothing is allocated yet.'});
+  adds.forEach(function(it, ci){
+    callStarts.push(out.length);
+    push({hl:'sig', call:ci, title:'Call ' + (ci+1) + ': addItem(&' + name + ', "' + it + '")',
+      why:'newItem->itemName is "' + it + '". driver is a pointer, so every field is reached with ->.'});
+    if (count === 3){
+      push({hl:'if', call:ci, cp:'if', title:'if: itemCount == 3 ?',
+        why:'3 == 3 is TRUE. The driver is full.'});
+      push({hl:'ret0', call:ci, cp:'ret0', title:'return 0',
+        why:'Leave right away. No realloc, no copy, memory is unchanged.', ret:0});
+      return;
+    }
+    push({hl:'if', call:ci, cp:'if', title:'if: itemCount == 3 ?',
+      why: count + ' == 3 is FALSE, so skip return 0 and keep going.'});
+    var old = {items: items.slice(), addr: addr};
+    items.push(null); addr = nextAddr();
+    push({hl:'realloc', call:ci, cp:'realloc', old: old, title:'realloc to itemCount+1 = ' + count + '+1 = ' + (count+1) + ' item(s)',
+      why:'Size = sizeof(item_t) * ' + (count+1) + ' = 15 * ' + (count+1) + ' = ' + (15*(count+1)) + ' bytes. ' +
+        (old.addr === null ? 'items was NULL, so realloc(NULL, n) acts exactly like malloc(n). '
+                           : 'realloc copies the old ' + count + ' item(s) over and frees the old block. ') +
+        'The new slot is garbage until we fill it. Store the result back in driver->items.'});
+    items[count] = it;
+    push({hl:'strcpy', call:ci, cp:'strcpy', fresh:count, title:'strcpy into items[itemCount] = items[' + count + ']',
+      why:'itemCount (' + count + ') is still the old count, which is exactly the index of the new last slot. Copy the string with strcpy: you cannot use = on a char array.'});
+    count++;
+    push({hl:'inc', call:ci, cp:'inc', chg:'count', title:'itemCount++  (' + (count-1) + ' → ' + count + ')',
+      why:'Increment only after strcpy. Doing it first would make strcpy write to items[' + count + '], one past the end.'});
+    push({hl:'ret1', call:ci, cp:'ret1', title:'return 1',
+      why:'"' + it + '" was added. ' + name + ' now holds ' + count + ' item(s).', ret:1});
+  });
+  push({hl:null, title:'Done', why: name + ' ends with itemCount = ' + count + '.'});
+  return out;
+}
+
+function renderCode(hl){
+  document.getElementById('code').innerHTML = CODE.map(function(b){
+    return '<div class="blk' + (b.id === hl ? ' cur' : '') + '">' + b.html + '</div>';
+  }).join('');
+}
+
+function cellsHtml(arr, fresh){
+  return '<div class="cells">' + arr.map(function(v, i){
+    var cls = 'cell' + (v === null ? ' garb' : '') + (i === fresh ? ' fresh' : '');
+    return '<div class="' + cls + '"><div class="ix">items[' + i + ']</div><div class="v">' +
+      (v === null ? '??? (garbage)' : '"' + esc(v) + '"') + '</div></div>';
+  }).join('') + '</div>';
+}
+
+function renderMem(s){
+  var chgItems = s.hl === 'realloc', chgCount = s.chg === 'count';
+  var h = '<div class="struct"><div class="hd">*driver  (driver_t)</div>' +
+    '<div class="row"><div>driverName</div><div>"' + esc(s.name) + '"</div></div>' +
+    '<div class="row' + (chgItems ? ' chg' : '') + '"><div>items</div><div>' + (s.addr || 'NULL') + '</div></div>' +
+    '<div class="row' + (chgCount ? ' chg' : '') + '"><div>itemCount</div><div>' + s.count + '</div></div></div>';
+  if (s.addr){
+    h += '<div class="arrow">items points to &darr;</div>' +
+      '<div class="block"><div class="hd">heap block @ ' + s.addr + ' · ' + s.items.length + ' × 15 = ' + (15*s.items.length) + ' bytes</div>' +
+      cellsHtml(s.items, s.fresh) + '</div>';
+  } else {
+    h += '<div class="null">items = NULL (no heap block)</div>';
+  }
+  if (s.old && s.old.addr){
+    h += '<div class="block ghost"><div class="hd">old block @ ' + s.old.addr + ' · freed by realloc (contents copied up)</div>' +
+      cellsHtml(s.old.items, -1) + '</div>';
+  }
+  document.getElementById('mem').innerHTML = h;
+}
+
+function renderChips(s){
+  document.getElementById('cpChips').innerHTML = CPS.map(function(c){
+    var exists = steps.some(function(x){return x.cp === c.id;});
+    return '<button class="chip' + (s.cp === c.id ? ' on' : '') + '" data-cp="' + c.id + '"' + (exists ? '' : ' disabled') + '>' + c.label + '</button>';
+  }).join('');
+  document.getElementById('callChips').innerHTML = callStarts.map(function(idx, i){
+    var st = steps[idx];
+    var label = (i+1) + ': ' + (st.title.match(/"(.*)"/) || ['',''])[1];
+    return '<button class="chip' + (s.call === i ? ' on' : '') + '" data-call="' + i + '">' + esc(label) + '</button>';
+  }).join('');
+}
+
+function render(){
+  var s = steps[cur];
+  renderCode(s.hl);
+  renderMem(s);
+  renderChips(s);
+  document.getElementById('count').textContent = 'step ' + (cur+1) + ' / ' + steps.length;
+  document.getElementById('stepLabel').textContent = s.call !== undefined ? 'Call ' + (s.call+1) : 'State';
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('why').textContent = s.why;
+  var r = document.getElementById('ret');
+  r.className = s.ret === undefined ? '' : 'ret ' + (s.ret ? 'r1' : 'r0');
+  r.textContent = s.ret === undefined ? '' : 'returns ' + s.ret;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+}
+
+function go(i){ cur = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+
+document.getElementById('back').onclick = function(){ go(cur-1); };
+document.getElementById('next').onclick = function(){ go(cur+1); };
+document.getElementById('reset').onclick = function(){ go(0); };
+document.getElementById('cpChips').onclick = function(e){
+  var id = e.target.getAttribute && e.target.getAttribute('data-cp'); if (!id) return;
+  for (var k = 1; k <= steps.length; k++){ var j = (cur + k) % steps.length; if (steps[j].cp === id){ go(j); return; } }
+};
+document.getElementById('callChips').onclick = function(e){
+  var i = e.target.getAttribute && e.target.getAttribute('data-call'); if (i === null || i === undefined) return;
+  go(callStarts[+i]);
+};
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+function list(v){ return v.split(',').map(function(x){return x.trim();}).filter(Boolean); }
+document.getElementById('own').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('err');
+  var name = document.getElementById('fName').value.trim() || 'Driver';
+  var init = list(document.getElementById('fInit').value);
+  var adds = list(document.getElementById('fAdd').value);
+  var msg = '';
+  if (init.length > 3) msg = 'A driver can hold at most 3 items, so start with 0 to 3.';
+  else if (!adds.length) msg = 'Add at least one item to collect.';
+  else if (init.concat(adds).some(function(x){return x.length > 14;})) msg = 'Each item name must be 14 characters or fewer (15 with the \\0).';
+  if (msg){ err.textContent = msg; err.hidden = false; return; }
+  err.hidden = true;
+  steps = build(name, init, adds); go(0);
+});
+
+steps = build('Mario', [], ['Shell', 'Banana', 'Mushroom', 'Star']);
+render();
+</script>
+
+</body></html>

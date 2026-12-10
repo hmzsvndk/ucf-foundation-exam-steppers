@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mystery() Mirror Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the FE answer sheet: the tree drawn like the exam, flipping one node at a time, with the call stack beside it
+   PICTURE the tree redrawn after every swap; finished nodes carry the count their call returned
+   COLOUR sky band #4fb3e8, white ground, ink #10223a, orange #ff7a1a; night #0b1726
+   TYPE Outfit 600 titles + Inter text + JetBrains Mono for C code
+   LAYOUT laptop: tree + stack left, code + controls right; phone: title, tree, stack, code, sticky controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6f0f8);--sky:light-dark(#4fb3e8,#14415f);--skyink:light-dark(#0b2236,#ffffff);--done:light-dark(#dff1fc,#163a55);--org:#ff7a1a;--orgsoft:light-dark(#fff0e4,#3a2616);--panel:light-dark(#eef7fd,#10223a);--line:light-dark(#c9e2f2,#24435f);--mute:light-dark(#4b627a,#9fb5c8);--ok:light-dark(#0f7a43,#4fd18b);--red:light-dark(#d1342b,#ff7f73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--sky);color:var(--skyink)}
+.top h1{font:700 clamp(30px,4.4vw,46px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.top p{margin:0;max-width:64ch}
+.wrap{max-width:1240px;margin:0 auto}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+h2{font:600 20px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.sub{font:400 14px Inter,sans-serif;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.pic{display:grid;gap:18px}
+.fig svg{width:100%;height:auto;display:block}
+svg text{font-family:"JetBrains Mono",monospace}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid}
+.ret{display:flex;align-items:baseline;gap:10px;margin-top:10px;font-size:14px;color:var(--mute)}
+.ret b{font:700 34px/1 Outfit,sans-serif;color:var(--ink)}
+.stack{display:flex;flex-direction:column;gap:6px}
+.fr{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font:14px/1.4 "JetBrains Mono",monospace}
+.fr.top1{border:2px solid var(--org);background:var(--orgsoft)}
+.fr em{font:500 13px/1.4 "JetBrains Mono",monospace;font-style:normal;color:var(--mute)}
+.fr.top1 em{color:var(--ink)}
+.base{font:13px Inter,sans-serif;color:var(--mute);text-align:center;border-top:2px solid var(--ink);padding-top:4px}
+.key{font-size:14px;color:var(--mute);margin-top:8px}
+.key b{color:var(--ink)}.key .y{color:var(--ok);font-weight:600}.key .n{color:var(--red);font-weight:600}
+.code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 0;overflow-x:auto;font:14px/1.7 "JetBrains Mono",monospace}
+.ln{display:flex;white-space:pre;padding-right:12px;border-left:4px solid transparent}
+.ln i{font-style:normal;width:2.4em;text-align:right;padding-right:10px;color:var(--mute);flex:none}
+.ln.on{background:var(--orgsoft);border-left-color:var(--org);font-weight:600}
+.msg{min-height:110px;margin:14px 0 0;padding:12px 14px;border-left:4px solid var(--org);background:var(--bg);border-radius:0 8px 8px 0}
+.cnt{font-size:13px;color:var(--mute);margin-top:10px}
+.ctl{display:flex;gap:8px;margin-top:12px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);flex:1}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px;min-height:40px;padding:0 12px;border-width:1px}
+.jumps button.at{border-color:var(--org);border-width:2px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+.try{display:flex;gap:8px}
+input{flex:1;font:15px "JetBrains Mono",monospace;padding:0 12px;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:4px}
+.note{font-size:13px;color:var(--mute);margin:2px 0 0}
+.gr{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.gr b{font:700 20px/1.2 Outfit,sans-serif;color:var(--org)}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ctl{position:sticky;bottom:0;background:var(--panel);padding:10px 0;margin-bottom:-6px;z-index:2}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>mystery(): swap, recurse, count</h1>
+<p>FE Binary Trees (10 pts). Every call swaps its node's two children, then does the same to both subtrees, and returns 1 for itself plus the counts below. Result: the tree is mirrored, and the return value is the number of nodes.</p>
+</div></header>
+
+<main class="band"><div class="wrap main">
+<section class="pic">
+<div class="card">
+<h2>The tree</h2>
+<div class="fig" id="fig"></div>
+<div class="legend"><span><i style="border-color:var(--org);background:var(--orgsoft)"></i>current call</span><span><i style="border-color:var(--ink);background:var(--done)"></i>call finished (number = what it returned)</span></div>
+<div class="ret"><span>Returned to main:</span><b id="ret">…</b></div>
+<div class="key" id="key"></div>
+</div>
+<div class="card">
+<h2>Call stack <span class="sub">(newest on top)</span></h2>
+<div class="stack" id="stack"></div>
+<div class="base">main()</div>
+</div>
+<div class="card">
+<h2>Where the 10 points are</h2>
+<div class="gr"><b>4</b><div>a) What it does: <b>mirrors</b> the tree (flips it left to right).</div></div>
+<div class="gr"><b>2</b><div>a) Return value: the <b>number of nodes</b> in the tree.</div></div>
+<div class="gr"><b>3</b><div>b) The mirrored tree.</div></div>
+<div class="gr"><b>1</b><div>b) Return value: <b>9</b>.</div></div>
+</div>
+</section>
+
+<section class="card">
+<h2>Code</h2>
+<div class="code" id="code"></div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="cnt" id="cnt"></div>
+<div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next step</button></div>
+<div class="jumps" id="jumps">
+<button data-t="start">Start</button>
+<button data-t="swap">First swap</button>
+<button data-t="nul">First NULL (returns 0)</button>
+<button data-t="leaf">First leaf returns 1</button>
+<button data-t="sub">47's subtree done</button>
+<button data-t="done">Done</button>
+</div>
+<label for="mine">Try your own tree (level order, _ = empty)</label>
+<form class="try" id="form"><input id="mine" value="63 47 16 86 32 _ 9 _ _ 95 _ 53 64" autocomplete="off"><button type="submit">Load</button></form>
+<div class="err" id="err"></div>
+<p class="note">List both children of every real node, left to right, level by level. Up to 15 nodes. The box holds the exam tree.</p>
+</section>
+</div></main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CODE=['int mystery(struct treenode* root) {','    struct treenode* temp;','','    if (root == NULL)','        return 0;','','    temp = root->left;','    root->left = root->right;','    root->right = temp;','','    return 1 + mystery(root->left) + mystery(root->right);','}'];
+const EXAM='63 47 16 86 32 _ 9 _ _ 95 _ 53 64';
+const KEY={pre:'63 16 9 64 53 47 32 95 86',in:'64 9 53 16 63 32 95 47 86',ret:9};
+let src=EXAM,steps=[],k=0,N=[],root0=null;
+const parse=s=>{
+  const t=s.split(/[\s,]+/).filter(Boolean),isN=x=>/^(_|null|-)$/i.test(x);
+  if(!t.length||isN(t[0]))return {nodes:[],root:null};
+  if(t.some(x=>!isN(x)&&!/^-?\d{1,3}$/.test(x)))throw 'Use whole numbers (up to 3 digits) and _ for empty.';
+  const nodes=[],mk=v=>{nodes.push({v,l:null,r:null});return nodes.length-1};
+  const root=mk(t[0]),q=[root];let i=1;
+  while(q.length&&i<t.length){const n=q.shift();for(const sd of['l','r']){if(i>=t.length)break;const x=t[i++];if(!isN(x)){const c=mk(x);nodes[n][sd]=c;q.push(c)}}}
+  if(i<t.length)throw 'Too many values: some children have no parent.';
+  if(nodes.length>15)throw 'Keep it to 15 nodes or fewer.';
+  return {nodes,root};
+};
+const build=()=>{
+  const T=N.map(n=>({l:n.l,r:n.r,ret:null}));
+  const st=[];steps=[];const seen=new Set();let final=null;
+  const snap=(line,msg,tag)=>{let t='';if(tag&&!seen.has(tag)){seen.add(tag);t=tag}steps.push({line,msg,tag:t,T:T.map(x=>({...x})),st:st.map(f=>({...f})),final})};
+  const nm=i=>i===null?'NULL':esc(N[i].v);
+  const sub47=N.findIndex(n=>String(n.v)==='47');
+  snap(-1,`main calls mystery(${nm(root0)}). Watch two things: every node swaps its children, and every call returns a count.`,'start');
+  let first=true;
+  const call=(i,label)=>{
+    if(i===null){st.push({i:null,label,txt:'root == NULL'});snap(3,`mystery(NULL)${label?' for '+label:''}: root == NULL, so <b>return 0</b>. An empty subtree has 0 nodes.`,'nul');st.pop();return 0}
+    st.push({i,label,txt:''});
+    snap(0,`<b>Call</b> mystery(${nm(i)}). Not NULL, so go on to the swap.`);
+    const n=T[i],L=n.l,R=n.r;
+    if(first){
+      first=false;
+      st[st.length-1].txt='temp = left';snap(6,`<b>temp = root->left</b>: save ${nm(L)} so it isn't lost.`,'swap');
+      n.l=R;st[st.length-1].txt='left = right';snap(7,`<b>root->left = root->right</b>: ${nm(i)}'s left now points to ${nm(R)}.`);
+      n.r=L;st[st.length-1].txt='right = temp';snap(8,`<b>root->right = temp</b>: the saved ${nm(L)} goes on the right. ${nm(i)}'s children are swapped.`);
+    }else{
+      n.l=R;n.r=L;
+      snap([6,7,8],L===null&&R===null?`Swap ${nm(i)}'s children: both are NULL, so nothing visibly changes.`:`Swap ${nm(i)}'s children (lines 7 to 9): ${nm(R)} is now on the left and ${nm(L)} on the right.`);
+    }
+    const f=st[st.length-1];
+    f.txt='1 + ? + ?';
+    snap(10,`Now <b>mystery(root->left)</b>. root->left is ${nm(n.l)} (it was the right child before the swap). This call pauses.`);
+    const a=call(n.l,`${nm(i)}'s left`);
+    f.txt=`1 + ${a} + ?`;
+    snap(10,`Back in ${nm(i)}: the left side returned <b>${a}</b>. Now <b>mystery(root->right)</b> on ${nm(n.r)}.`);
+    const b=call(n.r,`${nm(i)}'s right`);
+    const r=1+a+b;f.txt=`1 + ${a} + ${b} = ${r}`;
+    n.ret=r;
+    const leaf=a===0&&b===0;
+    snap(10,`Back in ${nm(i)}: <b>return 1 + ${a} + ${b} = ${r}</b>. ${leaf?'A leaf counts just itself.':`That's ${nm(i)} plus the ${a+b} node${a+b===1?'':'s'} below it.`}`,leaf?'leaf':i===sub47?'sub':'');
+    st.pop();return r;
+  };
+  const total=call(root0,'');final=total;
+  snap(-1,`main gets <b>${total}</b>: the number of nodes. And every node had its children swapped, so the whole tree is the mirror image of the original.`,'done');
+};
+const layout=s=>{let x=0;const P={};(function w(i,d){if(i===null)return;w(s.T[i].l,d+1);P[i]={x:x++,d};w(s.T[i].r,d+1)})(root0,0);return P};
+const draw=s=>{
+  if(root0===null)return '<p class="sub">Empty tree: mystery returns 0 right away.</p>';
+  const P=layout(s),gx=52,gy=72,r=19,pad=28,ids=Object.keys(P).map(Number),md=Math.max(...ids.map(i=>P[i].d));
+  const W=(ids.length-1)*gx+pad*2,H=md*gy+pad*2+16;
+  const X=i=>pad+P[i].x*gx,Y=i=>pad+P[i].d*gy;
+  const cur=s.st.length?s.st[s.st.length-1].i:undefined,onStack=new Set(s.st.map(f=>f.i));
+  let e='',n='';
+  for(const i of ids)for(const c of[s.T[i].l,s.T[i].r])if(c!==null){const hot=onStack.has(i)&&onStack.has(c);e+=`<line x1="${X(i)}" y1="${Y(i)}" x2="${X(c)}" y2="${Y(c)}" stroke="${hot?'var(--org)':'var(--ink)'}" stroke-width="${hot?3:1.8}"/>`}
+  for(const i of ids){const c=cur===i,d=s.T[i].ret!==null;
+    n+=`<circle cx="${X(i)}" cy="${Y(i)}" r="${r}" fill="${c?'var(--orgsoft)':d?'var(--done)':'var(--bg)'}" stroke="${c?'var(--org)':'var(--ink)'}" stroke-width="${c?3:2}"/><text x="${X(i)}" y="${Y(i)+5}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${esc(N[i].v)}</text>`;
+    if(d)n+=`<text x="${X(i)}" y="${Y(i)+r+15}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--mute)">=${s.T[i].ret}</text>`}
+  return `<svg viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W*1.3)}px" role="img" aria-label="Binary tree">${e}${n}</svg>`;
+};
+const order=(s,kind)=>{const o=[];(function w(i){if(i===null)return;if(kind==='pre')o.push(N[i].v);w(s.T[i].l);if(kind==='in')o.push(N[i].v);w(s.T[i].r)})(root0);return o.join(' ')};
+const render=()=>{
+  const s=steps[k];
+  $('fig').innerHTML=draw(s);
+  $('ret').textContent=s.final===null?'…':s.final;
+  $('stack').innerHTML=s.st.length?s.st.slice().reverse().map((f,j)=>`<div class="fr ${j===0?'top1':''}"><span>mystery(${f.i===null?'NULL':esc(N[f.i].v)})</span><em>${esc(f.txt||'')}</em></div>`).join(''):'<div class="sub">Empty.</div>';
+  let key='';
+  if(src.trim().split(/[\s,]+/).join(' ')===EXAM&&k===steps.length-1){
+    const ok=order(s,'pre')===KEY.pre&&order(s,'in')===KEY.in&&s.final===KEY.ret;
+    key=`Preorder now: <b>${order(s,'pre')}</b>. ${ok?'<span class="y">Tree and return value 9 match the answer key.</span>':'<span class="n">Does not match the key.</span>'}`;
+  }else if(k===steps.length-1)key=`Preorder now: <b>${esc(order(s,'pre'))||'(empty)'}</b>. Nodes counted: ${s.final}.`;
+  $('key').innerHTML=key;
+    const hl=[].concat(s.line);
+  $('code').innerHTML=CODE.map((t,i)=>`<div class="ln${hl.includes(i)?' on':''}"><i>${i+1}</i>${esc(t)||' '}</div>`).join('');
+  $('msg').innerHTML=s.msg;
+  $('cnt').textContent=`Step ${k+1} of ${steps.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  document.querySelectorAll('#jumps button').forEach(b=>{const has=steps.some(x=>x.tag===b.dataset.t);b.hidden=!has&&b.dataset.t==='sub';b.disabled=!has;b.classList.toggle('at',s.tag===b.dataset.t)});
+};
+const load=()=>{const p=parse(src);N=p.nodes;root0=p.root;build();go(0)};
+const go=i=>{k=Math.max(0,Math.min(steps.length-1,i));render()};
+$('next').addEventListener('click',()=>go(k+1));
+$('back').addEventListener('click',()=>go(k-1));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1)});
+$('jumps').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const i=steps.findIndex(x=>x.tag===t.dataset.t);if(i>=0)go(i)});
+$('form').addEventListener('submit',e=>{e.preventDefault();const old=src;src=$('mine').value;try{load();$('err').textContent=''}catch(x){src=old;$('err').textContent=x}});
+load();
+}
+</script>
+</body>
+</html>

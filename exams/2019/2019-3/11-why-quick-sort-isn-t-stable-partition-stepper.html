@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Quick Sort Isn't Stable — Partition Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#d9d6cc;
+    --accent:#2f5bd3; --accentSoft:#e3eafc; --hl:#ffe58a; --warn:#d9822b; --bad:#c8372d;
+    --badSoft:#f8d9d6; --good:#2e8b57; --goodSoft:#d7f0e0; --codebg:#f1efe8; --activeLine:#fff1b8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#232326; --ink:#ecebe6; --muted:#a19f97; --line:#3a3a3e;
+      --accent:#7d9cff; --accentSoft:#2a3354; --hl:#7a6420; --warn:#e79a4c; --bad:#ff6b5e;
+      --badSoft:#4a2421; --good:#5fc48a; --goodSoft:#1f3d2b; --codebg:#1e1e21; --activeLine:#4a3f17;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:540px;margin:0 auto;padding:16px 12px 40px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;margin-left:auto}
+  .jumps{display:flex;flex-wrap:wrap;gap:6px}
+  .jumps button{font-size:12px;padding:4px 8px}
+  .jumps button.on{background:var(--accentSoft);border-color:var(--accent)}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  pre.code{margin:0;background:var(--codebg);border-radius:8px;padding:6px 0;overflow-x:auto;
+    font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .ln{display:flex;padding:0 8px;white-space:pre}
+  .ln .n{color:var(--muted);width:22px;flex:none;user-select:none}
+  .ln.on{background:var(--activeLine)}
+  .explain{font-size:15px;min-height:64px}
+  .explain b{color:var(--accent)}
+  .explain .bad{color:var(--bad);font-weight:700}
+  .explain .ok{color:var(--good);font-weight:700}
+  .explain sub,.pairs sub{font-size:.72em}
+  /* array */
+  .arr{display:grid;gap:4px}
+  .c{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .bx{width:100%;height:42px;border:1.5px solid var(--ink);border-radius:5px;display:flex;align-items:center;justify-content:center;
+    font:700 18px Georgia,"Times New Roman",serif;position:relative}
+  .bx sub{font-size:11px;font-family:-apple-system,sans-serif;margin-left:1px;align-self:flex-end;margin-bottom:8px}
+  .bx.piv{border-width:3px;border-color:var(--accent)}
+  .bx.sw{background:var(--goodSoft);border-color:var(--good)}
+  .bx.done{opacity:.55}
+  .ix{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
+  .ptr{font:700 11px ui-monospace,Menlo,monospace;height:30px;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+  .ptr .lo{color:var(--warn)} .ptr .hi{color:var(--accent)}
+  .cmp{font-size:13px;margin-top:8px;color:var(--muted)}
+  .pairs{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:14.5px}
+  .pair{padding:4px 8px;border-radius:6px;border:1px solid var(--line)}
+  .pair.flip{background:var(--badSoft);border-color:var(--bad)}
+  .pair.keep{background:var(--goodSoft);border-color:var(--good)}
+  svg{display:block;width:100%;height:auto}
+  input[type=text]{width:100%;font:14px ui-monospace,Menlo,Consolas,monospace;padding:7px 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--codebg);color:var(--ink)}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Why Quick Sort isn't stable</h1>
+  <p class="sub">FE Fall 2019, Algorithms &amp; Analysis Part B, Q2 (DSN, 5 pts) · subscripts = original order of equal letters</p>
+
+  <div class="card">
+    <div class="label">Jump to exam checkpoint</div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="play">▶ Play</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="explain" id="explain"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">The subarray (pivot = first element)</div>
+    <div id="arcwrap"></div>
+    <div class="arr" id="arr"></div>
+    <div class="cmp" id="cmp"></div>
+    <div class="pairs" id="pairs"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Partition (the version from class)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <input type="text" id="custom" spellcheck="false">
+    <div class="hint">Letters separated by spaces, up to 10. Repeat letters to make "equal" items, and the subscripts are added for you. The first letter is the pivot.</div>
+    <div class="controls"><button id="load" class="primary">Load</button><button id="reset">Exam example</button></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "int partition(char* a, int low, int high) {",
+  "  int pivot = low; low++;",
+  "  while (low <= high) {",
+  "    while (low <= high && a[low] <= a[pivot]) low++;",
+  "    while (high >= low && a[high] > a[pivot]) high--;",
+  "    if (low < high) swap(&a[low], &a[high]);",
+  "  }",
+  "  swap(&a[pivot], &a[high]);",
+  "  return high;",
+  "}"
+];
+const DEF = "D A F B A F Q B G";
+let items, steps, cur = 0, timer = null;
+
+const lab = it => `${it.k}<sub>${it.s}</sub>`;
+
+function build(keys){
+  const cnt = {};
+  const a = keys.map((k, i) => { cnt[k] = (cnt[k]||0) + 1; return {k, s:cnt[k], id:i}; });
+  items = a.slice();
+  const out = [], seen = {};
+  const snap = (line, text, o={}) => {
+    let tag = o.tag || null; if (tag && seen[tag]) tag = null; if (tag) seen[tag] = 1;
+    out.push({line, text, a:a.slice(), low:o.low ?? null, high:o.high ?? null, sw:o.sw||[], arc:o.arc||null, tag, final:!!o.final, done:!!o.done});
+  };
+  const P = a[0];
+  let low = 1, high = a.length - 1;
+  snap(2, `The pivot is the first element, <b>${lab(P)}</b>. low starts just after it, high starts at the end. Elements ≤ ${P.k} belong on the left, elements &gt; ${P.k} on the right.`, {low, high});
+  while (low <= high){
+    while (low <= high && a[low].k <= P.k){
+      snap(4, `${lab(a[low])} ≤ ${P.k} → it's already on the correct side. Move low right.`, {low, high});
+      low++;
+    }
+    if (low <= high) snap(4, `<b>${lab(a[low])} &gt; ${P.k}</b> → low stops here. This one belongs on the right.`, {low, high, tag:"lowstop"});
+    while (high >= low && a[high].k > P.k){
+      snap(5, `${lab(a[high])} &gt; ${P.k} → already on the correct side. Move high left.`, {low, high});
+      high--;
+    }
+    if (high >= low) snap(5, `<b>${lab(a[high])} ≤ ${P.k}</b> → high stops here. This one belongs on the left.`, {low, high, tag:"highstop"});
+    if (low < high){
+      const L = a[low], H = a[high];
+      const between = a.slice(low+1, high);
+      const skipL = between.filter(x => x.k === L.k), skipH = between.filter(x => x.k === H.k);
+      let why = "";
+      if (skipL.length) why += ` <span class="bad">${lab(L)} jumps over ${skipL.map(lab).join(", ")}</span> — they're equal, but now their order is reversed.`;
+      if (skipH.length) why += ` <span class="bad">${lab(H)} jumps over ${skipH.map(lab).join(", ")}</span> too.`;
+      if (!why) why = " No equal letter sits between them, so this swap happens to be harmless.";
+      [a[low], a[high]] = [a[high], a[low]];
+      snap(6, `<b>Swap</b> ${lab(L)} and ${lab(H)}. Each one jumps across everything in between, and the swap never looks at those elements.${why}`, {low, high, sw:[low, high], arc:[low, high], tag:"swap"});
+    } else if (low > high){
+      snap(3, `low (${low}) has passed high (${high}). The scan is over.`, {low, high});
+    }
+  }
+  const pv = a[0], hv = a[high];
+  const betweenP = a.slice(1, high).filter(x => x.k === hv.k);
+  [a[0], a[high]] = [a[high], a[0]];
+  snap(8, `Put the pivot in its final spot: <b>swap ${lab(pv)} with ${lab(hv)}</b> (index ${high}).${betweenP.length ? ` <span class="bad">${lab(hv)} jumps in front of ${betweenP.map(lab).join(", ")}</span> — another equal pair flipped.` : ""}`, {high, sw:[0, high], arc: high ? [0, high] : null, tag:"pivot"});
+  // stability check
+  const pos = {}; a.forEach((x, i) => pos[x.id] = i);
+  const groups = {}; items.forEach(x => (groups[x.k] = groups[x.k] || []).push(x));
+  const pairs = [];
+  Object.values(groups).forEach(g => { for (let i = 0; i < g.length; i++) for (let j = i+1; j < g.length; j++) pairs.push({x:g[i], y:g[j], flip: pos[g[i].id] > pos[g[j].id]}); });
+  const flips = pairs.filter(p => p.flip);
+  snap(9, flips.length
+    ? `<b>Result:</b> ${flips.length} equal pair${flips.length>1?"s":""} ended up in the wrong order. <span class="bad">Not stable.</span> The cause: a swap moves an element from one end of the subarray to the other, jumping over equal elements without ever comparing against them.`
+    : `<b>Result:</b> every equal pair kept its order — with this input. Try one where an equal letter sits <i>between</i> two elements that get swapped.`,
+    {final:true, done:true, tag:"result"});
+  out[out.length-1].pairs = pairs;
+  return out;
+}
+
+function render(){
+  const s = steps[cur], n = s.a.length;
+  document.getElementById("explain").innerHTML = s.text;
+  const arr = document.getElementById("arr");
+  arr.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+  arr.innerHTML = s.a.map((it, i) => {
+    const cls = (i === 0 && !s.done && s.line !== 8 ? " piv" : "") + (s.sw.includes(i) ? " sw" : "");
+    const p = (s.low === i ? `<span class="lo">low</span>` : "") + (s.high === i ? `<span class="hi">high</span>` : "");
+    return `<div class="c"><div class="bx${cls}">${lab(it)}</div><div class="ix">${i}</div><div class="ptr">${p}</div></div>`;
+  }).join("");
+  // arc showing the jump
+  const aw = document.getElementById("arcwrap");
+  if (s.arc){
+    const W = 1000, H = 90, cw = W / n, x1 = (s.arc[0] + .5) * cw, x2 = (s.arc[1] + .5) * cw, mid = (x1 + x2) / 2;
+    aw.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:42px">
+      <path d="M${x1},${H-2} Q${mid},${-H+10} ${x2},${H-2}" fill="none" stroke="var(--good)" stroke-width="5" vector-effect="non-scaling-stroke" style="stroke-width:2.5px"/>
+    </svg>`;
+  } else aw.innerHTML = `<div style="height:42px"></div>`;
+  document.getElementById("cmp").innerHTML = s.done ? "" : `Rule: left side ≤ pivot <b>${s.a[0] && steps[0].a[0].k}</b> &lt; right side`;
+  const pairs = document.getElementById("pairs");
+  pairs.innerHTML = s.pairs ? s.pairs.map(p => {
+    const nowFirst = p.flip ? p.y : p.x, nowSecond = p.flip ? p.x : p.y;
+    return `<div class="pair ${p.flip ? "flip" : "keep"}">${lab(p.x)} was before ${lab(p.y)} → now ${lab(nowFirst)} before ${lab(nowSecond)} ${p.flip ? "✗ order flipped" : "✓ kept"}</div>`;
+  }).join("") : "";
+  document.getElementById("code").innerHTML = CODE.map((t, i) => `<div class="ln${s.line === i+1 ? " on" : ""}"><span class="n">${i+1}</span><span>${t.replace(/</g,"&lt;")}</span></div>`).join("");
+  document.getElementById("count").textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("first").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("on", s.tag === b.dataset.tag));
+}
+function buildJumps(){
+  const list = [["lowstop","low stops"],["highstop","high stops"],["swap","the swap"],["pivot","pivot swap"],["result","instability"]];
+  const j = document.getElementById("jumps"); j.innerHTML = "";
+  for (const [tag, label] of list){
+    const idx = steps.findIndex(s => s.tag === tag);
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.tag = tag; b.disabled = idx === -1;
+    b.onclick = () => { stop(); cur = idx; render(); };
+    j.appendChild(b);
+  }
+}
+function load(str){
+  const toks = str.trim().toUpperCase().split(/[\s,]+/).filter(Boolean);
+  if (toks.length < 2) throw "Type at least 2 letters.";
+  if (toks.length > 10) throw "Use at most 10 letters.";
+  if (toks.some(t => !/^[A-Z]$/.test(t))) throw "Use single letters A–Z.";
+  steps = build(toks); cur = 0; buildJumps(); render();
+}
+function stop(){ if (timer){ clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; } }
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+document.getElementById("next").onclick = () => { stop(); go(1); };
+document.getElementById("back").onclick = () => { stop(); go(-1); };
+document.getElementById("first").onclick = () => { stop(); cur = 0; render(); };
+document.getElementById("play").onclick = () => {
+  if (timer){ stop(); return; }
+  if (cur === steps.length-1) cur = 0;
+  document.getElementById("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (cur >= steps.length-1){ stop(); return; } go(1); }, 1100);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight"){ stop(); go(1); }
+  if (e.key === "ArrowLeft"){ stop(); go(-1); }
+});
+const inp = document.getElementById("custom");
+const doLoad = s => { stop(); inp.value = s; try { load(s); document.getElementById("err").textContent = ""; } catch(e){ document.getElementById("err").textContent = e; } };
+document.getElementById("load").onclick = () => doLoad(inp.value);
+inp.addEventListener("keydown", e => { if (e.key === "Enter") doLoad(inp.value); });
+document.getElementById("reset").onclick = () => doLoad(DEF);
+doLoad(DEF);
+</script>
+</body>
+</html>

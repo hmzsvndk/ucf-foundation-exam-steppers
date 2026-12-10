@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>toCString Stepper — FE Fall 2019 A2</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#d9d6cc;
+    --accent:#2f5bd3; --accentSoft:#e3eafc; --hl:#ffe58a; --warn:#d9822b; --bad:#c8372d;
+    --good:#2e8b57; --codebg:#f1efe8; --activeLine:#fff1b8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#232326; --ink:#ecebe6; --muted:#a19f97; --line:#3a3a3e;
+      --accent:#7d9cff; --accentSoft:#2a3354; --hl:#7a6420; --warn:#e79a4c; --bad:#ff6b5e;
+      --good:#5fc48a; --codebg:#1e1e21; --activeLine:#4a3f17;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:16px 12px 40px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;margin-left:auto}
+  .jumps{display:flex;flex-wrap:wrap;gap:6px}
+  .jumps button{font-size:12px;padding:4px 8px}
+  .jumps button.on{background:var(--accentSoft);border-color:var(--accent)}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  pre.code{margin:0;background:var(--codebg);border-radius:8px;padding:6px 0;overflow-x:auto;
+    font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .ln{display:flex;padding:0 8px;white-space:pre}
+  .ln .n{color:var(--muted);width:22px;flex:none;user-select:none}
+  .ln .t{flex:1}
+  .ln .p{flex:none;font-size:10.5px;font-weight:700;color:#fff;background:var(--bad);border-radius:8px;min-width:16px;
+    text-align:center;margin:2px 0 2px 6px;line-height:15px;height:15px}
+  .ln .p:empty{background:none}
+  .ln.on{background:var(--activeLine)}
+  .explain{font-size:15px;min-height:66px}
+  .explain b{color:var(--accent)}
+  .explain code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--codebg);padding:0 4px;border-radius:4px}
+  .explain .pt{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
+  .vars{display:flex;flex-wrap:wrap;gap:6px;font:13px ui-monospace,Menlo,Consolas,monospace}
+  .var{border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--codebg)}
+  .var.ch{border-color:var(--accent);background:var(--accentSoft);font-weight:700}
+  svg{width:100%;height:auto;display:block}
+  input[type=text]{width:100%;font:13px ui-monospace,Menlo,Consolas,monospace;padding:7px 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--codebg);color:var(--ink)}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+  /* svg */
+  .box{fill:var(--card);stroke:var(--ink);stroke-width:1.4}
+  .box.cur{stroke:var(--accent);stroke-width:3}
+  .div{stroke:var(--ink);stroke-width:1.2}
+  .txt{fill:var(--ink);font:700 16px ui-monospace,Menlo,Consolas,monospace;text-anchor:middle;dominant-baseline:central}
+  .garb{fill:var(--muted);font-weight:400}
+  .nul{fill:var(--good)}
+  .small{fill:var(--muted);font:12px -apple-system,Segoe UI,sans-serif;text-anchor:middle;dominant-baseline:central}
+  .lbl{font:700 13px ui-monospace,Menlo,Consolas,monospace;dominant-baseline:central}
+  .edge{stroke:var(--ink);stroke-width:1.4;fill:none}
+  .ptr{stroke:var(--accent);stroke-width:1.8;fill:none}
+  .ptr2{stroke:var(--muted);stroke-width:1.6;fill:none}
+  .ptri{stroke:var(--warn);stroke-width:1.8;fill:none}
+  .dot{fill:var(--ink)}
+  .slash{stroke:var(--ink);stroke-width:1.2}
+  .cellhl{fill:var(--hl)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>toCString — step by step</h1>
+  <p class="sub">FE Fall 2019, Part A, Q2 (DSN, 10 pts) · copy a linked-list string into a malloc'd C string</p>
+
+  <div class="card">
+    <div class="label">Jump to exam checkpoint</div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="play">▶ Play</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Exam answer (red = rubric points, 10 total)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="explain" id="explain"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Variables in toCString</div>
+    <div class="vars" id="vars"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Memory</div>
+    <div id="svgwrap"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own string</div>
+    <input type="text" id="custom" spellcheck="false" maxlength="6">
+    <div class="hint">Up to 6 characters. Leave it empty to see the empty-list case (head = NULL).</div>
+    <div class="controls"><button id="load" class="primary">Load</button><button id="reset">Example</button></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "char* toCString(node* head) {",
+  "  int len = length(head);",
+  "  char* res = malloc((len+1)*sizeof(char));",
+  "  int i = 0;",
+  "  while (head != NULL) {",
+  "    res[i] = head->letter;",
+  "    head = head->next;",
+  "    i++;",
+  "  }",
+  "  res[len] = '\\0';",
+  "  return res;",
+  "}"
+];
+const PTS = {2:"1",3:"2",4:"1",5:"1",6:"1",7:"1",8:"1",10:"1",11:"1"};
+const CHECKS = [
+  ["len","length(head)"],["malloc","malloc len+1"],["i0","i = 0"],["while","while check"],
+  ["copy","res[i] = letter"],["adv","head = next"],["inc","i++"],["term","'\\0'"],["ret","return res"],["end","done"]
+];
+const DEFAULT = "CODE";
+let letters, steps, cur = 0, timer = null;
+
+const show = c => c === "\0" ? "\\0" : c === " " ? "␣" : c;
+
+function buildSteps(L){
+  const n = L.length, out = [], seen = {};
+  const st = {head:0, len:null, res:null, i:null, ret:false, done:false};
+  const snap = (line, text, o={}) => {
+    let tag = o.tag || null;
+    if (tag && seen[tag]) tag = null;
+    if (tag) seen[tag] = 1;
+    out.push({line, text, s:JSON.parse(JSON.stringify(st)), hl:o.hl ?? null, changed:o.changed||[], tag});
+  };
+  const word = n ? L.join("") : "(empty)";
+  snap(0, n
+    ? `The list stores <b>"${word}"</b>, one letter per node. The last node's next is NULL. There's no '\\0' anywhere — you have to add it.`
+    : `The list is empty: head is NULL. The function still has to return a valid C string: "".`);
+  st.len = n;
+  snap(2, `<b>len = length(head)</b> = ${n}. Use the given function. Don't write your own loop for this.<span class="pt">1 pt</span>`, {tag:"len", changed:["len"]});
+  st.res = Array(n+1).fill("?");
+  snap(3, `<b>malloc((len+1)*sizeof(char))</b> gives ${n+1} bytes: ${n} letter${n===1?"":"s"} + 1 for '\\0'. It must be malloc'd. A local <code>char res[len+1]</code> dies when the function returns. "?" = garbage.<span class="pt">2 pts</span>`, {tag:"malloc", changed:["res"]});
+  st.i = 0;
+  snap(4, `<b>i = 0</b>: the index of the next slot in res to write.<span class="pt">1 pt</span>`, {tag:"i0", changed:["i"]});
+  for (let k = 0; k < n; k++){
+    snap(5, `<b>head != NULL</b> (head → '${show(L[k])}'), so run the loop body.<span class="pt">1 pt</span>`, {tag:"while"});
+    st.res[k] = L[k];
+    snap(6, `<b>res[${k}] = head->letter</b> = '${show(L[k])}'.<span class="pt">1 pt</span>`, {tag:"copy", hl:k, changed:["res"]});
+    st.head = k+1;
+    snap(7, `<b>head = head->next</b>: head → ${k+1 < n ? "'" + show(L[k+1]) + "'" : "NULL"}. head is a local copy, so the caller's list pointer doesn't move.<span class="pt">1 pt</span>`, {tag:"adv", changed:["head"]});
+    st.i = k+1;
+    snap(8, `<b>i++</b>: i = ${k+1}.<span class="pt">1 pt</span>`, {tag:"inc", changed:["i"]});
+  }
+  snap(5, `<b>head == NULL</b>: every letter is copied, so the loop ends. i = ${n} = len.`, {tag:"while"});
+  st.res[n] = "\0";
+  snap(10, `<b>res[len] = '\\0'</b>: res[${n}] gets the null terminator. That's the extra byte you malloc'd. Without it, printf/strlen keep reading past the end.<span class="pt">1 pt</span>`, {tag:"term", hl:n, changed:["res"]});
+  st.ret = true;
+  snap(11, `<b>return res</b>: the caller gets a pointer to the heap string. It stays valid until the caller calls free(res).<span class="pt">1 pt</span>`, {tag:"ret"});
+  st.done = true;
+  snap(0, `Done. <code>printf("%s", res)</code> prints <b>"${L.join("")}"</b>. The original list is untouched.`, {tag:"end"});
+  return out;
+}
+
+function renderCode(s){
+  document.getElementById("code").innerHTML = CODE.map((t,i) => {
+    const n = i+1;
+    return `<div class="ln${s.line===n?" on":""}"><span class="n">${n}</span><span class="t">${t.replace(/</g,"&lt;")}</span><span class="p">${PTS[n]||""}</span></div>`;
+  }).join("");
+}
+
+function renderVars(step){
+  const s = step.s, n = letters.length, c = step.changed;
+  const hv = s.head >= n ? "NULL" : `→ '${show(letters[s.head])}'`;
+  const items = [
+    ["head", `head ${hv}`],
+    ["len", `len = ${s.len === null ? "?" : s.len}`],
+    ["res", `res ${s.res === null ? "= ?" : "→ heap[" + (n+1) + "]"}`],
+    ["i", `i = ${s.i === null ? "?" : s.i}`]
+  ];
+  document.getElementById("vars").innerHTML = items.map(([k,t]) => `<span class="var${c.includes(k)?" ch":""}">${t}</span>`).join("");
+}
+
+function renderSVG(step){
+  const s = step.s, n = letters.length;
+  const NW = 46, GAP = 22, X0 = 22, NY = 34, NH = 28;
+  const listW = X0 + n*(NW+GAP) + 44;
+  const AW = 36, AX = 62, AY = 150, AH = 32;
+  const arrW = AX + (n+1)*AW + 16;
+  const W = Math.max(listW, arrW, 280), H = 250;
+  let g = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--ink)"/></marker>
+    <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--accent)"/></marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--muted)"/></marker>
+    <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--warn)"/></marker>
+  </defs>`;
+  const nx = k => X0 + k*(NW+GAP);
+  const nullX = nx(n) - 4;
+
+  // caller's pointer (never moves)
+  if (n){
+    g += `<text x="${nx(0)}" y="10" class="lbl" style="fill:var(--muted)">caller's list</text>`;
+    g += `<line x1="${nx(0)+14}" y1="18" x2="${nx(0)+14}" y2="${NY-2}" class="ptr2" marker-end="url(#ahg)"/>`;
+  }
+
+  // list nodes
+  for (let k = 0; k < n; k++){
+    const x = nx(k), cur = !s.done && s.head === k;
+    g += `<rect x="${x}" y="${NY}" width="${NW}" height="${NH}" rx="3" class="box${cur?" cur":""}"/>`;
+    g += `<line x1="${x+30}" y1="${NY}" x2="${x+30}" y2="${NY+NH}" class="div"/>`;
+    g += `<text x="${x+15}" y="${NY+NH/2}" class="txt">${show(letters[k])}</text>`;
+    g += `<circle cx="${x+38}" cy="${NY+NH/2}" r="2.6" class="dot"/>`;
+    g += `<line x1="${x+40}" y1="${NY+NH/2}" x2="${x+NW+GAP-2}" y2="${NY+NH/2}" class="edge" marker-end="url(#ah)"/>`;
+  }
+  g += `<text x="${nullX+18}" y="${NY+NH/2}" class="small" style="font-weight:700;fill:var(--ink)">NULL</text>`;
+
+  // head pointer (below the list)
+  const hx = s.head >= n ? nullX + 18 : nx(s.head) + 15;
+  g += `<line x1="${hx}" y1="${NY+NH+36}" x2="${hx}" y2="${NY+NH+4}" class="ptr" marker-end="url(#ahb)"/>`;
+  g += `<text x="${hx}" y="${NY+NH+48}" class="lbl" text-anchor="middle" style="fill:var(--accent)">head</text>`;
+
+  // res array
+  if (s.res === null){
+    g += `<text x="${W/2}" y="${AY+AH/2}" class="small">res not allocated yet</text>`;
+  } else {
+    g += `<text x="${AX-52}" y="${AY+AH/2}" class="lbl" style="fill:var(--ink)">res</text>`;
+    g += `<line x1="${AX-22}" y1="${AY+AH/2}" x2="${AX-2}" y2="${AY+AH/2}" class="edge" marker-end="url(#ah)"/>`;
+    for (let k = 0; k <= n; k++){
+      const x = AX + k*AW, v = s.res[k];
+      if (step.hl === k) g += `<rect x="${x}" y="${AY}" width="${AW}" height="${AH}" class="cellhl"/>`;
+      g += `<rect x="${x}" y="${AY}" width="${AW}" height="${AH}" class="box" style="fill:none"/>`;
+      const cls = v === "?" ? " garb" : v === "\0" ? " nul" : "";
+      g += `<text x="${x+AW/2}" y="${AY+AH/2}" class="txt${cls}" style="font-size:${v==="\0"?13:16}px">${show(v)}</text>`;
+      g += `<text x="${x+AW/2}" y="${AY+AH+11}" class="small">${k}</text>`;
+    }
+    g += `<text x="${AX + (n+1)*AW/2}" y="${AY-12}" class="small">heap: ${n+1} bytes (len + 1)</text>`;
+    if (s.i !== null && !s.ret){
+      const ix = AX + Math.min(s.i, n)*AW + AW/2;
+      g += `<line x1="${ix}" y1="${AY+AH+52}" x2="${ix}" y2="${AY+AH+20}" class="ptri" marker-end="url(#aho)"/>`;
+      g += `<text x="${ix}" y="${AY+AH+62}" class="lbl" text-anchor="middle" style="fill:var(--warn)">i=${s.i}</text>`;
+    }
+    if (s.ret){
+      g += `<text x="${AX + (n+1)*AW/2}" y="${AY+AH+46}" class="lbl" text-anchor="middle" style="fill:var(--good)">returned → "${letters.join("")}"</text>`;
+    }
+  }
+  g += `</svg>`;
+  document.getElementById("svgwrap").innerHTML = g;
+}
+
+function render(){
+  const step = steps[cur];
+  renderCode(step);
+  document.getElementById("explain").innerHTML = step.text;
+  renderVars(step);
+  renderSVG(step);
+  document.getElementById("count").textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("first").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length - 1;
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("on", step.tag === b.dataset.tag));
+}
+
+function buildJumps(){
+  const j = document.getElementById("jumps"); j.innerHTML = "";
+  for (const [tag, label] of CHECKS){
+    const idx = steps.findIndex(s => s.tag === tag);
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.tag = tag; b.disabled = idx === -1;
+    b.onclick = () => { stop(); cur = idx; render(); };
+    j.appendChild(b);
+  }
+}
+function load(str){
+  if (str.length > 6) throw "Keep it to 6 characters.";
+  letters = [...str];
+  steps = buildSteps(letters);
+  cur = 0; buildJumps(); render();
+}
+function stop(){ if (timer){ clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; } }
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+document.getElementById("next").onclick = () => { stop(); go(1); };
+document.getElementById("back").onclick = () => { stop(); go(-1); };
+document.getElementById("first").onclick = () => { stop(); cur = 0; render(); };
+document.getElementById("play").onclick = () => {
+  if (timer){ stop(); return; }
+  if (cur === steps.length-1) cur = 0;
+  document.getElementById("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (cur >= steps.length-1){ stop(); return; } go(1); }, 900);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight"){ stop(); go(1); }
+  if (e.key === "ArrowLeft"){ stop(); go(-1); }
+});
+const inp = document.getElementById("custom");
+inp.value = DEFAULT;
+document.getElementById("load").onclick = () => {
+  stop();
+  try { load(inp.value); document.getElementById("err").textContent = ""; }
+  catch(e){ document.getElementById("err").textContent = e; }
+};
+inp.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("load").click(); });
+document.getElementById("reset").onclick = () => { stop(); inp.value = DEFAULT; load(DEFAULT); document.getElementById("err").textContent = ""; };
+load(DEFAULT);
+</script>
+</body>
+</html>

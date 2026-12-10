@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>prune stepper (Fall 2022 B1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ecf0ea; --panel:#ffffff; --ink:#1f2a24; --muted:#5b685f; --line:#cdd6cf;
+  --code:#f5f7f4; --hl:#fff0c2; --mark:#f2b632; --mark-ink:#2a1e00;
+  --cur:#3b4cb8; --cur-bg:#e5e8fb; --leaf-bg:#f8e3f0; --leaf:#a8327c;
+  --freed:#a3ada6; --dang:#c62828; --ok:#1d7a4f; --ok-bg:#ddf2e6; --trap:#b03a2e;
+  --rule-bg:#dcf1f0; --rule:#2a8c8c;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131915; --panel:#1b231e; --ink:#e2eae4; --muted:#9aa89f; --line:#334039;
+    --code:#171e1a; --hl:#4a3f17; --mark:#f2b632; --mark-ink:#2a1e00;
+    --cur:#9eabff; --cur-bg:#232a4a; --leaf-bg:#40203a; --leaf:#f08cc8;
+    --freed:#5d6861; --dang:#ff8a80; --ok:#6fd4a0; --ok-bg:#163527; --trap:#ff8f80;
+    --rule-bg:#173434; --rule:#5fd0cf;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131915; --panel:#1b231e; --ink:#e2eae4; --muted:#9aa89f; --line:#334039;
+  --code:#171e1a; --hl:#4a3f17; --mark:#f2b632; --mark-ink:#2a1e00;
+  --cur:#9eabff; --cur-bg:#232a4a; --leaf-bg:#40203a; --leaf:#f08cc8;
+  --freed:#5d6861; --dang:#ff8a80; --ok:#6fd4a0; --ok-bg:#163527; --trap:#ff8f80;
+  --rule-bg:#173434; --rule:#5fd0cf;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600}
+pre{margin:0;font:13px/1.65 "DM Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:flex;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln .t{flex:1}
+.ln .p{color:var(--muted);padding-left:14px;font-size:12px}
+.ln.on{background:var(--hl);border-left-color:var(--mark)}
+.ln.on .p{color:var(--ink);font-weight:500}
+
+.treebox{overflow-x:auto}
+svg.tree{display:block;margin:0 auto}
+.tree text{font:500 14px "DM Mono",monospace;fill:var(--ink)}
+.tree .nc{fill:var(--panel);stroke:var(--ink);stroke-width:1.6}
+.tree .nc.cur{fill:var(--cur-bg);stroke:var(--cur);stroke-width:3}
+.tree .nc.leafnow{fill:var(--leaf-bg);stroke:var(--leaf);stroke-width:3}
+.tree .nc.freed{fill:none;stroke:var(--freed);stroke-dasharray:4 3}
+.tree text.freed{fill:var(--freed)}
+.tree .x{stroke:var(--dang);stroke-width:2}
+.tree .e{stroke:var(--ink);stroke-width:1.6}
+.tree .e.dang{stroke:var(--dang);stroke-dasharray:5 4}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:5px;border-radius:50%}
+
+.calls{display:flex;flex-direction:column-reverse;gap:4px;margin-top:10px}
+.fr{font:500 13px "DM Mono",monospace;padding:5px 10px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+.fr.top{border-color:var(--cur);color:var(--cur);background:var(--cur-bg);font-weight:600}
+.ret{font:500 13px "DM Mono",monospace;padding:5px 10px;border-radius:6px;background:var(--hl);margin-top:8px;display:none}
+
+.step{margin-top:14px}
+.count{font:500 13px "DM Mono",monospace;color:var(--muted)}
+.step h3{font-size:1.25rem;margin:2px 0 6px;font-weight:600;line-height:1.3}
+.what{margin:0 0 10px;max-width:72ch}
+.rule{border-left:3px solid var(--rule);background:var(--rule-bg);padding:8px 12px;border-radius:0 6px 6px 0;max-width:72ch}
+.rule b{font-weight:600}
+.check{margin-top:10px;padding:8px 12px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-weight:600;display:none}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+button{font:600 15px "Bricolage Grotesque",system-ui,sans-serif;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 16px;cursor:pointer}
+button.primary{background:var(--ink);color:var(--panel)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{font-size:13px;padding:5px 10px;border-width:1px;border-color:var(--line);font-weight:500}
+.jumps button.cur{border-color:var(--ink);background:var(--hl)}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mark);width:0}
+.lower{margin-top:14px}
+.traps{margin:0;padding-left:18px}
+.traps li{margin:4px 0}
+.traps b{color:var(--trap);font-weight:600}
+.try input{font:500 15px "DM Mono",monospace;padding:7px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--panel);color:var(--ink);width:100%}
+.try .row{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.hint{font-size:13px;color:var(--muted)}
+.err{color:var(--trap);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>prune: deleting every leaf, one call at a time</h1>
+  <p class="sub">Fall 2022, Section B Q1 (10 pts). A node with no children is freed and replaced by NULL in its parent. Everything else recurses on both children and returns itself. Loaded with the exam’s tree.</p>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Code (points per line)</h2>
+      <pre id="code"></pre>
+      <h2 style="margin-top:14px">Call stack</h2>
+      <div class="calls" id="calls"></div>
+      <div class="ret" id="ret"></div>
+    </section>
+    <section class="panel">
+      <h2>Tree</h2>
+      <div class="treebox" id="tree"></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--cur-bg);border:2px solid var(--cur)"></span>current call</span>
+        <span><span class="sw" style="background:var(--leaf-bg);border:2px solid var(--leaf)"></span>leaf found</span>
+        <span><span class="sw" style="border:2px dashed var(--freed)"></span>freed</span>
+        <span><span style="color:var(--dang);font-family:'DM Mono',monospace">- - -</span> pointer to freed memory (not yet set to NULL)</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel step">
+    <div class="count" id="count"></div>
+    <h3 id="title"></h3>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+    <div class="check" id="check"></div>
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count">or use ← →</span>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <div class="grid lower">
+    <section class="panel">
+      <h2>Where points get lost</h2>
+      <ul class="traps">
+        <li><b>Recursing before the leaf check.</b> After 16 is pruned, 9 looks like a leaf and gets freed too, then 1, then 18. The whole tree disappears.</li>
+        <li><b>Calling prune(root-&gt;left) without assigning it.</b> The parent keeps pointing at freed memory (the red dashed edge).</li>
+        <li><b>No root == NULL check.</b> prune(9) calls prune(NULL) on its left; reading NULL-&gt;left crashes.</li>
+        <li><b>Touching root after free(root).</b> Return right away; don’t read root-&gt;left or root-&gt;data.</li>
+      </ul>
+    </section>
+    <section class="panel try">
+      <h2>Try your own tree</h2>
+      <label for="tin" class="hint">Level order, x for an empty spot. The exam tree is shown. Up to 15 nodes.</label>
+      <input id="tin" value="18 25 1 x x 2 9 x x x 16" autocomplete="off">
+      <div class="row"><button id="go">Run</button><button id="reset">Exam tree</button><span class="err" id="err"></span></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const EXAM='18 25 1 x x 2 9 x x x 16';
+const CODE=[
+ {t:'node *prune(node *root) {',p:''},
+ {t:'  if (root == NULL)',p:'1'},
+ {t:'    return NULL;',p:''},
+ {t:'  if (root->left == NULL && root->right == NULL) {',p:'1'},
+ {t:'    free(root);',p:'2'},
+ {t:'    return NULL;',p:'1'},
+ {t:'  }',p:''},
+ {t:'  root->left = prune(root->left);',p:'4, both lines'},
+ {t:'  root->right = prune(root->right);',p:''},
+ {t:'  return root;',p:'1'},
+ {t:'}',p:''}
+];
+
+function parse(str){
+  const t=str.trim().split(/\s+/);
+  if(!t.length||t[0]==='x'||t[0]==='')throw 'The root cannot be x.';
+  for(const s of t)if(s!=='x'&&!/^-?\d+$/.test(s))throw `“${s}” is not a number or x.`;
+  const nodes=[];const mk=v=>{nodes.push({v:+v,l:null,r:null});return nodes.length-1;};
+  const root=mk(t[0]);const q=[root];let i=1;
+  while(q.length&&i<t.length){
+    const p=q.shift();
+    if(i<t.length){if(t[i]!=='x'){const c=mk(t[i]);nodes[p].l=c;q.push(c);}i++;}
+    if(i<t.length){if(t[i]!=='x'){const c=mk(t[i]);nodes[p].r=c;q.push(c);}i++;}
+  }
+  if(i<t.length)throw 'Some values have no parent; check the x placeholders.';
+  if(nodes.length>15)throw 'Keep it to 15 nodes so the tree fits.';
+  // layout
+  let ord=0;const pos=[];
+  (function lay(id,d){if(id==null)return;lay(nodes[id].l,d+1);pos[id]={x:28+ord*44,y:26+d*58};ord++;lay(nodes[id].r,d+1);})(root,0);
+  return {nodes,root,pos,w:56+(ord-1)*44,h:52+Math.max(...pos.map(p=>p.y))-26};
+}
+
+function shape(N,id){if(id==null||N[id].freed)return'_';return `${N[id].v}(${shape(N,N[id].l)},${shape(N,N[id].r)})`;}
+function expected(T){
+  const leaf=id=>T.nodes[id].l==null&&T.nodes[id].r==null;
+  const f=id=>{if(id==null||leaf(id))return'_';return `${T.nodes[id].v}(${f(T.nodes[id].l)},${f(T.nodes[id].r)})`;};
+  return f(T.root);
+}
+
+function build(T){
+  const N=T.nodes.map(n=>({...n,freed:false}));
+  const S=[],stack=[];
+  const nm=id=>id==null?'NULL':N[id].v;
+  const snap=o=>S.push(Object.assign({N:N.map(n=>({...n})),stack:stack.map(f=>({...f})),lines:[],cur:null},o));
+  let first=true;
+  function prune(id,from){
+    stack.push({label:`prune(${nm(id)})`,wait:''});
+    const f=stack[stack.length-1];
+    if(id==null){
+      snap({lines:[1,2],title:`prune(NULL): return NULL`,ret:'returned NULL',
+        what:`${from} has no child on that side, so this call gets NULL and returns it straight away. That side stays NULL.`,
+        rule:'<b>Rule:</b> base case first: if (root == NULL) return NULL. Without it, root->left crashes here.'});
+      stack.pop();return null;
+    }
+    const n=N[id],leaf=n.l==null&&n.r==null;
+    const tag=first?'Start':null;first=false;
+    snap({lines:[1,3],cur:id,leafNow:leaf?id:null,tag,
+      title:`prune(${n.v}): ${leaf?'it is a leaf':'not a leaf'}`,
+      what:leaf?`${n.v} is not NULL, and both its children are NULL, so it is a leaf.`:
+        `${n.v} is not NULL and has ${n.l!=null&&n.r!=null?'two children':'a child'}, so it is not a leaf. It stays; recurse into its children.`,
+      rule:leaf?'<b>Rule:</b> leaf = left and right both NULL (&&, not ||).':
+        '<b>Rule:</b> check “am I a leaf?” before recursing. That way only nodes that were leaves at the start get deleted.'});
+    if(leaf){
+      n.freed=true;
+      snap({lines:[4,5],cur:id,tag:`Free ${n.v}`,ret:`prune(${n.v}) returned NULL`,
+        title:`free(${n.v}), return NULL`,
+        what:`The node is freed. Its parent still points at that freed memory until it stores the NULL this call returns.`,
+        rule:'<b>Rule:</b> free(root); return NULL; nothing may read root after free.'});
+      stack.pop();return null;
+    }
+    for(const side of ['l','r']){
+      const sname=side==='l'?'left':'right',child=n[side];
+      f.wait=`waiting: root->${sname} = prune(${nm(child)})`;
+      if(child!=null)
+        snap({lines:[side==='l'?7:8],cur:id,title:`prune(${n.v}) calls prune(${nm(child)})`,
+          what:`root->${sname} = prune(root->${sname}). prune(${n.v}) pauses here until the call on ${nm(child)} returns.`,
+          rule:'<b>Rule:</b> store the return value back into the child pointer. That is how a deleted child becomes NULL in its parent.'});
+      const r=prune(child,n.v);
+      f.wait='';
+      if(child!=null){
+        n[side]=r;
+        snap({lines:[side==='l'?7:8],cur:id,ret:null,
+          title:`${n.v}->${sname} = ${r==null?'NULL':nm(r)}`,
+          what:r==null?`The ${sname} child was a leaf and is gone, so ${n.v}->${sname} is now NULL. No dangling pointer.`:
+            `The ${sname} child survived, so the call returned it and ${n.v}->${sname} is unchanged.`,
+          rule:'<b>Rule:</b> child = prune(child) handles both cases with one line: deleted → NULL, kept → same pointer.'});
+      }
+    }
+    const nowLeaf=n.l==null&&n.r==null;
+    snap({lines:[9],cur:id,ret:`prune(${n.v}) returned ${n.v}`,
+      tag:id===T.root?'Return root':(nowLeaf?`${n.v} kept`:null),
+      title:`prune(${n.v}) returns ${n.v}`,
+      what:nowLeaf?`${n.v} has no children now, but it was not a leaf when its call checked, so it stays. Only the original leaves are deleted.`:
+        `${n.v} was not a leaf, so it returns itself and its parent keeps it.`,
+      rule:'<b>Rule:</b> a node that is not deleted returns root, not NULL.'});
+    stack.pop();return id;
+  }
+  prune(T.root,null);
+  const s=S[S.length-1];s.done=true;
+  if(N[T.root].freed){s.title='Done: the root was a leaf, prune returns NULL';s.what='The caller gets NULL; the tree is now empty.';}
+  else{s.ret=null;s.title=`Done: prune returns ${N[T.root].v}`;
+  s.what='Every original leaf has been freed and replaced by NULL. The root was not a leaf, so the original root comes back.';}
+  return S;
+}
+
+let T=parse(EXAM),S=build(T),k=0,isExam=true;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function render(){
+  const s=S[k];
+  $('code').innerHTML=CODE.map((c,ix)=>`<div class="ln${s.lines.includes(ix)?' on':''}"><span class="t">${esc(c.t)}</span><span class="p">${c.p?'// '+c.p+(c.p.length<3?(c.p==='1'?' pt':' pts'):''):''}</span></div>`).join('');
+  // tree
+  let e='',nn='';const R=17;
+  s.N.forEach((n,id)=>{
+    const P=T.pos[id];
+    for(const side of ['l','r']){const c=n[side];if(c!=null){
+      const Q=T.pos[c],dx=Q.x-P.x,dy=Q.y-P.y,L=Math.hypot(dx,dy);
+      e+=`<line class="e${s.N[c].freed?' dang':''}" x1="${P.x+dx/L*R}" y1="${P.y+dy/L*R}" x2="${Q.x-dx/L*R}" y2="${Q.y-dy/L*R}"/>`;}}
+    let cls='nc';if(n.freed)cls+=' freed';else if(s.leafNow===id)cls+=' leafnow';else if(s.cur===id)cls+=' cur';
+    nn+=`<circle class="${cls}" cx="${P.x}" cy="${P.y}" r="${R}"/><text class="${n.freed?'freed':''}" x="${P.x}" y="${P.y+5}" text-anchor="middle">${n.v}</text>`;
+    if(n.freed)nn+=`<line class="x" x1="${P.x-9}" y1="${P.y-9}" x2="${P.x+9}" y2="${P.y+9}"/><line class="x" x1="${P.x+9}" y1="${P.y-9}" x2="${P.x-9}" y2="${P.y+9}"/>`;
+  });
+  $('tree').innerHTML=`<svg class="tree" width="${T.w}" height="${T.h}" viewBox="0 0 ${T.w} ${T.h}" role="img" aria-label="tree">${e}${nn}</svg>`;
+  $('calls').innerHTML=s.stack.length?s.stack.map((f,i)=>`<div class="fr${i===s.stack.length-1?' top':''}">${esc(f.label)}${f.wait?'  '+esc(f.wait):''}</div>`).join(''):'<div class="fr">no calls running</div>';
+  const r=$('ret');if(s.ret){r.textContent=s.ret;r.style.display='block';}else r.style.display='none';
+  $('count').textContent=`Step ${k+1} of ${S.length}`;
+  $('title').textContent=s.title;$('what').textContent=s.what;$('rule').innerHTML=s.rule;
+  const ck=$('check');
+  if(s.done){
+    const got=shape(s.N,T.root),exp=expected(T);
+    ck.textContent=got===exp?(isExam?'Matches the exam’s resulting tree: 18 → right 1 → right 9; 25, 2 and 16 freed.':'Correct: exactly the original leaves were removed.'):'Mismatch with the expected tree.';
+    ck.style.display='block';
+  } else ck.style.display='none';
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('bar').style.width=(k/(S.length-1)*100)+'%';
+  $('jumps').innerHTML=S.map((x,ix)=>x.tag?`<button data-k="${ix}" class="${ix===k?'cur':''}">${esc(x.tag)}</button>`:'').join('');
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.k;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+function run(){
+  try{const v=$('tin').value;T=parse(v);S=build(T);k=0;isExam=v.trim().split(/\s+/).join(' ')===EXAM;$('err').textContent='';render();}
+  catch(e){$('err').textContent=typeof e==='string'?e:'Could not read that tree.';}
+}
+$('go').onclick=run;
+$('reset').onclick=()=>{$('tin').value=EXAM;run();};
+$('tin').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
+render();
+</script>
+</body>
+</html>

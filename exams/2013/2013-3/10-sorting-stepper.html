@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorting Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool, like a marked exam page
+   IDEA: the exam's iteration table filling in row by row; merge sort as a stack of levels with a work meter
+   PICTURE: the live array with the compared pair lit, the answer table growing beneath it
+   COLOUR and TYPE: aluminium, black ink, one orange pointer; Geist + Geist Mono
+   LAYOUT: mode switch, array + step card, answer table / level stack below; one column under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#62666d,#9aa0a8);--line:light-dark(#cfd2d6,#2e3136);--or:#ff4f00;--orT:light-dark(rgba(255,79,0,.10),rgba(255,79,0,.18));--set:light-dark(#d9dbde,#3a3d42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0}.seg button.on{background:var(--ink);color:var(--bg)}
+.cells{display:flex;overflow-x:auto;padding:4px 0}
+.cell{flex:none;width:44px;text-align:center}
+.cell .v{height:44px;border:1.5px solid var(--ink);margin-left:-1.5px;display:flex;align-items:center;justify-content:center;font:600 17px 'Geist Mono',monospace}
+.cell:first-child .v{margin-left:0}
+.cell .i{font:12px 'Geist Mono',monospace;color:var(--mut)}
+.cell.cmp .v{background:var(--orT);border-color:var(--or)}
+.cell.sw .v{background:var(--or);color:#fff;border-color:var(--or)}
+.cell.done .v{background:var(--set)}
+.meter{font:14px 'Geist Mono',monospace;color:var(--mut);margin-top:8px}.meter b{color:var(--or)}
+table.t{border-collapse:collapse;font:15px 'Geist Mono',monospace;width:100%}
+table.t th{font:500 13px Geist,sans-serif;text-align:left;padding:4px 8px 4px 0;white-space:nowrap;color:var(--mut)}
+table.t td{border:1px solid var(--ink);text-align:center;padding:4px 0;min-width:30px}
+table.t tr.pend td{border-color:var(--line);color:transparent}
+table.t tr.now td{background:var(--orT)}table.t tr.now th{color:var(--or)}
+.lv{display:flex;flex-direction:column;gap:8px}
+.lrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lrow .lb{font:12px 'Geist Mono',monospace;color:var(--mut);width:100%}
+.sa{display:inline-flex;border:1.5px solid var(--ink);border-radius:4px;font:600 14px 'Geist Mono',monospace}
+.sa span{padding:3px 7px}.sa span+span{border-left:1px solid var(--line)}
+.sa.ok{border-color:var(--or);background:var(--orT)}.sa.no{border-style:dashed}
+.sa.mg{background:var(--set)}
+.sa i{font-style:normal;font-size:11px;padding:3px 5px;color:var(--mut);align-self:center}
+.sa.ok i{color:var(--or)}
+.msg{font-size:17px;font-weight:500;min-height:4.6em;margin:0}.msg b{color:var(--or)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.j{min-height:36px;font-size:13px;padding:0 10px}
+button.j.on{border-color:var(--or);color:var(--or)}
+button:disabled{opacity:.4;cursor:default}
+.c{font:14px 'Geist Mono',monospace;color:var(--mut);margin-left:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.a{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:10px;font-size:15px}.a .t{font-size:13px;color:var(--mut)}
+input[type=text]{font:16px 'Geist Mono',monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);flex:1 1 220px}
+.err{color:var(--or);font-size:14px;min-height:1.4em;margin:6px 0 0}
+.ok2{font-size:14px;color:var(--mut);margin:8px 0 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="band">
+<h1>Bubble Sort passes and the isSorted Merge Sort</h1>
+<p class="sub">Fall 2013 Part B, Q5. Part (a): after each outer pass the biggest unsorted value has bubbled to the end; write the whole array. Part (b): Merge Sort that stops early on already-sorted pieces.</p>
+<div class="seg" role="group" aria-label="Mode"><button id="mA" class="on">(a) Bubble Sort</button><button id="mB">(b) isSorted Merge Sort</button></div>
+<div class="grid">
+ <div class="card"><h2 id="ah">Array</h2><div class="cells" id="arr"></div><div class="meter" id="meter"></div>
+  <div id="extra" style="margin-top:12px"></div></div>
+ <div class="card"><h2>What happens this step</h2><p class="msg" id="msg"></p>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span class="c" id="cnt"></span></div>
+  <h2 style="margin-top:14px">Jump to checkpoint</h2><div class="row" id="jumps"></div>
+  <div id="ans"></div></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Try your own array</h2>
+ <div class="row"><input type="text" id="inp" value="3 5 4 6 1 2" aria-label="Array values"><button id="load" class="pri">Load</button></div>
+ <div class="row" style="margin-top:8px"><button class="j" data-p="3 5 4 6 1 2">Exam array</button><button class="j" data-p="1 2 3 4 5 6 7 8">Already sorted</button><button class="j" data-p="8 7 6 5 4 3 2 1">Reversed</button><button class="j" data-p="1 2 3 4 8 7 6 5">Half sorted</button></div>
+ <p class="err" id="err"></p><p class="ok2" id="ok"></p></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY=[[3,4,5,1,2,6],[3,4,1,2,5,6],[3,1,2,4,5,6],[1,2,3,4,5,6],[1,2,3,4,5,6]];
+let A=[3,5,4,6,1,2],mode="a",steps=[],cur=0,jumps=[],rows=[];
+const ord=n=>n+(["th","st","nd","rd"][(n%100>10&&n%100<14)?0:n%10]||"th");
+function bubble(){
+ steps=[];jumps=[];rows=[];const a=A.slice(),n=a.length;let cmp=0,sw=0;
+ steps.push({a:a.slice(),msg:`Original array. ${n} items, so ${n-1} outer iterations (passes). Each pass compares neighbours left to right and swaps if the left one is bigger.`,done:n,cmp,sw,pass:0});
+ for(let i=n-1;i>0;i--){const p=n-i;
+  for(let j=0;j<i;j++){cmp++;const s=a[j]>a[j+1];
+   steps.push({a:a.slice(),c:[j,j+1],swp:s,done:i+1,cmp,sw,pass:p,msg:`Pass ${p}: compare a[${j}] = ${a[j]} and a[${j+1}] = ${a[j+1]}. ${s?`${a[j]} > ${a[j+1]}, <b>swap</b>.`:`In order, no swap.`}`});
+   if(s){[a[j],a[j+1]]=[a[j+1],a[j]];sw++}}
+  rows.push(a.slice());
+  steps.push({a:a.slice(),done:i,cmp,sw,pass:p,row:p,msg:`End of the ${ord(p)} iteration: <b>${a[i]}</b> is locked in at index ${i}. Write this row: <b>${a.join(" ")}</b>.`});
+  jumps.push({i:steps.length-1,t:`${ord(p)} iteration`})}
+ const ex=A.join(" ")==="3 5 4 6 1 2";
+ $("ok").textContent=ex?(rows.every((r,i)=>r.join()===KEY[i].join())?"All 5 rows match the answer key ✓":"Mismatch ✗"):"";
+}
+function msort(){
+ steps=[];jumps=[];const n=A.length;let work=0;
+ let lv=[{lo:0,hi:n-1}],levels=[],d=0;const a=A.slice();
+ const isS=(lo,hi)=>{for(let k=lo;k<hi;k++)if(a[k]>a[k+1])return false;return true};
+ const lab=(lo,hi)=>a.slice(lo,hi+1);
+ steps.push({a:a.slice(),levels:[],work,msg:`Modified Merge Sort on ${n} items. Every call first runs isSorted on its piece (O(length) work). If sorted, return right away; otherwise split, recurse, merge.`});
+ while(lv.length){
+  const info=lv.map(c=>({...c,ok:isS(c.lo,c.hi),vals:lab(c.lo,c.hi)}));work+=info.reduce((s,c)=>s+(c.hi-c.lo+1),0);
+  levels.push(info);const next=[];info.forEach(c=>{if(!c.ok){const m=(c.lo+c.hi)>>1;next.push({lo:c.lo,hi:m},{lo:m+1,hi:c.hi})}});
+  const nOk=info.filter(c=>c.ok).length;
+  steps.push({a:a.slice(),levels:levels.map(l=>l.slice()),work,msg:`Level ${d}: ${info.length} call${info.length>1?"s":""}, isSorted checks ${info.reduce((s,c)=>s+(c.hi-c.lo+1),0)} items total. ${nOk?`<b>${nOk}</b> piece${nOk>1?"s are":" is"} already sorted and stop${nOk>1?"":"s"}. `:""}${next.length?`${next.length/2} call${next.length>2?"s split":" splits"} into ${next.length} halves.`:"Nothing left to split."}`});
+  if(d===0)jumps.push({i:steps.length-1,t:info[0].ok?"(b-i) sorted: done in O(n)":"Level 0"});
+  lv=next;d++}
+ // merges bottom-up
+ for(let L=levels.length-1;L>=0;L--){const toM=levels[L].filter(c=>!c.ok);if(!toM.length)continue;
+  toM.forEach(c=>{const s=a.slice(c.lo,c.hi+1).sort((x,y)=>x-y);for(let k=0;k<s.length;k++)a[c.lo+k]=s[k];work+=c.hi-c.lo+1});
+  steps.push({a:a.slice(),levels:levels.map(l=>l.slice()),merged:L,work,msg:`Merge back at level ${L}: ${toM.map(c=>`[${a.slice(c.lo,c.hi+1).join(" ")}]`).join(" ")}. Merging touches each of those items once.`})}
+ const lg=Math.ceil(Math.log2(Math.max(n,2)));
+ steps.push({a:a.slice(),levels:levels.map(l=>l.slice()),work,fin:true,msg:`Sorted. Total work ≈ <b>${work}</b> item touches. For n = ${n}: n = ${n}, and 2·n·log₂n ≈ ${2*n*lg} (one isSorted pass + one merge pass per level). ${levels.length===1?"Only one isSorted pass ran: <b>best case O(n)</b>.":"Each level does O(n) isSorted + O(n) merge, log n levels: <b>O(n log n)</b>."}`});
+ jumps.push({i:steps.length-1,t:"Total work"});
+ $("ok").textContent="";
+}
+function render(){
+ const s=steps[cur];$("msg").innerHTML=s.msg;$("cnt").textContent="Step "+(cur+1)+" / "+steps.length;
+ $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+ const c=s.c||[];
+ $("arr").innerHTML=s.a.map((v,i)=>`<div class="cell${c.includes(i)?(s.swp?" sw":" cmp"):mode==="a"&&i>=s.done?" done":""}"><div class="v">${v}</div><div class="i">${i}</div></div>`).join("");
+ if(mode==="a"){
+  $("ah").textContent=s.pass?`Array during iteration ${s.pass} (grey = locked in)`:"Array";
+  $("meter").innerHTML=`comparisons <b>${s.cmp}</b> · swaps <b>${s.sw}</b>`;
+  $("extra").innerHTML=`<h2>Answer table</h2><div style="overflow-x:auto"><table class="t"><tr><th>Original</th>${A.map(v=>`<td>${v}</td>`).join("")}</tr>${rows.map((r,i)=>{const shown=steps.findIndex(x=>x.row===i+1)<=cur;return`<tr class="${shown?"":"pend"}${s.row===i+1?" now":""}"><th>${ord(i+1)} iteration</th>${r.map(v=>`<td>${v}</td>`).join("")}</tr>`}).join("")}</table></div><p style="font-size:13px;color:var(--mut);margin:6px 0 0">1 pt per row, only if the whole row is right.</p>`;
+  $("ans").innerHTML=`<div class="a"><div class="t">(a) 5 pts</div>Write the <b>whole array</b> after every pass, including the last one even if nothing moved.</div>`;
+ }else{
+  $("ah").textContent="Array";$("meter").innerHTML=`work so far: <b>${s.work}</b> item touches (isSorted + merge)`;
+  $("extra").innerHTML=`<h2>Recursion levels</h2><div class="lv">${(s.levels||[]).map((l,L)=>`<div class="lrow"><span class="lb">level ${L}</span>${l.map(c=>`<span class="sa ${c.ok?"ok":s.merged!==undefined&&s.merged<=L?"mg":"no"}">${c.vals.map(v=>`<span>${v}</span>`).join("")}<i>${c.ok?"sorted ✓":"split"}</i></span>`).join("")}</div>`).join("")}</div>`;
+  $("ans").innerHTML=`<div class="a"><div class="t">(b-i) 2 pts</div><b>O(n)</b>: an already sorted array passes the first isSorted check (one O(n) scan) and returns.</div><div class="a"><div class="t">(b-ii) 3 pts</div><b>O(n log n)</b>: T(n) = 2T(n/2) + O(n) + O(n) = 2T(n/2) + O(n), the same recurrence as normal Merge Sort.</div>`;
+ }
+ [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",jumps[i].i===cur));
+}
+function build(){(mode==="a"?bubble:msort)();cur=0;
+ $("jumps").innerHTML=jumps.map(j=>`<button class="j">${j.t}</button>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.onclick=()=>{cur=jumps[i].i;render()});render()}
+function load(){const t=$("inp").value.split(/[\s,]+/).filter(Boolean);
+ if(t.length<2||t.length>10||t.some(x=>!/^-?\d+$/.test(x))){$("err").textContent="Enter 2 to 10 whole numbers";return}
+ $("err").textContent="";A=t.map(Number);build()}
+const setM=m=>{mode=m;$("mA").classList.toggle("on",m==="a");$("mB").classList.toggle("on",m==="b");build()};
+$("mA").onclick=()=>setM("a");$("mB").onclick=()=>setM("b");
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("load").onclick=load;$("inp").addEventListener("keydown",e=>{if(e.key==="Enter")load()});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{$("inp").value=b.dataset.p;load()});
+build();
+}
+</script>
+</body></html>

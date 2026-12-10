@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorting Pass Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the exam's bracketed array lines, written one pass at a time like an answer sheet
+   PICTURE: a row of array cells with the sorted part shaded and a "|" bar, the compared pair lit
+   COLOUR and TYPE: white paper, blue-black ink, red pen for swaps and points; Atkinson UI, mono numbers
+   LAYOUT: one narrow column: tabs, array row, answer sheet, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--ok:light-dark(#137a3f,#4fd18a);--hi:light-dark(#fff4d6,#2c2716);--sort:light-dark(#e3ecf8,#1f2a3d);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri,button.on{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:14px 12px;box-shadow:0 8px 24px -16px #0004}
+.hand{height:52px;display:flex;align-items:flex-end;gap:8px;font-size:14px;color:var(--mute);margin-bottom:6px}
+.hand .cell{width:44px;flex:none}
+.arr{display:flex;gap:3px;align-items:stretch}
+.cell{flex:1 1 0;min-width:0;height:46px;border:1.6px solid var(--ink);border-radius:6px;display:grid;place-items:center;font:600 clamp(12px,2.6vw,17px) "JetBrains Mono",monospace;background:var(--paper);transition:background .2s,border-color .2s}
+.cell.s{background:var(--sort)}
+.cell.c{background:var(--hi);border-width:3px}
+.cell.w{border-color:var(--red);color:var(--red);border-width:3px}
+.cell.m{outline:3px solid var(--ok);outline-offset:1px}
+.cell.hole{border-style:dashed;color:transparent}
+.bar{flex:none;width:4px;border-radius:2px;background:var(--red);margin:0 1px}
+.idx{display:flex;gap:3px;margin-top:3px}
+.idx span{flex:1 1 0;text-align:center;font:11px "JetBrains Mono",monospace;color:var(--mute);min-height:15px}
+.idx .bar{background:transparent}
+.sheet{margin-top:12px;border-top:1px solid var(--rule);padding-top:8px}
+.sheet div{font:14px/1.7 "JetBrains Mono",monospace;overflow-x:auto;white-space:nowrap;display:flex;gap:10px;align-items:baseline}
+.sheet b{font-family:"Atkinson Hyperlegible";font-size:14px;min-width:52px}
+.sheet .pt{color:var(--red);font:13px "Atkinson Hyperlegible"}
+.sheet .now{background:var(--hi);border-radius:6px}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red);background:transparent}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.grid .wide{grid-column:1/-1}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input,select{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+table{border-collapse:collapse;font-size:14px;width:100%}
+td,th{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+.err{color:var(--red);font-size:14px}
+@media(prefers-reduced-motion:reduce){.cell{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Three sorts, three passes each</h1>
+  <p class="sub">FE Summer 2008 · Part A · Q6 (9 pts): 1 pt per correct array after each pass.</p>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="paper">
+    <div class="hand" id="hand"></div>
+    <div class="arr" id="arr"></div>
+    <div class="idx" id="idx"></div>
+    <div class="sheet" id="sheet"></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>One pass of each, in one line</summary>
+    <table>
+      <tr><th>Sort</th><th>One pass does</th><th>Sorted part</th></tr>
+      <tr><td>Insertion</td><td>Take the next element, shift bigger ones right, drop it in its spot</td><td>Left, but not final: later items can still slide in</td></tr>
+      <tr><td>Bubble (this key)</td><td>Compare neighbours from the <b>right end</b> leftward, swap if out of order: the smallest floats to the front</td><td>Left, final</td></tr>
+      <tr><td>Selection</td><td>Find the smallest in the unsorted part, swap it with the first unsorted slot (one swap per pass)</td><td>Left, final</td></tr>
+    </table>
+    <p class="sub" style="margin-top:8px">This key's bubble sort moves the <b>minimum to the front</b>. Some exams bubble the maximum to the end instead: if the answer's sorted part grows on the right, switch the variant below.</p>
+  </details>
+
+  <details>
+    <summary>Try your own array</summary>
+    <div class="grid">
+      <label class="wide">Array<input id="inArr" type="text"></label>
+      <label>Passes to show<input id="inP" type="number" min="1" max="15"></label>
+      <label>Bubble variant<select id="inV"><option value="min">min to front (this key)</option><option value="max">max to end</option></select></label>
+    </div>
+    <p class="err" id="err"></p>
+    <button id="reset">Reset to exam question</button>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={arr:'37 21 28 6 2 23 35 17 44 4 11 33 18',passes:3,v:'min'};
+const ALG=[['ins','a) Insertion'],['bub','b) Bubble'],['sel','c) Selection']];
+let A=[],P=3,V='min',alg='ins',steps=[],cur=0;
+
+function genIns(a0){const a=[...a0],S=[],n=a.length;
+  for(let p=1;p<=Math.min(P,n-1);p++){const key=a[p];let j=p-1;const b=a.slice();b[p]=null;
+    S.push({a:b.slice(),key,bar:p,hl:{[p]:'hole'},pass:p,t:`Pass ${p}: take ${key}`,x:`<p>Lift out <b>${key}</b> (index ${p}). Everything left of the bar is sorted <i>among itself</i>.</p>`});
+    while(j>=0&&b[j]>key){b[j+1]=b[j];b[j]=null;S.push({a:b.slice(),key,bar:p+1,hl:{[j]:'hole',[j+1]:'w'},pass:p,t:`${b[j+1]} > ${key} → shift right`,x:`<p>${b[j+1]} is bigger than ${key}, so it slides one slot right.</p>`});j--;}
+    b[j+1]=key;a.splice(0,n,...b);
+    S.push({a:a.slice(),bar:p+1,hl:{[j+1]:'c'},pass:p,end:true,t:`Pass ${p} done: ${key} goes to index ${j+1}`,
+      x:`<p>${j<0?'Reached the start of the array':`${a[j]} ≤ ${key}, stop`} → place ${key} at index ${j+1}.</p>`});}
+  return S;}
+
+function genBub(a0){const a=[...a0],S=[],n=a.length;
+  for(let p=0;p<Math.min(P,n-1);p++){
+    if(V==='min'){for(let j=n-1;j>p;j--){const sw=a[j-1]>a[j],x=a[j-1],y=a[j];if(sw)[a[j-1],a[j]]=[a[j],a[j-1]];
+        S.push({a:a.slice(),bar:p,barR:false,hl:{[j-1]:sw?'w':'c',[j]:sw?'w':'c'},pass:p+1,
+          t:sw?`${x} > ${y} → swap`:`${x} ≤ ${y} → no swap`,x:`<p>Compare indexes ${j-1} and ${j}, moving <b>right to left</b>. ${sw?`Swap: the smaller (${y}) moves left.`:'Already in order.'}</p>`});}
+      S.push({a:a.slice(),bar:p+1,hl:{[p]:'c'},pass:p+1,end:true,t:`Pass ${p+1} done: ${a[p]} reached index ${p}`,x:`<p>The smallest unsorted value has bubbled all the way to the front. It never moves again.</p>`});}
+    else{const lim=n-1-p;for(let j=0;j<lim;j++){const sw=a[j]>a[j+1],x=a[j],y=a[j+1];if(sw)[a[j],a[j+1]]=[a[j+1],a[j]];
+        S.push({a:a.slice(),barR:lim+1,hl:{[j]:sw?'w':'c',[j+1]:sw?'w':'c'},pass:p+1,
+          t:sw?`${x} > ${y} → swap`:`${x} ≤ ${y} → no swap`,x:`<p>Compare indexes ${j} and ${j+1}, moving <b>left to right</b>. ${sw?`Swap: the bigger (${x}) moves right.`:'Already in order.'}</p>`});}
+      S.push({a:a.slice(),barR:lim,hl:{[lim]:'c'},pass:p+1,end:true,t:`Pass ${p+1} done: ${a[lim]} reached index ${lim}`,x:`<p>The largest unsorted value has bubbled to the end. It never moves again.</p>`});}}
+  return S;}
+
+function genSel(a0){const a=[...a0],S=[],n=a.length;
+  for(let p=0;p<Math.min(P,n-1);p++){let m=p;
+    S.push({a:a.slice(),bar:p,hl:{[p]:'c'},min:p,pass:p+1,t:`Pass ${p+1}: smallest so far = ${a[p]}`,x:`<p>Start the scan at index ${p}, the first unsorted slot.</p>`});
+    for(let j=p+1;j<n;j++){const nm=a[j]<a[m],old=a[m];if(nm)m=j;
+      S.push({a:a.slice(),bar:p,hl:{[j]:'c'},min:m,pass:p+1,t:nm?`${a[j]} < ${old} → new min`:`${a[j]} ≥ ${old} → keep ${old}`,x:`<p>Scan index ${j}. Smallest so far: <b>${a[m]}</b> at index ${m}.</p>`});}
+    const x=a[p],y=a[m];if(m!==p)[a[p],a[m]]=[a[m],a[p]];
+    S.push({a:a.slice(),bar:p+1,hl:m!==p?{[p]:'w',[m]:'w'}:{[p]:'c'},pass:p+1,end:true,
+      t:m!==p?`Pass ${p+1} done: swap ${y} ↔ ${x}`:`Pass ${p+1} done: ${x} already in place`,
+      x:m!==p?`<p>Exactly <b>one swap</b>: ${y} (index ${m}) trades places with ${x} (index ${p}). Nothing else moves.</p>`:`<p>The minimum is already first, so no swap.</p>`});}
+  return S;}
+
+const fmtLine=s=>{const parts=s.a.map(String);let out;
+  if(alg==='sel')out=parts.join(', ');
+  else if(s.barR!==undefined)out=parts.slice(0,s.barR).join(', ')+' | '+parts.slice(s.barR).join(', ');
+  else out=parts.slice(0,s.bar).join(', ')+' | '+parts.slice(s.bar).join(', ');
+  return `[${out}]`;};
+
+function render(){
+  const s=steps[cur];
+  $('tabs').innerHTML=ALG.map(([k,l])=>`<button data-k="${k}" class="${k===alg?'on':''}">${l}</button>`).join('');
+  $('hand').innerHTML=s.key!==undefined&&s.a.includes(null)?`<span>key</span><div class="cell w">${s.key}</div>`:s.min!==undefined?`<span>min so far</span><div class="cell m">${s.a[s.min]}</div>`:'';
+  const right=s.barR!==undefined,cut=right?s.barR:s.bar;
+  let h='',ix='';
+  s.a.forEach((v,i)=>{if(i===cut&&cut>0&&cut<s.a.length){h+='<span class="bar"></span>';ix+='<span class="bar"></span>'}
+    const sorted=right?i>=cut:i<cut,role=s.hl[i];
+    h+=`<div class="cell${sorted?' s':''}${role==='c'?' c':role==='w'?' w':''}${v===null?' hole':''}${s.min===i?' m':''}">${v===null?'':v}</div>`;
+    ix+=`<span>${i}</span>`;});
+  $('arr').innerHTML=h;$('idx').innerHTML=ix;
+  const ends=steps.filter((x,i)=>x.end&&i<=cur);
+  $('sheet').innerHTML=ends.length?ends.map(e=>`<div class="${e===s?'now':''}"><b>Pass ${e.pass}:</b><span>${fmtLine(e)}</span><span class="pt">(1 point)</span></div>`).join(''):'<div><b>Start:</b><span>['+A.join(', ')+']</span></div>';
+  $('rule').innerHTML=`<h2>${s.t}</h2>${s.x}${s.end?`<p class="mono">Write: ${fmtLine(s)}</p>`:''}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  $('cnt').textContent=`Step ${cur+1} of ${steps.length} · pass ${s.pass}`;
+  $('jumps').innerHTML=steps.map((x,i)=>x.end?`<button data-i="${i}" class="${i===cur?'on':''}">Pass ${x.pass} (1 pt)</button>`:'').join('');}
+
+function setup(){
+  const a=$('inArr').value.trim().split(/[\s,]+/).filter(Boolean).map(Number),p=parseInt($('inP').value,10);
+  if(a.length<2||a.length>16||a.some(x=>!Number.isInteger(x))||!(p>=1)){$('err').textContent='Use 2 to 16 whole numbers and at least 1 pass.';return}
+  $('err').textContent='';A=a;P=Math.min(p,a.length-1);V=$('inV').value;build();}
+function build(){steps=alg==='ins'?genIns(A):alg==='bub'?genBub(A):genSel(A);cur=0;render();}
+
+const go=d=>{cur=Math.max(0,Math.min(steps.length-1,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){alg=b.dataset.k;build()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+for(const id of['inArr','inP'])$(id).addEventListener('input',setup);
+$('inV').addEventListener('change',setup);
+$('reset').onclick=()=>{$('inArr').value=DEF.arr;$('inP').value=DEF.passes;$('inV').value=DEF.v;setup()};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+$('inArr').value=DEF.arr;$('inP').value=DEF.passes;$('inV').value=DEF.v;setup();
+}
+</script>
+</body>
+</html>

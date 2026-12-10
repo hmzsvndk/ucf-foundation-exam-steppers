@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Q2 Postfix and Queues</title>
+<meta name="claude:search" content="A step-through tracer for a data structures exam question in two parts: evaluating a postfix expression with a stack, and running a list of push, pop, enqueue and dequeue operations on a stack and a queue. Press Next and Back to apply one token or operation at a time while the stack and queue are drawn like exam answer boxes, reference points and printed outputs fill in, and the rule for each step is explained. You can type your own postfix expression or operation list to practise. Similar to a stack visualizer or postfix calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&family=Overpass+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm and exam-room clear, nothing extra
+   IDEA: the exam paper: token row with A/B/C flags, open-top stack boxes, output boxes
+   PICTURE: the live stack (and queue) drawn large beside the expression or code
+   COLOUR and TYPE: paper and navy ink; magenta = just changed, brown = value in hand; Overpass + Overpass Mono
+   LAYOUT: part tabs, step controls, sequence | structures + why + answer boxes, then rules and try-your-own */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--pp:light-dark(#fff,#13262f);--ink:light-dark(#13242e,#e6eef0);--mu:light-dark(#56666e,#97abb2);--cd:light-dark(#efefef,#0a161c);--ln:light-dark(#c3cdd0,#2c434c);--hot:light-dark(#d6127e,#ff5aac);--pt:light-dark(#a8551b,#e8955a);--on:light-dark(#bfe3ee,#1c4a5a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px)}.wrap{max-width:1180px;margin:0 auto}
+code,pre,.m{font-family:"Overpass Mono",ui-monospace,monospace}
+h1{font:800 clamp(26px,4vw,38px)/1.05 Overpass,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:800 20px/1.2 Overpass,sans-serif;margin:0 0 10px}p{margin:0 0 8px}.mu{color:var(--mu)}[hidden]{display:none!important}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--pp);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0"><div class="wrap">
+<h1>Q2: postfix with a stack, then stack + queue</h1>
+<p class="mu">Step one token or operation at a time. Magenta = just changed. Brown = value in hand between an inner and outer call.</p>
+</div></header>
+
+<style>
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.ctrl{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
+.ctrl .pri{background:var(--ink);color:var(--bg)}#cnt{font-weight:700;margin-inline:4px;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
+.jumps button{font-size:14px;padding:0 10px;border-width:1px}.jumps button.on{background:var(--on)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;margin-top:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.right{order:-1}.jumps{margin-inline-start:0}}
+.toks{display:flex;flex-wrap:wrap;gap:6px;background:var(--cd);border:1px solid var(--ln);padding:14px}
+.tk{font:700 18px/1 "Overpass Mono",monospace;padding:10px 8px;min-width:38px;text-align:center;border:1.5px solid var(--ln);border-radius:6px;background:var(--pp);color:var(--mu)}
+.tk.done{color:var(--ink);border-color:var(--ink)}.tk.on{background:var(--hot);border-color:var(--hot);color:#fff}
+.tk.mk{min-width:28px;padding:10px 4px;border-style:dashed;color:var(--hot);border-color:var(--hot);background:transparent}
+.tk.mk.on{background:var(--hot);color:#fff}
+#code{margin:0;background:var(--cd);border:1px solid var(--ln);padding:12px 0;font-size:14px;line-height:1.6;overflow-x:auto}
+.ln{padding:0 12px;white-space:pre;border-left:4px solid transparent}.ln.on{background:var(--on);border-left-color:var(--hot);font-weight:700}
+.board{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end;background:var(--pp);border:1.5px solid var(--ink);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.lab{font:800 15px/1.2 Overpass,sans-serif;margin-bottom:6px}.lab small{font-weight:400;color:var(--mu)}
+.stk{display:flex;flex-direction:column-reverse;justify-content:flex-start;border:2.5px solid var(--ink);border-top:0;width:132px;min-height:236px;padding:0 6px 6px}
+.stk.sm{width:96px;min-height:150px;border-width:2px}
+.it{border:1.5px solid var(--ink);text-align:center;font:700 19px/1 "Overpass Mono",monospace;padding:7px 2px;margin-top:5px;background:var(--pp)}
+.sm .it{font-size:16px;padding:5px 2px}
+.it.hot{border-color:var(--hot);color:var(--hot);background:color-mix(in srgb,var(--hot) 14%,var(--pp));animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(1.25)}}
+.q{display:flex;align-items:stretch;border-block:2.5px solid var(--ink);min-height:52px;padding:5px;gap:5px;min-width:200px}
+.q .it{margin:0;min-width:42px;padding:12px 6px}
+.qe{display:flex;justify-content:space-between;font-size:13px;color:var(--mu);font-weight:700}
+.hand{font:700 19px "Overpass Mono",monospace;border:2.5px solid var(--pt);color:var(--pt);border-radius:8px;padding:8px 14px;min-width:60px;text-align:center}
+.hand.empty{border-style:dashed;opacity:.45}
+.why{background:var(--pp);border-left:5px solid var(--hot);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:16px;min-height:84px}
+.why.err{border-left-color:#c62828}
+.why code,.rules code{background:var(--cd);padding:1px 5px;border-radius:4px;font-size:.92em}
+.cps{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+.cps .stk{margin-inline:auto}.cpl{text-align:center;font-weight:800;margin-top:4px}
+.fin{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700;flex-wrap:wrap}
+.box{border:2px solid var(--ink);min-width:72px;min-height:44px;padding:6px 10px;text-align:center;font:700 20px "Overpass Mono",monospace;background:var(--pp)}
+.box.hot{border-color:var(--hot);color:var(--hot)}
+.outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));border:2px solid var(--ink);max-width:460px}
+.outs div{border-inline-start:1px solid var(--ink);text-align:center;background:var(--pp)}.outs div:first-child{border:0}
+.outs b{display:block;font:700 24px/1 "Overpass Mono",monospace;padding:10px 0 6px;min-height:42px}
+.outs b.hot{color:var(--hot);animation:pop .35s ease-out}
+.outs span{display:block;font-size:13px;color:var(--mu);border-top:1px solid var(--ln);padding:2px}
+.left2{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+#key{margin-top:12px;font-weight:700}
+</style>
+<main class="band" style="padding-top:4px"><div class="wrap">
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabA" aria-selected="true">Part (a): postfix</button>
+    <button role="tab" id="tabB" aria-selected="false">Part (b): stack + queue</button>
+  </div>
+  <div class="ctrl">
+    <button id="back">← Back</button><button id="next" class="pri">Next →</button>
+    <span id="cnt"></span><div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="grid" id="viewA">
+    <section><div class="toks" id="toks"></div>
+      <p class="mu" style="margin-top:8px;font-size:14px">Dashed letters are the exam's reference points: copy the stack there.</p></section>
+    <section class="right">
+      <div class="board"><div><div class="lab">Stack <small>top at the top</small></div><div class="stk" id="stkA"></div></div></div>
+      <div class="why" id="whyA" aria-live="polite"></div>
+      <h2>Answer boxes</h2>
+      <div class="cps" id="cps"></div>
+      <div class="fin">Final value of the expression: <div class="box" id="fin"></div></div>
+      <p class="keyA" id="keyA"></p>
+    </section>
+  </div>
+
+  <div class="grid" id="viewB" hidden>
+    <section><pre id="code"></pre></section>
+    <section class="right">
+      <div class="board">
+        <div><div class="lab">Stack S <small>top</small></div><div class="stk" id="stkS"></div></div>
+        <div><div class="lab">In hand</div><div class="hand" id="hand"></div></div>
+        <div style="flex:1 1 200px"><div class="lab">Queue Q</div><div class="qe"><span>front (dequeue)</span><span>back (enqueue)</span></div><div class="q" id="q"></div></div>
+      </div>
+      <div class="why" id="whyB" aria-live="polite"></div>
+      <h2>b.1 Output</h2>
+      <div class="outs" id="outs"></div>
+      <div class="left2"><div class="fin" style="margin:0">b.2 left in S: <div class="box" id="nS"></div></div><div class="fin" style="margin:0">b.3 left in Q: <div class="box" id="nQ"></div></div></div>
+      <p id="keyB" style="margin-top:12px;font-weight:700"></p>
+    </section>
+  </div>
+</div></main>
+
+<style>
+.rules{border-top:1px solid var(--ln)}
+.rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.rg div{background:var(--pp);border:1.5px solid var(--ink);border-radius:10px;padding:14px 16px}.rg b{display:block;margin-bottom:4px}
+</style>
+<section class="band rules"><div class="wrap">
+<h2>What earns the points</h2>
+<div class="rg">
+  <div><b>Number → push. Operator → pop twice.</b>The <i>first</i> pop is the <i>right</i> operand. At <code>-</code>: pop 40, pop 2, push 2 − 40 = −38.</div>
+  <div><b>Reference point = stack right there</b>Write it bottom → top, the way the exam's boxes stack. Nothing else is popped at the letter.</div>
+  <div><b>Inner call runs first</b><code>enqueue(Q, pop(S))</code>: pop the <i>top</i> of S, then add it to the <i>back</i> of Q.</div>
+  <div><b>Stack = top; queue = front</b>pop takes the newest in S. dequeue takes the oldest in Q. Count what's left at the end for b.2 and b.3.</div>
+</div>
+</div></section>
+
+<style>
+.try{border-top:1px solid var(--ln)}
+.tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.tg label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
+.tg input,.tg textarea{font:16px/1.5 "Overpass Mono",monospace;min-height:44px;padding:8px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--pp);color:var(--ink)}
+.tg textarea{min-height:220px;resize:vertical}
+.tb{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.terr{color:#c62828;font-weight:700;margin-top:8px}
+</style>
+<section class="band try"><div class="wrap">
+<h2>Try your own</h2>
+<div class="tg">
+  <div><label>Postfix expression (space-separated; capital letters mark reference points)<input id="tA"></label>
+    <p class="mu" style="font-size:14px;margin-top:6px">Operators + − * / %. Division is C integer division.</p>
+    <div class="tb"><button id="runA" style="background:var(--ink);color:var(--bg)">Trace this expression</button><button id="resA">Exam version</button></div><p class="terr" id="eA" role="alert"></p></div>
+  <div><label>Operations (one per line)<textarea id="tB" spellcheck="false"></textarea></label>
+    <p class="mu" style="font-size:14px;margin-top:6px">push(S, x) · enqueue(Q, x) · print(x) · pop(S) · dequeue(Q), where x is a number, pop(S) or dequeue(Q).</p>
+    <div class="tb"><button id="runB" style="background:var(--ink);color:var(--bg)">Trace these operations</button><button id="resB">Exam version</button></div><p class="terr" id="eB" role="alert"></p></div>
+</div>
+</div></section>
+
+<script>
+{
+const EXPR="5 9 * 64 7 A 4 6 + * 2 8 5 * B - + / C *";
+const OPS=`push(S,5);
+enqueue(Q,4);
+push(S,8);
+enqueue(Q, 6);
+enqueue(Q, pop(S));
+print(dequeue(Q));
+enqueue(Q, 7);
+push(S,3);
+push(S, dequeue(Q));
+print(pop(S));
+enqueue(Q, pop(S));
+push(S, 2);
+enqueue(Q,5);
+push(S, dequeue(Q));
+print(dequeue(Q));
+print(pop(S));
+print(dequeue(Q));`;
+const KA={A:[45,64,7],B:[45,64,70,2,40],C:[45,2],fin:90},KB={out:[4,6,7,8,3],s:2,q:1};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+
+/* ---------- part (a) ---------- */
+function simA(str){
+  const T=str.trim().split(/\s+/).filter(Boolean),S=[];let st=[],cps={},fin=null;
+  for(const t of T)if(!/^-?\d+$/.test(t)&&!/^[-+*/%]$/.test(t)&&!/^[A-Z]$/.test(t))throw `"${t}" isn't a number, operator or reference letter.`;
+  const snap=(i,text,hi,cp,err)=>S.push({i,st:st.slice(),cps:JSON.parse(JSON.stringify(cps)),fin,text,hi,cp,err});
+  snap(-1,'Start with an empty stack. Read left to right.');
+  T.forEach((t,i)=>{
+    if(S.at(-1).err)return;
+    if(/^-?\d+$/.test(t)){st.push(+t);snap(i,`<b>${t}</b> is a number: push it.`,st.length-1)}
+    else if(/^[A-Z]$/.test(t)){cps[t]=st.slice();snap(i,`Reference point <b>${t}</b>: copy the stack as it is now, bottom → top: <b>${st.join(', ')||'empty'}</b>.`,null,t)}
+    else{
+      if(st.length<2){snap(i,`<b>${esc(t)}</b> needs two values but the stack has ${st.length}. The expression is malformed.`,null,null,1);return}
+      const r=st.pop(),l=st.pop();
+      if((t==='/'||t==='%')&&r===0){snap(i,`Division by zero (${l} ${t} 0). Stopping.`,null,null,1);return}
+      const v=t==='+'?l+r:t==='-'?l-r:t==='*'?l*r:t==='/'?Math.trunc(l/r):l%r;
+      st.push(v);
+      snap(i,`<b>${esc(t)}</b> is an operator: pop <b>${r}</b> (right), pop <b>${l}</b> (left), push ${l} ${esc(t)} ${r} = <b>${v}</b>.${t==='/'&&l%r?' Integer division drops the remainder.':''}${t==='-'||t==='/'?' Order matters: left first.':''}`,st.length-1);
+    }
+  });
+  if(!S.at(-1).err){
+    if(st.length===1){fin=st[0];snap(T.length,`End of input with exactly one value left: <b>${fin}</b> is the final value.`,0,'Final')}
+    else snap(T.length,`End of input but ${st.length} values are left. A valid postfix expression leaves exactly one.`,null,null,1);
+  }
+  return {T,S,marks:T.filter(t=>/^[A-Z]$/.test(t))};
+}
+
+/* ---------- part (b) ---------- */
+function parseB(txt){
+  const arg=s=>{if(/^-?\d+$/.test(s))return{n:+s};if(/^pop\(s\)$/i.test(s))return{c:'pop'};if(/^dequeue\(q\)$/i.test(s))return{c:'dequeue'};throw `Can't read "${s}". Use a number, pop(S) or dequeue(Q).`};
+  return txt.split(/[;\n]/).map(l=>l.trim()).filter(Boolean).map(l=>{
+    const s=l.replace(/\s+/g,''),m=s.match(/^(push|enqueue|print|pop|dequeue)\((.*)\)$/i);
+    if(!m)throw `Can't read "${l}".`;
+    const f=m[1].toLowerCase(),a=m[2];
+    if(f==='push'){if(!/^s,/i.test(a))throw `push needs (S, x): "${l}"`;return{l,f,a:arg(a.slice(2))}}
+    if(f==='enqueue'){if(!/^q,/i.test(a))throw `enqueue needs (Q, x): "${l}"`;return{l,f,a:arg(a.slice(2))}}
+    if(f==='print')return{l,f,a:arg(a)};
+    if(f==='pop'&&/^s$/i.test(a))return{l,f:'bare',a:{c:'pop'}};
+    if(f==='dequeue'&&/^q$/i.test(a))return{l,f:'bare',a:{c:'dequeue'}};
+    throw `Can't read "${l}".`;
+  });
+}
+function simB(L){
+  const S=[];let s=[],q=[],out=[],hand=null;
+  const snap=(i,text,hi={},cp,err)=>S.push({i,s:s.slice(),q:q.slice(),out:out.slice(),hand,text,hi,cp,err});
+  snap(-1,'S and Q start empty. Run the lines top to bottom.');
+  try{L.forEach((o,i)=>{
+    let v;
+    if(o.a.c){
+      const from=o.a.c==='pop'?s:q;
+      if(!from.length){snap(i,`<code>${o.a.c}</code> on an empty ${o.a.c==='pop'?'stack':'queue'}: underflow. Stopping.`,{},null,1);throw 0}
+      v=o.a.c==='pop'?s.pop():q.shift();hand=v;
+      snap(i,o.f==='bare'?`<code>${o.a.c}</code> removes <b>${v}</b> and the value is thrown away.`
+        :`Inner call first: <code>${o.a.c}(${o.a.c==='pop'?'S':'Q'})</code> takes the <b>${o.a.c==='pop'?'top of S':'front of Q'}</b> → <b>${v}</b>.`,{});
+      if(o.f==='bare'){hand=null;return}
+    }else v=o.a.n;
+    hand=null;
+    if(o.f==='push'){s.push(v);snap(i,`push <b>${v}</b> onto the top of S.`,{s:1})}
+    else if(o.f==='enqueue'){q.push(v);snap(i,`enqueue <b>${v}</b> at the back of Q.`,{q:1})}
+    else{out.push(v);snap(i,`print → output #${out.length} is <b>${v}</b>.`,{o:1},'Print '+out.length)}
+  });
+  snap(L.length,`Done. S has <b>${s.length}</b> item${s.length===1?'':'s'} (${s.join(', ')||'none'}, bottom → top). Q has <b>${q.length}</b> (${q.join(', ')||'none'}, front → back).`,{end:1},'End');
+  }catch(e){if(e!==0)throw e}
+  return S;
+}
+
+/* ---------- state + drawing ---------- */
+const P={a:{k:0},b:{k:0}};let cur='a';
+function loadA(str){const r=simA(str);Object.assign(P.a,r,{k:0,def:str.trim().split(/\s+/).join(' ')===EXPR});const f=r.S.at(-1);
+  $('keyA').textContent=P.a.def?(same(f.cps.A,KA.A)&&same(f.cps.B,KA.B)&&same(f.cps.C,KA.C)&&f.fin===KA.fin?'Checked: A, B, C and 90 match the answer key.':'Does not match the key.'):'Your own expression.'}
+function loadB(txt){const L=parseB(txt),S=simB(L);Object.assign(P.b,{L,S,k:0,def:same(L.map(o=>o.l.replace(/\s+/g,'')),parseB(OPS).map(o=>o.l.replace(/\s+/g,'')))});const f=S.at(-1);
+  $('keyB').textContent=P.b.def?(same(f.out,KB.out)&&f.s.length===KB.s&&f.q.length===KB.q?'Checked: 4 6 7 8 3, S = 2, Q = 1 match the answer key.':'Does not match the key.'):'Your own operations.'}
+const stk=(arr,hi,cls='')=>`<div class="stk ${cls}">${arr.map((v,i)=>`<div class="it${i===hi?' hot':''}">${v}</div>`).join('')}</div>`;
+function drawA(s){
+  const A=P.a;
+  $('toks').innerHTML=A.T.map((t,i)=>`<span class="tk${/^[A-Z]$/.test(t)?' mk':''}${i<s.i?' done':''}${i===s.i?' on':''}">${esc(t)}</span>`).join('');
+  $('stkA').outerHTML=`<div class="stk" id="stkA">${s.st.map((v,i)=>`<div class="it${i===s.hi?' hot':''}">${v}</div>`).join('')}</div>`;
+  $('whyA').innerHTML=s.text;$('whyA').className='why'+(s.err?' err':'');
+  $('cps').innerHTML=A.marks.length?A.marks.map(m=>`<div>${stk(s.cps[m]||[],s.cp===m?(s.cps[m]||[]).length-1:-1,'sm')}<div class="cpl">${m}</div></div>`).join(''):'<p class="mu">No reference letters in this expression.</p>';
+  $('fin').textContent=s.fin??'';$('fin').className='box'+(s.cp==='Final'?' hot':'');
+}
+function drawB(s){
+  const B=P.b;
+  $('code').innerHTML=B.L.map((o,i)=>`<div class="ln${i===s.i?' on':''}">${esc(o.l)}</div>`).join('');
+  $('stkS').outerHTML=stk(s.s,s.hi.s?s.s.length-1:-1).replace('class="stk ','id="stkS" class="stk ');
+  $('q').innerHTML=s.q.map((v,i)=>`<div class="it${s.hi.q&&i===s.q.length-1?' hot':''}">${v}</div>`).join('');
+  $('hand').textContent=s.hand??'—';$('hand').className='hand'+(s.hand==null?' empty':'');
+  $('whyB').innerHTML=s.text;$('whyB').className='why'+(s.err?' err':'');
+  const n=Math.max(5,B.L.filter(o=>o.f==='print').length),ord=['first','second','third','fourth','fifth'];
+  $('outs').innerHTML=Array.from({length:n},(_,i)=>`<div><b class="${s.hi.o&&i===s.out.length-1?'hot':''}">${s.out[i]??''}</b><span>${ord[i]||'#'+(i+1)}</span></div>`).join('');
+  $('nS').textContent=s.hi.end?s.s.length:'';$('nQ').textContent=s.hi.end?s.q.length:'';
+  $('nS').className=$('nQ').className='box'+(s.hi.end?' hot':'');
+}
+function jumps(){const p=P[cur];$('jumps').innerHTML=[[0,'Start']].concat(p.S.map((s,i)=>s.cp?[i,s.cp]:null).filter(Boolean)).map(([i,l])=>`<button data-i="${i}">${l}</button>`).join('')}
+function draw(){
+  const p=P[cur],s=p.S[p.k];cur==='a'?drawA(s):drawB(s);
+  $('cnt').textContent=`Step ${p.k+1} / ${p.S.length}`;$('back').disabled=p.k===0;$('next').disabled=p.k===p.S.length-1;
+  for(const b of $('jumps').children)b.classList.toggle('on',+b.dataset.i===p.k);
+}
+function tab(t){cur=t;$('viewA').hidden=t!=='a';$('viewB').hidden=t!=='b';$('tabA').setAttribute('aria-selected',t==='a');$('tabB').setAttribute('aria-selected',t==='b');jumps();draw()}
+$('tabA').onclick=()=>tab('a');$('tabB').onclick=()=>tab('b');
+$('back').onclick=()=>{const p=P[cur];if(p.k>0){p.k--;draw()}};
+$('next').onclick=()=>{const p=P[cur];if(p.k<p.S.length-1){p.k++;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){P[cur].k=+b.dataset.i;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;
+  if(e.key==='ArrowRight'){$('next').click();e.preventDefault()}if(e.key==='ArrowLeft'){$('back').click();e.preventDefault()}});
+const top=()=>document.querySelector('main').scrollIntoView({behavior:'smooth'});
+$('runA').onclick=()=>{try{loadA($('tA').value);$('eA').textContent='';tab('a');top()}catch(e){$('eA').textContent=e}};
+$('runB').onclick=()=>{try{loadB($('tB').value);$('eB').textContent='';tab('b');top()}catch(e){$('eB').textContent=e}};
+$('resA').onclick=()=>{$('tA').value=EXPR;$('runA').click()};
+$('resB').onclick=()=>{$('tB').value=OPS;$('runB').click()};
+$('tA').value=EXPR;$('tB').value=OPS;loadA(EXPR);loadB(OPS);tab('a');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find_N_Small_Val Stepper</title>
+<meta name="claude:search" content="Step-through tracer for an exam function that returns the i-th smallest value in an array of 0s and 1s by counting zeros. Next and Back walk the loop over the array boxes, then show the sorted picture with position i marked and the return decision. Includes the exam code in pseudocode and C, a check of every i against sorting, and inputs for your own array and i.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact exam-prep tool; only what earns points.
+   IDEA: the exam's array boxes, scanned once with a pencil tally of zeros.
+   PICTURE: X boxes with the current cell in safety yellow, zeros inked; under it the "if sorted" strip with position i marked.
+   COLOUR and TYPE: white, black, concrete planes, safety yellow on the active cell; Hanken Grotesk + JetBrains Mono.
+   LAYOUT: modest title, array and tally first, controls, then code and the all-i check side by side above 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5d5d5a,#a8a8a3);--plane:light-dark(#ececea,#262624);--plane2:light-dark(#d8d8d4,#34342f);--line:light-dark(#111,#cfcfca);--hi:#ffe600;--ok:light-dark(#0a7a3d,#5fd38f);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.opts{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin:0 0 18px;padding:12px 14px;background:var(--plane);border-radius:8px}
+.opts label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.opts input{min-height:44px;font-size:16px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);width:90px}
+.opts input.wide{width:min(300px,80vw)}
+.err{color:var(--bad);font-size:14px}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>i-th smallest of 0s and 1s: just count the zeros</h1>
+  <p class="sub">Sorted, the array is all its 0s then all its 1s. So the i-th smallest is 0 when i ≤ (number of zeros), else 1. One pass, O(n).</p>
+  <div class="opts">
+    <label>X[1..n] (0s and 1s)<input id="arrIn" class="wide mono" value="1 0 1 1 0 0 1 0 1 1"></label>
+    <label>i<input id="iIn" type="number" min="1" value="4"></label>
+    <button id="run">Run</button><button id="rnd">Random</button><span class="err" id="err"></span>
+  </div>
+</header>
+
+<style>
+.arr{display:flex;flex-wrap:wrap;border:2px solid var(--line);width:max-content;max-width:100%}
+.arr .name{display:flex;align-items:center;padding:0 12px;font-weight:700;font-family:"JetBrains Mono",monospace;border-right:2px solid var(--line)}
+.cell{width:clamp(40px,7vw,60px);border-right:1.5px solid var(--line);text-align:center;transition:background .2s}
+.cell:last-child{border-right:0}
+.cell .v{font:600 clamp(16px,2.6vw,22px)/1 "JetBrains Mono",monospace;padding:13px 2px}
+.cell .p{font-size:13px;border-top:1.5px solid var(--line);padding:3px 0;color:var(--mute)}
+.cell.z{background:var(--plane2)}
+.cell.cur{background:var(--hi);color:#111}.cell.cur .p{color:#111}
+.cell.tgt{outline:3px solid var(--ok);outline-offset:-4px}
+.lbl{font-size:14px;color:var(--mute);margin:16px 0 6px}
+.tally{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin:16px 0 0}
+.big{font:700 clamp(30px,5vw,46px)/1 "JetBrains Mono",monospace}
+.msg{font-size:17px;margin:12px 0 14px;min-height:3em;max-width:70ch}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .cnt{margin-left:auto;color:var(--mute);font-size:14px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{min-height:38px;font-size:14px;padding:0 12px;border-style:dashed}
+.res{margin-top:18px;padding:12px 16px;border-left:4px solid var(--ok);background:var(--plane);border-radius:0 8px 8px 0;max-width:80ch}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+</style>
+<main class="band" style="padding-top:4px">
+  <div class="arr" id="arr"></div>
+  <div class="tally"><span class="big" id="nz"></span><span id="cmp" class="mono" style="font-size:18px"></span></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="ctl"><button id="back">← Back</button><button id="next">Next →</button><button id="end">Jump to end</button><span class="cnt" id="cnt"></span></div>
+  <div class="jumps" id="jumps"></div>
+  <div id="sortWrap" hidden><p class="lbl">If X were sorted (you never actually sort it): position i = <span id="iLab"></span> is marked</p><div class="arr" id="sorted"></div></div>
+  <div class="res" id="res"></div>
+</main>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+h2{font-size:20px;margin:0 0 10px}
+pre{margin:0;background:var(--plane);border-radius:8px;padding:12px 0;font:14px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 14px;white-space:pre}pre span.on{background:var(--hi);color:#111}
+.copyrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.copyrow button{min-height:36px;font-size:14px}
+.allI{display:flex;flex-wrap:wrap;gap:6px}
+.allI span{font:13px "JetBrains Mono",monospace;padding:4px 8px;border-radius:4px;background:var(--plane)}
+ul.tips{margin:14px 0 0;padding-left:20px;max-width:70ch}
+</style>
+<section class="band two" style="padding-top:0">
+  <div><h2>Exam answer</h2><pre id="code"></pre>
+    <div class="copyrow" style="margin-top:16px"><h2 style="margin:0">Same thing in C</h2><button id="copyC">Copy</button></div>
+    <pre id="ccode"></pre></div>
+  <div><h2>Check every i against sorting</h2><div class="allI" id="allI"></div>
+    <ul class="tips">
+      <li>Use <span class="mono">&gt;=</span>, not <span class="mono">&gt;</span>: when i equals the zero count, the i-th smallest is the last 0.</li>
+      <li>Sorting first also works but costs O(n lg n). Counting is O(n) and is what the grader expects.</li>
+      <li>Counting ones works too: return 1 if i &gt; n − ones, else 0.</li>
+    </ul></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const CODE=['Find_N_Small_Val(i : integer)','   int num_zeros, j','   num_zeros ← 0','   for j ← 1 to n do','      if (X[j] = 0) then','         num_zeros ← num_zeros + 1','      endif','   endfor','   if (num_zeros >= i) then','      return 0;','   else','      return 1;','   endif','endfunction'];
+const C=`int Find_N_Small_Val(int i) {
+    int num_zeros = 0, j;
+    for (j = 1; j <= n; j++)
+        if (X[j] == 0)
+            num_zeros++;
+    if (num_zeros >= i)
+        return 0;
+    return 1;
+}`;
+$('#ccode').innerHTML=C.split('\n').map(l=>`<span>${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>`).join('');
+$('#copyC').onclick=async()=>{try{await navigator.clipboard.writeText(C);$('#copyC').textContent='Copied'}catch(e){$('#copyC').textContent='Select and copy'}setTimeout(()=>$('#copyC').textContent='Copy',1500)};
+
+const S={X:[],i:4,at:0};
+const fn=(X,i)=>{const z=X.filter(v=>v===0).length;return z>=i?0:1};
+// steps: 0 = init, 1..n = loop j, n+1 = decision
+function nzAt(at){let z=0;for(let j=1;j<=Math.min(at,S.X.length);j++)if(S.X[j-1]===0)z++;return z}
+
+function load(){
+  const X=$('#arrIn').value.trim().split(/[\s,]+/).filter(Boolean).map(Number),i=Math.round(+$('#iIn').value);
+  if(!X.length||X.some(v=>v!==0&&v!==1)){$('#err').textContent='Use only 0s and 1s.';return}
+  if(X.length>24){$('#err').textContent='Keep n ≤ 24.';return}
+  if(!(i>=1&&i<=X.length)){$('#err').textContent=`i must be 1…${X.length}.`;return}
+  $('#err').textContent='';S.X=X;S.i=i;S.at=0;$('#iIn').max=X.length;render();allI();
+}
+
+function render(){
+  const X=S.X,n=X.length,at=S.at,last=at===n+1,z=nzAt(at),j=at>=1&&at<=n?at:0;
+  let h='<div class="name">X</div>';
+  X.forEach((v,k)=>{const p=k+1,cl=['cell'];if(p<=Math.min(at,n)&&v===0)cl.push('z');if(p===j)cl.push('cur');h+=`<div class="${cl.join(' ')}"><div class="v">${v}</div><div class="p">${p}</div></div>`});
+  $('#arr').innerHTML=h;
+  $('#nz').textContent=`num_zeros = ${z}`;
+  $('#cmp').textContent=last?`${z} >= ${S.i} ?  ${z>=S.i?'yes → return 0':'no → return 1'}`:'';
+  let ln=[2];if(j){ln=X[j-1]===0?[3,4,5]:[3,4]}if(last)ln=z>=S.i?[8,9]:[8,10,11];
+  $('#code').innerHTML=CODE.map((l,k)=>`<span class="${ln.includes(k)?'on':''}">${l.replace(/</g,'&lt;')}</span>`).join('');
+  $('#msg').textContent=at===0?`Start: num_zeros = 0. We want the ${S.i}${['th','st','nd','rd'][S.i%10<4&&(S.i%100<11||S.i%100>13)?S.i%10:0]} smallest of n = ${n}.`
+    :j?`j = ${j}: X[${j}] = ${X[j-1]} → ${X[j-1]===0?`it's a 0, num_zeros = ${z}`:'not a 0, skip'}.`
+    :`Loop done: ${z} zeros. Sorted, positions 1…${z} hold 0 and ${z+1}…${n} hold 1. i = ${S.i} is ${S.i<=z?'inside the zeros → 0':'past the zeros → 1'}.`;
+  $('#cnt').textContent=`Step ${at} / ${n+1}`;$('#back').disabled=at===0;$('#next').disabled=last;
+  $('#jumps').innerHTML=`<button data-go="0">Start</button><button data-go="${n}">Loop done</button><button data-go="${n+1}">Return value</button>`;
+  $('#sortWrap').hidden=!last;
+  if(last){const so=X.slice().sort((a,b)=>a-b);$('#iLab').textContent=S.i;
+    $('#sorted').innerHTML='<div class="name">sorted</div>'+so.map((v,k)=>`<div class="cell${v===0?' z':''}${k+1===S.i?' tgt':''}"><div class="v">${v}</div><div class="p">${k+1}</div></div>`).join('')}
+  const r=fn(X,S.i),truth=X.slice().sort((a,b)=>a-b)[S.i-1];
+  $('#res').innerHTML=`Find_N_Small_Val(${S.i}) returns <b class="mono">${r}</b>`+(last?` · sorted X[${S.i}] = ${truth} · ${r===truth?'<span class="ok">✓ correct</span>':'<span class="bad">✗</span>'}`:' <span style="color:var(--mute)">(shown at the last step)</span>');
+}
+
+function allI(){const so=S.X.slice().sort((a,b)=>a-b);
+  $('#allI').innerHTML=S.X.map((_,k)=>{const i=k+1,r=fn(S.X,i),ok=r===so[k];return `<span style="${i===S.i?'outline:2px solid var(--line)':''}" title="i=${i}">i=${i}→${r} ${ok?'✓':'✗'}</span>`}).join('')}
+
+const go=i=>{S.at=Math.max(0,Math.min(S.X.length+1,i));render()};
+$('#next').onclick=()=>go(S.at+1);$('#back').onclick=()=>go(S.at-1);$('#end').onclick=()=>go(S.X.length+1);
+$('#run').onclick=load;$('#arrIn').onkeydown=$('#iIn').onkeydown=e=>{if(e.key==='Enter')load()};
+$('#rnd').onclick=()=>{const n=6+Math.floor(Math.random()*7);$('#arrIn').value=Array.from({length:n},()=>Math.random()<.5?0:1).join(' ');$('#iIn').value=1+Math.floor(Math.random()*n);load()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='ArrowRight')go(S.at+1);if(e.key==='ArrowLeft')go(S.at-1)});
+load();
+}
+</script>
+</body></html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime Stepper — O(log n) timing (Summer 2020 AAT A2)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --bad:#b91c1c; --soft:#f5f3ee; --b1:#2563eb; --b2:#c2410c;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --bad:#f87171; --soft:#2a2a2d; --b1:#60a5fa; --b2:#fb923c;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .row .tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+  .row button{font-size:12px;padding:4px 9px}
+  .row button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  .work{font:15px/1.9 var(--mono);background:var(--soft);border-radius:8px;padding:10px 12px;overflow-x:auto}
+  .work .ln{opacity:.35;white-space:pre}
+  .work .ln.done{opacity:1}
+  .work .ln.now{opacity:1;background:var(--accent-bg);border-radius:4px;box-shadow:-6px 0 0 var(--accent-bg),6px 0 0 var(--accent-bg)}
+  .hl{color:var(--accent);font-weight:700}
+  .pts{display:inline-block;font:600 11px system-ui,sans-serif;color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:0 7px;margin-left:8px;vertical-align:middle}
+
+  .bars{margin-top:4px}
+  .bar{display:flex;align-items:center;gap:8px;margin:6px 0;font:13px var(--mono)}
+  .bar .nm{width:72px;color:var(--muted);flex:none}
+  .bar .track{flex:1;height:22px;background:var(--soft);border-radius:4px;position:relative;overflow:hidden}
+  .bar .fill{height:100%;border-radius:4px;transition:width .35s}
+  .bar .val{width:96px;text-align:right;flex:none;font-weight:700}
+  .note{font-size:12px;color:var(--muted)}
+
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .ans{font-weight:700;padding:6px 10px;border-radius:6px;margin:6px 0;background:var(--ok-bg);color:var(--ok)}
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:6px 0}
+  code{font-family:var(--mono);font-size:.92em}
+
+  .try{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;align-items:end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input,.try select{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>O(log n): 1.2 s at n = 2³⁰ → ? ms at n = 2²⁰ (5 pts)</h1>
+  <div class="sub">Summer 2020 · Algorithms &amp; Analysis Tools · Part A · Q2 · ANL · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Work (what goes on your paper)</div>
+    <div class="work" id="work"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"><span class="tag">Jump</span></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <div class="label">Time comparison</div>
+    <div class="bars" id="bars"></div>
+    <div class="note" id="barnote"></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>Recipe for any "it took X seconds" question</summary>
+      <div class="trap">1. Write <code>T(n) = c · f(n)</code>, where f is the Big-O function.</div>
+      <div class="trap">2. Plug in the known n and time → solve for c. <b>(2 pts)</b></div>
+      <div class="trap">3. Plug in the new n → time. <b>(2 pts)</b></div>
+      <div class="trap">4. Convert to the units they ask for (here: s → ms, ×1000). <b>(1 pt, easy to lose)</b></div>
+      <div class="trap" style="color:var(--muted)">Shortcut: T₂ = T₁ × f(n₂) / f(n₁) = 1.2 × 20/30 = 0.8 s. With n = 2^a, log₂ n is just a.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own (works for other Big-O questions)</div>
+    <div class="try">
+      <label>Big-O<select id="f">
+        <option value="log">log n</option><option value="sqrt">√n</option><option value="n">n</option>
+        <option value="nlog">n log n</option><option value="n2">n²</option><option value="n3">n³</option>
+      </select></label>
+      <label>n₁ (e.g. 2^30 or 1000)<input id="n1" value="2^30"></label>
+      <label>time₁<input id="t1" value="1.2"></label>
+      <label>unit₁<select id="u1"><option>s</option><option>ms</option></select></label>
+      <label>n₂<input id="n2" value="2^20"></label>
+      <label>answer in<select id="u2"><option>ms</option><option>s</option></select></label>
+    </div>
+    <div class="row"><button id="load">Load &amp; restart</button><button id="reset">Exam values</button></div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const FN={
+  log:{name:"log₂(n)", sub:t=>`log₂(${t})`, f:(n,e)=>e!==null?e:Math.log2(n), show:(n,e)=>e!==null?`log₂(2^${e}) = ${e}`:`log₂(${fmt(n)}) = ${fmt(Math.log2(n))}`},
+  sqrt:{name:"√n", sub:t=>`√(${t})`, f:n=>Math.sqrt(n), show:(n,e)=>e!==null?`√(2^${e}) = 2^${e/2} = ${fmt(Math.sqrt(n))}`:`√${fmt(n)} = ${fmt(Math.sqrt(n))}`},
+  n:{name:"n", sub:t=>`${t}`, f:n=>n, show:(n,e)=>e!==null?`2^${e} = ${fmt(n)}`:fmt(n)},
+  nlog:{name:"n·log₂(n)", sub:t=>`${t}·log₂(${t})`, f:(n,e)=>n*(e!==null?e:Math.log2(n)), show:(n,e)=>e!==null?`2^${e} · ${e} = ${fmt(n*e)}`:`${fmt(n)} · ${fmt(Math.log2(n))} = ${fmt(n*Math.log2(n))}`},
+  n2:{name:"n²", sub:t=>`(${t})²`, f:n=>n*n, show:(n,e)=>e!==null?`(2^${e})² = 2^${2*e} = ${fmt(n*n)}`:`${fmt(n)}² = ${fmt(n*n)}`},
+  n3:{name:"n³", sub:t=>`(${t})³`, f:n=>n*n*n, show:(n,e)=>e!==null?`(2^${e})³ = 2^${3*e} = ${fmt(n**3)}`:`${fmt(n)}³ = ${fmt(n**3)}`},
+};
+function fmt(x){ if(!isFinite(x)) return "∞"; if(Math.abs(x)>=1e7||(Math.abs(x)<1e-4&&x!==0)) return x.toExponential(3).replace(/\.?0+e/,"e"); return String(+x.toPrecision(6)); }
+function parseN(s){ s=s.trim().replace(/\s+/g,""); let m=s.match(/^2\^(\d+(\.\d+)?)$/); if(m){const e=+m[1]; return {n:2**e,e,txt:`2^${e}`};}
+  const v=Number(s); if(!(v>0)) return null; const e=Number.isInteger(Math.log2(v))?Math.log2(v):null; return {n:v,e,txt:e!==null&&v>=1024?`2^${e}`:fmt(v)}; }
+
+let P, STEPS=[], step=0;
+function setup(cfg){
+  const F=FN[cfg.f], A=cfg.A, Bn=cfg.B;
+  const f1=F.f(A.n,A.e), f2=F.f(Bn.n,Bn.e);
+  const t1s = cfg.u1==="ms"? cfg.t1/1000 : cfg.t1;
+  const c = t1s/f1, t2s = c*f2, out = cfg.u2==="ms"? t2s*1000 : t2s;
+  P={...cfg,F,f1,f2,c,t2s,out,t1s};
+  const L=[
+    `T(n) = c · ${F.name}`,
+    `${cfg.t1} ${cfg.u1} = c · ${F.sub(A.txt)}`,
+    `${cfg.t1} ${cfg.u1} = c · ${fmt(f1)}`,
+    `c = ${cfg.t1}/${fmt(f1)} = ${fmt(cfg.u1==="ms"?c*1000:c)} ${cfg.u1}`,
+    `T(${Bn.txt}) = c · ${fmt(f2)}`,
+    `         = ${fmt(cfg.u1==="ms"?c*1000:c)} · ${fmt(f2)} = ${fmt(cfg.u1==="ms"?t2s*1000:t2s)} ${cfg.u1}`,
+    `         = ${fmt(out)} ${cfg.u2}`
+  ];
+  STEPS=[
+    {tags:["Model"], lines:[0], title:"Write the runtime as c × f(n)", bars:0,
+     body:`<p>Big-O hides a constant. Call it c: <b>T(n) = c · ${F.name}</b>, in seconds.</p>`},
+    {tags:["Find c · 2"], lines:[1,2], title:`Plug in what you know: n = ${A.txt}, T = ${cfg.t1} ${cfg.u1}`, bars:1,
+     body:`<p>${F.show(A.n,A.e)}.</p><div class="rule">${cfg.f==="log"&&A.e!==null?"log₂(2^k) = k. That's why the exam uses powers of 2.":"Evaluate f at the known n."}</div>`},
+    {tags:[], lines:[3], title:"Solve for c", bars:1, pts:2,
+     body:`<p>Divide both sides by ${fmt(f1)}.</p><div class="ans">c = ${fmt(cfg.u1==="ms"?c*1000:c)} ${cfg.u1} per unit of ${F.name}</div>`},
+    {tags:["Plug in n₂ · 2"], lines:[4,5], title:`Plug in the new n = ${Bn.txt}`, bars:2, pts:2,
+     body:`<p>${F.show(Bn.n,Bn.e)}.</p><div class="rule">Shortcut: ${cfg.t1} × ${fmt(f2)}/${fmt(f1)} = ${fmt(cfg.u1==="ms"?t2s*1000:t2s)} ${cfg.u1}.</div>`},
+    {tags:["Convert · 1"], lines:[6], title:`Convert to ${cfg.u2}`, bars:2, pts:1,
+     body:`<p>${cfg.u1===cfg.u2?"Same unit, nothing to convert.":cfg.u2==="ms"?"× 1000 to go from seconds to milliseconds.":"÷ 1000 to go from ms to seconds."}</p>
+       <div class="ans">Answer: ${fmt(out)} ${cfg.u2}</div>
+       ${cfg.u2==="ms"&&cfg.u1==="s"?`<p style="color:var(--bad);font-size:14px">Writing "${fmt(t2s)}" without converting loses the last point.</p>`:""}`},
+  ];
+  P.L=L;
+}
+
+function render(){
+  const s=STEPS[step];
+  const doneUpTo=Math.max(...STEPS.slice(0,step).flatMap(x=>x.lines),-1);
+  $("work").innerHTML=P.L.map((t,k)=>`<div class="ln${s.lines.includes(k)?" now":(k<=doneUpTo?" done":"")}">${t}${s.lines.includes(k)&&s.pts&&k===s.lines[s.lines.length-1]?`<span class="pts">+${s.pts}</span>`:""}</div>`).join("");
+  $("why").innerHTML=`<h2>${s.title}</h2>${s.body}`;
+  const mx=Math.max(P.t1s,P.t2s);
+  const unit=v=> P.u2==="ms"? `${fmt(v*1000)} ms` : `${fmt(v)} s`;
+  $("bars").innerHTML=`<div class="bar"><span class="nm">n = ${P.A.txt}</span><div class="track"><div class="fill" style="width:${s.bars>=1?100*P.t1s/mx:0}%;background:var(--b1)"></div></div><span class="val">${s.bars>=1?unit(P.t1s):""}</span></div>
+    <div class="bar"><span class="nm">n = ${P.B.txt}</span><div class="track"><div class="fill" style="width:${s.bars>=2?100*P.t2s/mx:0}%;background:var(--b2)"></div></div><span class="val">${s.bars>=2?unit(P.t2s):"?"}</span></div>`;
+  $("barnote").textContent = s.bars>=2 ? `n changed by a factor of ${fmt(P.B.n/P.A.n)}, but the time only changed by a factor of ${fmt(P.f2/P.f1)}. That's ${P.F.name} growth.` : "";
+  $("stepno").textContent=`Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled=step===0; $("next").disabled=step===STEPS.length-1;
+  let act=0; STEPS.forEach((x,k)=>{ if(x.tags.length&&k<=step) act=k; });
+  $("jumps").querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.i===act));
+}
+function load(){
+  step=0;
+  $("jumps").innerHTML=`<span class="tag">Jump</span>`+STEPS.map((s,k)=>s.tags.map(t=>`<button data-i="${k}">${t}</button>`).join("")).join("");
+  render();
+}
+function fromInputs(){
+  const A=parseN($("n1").value), B=parseN($("n2").value), t1=Number($("t1").value);
+  if(!A||!B) return $("warn").textContent="n must be a positive number or 2^k.";
+  if(!(t1>0)) return $("warn").textContent="time₁ must be positive.";
+  if($("f").value==="log"&&(A.n<=1)) return $("warn").textContent="log₂(1) = 0, so pick n₁ > 1.";
+  $("warn").textContent="";
+  setup({f:$("f").value,A,B,t1,u1:$("u1").value,u2:$("u2").value}); load();
+}
+$("jumps").addEventListener("click",e=>{const k=e.target.dataset.i; if(k!==undefined){step=+k;render();}});
+$("next").onclick=()=>{if(step<STEPS.length-1){step++;render();}};
+$("back").onclick=()=>{if(step>0){step--;render();}};
+document.addEventListener("keydown",e=>{ if(["INPUT","SELECT"].includes(e.target.tagName))return;
+  if(e.key==="ArrowRight")$("next").click(); if(e.key==="ArrowLeft")$("back").click(); });
+$("load").onclick=fromInputs;
+$("reset").onclick=()=>{ $("f").value="log"; $("n1").value="2^30"; $("t1").value="1.2"; $("u1").value="s"; $("n2").value="2^20"; $("u2").value="ms"; fromInputs(); };
+fromInputs();
+</script>
+</body>
+</html>

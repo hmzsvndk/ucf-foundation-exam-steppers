@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Recursion Trace: Addfib</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: the answer key's own "= Addfib(5,0,1) = Addfib(4,1,1) ..." chain, drawn as a live call stack
+   PICTURE: call frames stacking down, a Fibonacci strip with the fterm/sterm window sliding along it
+   COLOUR and TYPE: white paper, black ink, answer-key blue, amber for returns, red-pen notes; Public Sans + JetBrains Mono
+   LAYOUT: one narrow column: jumps, stack + strip, code, rule, nav, complexity table, own n */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#cfd3da,#343944);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#e6ecff,#1d2747);--amber:light-dark(#9a5b00,#ffc566);--amberBg:light-dark(#fff4dc,#3a2c10);--red:light-dark(#c42b1f,#ff7f73);--redBg:light-dark(#fde8e6,#3a1d1a);--ok:light-dark(#11804a,#5fd39a);--okBg:light-dark(#e2f5ea,#15301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 16px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.jumps button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.ded{margin:0;font-size:14px;color:var(--red)}
+h3{font-size:14px;margin:14px 0 6px;color:var(--mute);font-weight:600}
+.stack{display:flex;flex-direction:column;gap:5px}
+.fr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font:15px "JetBrains Mono",monospace}
+.fr small{font-family:"Public Sans";font-size:13px;color:var(--mute)}
+.fr.act{border-color:var(--blue);background:var(--blueBg);font-weight:600}
+.fr.act small{color:var(--blue)}
+.fr.ret{border-color:var(--amber);background:var(--amberBg)}
+.fr.ret small{color:var(--amber);font-weight:600}
+.fr.gone{opacity:.4}
+.cnt{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:8px}
+.cnt b{color:var(--ink);font-family:"JetBrains Mono",monospace}
+.strip{display:flex;flex-wrap:wrap;gap:3px}
+.sc{display:flex;flex-direction:column;align-items:center;width:44px}
+.sc small{font:11px "JetBrains Mono",monospace;color:var(--mute)}
+.sc span{width:100%;text-align:center;font:600 14px "JetBrains Mono",monospace;padding:5px 0;border:2px solid var(--line);border-radius:5px;background:var(--bg)}
+.sc em{font-style:normal;font-size:11px;font-weight:600;color:var(--blue);min-height:1.4em}
+.sc span.f,.sc span.s{border-color:var(--blue);background:var(--blueBg)}
+.sc span.ans{border-color:var(--ok);background:var(--okBg)}
+pre.code{margin:16px 0 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--bg);border-radius:10px;padding:8px 0;overflow:auto;max-height:340px}
+pre.code span{display:block;padding:0 12px 0 6px;border-left:3px solid transparent;white-space:pre}
+pre.code span b{display:inline-block;width:2.2em;color:var(--mute);font-weight:400;user-select:none}
+pre.code span.on{background:var(--blueBg);border-color:var(--blue);font-weight:600}
+pre.code i{font-style:normal;background:var(--redBg);color:var(--red);border-radius:3px;padding:0 2px}
+.rule{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+.cx{margin-top:14px}
+table{border-collapse:collapse;font-size:14px;width:100%;max-width:460px}
+th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:"JetBrains Mono",monospace}
+th{font-family:"Public Sans";color:var(--mute);font-weight:600}
+td.bad{color:var(--red);font-weight:700}
+.badge{margin-top:10px;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:600}
+.badge.ok{background:var(--okBg);color:var(--ok)}.badge.no{background:var(--redBg);color:var(--red)}
+.own{margin-top:30px}.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) auto auto;gap:10px;align-items:end}
+form label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+form input,form select{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.err{color:var(--red);margin:6px 0 0;min-height:1em}
+@media(max-width:560px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sc{width:38px}}
+</style></head><body>
+<div class="wrap">
+<h1>Recursion trace: Addfib, one call at a time</h1>
+<p class="sub">Q3 (8 pts: 3 for verification, 5 for time complexity). Use Next/Back or the arrow keys.</p>
+<div class="jumps" id="jumps"></div>
+<div class="sheet">
+  <p class="ded" id="ded"></p>
+  <h3 style="margin-top:10px">Call stack (the answer key's chain, top to bottom)</h3>
+  <div class="stack" id="stack"></div>
+  <div class="cnt"><span>Addfib calls: <b id="nc">0</b></span><span>additions: <b id="na">0</b></span></div>
+  <div id="stripBox"><h3>Fibonacci sequence: fterm and sterm are always two neighbours</h3><div class="strip" id="strip"></div></div>
+  <pre class="code" id="code"></pre>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><span class="count" id="count"></span></div>
+  <div class="cx" id="cx"></div>
+</div>
+<section class="own">
+  <h2>Try another n</h2>
+  <p class="sub">Trace fib(n) on paper, then check it here. Switch to "1 (as printed)" to see what the typo would really do.</p>
+  <form id="own"><label>n =<input id="in" type="number" min="0" max="20" value="5"></label><label>2nd argument on line 21<select id="mode"><option value="s">sterm (what the key means)</option><option value="1">1 (as printed)</option></select></label><button type="submit">Trace it</button><button type="button" id="reset">Exam values</button></form>
+  <p class="err" id="err"></p>
+</section>
+</div>
+<script>
+{
+const codeFor=m=>['int fib(int k);','main ( )','{','    int i,n, fib_number;','    scanf("%d", n );','    for (i= 0; i<=n ; i++ ) {','        fib_number = fib( i);','        printf("\\n %d ",fib_number);','    }','}','','int fib(int k)','{','    return (Addfib(k, 0, 1));','}','','int Addfib(int k, int fterm,  int sterm)','{','    if (k == 0)   return (fterm);','    if (k == 1)   return (sterm);',`    return Addfib(k-1,  ${m==='s'?'sterm':'@1@'},  fterm+sterm );`,'}'];
+const FIB=[0,1];for(let i=2;i<=22;i++)FIB.push(FIB[i-1]+FIB[i-2]);
+function addfib(k,f,s,m){let c=1;while(k>1){[f,s]=[m==='s'?s:1,f+s];k--;c++}return{v:k===0?f:s,c}}
+function trace(n,m){
+ const st=[],fr=[];let calls=0,adds=0;
+ const S=(line,t,msg,o={})=>st.push(Object.assign({line,t,msg,fr:fr.map(x=>({...x})),calls,adds},o));
+ S(7,`main calls fib(${n})`,`Look at one call, fib(${n}). Line 5 also has a bug, scanf("%d", n) is missing the &, but that doesn't change the trace or the complexity.`);
+ fr.push({k:n,f:0,s:1});calls++;
+ S(14,`fib(${n}) → Addfib(${n}, 0, 1)`,`fib starts the helper with fterm = 0 and sterm = 1. Those are F(0) and F(1), the first two Fibonacci numbers. k counts how many steps are left. Call #1.`,{win:0});
+ let ret;
+ for(;;){
+  const t=fr[fr.length-1];
+  if(t.k===0){ret=t.f;S(19,'k == 0 → return fterm',`k is 0, so return fterm = ${t.f}. This only happens for fib(0).`,{base:1,win:n});break}
+  if(t.k===1){ret=t.s;S(20,'k == 1 → return sterm',`k is 1, so return sterm = ${t.s}. That's the line in the key: "As k−1 is 1, at this call, it will return sterm".`,{base:1,win:n-1});break}
+  const nf=m==='s'?t.s:1,ns=t.f+t.s;adds++;calls++;
+  fr.push({k:t.k-1,f:nf,s:ns});
+  S(21,`Addfib(${t.k-1}, ${nf}, ${ns})`,m==='s'
+   ?`k = ${t.k}, not 0 or 1, so recurse. The window slides one term: the new fterm is the old sterm (${t.s}), and the new sterm is fterm + sterm = ${t.f} + ${t.s} = ${ns}. That's the only work in this call: 1 addition. Call #${calls}.`
+   :`As printed, the new fterm is the literal 1, not the old sterm (${t.s}). The new sterm is ${t.f} + ${t.s} = ${ns}. Call #${calls}. Watch the values stop matching Fibonacci.`,{win:n-t.k+1});
+ }
+ for(let j=fr.length-1;j>0;j--){fr[j].r=ret;S(21,`return ${ret}`,`Addfib(${fr[j].k}, …) passes ${ret} straight back up. There's no extra work on the way back, because the recursive call is the last thing each call does.`,{win:null});fr[j].gone=1}
+ fr[0].r=ret;
+ S(14,`fib(${n}) = ${ret}`,m==='s'?`F(${n}) = ${FIB[n]}, so the code works ✓. This is the 3-point verification: write the chain of calls like the key does.`:`F(${n}) is ${FIB[n]}, but the code as printed returns ${ret}. The key's chain only works with sterm as the 2nd argument: see Addfib(3,1,2) → Addfib(2,2,3), where fterm became 2, the old sterm.`,{res:ret,win:'ans'});
+ S(null,'Time complexity: O(n)',`fib(n) makes n calls to Addfib (just 1 for n = 0). Each call does O(1) work: two compares and one addition. n × O(1) = O(n). That's the 5-point answer.`,{cx:1,res:ret,win:'ans'});
+ return st;
+}
+let n=5,m='s',steps=[],idx=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+function build(){
+ steps=trace(n,m);idx=0;
+ $('code').innerHTML=codeFor(m).map((l,i)=>`<span><b>${i+1}</b>${esc(l).replace(/@1@/,'<i>1</i>')}</span>`).join('');
+ $('ded').textContent=m==='s'?'Line 21 is printed with a 1 as the 2nd argument, but the key\'s own trace uses sterm there. This page traces the sterm version, which is the intended code.':'Tracing the code exactly as printed, with 1 as the 2nd argument on line 21.';
+ $('stripBox').style.display=m==='s'?'':'none';
+ const cps=[{l:'Start',i:0}];
+ steps.forEach((s,i)=>{if(s.base)cps.push({l:'Base case',i});if(s.res!=null&&!s.cx)cps.push({l:'Result',i});if(s.cx)cps.push({l:'Complexity',i})});
+ $('jumps').innerHTML=cps.map(c=>`<button data-i="${c.i}">${c.l}</button>`).join('');
+ render()}
+function render(){
+ const s=steps[idx],L=s.fr.length;
+ $('stack').innerHTML=L?s.fr.map((f,j)=>{const cl=f.r!=null?(f.gone?'fr gone':'fr ret'):j===L-1?'fr act':'fr';
+  const st=f.r!=null?`returns ${f.r}`:j===L-1?'running':'waiting';
+  return `<div class="${cl}" style="margin-left:${Math.min(j,8)*10}px">${j?'= ':''}Addfib(${f.k}, ${f.f}, ${f.s}) <small>${st}</small></div>`}).join(''):'<div class="fr"><small>no calls yet</small></div>';
+ $('nc').textContent=s.calls;$('na').textContent=s.adds;
+ if(m==='s'){const top=Math.max(n,1);let h='';
+  for(let i=0;i<=top;i++){const c=s.win==='ans'?(i===n?'ans':''):s.win!=null&&i===s.win?'f':s.win!=null&&i===s.win+1?'s':'';
+   const lab=s.win==='ans'?(i===n?'answer':''):c==='f'?'fterm':c==='s'?'sterm':'';
+   h+=`<div class="sc"><small>F${i}</small><span class="${c}">${FIB[i]}</span><em>${lab}</em></div>`}
+  $('strip').innerHTML=h}
+ [...$('code').children].forEach((el,i)=>el.classList.toggle('on',i+1===s.line));
+ const on=$('code').querySelector('.on');if(on){const c=$('code');c.scrollTop=on.offsetTop-c.clientHeight/2}
+ $('rt').textContent=s.line?`Line ${s.line}: ${s.t}`:s.t;$('rp').textContent=s.msg;
+ if(s.cx){const rows=[];let tot=0;for(let i=0;i<=n;i++){const r=addfib(i,0,1,m);tot+=r.c;rows.push(`<tr><td>${i}</td><td class="${r.v!==FIB[i]?'bad':''}">${r.v}</td><td>${FIB[i]}</td><td>${r.c}</td></tr>`)}
+  $('cx').innerHTML=`<h3>What the whole program prints (main's loop, i = 0 … ${n})</h3><table><thead><tr><th>i</th><th>fib(i) printed</th><th>real F(i)</th><th>Addfib calls</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+  <p style="font-size:14px;color:var(--mute);margin:8px 0 0;max-width:66ch">The calls grow by 1 per step of i, which is linear: one fib(i) costs O(i). If you're asked about the whole loop instead: 1 + 1 + 2 + … + n = ${tot} calls ≈ n²/2, so O(n²). The key only asks about fib(n): O(n).</p>
+  <div class="badge ${m==='s'?'ok':'no'}">${m==='s'?'Matches the key: fib(5) = 5 through Addfib(5,0,1) → (4,1,1) → (3,1,2) → (2,2,3) → (1,3,5), and O(n) ✓':'As printed, the code is not Fibonacci from fib(5) on (red cells). The key assumes sterm.'}</div>`}
+ else $('cx').innerHTML='';
+ $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;$('count').textContent=`${idx+1} / ${steps.length}`;
+ for(const b of $('jumps').children)b.classList.toggle('on',+b.dataset.i===idx);
+}
+const go=i=>{idx=Math.max(0,Math.min(steps.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('jumps').onclick=e=>{const i=e.target.dataset.i;if(i!=null)go(+i)};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+$('own').onsubmit=e=>{e.preventDefault();const v=+$('in').value;
+ if(!Number.isInteger(v)||v<0||v>20){$('err').textContent='Use a whole number from 0 to 20.';return}
+ $('err').textContent='';n=v;m=$('mode').value;build();$('stack').scrollIntoView({behavior:'smooth',block:'center'})};
+$('reset').onclick=()=>{n=5;m='s';$('in').value=5;$('mode').value='s';$('err').textContent='';build()};
+build();
+}
+</script>
+</body></html>

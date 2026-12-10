@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recursion: bank()</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exact, no fluff
+   IDEA: a bank passbook: each call is a ledger card stacked on the last
+   PICTURE: live call stack of cards beside the C code, current line lit
+   COLOUR and TYPE: forest green field, paper white, gold accent; Manrope + Plex Mono
+   LAYOUT: answer key strip, stepper (code | stack), step note, controls, rubric, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f4,#0d1a14);--paper:light-dark(#fff,#13241b);--ink:light-dark(#0f1f17,#e8f0ea);
+--mute:light-dark(#55665c,#9fb3a6);--line:light-dark(#d8e0da,#26392e);
+--green:light-dark(#145c3a,#3fae75);--greenbg:light-dark(#e3f1e8,#173826);
+--gold:light-dark(#f2c230,#e0b43a);--goldbg:light-dark(#fff4cf,#3a3014);
+--red:light-dark(#a33a2a,#ef8a78)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0}
+code,pre,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.top{background:var(--green);color:#fff}
+.top .sub{color:#d4eadc}
+.stage{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;margin-top:18px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px}
+.code{font-size:14px;line-height:1.7;overflow-x:auto;margin:0;padding:6px 0}
+.ln{display:block;padding:0 10px;border-left:4px solid transparent;white-space:pre}
+.ln.on{background:var(--goldbg);border-left-color:var(--gold);font-weight:600}
+.ln .c{color:var(--mute)}
+.stackhead{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute);margin-bottom:8px}
+#stack{display:flex;flex-direction:column-reverse;gap:8px;min-height:250px;justify-content:flex-start}
+.fr{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper);transition:transform .25s}
+.fr.active{border-color:var(--gold);box-shadow:0 3px 0 var(--gold)}
+.fr.wait{opacity:.75}
+.fr.ret{border-color:var(--green);background:var(--greenbg)}
+.fr .nm{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px}
+.cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}
+.cell{border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-size:13px}
+.cell b{display:block;font-family:"IBM Plex Mono",monospace;font-size:15px;white-space:nowrap}
+.main{border:2px dashed var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--mute)}
+.main b{color:var(--ink);font-family:"IBM Plex Mono",monospace}
+.note{margin-top:16px;border-left:6px solid var(--gold)}
+.note .tag{font-size:13px;color:var(--mute)}
+.note h3{margin:2px 0 6px;font-size:20px}
+.note p{margin:0;max-width:70ch}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--green);background:var(--paper);color:var(--green);cursor:pointer}
+button.pri{background:var(--green);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.count{margin-left:auto;font-size:14px;color:var(--mute)}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.jumps button{border-width:1px;font-weight:600;font-size:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.rub{list-style:none;padding:0;margin:0}
+.rub li{display:flex;justify-content:space-between;gap:10px;padding:7px 8px;border-bottom:1px solid var(--line);border-radius:6px}
+.rub li.on{background:var(--goldbg)}
+.rub .pts{font-weight:800;white-space:nowrap}
+.rub small{color:var(--mute)}
+form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+input{font:16px "IBM Plex Mono",monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+form button{grid-column:1/-1}
+.err{color:var(--red);font-size:14px;min-height:1.4em;margin:6px 0 0}
+.ans{font-family:"IBM Plex Mono",monospace;font-size:clamp(22px,4vw,30px);color:var(--green);font-weight:600}
+@media(max-width:760px){.stage,.grid2{grid-template-columns:minmax(0,1fr)}#stack{min-height:0}}
+@media(max-width:420px){form{grid-template-columns:minmax(0,1fr)}.code{font-size:12.5px}}
+@media(prefers-reduced-motion:reduce){.fr{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Recursion: bank(money, apy, years)</h1>
+<p class="sub">FE question 1, 10 pts. Step through each call, watch the stack grow, hit the base case, and unwind.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="stage">
+  <div class="card">
+    <h2>Answer key code</h2>
+    <pre class="code" id="code"></pre>
+  </div>
+  <div class="card">
+    <div class="stackhead"><span>Call stack (newest on top)</span><span id="depth"></span></div>
+    <div id="stack"></div>
+  </div>
+</div>
+
+<div class="card note">
+  <div class="tag" id="tag"></div>
+  <h3 id="title"></h3>
+  <p id="text"></p>
+</div>
+
+<div class="ctl">
+  <button id="back">Back</button>
+  <button id="next" class="pri">Next</button>
+  <span class="count" id="count"></span>
+</div>
+<div class="jumps" id="jumps"></div>
+
+<div class="grid2" style="margin-top:22px">
+  <div class="card">
+    <h2>Where the 10 points are</h2>
+    <ul class="rub" id="rub"></ul>
+  </div>
+  <div class="card">
+    <h2>Try your own</h2>
+    <form id="f" novalidate>
+      <label>money<input id="m" value="1000" inputmode="decimal"></label>
+      <label>apy<input id="a" value="1.10" inputmode="decimal"></label>
+      <label>years<input id="y" value="2" inputmode="numeric"></label>
+      <button class="pri" type="submit">Run it</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="sub" style="font-size:14px">Precondition: money &gt; 0, 1 &lt; apy &lt; 2. Years capped at 12 here so the stack stays readable.</p>
+  </div>
+</div>
+</div></main>
+
+<script>
+{
+const CODE=[
+["// Pre-condition: money > 0, 1 < apy < 2, 0 <= years <= 100",1],
+["double bank(double money, double apy, int years)"],
+["{"],
+["    if (years <= 0)"],
+["        return money;"],
+["    else"],
+["        return bank(money*apy, apy, years-1);"],
+["}"]];
+const RUB=[
+{id:"if",t:"if (years <= 0)",s:"== 0 also accepted",p:2},
+{id:"base",t:"return money;",p:2},
+{id:"else",t:"else",p:1},
+{id:"ret",t:"return (in front of the call)",p:1},
+{id:"call",t:"recursive call bank(...)",p:1},
+{id:"p1",t:"1st param: money*apy",p:1},
+{id:"p2",t:"2nd param: apy",p:1},
+{id:"p3",t:"3rd param: years-1",p:1}];
+const $=id=>document.getElementById(id);
+const f2=x=>x.toFixed(2);
+let steps=[],i=0,marks={};
+
+function build(m,a,n,A){
+  steps=[];marks={};steps.apy=A;
+  const fr=[];
+  const snap=()=>fr.map(o=>({...o}));
+  const args=k=>`bank(${f2(fr[k].m)}, ${A}, ${fr[k].y})`;
+  fr.push({m,y:n,st:"active"});
+  steps.push({ln:1,fr:snap(),tag:"Start",title:`main calls bank(${f2(m)}, ${A}, ${n})`,
+    text:"A new stack frame is created with its own copies of money, apy and years.",rub:[]});
+  marks.start=0;
+  for(let k=0;k<=n;k++){
+    const y=fr[k].y,mm=fr[k].m;
+    if(y>0){
+      steps.push({ln:3,fr:snap(),tag:`Frame ${k+1} · check`,title:`Is years <= 0?  ${y} <= 0 is false`,
+        text:"Not the base case, so we go to the else branch.",rub:["if","else"]});
+      const nm=mm*a;
+      fr[k].st="wait";
+      fr.push({m:nm,y:y-1,st:"active"});
+      steps.push({ln:6,fr:snap(),tag:`Frame ${k+1} · recursive call`,
+        title:`bank(${f2(mm)}*${A}, ${A}, ${y}-1) = bank(${f2(nm)}, ${A}, ${y-1})`,
+        text:"One year of interest is applied (money*apy) and one year is used up (years-1). This frame now waits for the call to come back.",
+        rub:["ret","call","p1","p2","p3"]});
+    }else{
+      fr[k].st="ret";fr[k].r=mm;
+      marks.base=steps.length;
+      steps.push({ln:4,fr:snap(),tag:`Frame ${k+1} · base case`,title:`${y} <= 0 is true, so return money = ${f2(mm)}`,
+        text:"No years left: the money is already the final amount. This is the value that travels back down the stack.",rub:["if","base"]});
+    }
+  }
+  const ans=fr[n].r;
+  for(let k=n-1;k>=0;k--){
+    fr.pop();
+    fr[k].st="ret";fr[k].r=ans;
+    if(k===n-1)marks.unwind=steps.length;
+    steps.push({ln:6,fr:snap(),tag:`Frame ${k+1} · unwind`,title:`Call returned ${f2(ans)}, so this frame returns ${f2(ans)}`,
+      text:"return bank(...) just passes the answer up unchanged. No extra math happens on the way back.",rub:["ret"]});
+  }
+  fr.pop();
+  marks.ans=steps.length;
+  steps.push({ln:-1,fr:[],done:ans,tag:"Answer",title:`bank(${f2(m)}, ${A}, ${n}) = ${f2(ans)}`,
+    text:`${f2(m)} × ${A}^${n} = ${f2(ans)}. Stack is empty again.`,rub:[]});
+  i=0;jumps();render();
+}
+
+function jumps(){
+  const J=[["Start","start"],["Base case","base"],["First return","unwind"],["Answer","ans"]];
+  $("jumps").innerHTML=J.filter(j=>marks[j[1]]!==undefined).map(j=>`<button data-j="${marks[j[1]]}">${j[0]}</button>`).join("");
+}
+
+function render(){
+  const s=steps[i];
+  $("code").innerHTML=CODE.map((c,k)=>`<span class="ln${k===s.ln?" on":""}">${c[1]?`<span class="c">${esc(c[0])}</span>`:esc(c[0])}</span>`).join("");
+  const n=s.fr.length;
+  $("depth").textContent=n?`${n} frame${n>1?"s":""}`:"empty";
+  $("stack").innerHTML=`<div class="main">main()${s.done!==undefined?` received <b>${f2(s.done)}</b>`:" waiting…"}</div>`+
+    s.fr.map((o,k)=>`<div class="fr ${o.st}"><div class="nm"><span>Frame ${k+1}</span><span>${o.st==="active"?"running":o.st==="wait"?"waiting":"returns <b class='mono'>"+f2(o.r)+"</b>"}</span></div>
+    <div class="cells"><div class="cell">money<b>${f2(o.m)}</b></div><div class="cell">apy<b>${steps.apy}</b></div><div class="cell">years<b>${o.y}</b></div></div></div>`).join("");
+  $("tag").textContent=s.tag;
+  $("title").innerHTML=s.done!==undefined?`<span class="ans">${esc(s.title)}</span>`:esc(s.title);
+  $("text").textContent=s.text;
+  $("count").textContent=`Step ${i+1} of ${steps.length}`;
+  $("back").disabled=i===0;$("next").disabled=i===steps.length-1;
+  $("rub").innerHTML=RUB.map(r=>`<li class="${s.rub.includes(r.id)?"on":""}"><span><code>${esc(r.t)}</code>${r.s?`<br><small>${r.s}</small>`:""}</span><span class="pts">${r.p} pt${r.p>1?"s":""}</span></li>`).join("")+
+    `<li><span><b>Total</b></span><span class="pts">10 pts</span></li>`;
+}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+$("next").onclick=()=>{if(i<steps.length-1){i++;render()}};
+$("back").onclick=()=>{if(i>0){i--;render()}};
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b){i=+b.dataset.j;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("f").onsubmit=e=>{
+  e.preventDefault();
+  const m=parseFloat($("m").value),a=parseFloat($("a").value),y=Number($("y").value);
+  let er="";
+  if(!(m>0))er="money must be greater than 0.";
+  else if(!(a>1&&a<2))er="apy must be between 1 and 2 (exclusive).";
+  else if(!Number.isInteger(y)||y<0||y>12)er="years must be a whole number from 0 to 12.";
+  $("err").textContent=er;
+  if(!er)build(m,a,y,$("a").value.trim());
+};
+build(1000,1.10,2,"1.10");
+}
+</script>
+</body>
+</html>

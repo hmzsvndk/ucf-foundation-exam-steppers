@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Summer 2015 B3 – moveFrontToBack Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#cfcbc1; --line2:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --prev:#8a5cc2; --red:#c62828; --hot:#e8590c;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --prev:#b794f4; --red:#ff6b6b; --hot:#ff922b; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=text]{font:inherit;font-family:var(--mono);font-size:13px;width:160px;padding:5px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .jump button{font-size:12.5px;padding:3px 8px}
+  .explain{min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .hint{font-size:12px;color:var(--mute);margin-top:4px}
+  .ok{color:var(--good)} .err{color:var(--red)}
+  pre.code{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.65;overflow-x:auto}
+  .cl{display:flex;justify-content:space-between;padding:0 6px;border-radius:5px;white-space:pre}
+  .cl .pts{color:var(--red);font-size:11px;padding-left:10px}
+  .cl.on{background:var(--accent-soft);outline:1px solid var(--accent)}
+  svg{width:100%;height:auto;display:block}
+  .legend{font-size:12px;color:var(--mute);margin-top:4px}
+  .trav{font-family:var(--mono);font-size:13px;margin-top:6px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2015 · Part B Q3 — <code>moveFrontToBack</code> (doubly linked)</h1>
+  <div class="sub">Find the back, hook the old front onto it, and fix all 4 pointers. Return the new front.</div>
+
+  <div class="card">
+    <div class="lbl">List values (front → back)</div>
+    <div class="row">
+      <input id="inL" type="text" value="3 7 1 9">
+      <button id="load" class="primary">Load</button>
+      <button id="one">1 node</button>
+      <button id="empty">empty</button>
+    </div>
+    <div id="verify" class="hint"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <svg id="svg"></svg>
+    <div class="legend"><span style="color:var(--accent)">━ next</span> · <span style="color:var(--prev)">━ prev</span> · <span style="color:var(--hot)">━ just changed</span> · a slash in a slot = NULL</div>
+    <div class="trav" id="trav"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Traps + what earns the points</summary>
+      <ul class="tips">
+        <li>2 pts for the base cases: <code>front == NULL || front-&gt;next == NULL</code>. Check NULL <b>first</b> (short-circuit), or <code>front-&gt;next</code> crashes.</li>
+        <li>3 pts for walking to the back: stop when <code>back-&gt;next == NULL</code>, not when <code>back == NULL</code>.</li>
+        <li>5 pts for the 4 pointer changes + return. Save <code>newfront</code> <b>before</b> you set <code>front-&gt;next = NULL</code>, or you lose the rest of the list.</li>
+        <li>Forget <code>front-&gt;next = NULL</code> and the list becomes a loop. Forget <code>newfront-&gt;prev = NULL</code> and the new front still points back.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  ["dllnode* moveFrontToBack(dllnode* front) {", ""],
+  ["    if (front == NULL || front->next == NULL)", "// 2 pts"],
+  ["        return front;", ""],
+  ["    dllnode* newfront = front->next;", ""],
+  ["    dllnode* back = newfront;", "// 3 pts"],
+  ["    while (back->next != NULL)", ""],
+  ["        back = back->next;", ""],
+  ["    back->next = front;", "// 1 pt"],
+  ["    front->prev = back;", "// 1 pt"],
+  ["    front->next = NULL;", "// 1 pt"],
+  ["    newfront->prev = NULL;", "// 1 pt"],
+  ["    return newfront;", "// 1 pt"],
+  ["}", ""]
+];
+let vals = [], events = [], cur = 0, jumps = [];
+const $ = id => document.getElementById(id);
+
+function build(v) {
+  vals = v;
+  const N = v.length;
+  let nodes = v.map((x, i) => ({ prev: i > 0 ? i - 1 : null, next: i < N - 1 ? i + 1 : null }));
+  let vars = { front: N ? 0 : null };
+  const snap = (line, msg, extra = {}) => events.push({ line, msg, nodes: nodes.map(n => ({ ...n })), vars: { ...vars }, ...extra });
+  events = []; jumps = [];
+  const V = i => i === null ? "NULL" : `[${v[i]}]`;
+  snap(0, N ? `Start: <b>front</b> points to ${V(0)}. List: ${v.join(" ⇄ ")}.` : `Start: <b>front</b> is NULL (empty list).`);
+  if (N === 0) {
+    snap(1, `front == NULL is <b>true</b> → base case.`);
+    snap(2, `Return front (NULL). Nothing to move.`, { ret: null, final: true });
+    jumps.push(["answer", events.length - 1]);
+    return;
+  }
+  if (N === 1) {
+    snap(1, `front != NULL, but front->next == NULL is <b>true</b> → only one node.`);
+    snap(2, `Return front unchanged: ${V(0)}.`, { ret: 0, final: true });
+    jumps.push(["answer", events.length - 1]);
+    return;
+  }
+  snap(1, `front != NULL and front->next != NULL → at least 2 nodes, keep going.`);
+  vars.newfront = nodes[0].next;
+  snap(3, `Save <b>newfront = front->next</b> = ${V(vars.newfront)}. Save it NOW, before front->next changes.`);
+  vars.back = vars.newfront;
+  snap(4, `Start <b>back</b> at newfront = ${V(vars.back)}.`);
+  jumps.push(["walk", events.length - 1]);
+  while (nodes[vars.back].next !== null) {
+    snap(5, `back->next != NULL? <b>yes</b> (it's ${V(nodes[vars.back].next)}) → move.`);
+    vars.back = nodes[vars.back].next;
+    snap(6, `<b>back = back->next</b> → ${V(vars.back)}.`);
+  }
+  snap(5, `back->next != NULL? <b>no</b> → stop. <b>back</b> is the last node ${V(vars.back)}.`);
+  jumps.push(["at back", events.length - 1]);
+  const f = vars.front, b = vars.back, nf = vars.newfront;
+  nodes[b].next = f;
+  snap(7, `<b>back->next = front</b>: ${V(b)}.next now points to ${V(f)}.`, { hot: [b, "next"] });
+  jumps.push(["relink", events.length - 1]);
+  nodes[f].prev = b;
+  snap(8, `<b>front->prev = back</b>: ${V(f)}.prev now points to ${V(b)}.`, { hot: [f, "prev"] });
+  nodes[f].next = null;
+  snap(9, `<b>front->next = NULL</b>: ${V(f)} is the new last node. Without this, the list would loop forever.`, { hot: [f, "next"] });
+  nodes[nf].prev = null;
+  snap(10, `<b>newfront->prev = NULL</b>: ${V(nf)} is the new first node, so nothing comes before it.`, { hot: [nf, "prev"] });
+  snap(11, `Return <b>newfront</b> ${V(nf)}.`, { ret: nf });
+  snap(11, `Same list, drawn in its new order. ✅`, { ret: nf, reorder: true, final: true });
+  jumps.push(["answer", events.length - 1]);
+}
+
+function walk(nodes, head) {
+  const out = []; let p = head, guard = 0, ok = true, prev = null;
+  while (p !== null && guard < 20) { if (nodes[p].prev !== prev) ok = false; out.push(vals[p]); prev = p; p = nodes[p].next; guard++; }
+  return { out, cycle: guard >= 20, ok };
+}
+
+function draw(e) {
+  const N = vals.length;
+  if (!N) { $("svg").setAttribute("viewBox", "0 0 300 70"); $("svg").innerHTML = `<text x="10" y="30" font-size="14" fill="var(--ink)" font-family="ui-monospace,Menlo,monospace">front → NULL</text>`; return; }
+  // order of positions
+  let order = vals.map((_, i) => i);
+  if (e.reorder) { order = []; let p = e.ret; while (p !== null && order.length < N) { order.push(p); p = e.nodes[p].next; } }
+  const pos = {}; order.forEach((id, k) => pos[id] = k);
+  const NW = 90, GAP = 30, X0 = 14, Y = 52, H = 34;
+  const W = X0 * 2 + N * NW + (N - 1) * GAP, HT = 178;
+  const X = id => X0 + pos[id] * (NW + GAP);
+  let s = `<defs>
+    <marker id="aN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--prev)"/></marker>
+    <marker id="aH" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--hot)"/></marker>
+    <marker id="aV" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink)"/></marker></defs>`;
+  // nodes
+  for (const id of order) {
+    const x = X(id), n = e.nodes[id];
+    s += `<rect x="${x}" y="${Y}" width="${NW}" height="${H}" rx="4" fill="var(--card)" stroke="var(--ink)" stroke-width="1.4"/>`;
+    s += `<line x1="${x + 24}" y1="${Y}" x2="${x + 24}" y2="${Y + H}" stroke="var(--ink)" stroke-width="1"/>`;
+    s += `<line x1="${x + NW - 24}" y1="${Y}" x2="${x + NW - 24}" y2="${Y + H}" stroke="var(--ink)" stroke-width="1"/>`;
+    s += `<text x="${x + NW / 2}" y="${Y + 22}" text-anchor="middle" font-size="15" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="var(--ink)">${vals[id]}</text>`;
+    s += `<text x="${x + 12}" y="${Y - 3}" text-anchor="middle" font-size="9" fill="var(--prev)">prev</text>`;
+    s += `<text x="${x + NW - 12}" y="${Y - 3}" text-anchor="middle" font-size="9" fill="var(--accent)">next</text>`;
+    if (n.prev === null) s += `<line x1="${x + 3}" y1="${Y + H - 3}" x2="${x + 21}" y2="${Y + 3}" stroke="${e.hot && e.hot[0] === id && e.hot[1] === "prev" ? "var(--hot)" : "var(--prev)"}" stroke-width="2"/>`;
+    if (n.next === null) s += `<line x1="${x + NW - 21}" y1="${Y + H - 3}" x2="${x + NW - 3}" y2="${Y + 3}" stroke="${e.hot && e.hot[0] === id && e.hot[1] === "next" ? "var(--hot)" : "var(--accent)"}" stroke-width="2"/>`;
+  }
+  // arrows
+  for (const id of order) {
+    const x = X(id), n = e.nodes[id];
+    if (n.next !== null) {
+      const hot = e.hot && e.hot[0] === id && e.hot[1] === "next";
+      const col = hot ? "var(--hot)" : "var(--accent)", mk = hot ? "aH" : "aN";
+      const sx = x + NW - 12, sy = Y + 11, tx = X(n.next);
+      if (pos[n.next] === pos[id] + 1) s += `<line x1="${sx}" y1="${sy}" x2="${tx - 1}" y2="${sy}" stroke="${col}" stroke-width="${hot ? 2.6 : 1.6}" marker-end="url(#${mk})"/>`;
+      else s += `<path d="M${sx},${Y} C${sx},${Y - 46} ${tx + 30},${Y - 46} ${tx + 30},${Y - 1}" fill="none" stroke="${col}" stroke-width="${hot ? 2.6 : 1.6}" marker-end="url(#${mk})"/>`;
+    }
+    if (n.prev !== null) {
+      const hot = e.hot && e.hot[0] === id && e.hot[1] === "prev";
+      const col = hot ? "var(--hot)" : "var(--prev)", mk = hot ? "aH" : "aP";
+      const sx = x + 12, sy = Y + 24, tx = X(n.prev);
+      if (pos[n.prev] === pos[id] - 1) s += `<line x1="${sx}" y1="${sy}" x2="${tx + NW + 1}" y2="${sy}" stroke="${col}" stroke-width="${hot ? 2.6 : 1.6}" marker-end="url(#${mk})"/>`;
+      else s += `<path d="M${sx},${Y + H} C${sx},${Y + H + 86} ${tx + NW - 30},${Y + H + 86} ${tx + NW - 30},${Y + H + 1}" fill="none" stroke="${col}" stroke-width="${hot ? 2.6 : 1.6}" marker-end="url(#${mk})"/>`;
+    }
+  }
+  // variable badges
+  const byNode = {};
+  for (const [k, id] of Object.entries(e.vars)) if (id !== null && id !== undefined) (byNode[id] = byNode[id] || []).push(k);
+  if (e.ret !== undefined && e.ret !== null) (byNode[e.ret] = byNode[e.ret] || []).push("returned");
+  for (const [id, names] of Object.entries(byNode)) {
+    const x = X(+id) + NW / 2;
+    names.forEach((nm, k) => {
+      const y = Y + H + 22 + k * 15;
+      const col = nm === "returned" ? "var(--good)" : "var(--ink)";
+      s += `<text x="${x}" y="${y}" text-anchor="middle" font-size="11.5" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="${col}">${nm}</text>`;
+    });
+    s += `<line x1="${x}" y1="${Y + H + 11}" x2="${x}" y2="${Y + H + 3}" stroke="var(--ink)" stroke-width="1.2" marker-end="url(#aV)"/>`;
+  }
+  $("svg").setAttribute("viewBox", `0 0 ${W} ${HT}`);
+  $("svg").style.maxWidth = Math.min(W * 1.15, 660) + "px";
+  $("svg").innerHTML = s;
+}
+
+function render() {
+  const e = events[cur];
+  $("counter").textContent = `step ${cur + 1} / ${events.length}`;
+  $("slider").max = events.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === events.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", !!e.final);
+  $("code").innerHTML = CODE.map((c, i) => `<div class="cl${i === e.line ? " on" : ""}"><span>${c[0].replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span><span class="pts">${c[1]}</span></div>`).join("");
+  draw(e);
+  if (e.final && vals.length) {
+    const w = walk(e.nodes, e.ret);
+    $("trav").innerHTML = `Walking next from the returned pointer: <b>${w.out.join(" → ")}</b> → NULL ` +
+      (w.ok && !w.cycle ? `<span class="ok">✓ every prev matches</span>` : `<span class="err">✗ broken links</span>`);
+  } else $("trav").innerHTML = "";
+}
+
+function load(text) {
+  const t = text.trim() ? text.trim().split(/[\s,]+/) : [];
+  if (t.some(x => !/^-?\d+$/.test(x))) { $("verify").innerHTML = `<span class="err">Integers only, separated by spaces.</span>`; return; }
+  if (t.length > 6) { $("verify").innerHTML = `<span class="err">Up to 6 nodes so it fits on screen.</span>`; return; }
+  build(t.map(Number));
+  const last = events[events.length - 1];
+  const expect = vals.length >= 2 ? [...vals.slice(1), vals[0]] : vals;
+  const got = vals.length ? walk(last.nodes, last.ret) : { out: [], ok: true, cycle: false };
+  const ok = got.out.join() === expect.join() && got.ok && !got.cycle;
+  $("verify").innerHTML = `Expected: ${expect.length ? expect.join(" ⇄ ") : "NULL"} · ` +
+    (ok ? `<span class="ok">✓ the key's code gives exactly that, with prev links correct</span>` : `<span class="err">✗ mismatch</span>`);
+  cur = 0;
+  $("jumps").innerHTML = jumps.map(([l, i]) => `<button data-i="${i}">${l}</button>`).join("");
+  $("jumps").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+  render();
+}
+
+$("load").onclick = () => load($("inL").value);
+$("inL").addEventListener("keydown", ev => { if (ev.key === "Enter") $("load").click(); });
+$("one").onclick = () => { $("inL").value = "5"; load("5"); };
+$("empty").onclick = () => { $("inL").value = ""; load(""); };
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < events.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "text") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+load("3 7 1 9");
+</script>
+</body>
+</html>

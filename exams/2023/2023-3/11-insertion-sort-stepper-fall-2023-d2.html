@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Insertion sort stepper (Fall 2023 D2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --ptr:#2357c6; --ptr-bg:#e3ebfb; --done:#1f7f6a; --done-bg:#dff3ee; --garb:#9aa3b2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1000px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:1000px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.opts{margin-left:auto;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opts input{width:15em;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code)}
+.opts .msg{color:var(--red);font-size:.85rem}
+main{max-width:1000px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.arrw{overflow-x:auto;padding-top:4px}
+.arr{display:flex;gap:6px;align-items:flex-end;min-width:max-content}
+.cellw{display:flex;flex-direction:column;align-items:center;gap:2px}
+.keyrow{height:44px;display:flex;align-items:flex-end}
+.cell{width:46px;height:42px;border:1.5px solid var(--ink);border-radius:6px;display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-weight:600;background:var(--sheet);transition:background .25s}
+.cell.sorted{background:var(--done-bg);color:var(--done);border-color:var(--done)}
+.cell.cmp{background:var(--ptr-bg);color:var(--ptr);border-color:var(--ptr)}
+.cell.shift{background:var(--red-bg);color:var(--red);border-color:var(--red)}
+.cell.hole{border-style:dashed;color:var(--garb);background:transparent}
+.cell.placed{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.key{width:46px;height:38px;border-radius:6px;display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-weight:600;background:var(--hl);color:var(--hl-ink);border:2px solid #c79a00}
+.idx{font-family:"IBM Plex Mono",monospace;font-size:.72rem;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted);margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1.5px solid}
+.legend .l1::before{background:var(--hl);border-color:#c79a00}
+.legend .l2::before{background:var(--done-bg);border-color:var(--done)}
+.legend .l3::before{background:var(--ptr-bg);border-color:var(--ptr)}
+.legend .l4::before{background:var(--red-bg);border-color:var(--red)}
+.tblw{overflow-x:auto}
+table{border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:.88rem;min-width:100%}
+th,td{border:1px solid var(--ink);padding:3px 8px;text-align:center}
+th{font-family:"Instrument Sans",sans-serif;font-weight:600;font-size:.8rem}
+td.it{font-weight:600}
+td.ans{color:var(--red)}
+td.ch{background:var(--hl);color:var(--hl-ink)}
+tr.cur td{box-shadow:inset 0 2px 0 var(--ptr),inset 0 -2px 0 var(--ptr)}
+tr.pend td{color:transparent}
+td.ok{font-family:"Instrument Sans",sans-serif;border:none;color:var(--done);font-weight:600;text-align:left}
+.cmpgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.alt{border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
+.alt h4{margin:0 0 4px;font-size:.9rem}
+.alt.good{border-color:var(--done);background:var(--done-bg)}
+.alt .r{font-family:"IBM Plex Mono",monospace;font-size:.85rem;white-space:nowrap;overflow-x:auto}
+.alt p{margin:4px 0 0;font-size:.82rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section D, Q2: insertion sort</h1>
+  <p class="sub">Iteration i takes the value at index i (the key) and slides it left past every bigger value in the sorted part, then drops it in the gap.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>Array <input id="aIn" value="16, 3, 18, 15, 1, 8, 12, 4" aria-label="Array values"></label>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Array</h2>
+    <div class="arrw"><div class="arr" id="arr"></div></div>
+    <div class="legend"><span class="l1">key being inserted</span><span class="l2">sorted part</span><span class="l3">compared with key</span><span class="l4">bigger → shifted right</span></div>
+  </section>
+  <section class="panel">
+    <h2>Exam table (1 pt per row, all or nothing)</h2>
+    <div class="tblw" id="tbl"></div>
+  </section>
+  <section class="panel">
+    <h2>Row 1 under each sort: don’t mix them up</h2>
+    <div class="cmpgrid" id="cmp"></div>
+  </section>
+</main>
+
+<script>
+const KEY_IN=[16,3,18,15,1,8,12,4];
+const KEY_ROWS=[[16,3,18,15,1,8,12,4],[3,16,18,15,1,8,12,4],[3,16,18,15,1,8,12,4],[3,15,16,18,1,8,12,4],[1,3,15,16,18,8,12,4],[1,3,8,15,16,18,12,4],[1,3,8,12,15,16,18,4],[1,3,4,8,12,15,16,18]];
+function build(a0){
+  const a=a0.slice(),n=a.length,steps=[],rows=[a0.slice()];
+  const push=o=>steps.push(Object.assign({key:null,keyAt:null,hole:null,cmp:null,shift:null,placed:null,sortedTo:0,cp:null},o,{a:a.slice(),rows:rows.map(r=>r.slice())}));
+  push({sortedTo:0,title:'Iteration 0: the original array',text:'Index 0 alone counts as a sorted list of 1. Insertion starts with index 1.',rule:'After iteration i, indexes 0…i are sorted (among themselves).'});
+  for(let i=1;i<n;i++){
+    const key=a[i];let j=i-1;
+    push({key,keyAt:i,hole:i,sortedTo:i-1,title:`Iteration ${i}: key = ${key}`,text:`Lift out a[${i}] = ${key}. Indexes 0…${i-1} are already sorted. Now compare leftward.`,rule:'The key is always the next unsorted value: a[i].'});
+    let moves=0;
+    while(j>=0&&a[j]>key){
+      push({key,keyAt:j+1,hole:j+1,cmp:j,sortedTo:i-1,title:`${a[j]} > ${key}: shift ${a[j]} right`,text:`a[${j}] = ${a[j]} is bigger than the key, so it moves one spot right into the gap at ${j+1}.`,rule:'Shift while the left neighbor is bigger.'});
+      a[j+1]=a[j];a[j]=null;moves++;
+      push({key,keyAt:j,hole:j,shift:j+1,sortedTo:i-1,title:`${a[j+1]} moved to index ${j+1}`,text:`The gap is now at index ${j}.`,rule:'Shift while the left neighbor is bigger.'});
+      j--;
+    }
+    if(j>=0)push({key,keyAt:j+1,hole:j+1,cmp:j,sortedTo:i-1,title:`${a[j]} ≤ ${key}: stop`,text:`a[${j}] = ${a[j]} is not bigger than ${key}, so the key belongs right after it, at index ${j+1}.${moves===0?' Nothing moved: this row is identical to the row above. That still counts as a row!':''}`,rule:'Stop at the first value ≤ key (or at the left end).'});
+    else push({key,keyAt:0,hole:0,sortedTo:i-1,title:`Reached the left end`,text:`Everything in the sorted part was bigger, so ${key} goes to index 0.`,rule:'Stop at the first value ≤ key (or at the left end).'});
+    a[j+1]=key;rows.push(a.slice());
+    push({placed:j+1,sortedTo:i,cp:'r'+i,title:`Row ${i}: ${a.join(' ')}`,text:`Key ${key} placed at index ${j+1}. Indexes 0…${i} are sorted; indexes ${i+1}…${n-1} haven’t been touched${i<n-1?` (still ${a.slice(i+1).join(', ')})`:''}.`,rule:'Write the whole row: the untouched right part is copied unchanged.'});
+  }
+  return steps;
+}
+function selRow1(a){a=a.slice();let m=0;a.forEach((v,i)=>{if(v<a[m])m=i});[a[0],a[m]]=[a[m],a[0]];return a}
+function bubRow1(a){a=a.slice();for(let j=0;j<a.length-1;j++)if(a[j]>a[j+1])[a[j],a[j+1]]=[a[j+1],a[j]];return a}
+
+const $=id=>document.getElementById(id);let steps=[],k=0,a0=KEY_IN,isEx=true;
+function render(){
+  const s=steps[k];
+  $('explain').innerHTML='<h3>'+s.title+'</h3><p>'+s.text+'</p><div class="rule"><b>Rule</b>'+s.rule+'</div>';
+  $('arr').innerHTML=s.a.map((v,i)=>{
+    let c='cell';if(v===null||i===s.hole&&s.key!==null)c+=' hole';else if(i===s.cmp)c+=' cmp';else if(i===s.shift)c+=' shift';else if(i===s.placed)c+=' placed';else if(i<=s.sortedTo)c+=' sorted';
+    const val=(v===null||(i===s.hole&&s.key!==null))?'':v;
+    return '<div class="cellw"><div class="keyrow">'+(s.key!==null&&i===s.keyAt?'<div class="key">'+s.key+'</div>':'')+'</div><div class="'+c+'">'+val+'</div><span class="idx">'+i+'</span></div>'}).join('');
+  const n=a0.length;let t='<table><tr><th>Iteration</th>'+a0.map((_,i)=>'<th>Index '+i+'</th>').join('')+'<th style="border:none"></th></tr>';
+  for(let r=0;r<n;r++){
+    const have=r<s.rows.length,row=have?s.rows[r]:a0;const curRow=r===s.rows.length-1&&s.cp;
+    t+='<tr class="'+(have?'':'pend')+(curRow?' cur':'')+'"><td class="it">'+r+'</td>'+row.map((v,i)=>'<td class="'+(r>=2&&r<=n-2?'ans':'')+(have&&r>0&&curRow&&v!==s.rows[r-1][i]?' ch':'')+'">'+v+'</td>').join('')+'<td class="ok">'+(have&&isEx&&r>=2&&r<=6&&row.join()===KEY_ROWS[r].join()?'✓':'')+'</td></tr>'}
+  $('tbl').innerHTML=t+'</table>';
+  $('count').textContent=(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+function rebuild(){
+  const v=$('aIn').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(v.length<2||v.length>10||v.some(x=>!Number.isInteger(x))){$('msg').textContent='Use 2–10 whole numbers.';return}
+  $('msg').textContent='';a0=v;isEx=v.join()===KEY_IN.join();steps=build(v);k=0;
+  $('jumps').innerHTML=steps.map((s,i)=>s.cp?'<button data-i="'+i+'">Row '+s.cp.slice(1)+'</button>':'').join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=+b.dataset.i;render()});
+  const ins=steps.find(s=>s.cp==='r1').rows[1];
+  $('cmp').innerHTML=[['Insertion (this question)',ins,'Only the first two values are compared; one key inserted.',true],['Selection sort',selRow1(v),'Swaps the minimum into index 0.'],['Bubble sort',bubRow1(v),'One full pass carries the max to the end.']].map(([h,r,p,g])=>'<div class="alt'+(g?' good':'')+'"><h4>'+h+'</h4><div class="r">'+r.join(' ')+'</div><p>'+p+'</p></div>').join('');
+  render();
+}
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<steps.length-1){k++;render()}};
+$('aIn').onchange=rebuild;
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input'))return;
+  if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('back').click();
+});
+rebuild();
+</script>
+</body>
+</html>

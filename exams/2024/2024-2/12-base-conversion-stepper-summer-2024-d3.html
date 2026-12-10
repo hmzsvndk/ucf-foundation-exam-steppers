@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Base conversion stepper (Summer 2024 D3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9; --pt:#b45a00; --pt-bg:#ffe7cc;
+  --g1:#dde8f8; --g2:#ffe7cc; --g1b:#2457c5; --g2b:#b45a00; --pad:#eef1f4;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030; --pt:#f0a54a; --pt-bg:#45300f;
+    --g1:#1d3047; --g2:#45300f; --g1b:#86aaff; --g2b:#f0a54a; --pad:#1a2633;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030; --pt:#f0a54a; --pt-bg:#45300f;
+  --g1:#1d3047; --g2:#45300f; --g1b:#86aaff; --g2b:#f0a54a; --pad:#1a2633;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.given{margin:0;font-size:1rem}
+.given b{font-family:"Fira Code",ui-monospace,monospace}
+.method{font-size:.8rem;font-weight:700;color:var(--ptr);margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.board{overflow-x:auto}
+.rowlab{font-size:.78rem;color:var(--muted);margin:8px 0 3px}
+.groups{display:flex;gap:6px;width:max-content;align-items:flex-start}
+.grp{display:flex;flex-direction:column;align-items:center;gap:3px}
+.grp .bits{display:flex;gap:2px;padding:3px;border-radius:6px;border:1.5px solid transparent}
+.grp.g1 .bits{background:var(--g1);border-color:var(--g1b)}
+.grp.g2 .bits{background:var(--g2);border-color:var(--g2b)}
+.grp.dim .bits{opacity:.35}
+.grp.cur .bits{outline:2.5px solid var(--ptr);outline-offset:1px}
+.bit{width:20px;text-align:center;font-family:"Fira Code",ui-monospace,monospace;font-weight:600;font-size:.95rem}
+.bit.pad{color:var(--muted)}
+.dig{font-family:"Fira Code",ui-monospace,monospace;font-weight:700;font-size:1.05rem}
+.dig small{font-weight:400;font-size:.7rem;color:var(--muted)}
+.dig.hidden{visibility:hidden}
+.lines{font-family:"Fira Code",ui-monospace,monospace;font-size:.92rem;background:var(--code);border-radius:6px;padding:6px 0;overflow-x:auto}
+.wl{display:flex;justify-content:space-between;gap:10px;padding:2px 10px;border-left:3px solid transparent;white-space:nowrap}
+.wl.on{background:var(--hl);border-left-color:var(--ptr)}
+.wl .pts{font-family:"Atkinson Hyperlegible",system-ui,sans-serif;font-size:.75rem;color:var(--pt);background:var(--pt-bg);border-radius:5px;padding:0 6px;align-self:center}
+sup{font-size:.7em} sub{font-size:.7em}
+.boxed{display:inline-block;border:2.5px solid var(--ok);color:var(--ok);border-radius:4px;padding:2px 12px;font-family:"Fira Code",ui-monospace,monospace;font-weight:700;font-size:1.3rem;margin-top:10px}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.84rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input,.try select{font:inherit;font-size:.95rem;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.try input{width:120px;font-family:"Fira Code",ui-monospace,monospace;text-transform:uppercase}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Base conversion, digit by digit</h1>
+  <p class="sub" id="sub">Summer 2024, Section D, question 3</p>
+
+  <div class="card"><p class="given" id="given"></p></div>
+
+  <div class="card">
+    <p class="method" id="method"></p>
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own conversion</h2>
+    <div class="row">
+      <label>Number<input id="inN" type="text" value="277" maxlength="8"></label>
+      <label>From base<select id="inF"></select></label>
+      <label>To base<select id="inT"></select></label>
+      <button id="load">Convert</button>
+      <button id="reset">Back to exam question</button>
+    </div>
+    <p class="msg" id="msg">Bases 2 to 16, up to 8 digits. Pick two of 2, 4, 8, 16 to see the binary shortcut.</p>
+  </div>
+</main>
+
+<script>
+const DIG = '0123456789ABCDEF';
+['inF', 'inT'].forEach((id, k) => {
+  const s = document.getElementById(id);
+  for(let b = 2; b <= 16; b++){ const o = document.createElement('option'); o.value = b; o.textContent = b; s.appendChild(o); }
+  s.value = k ? 16 : 8;
+});
+let cfg = {num:'277', from:8, to:16}, steps = [], cur = 0;
+const isPow2 = b => [2, 4, 8, 16].includes(b);
+const log2 = b => Math.round(Math.log2(b));
+
+function build(){
+  const {num, from, to} = cfg;
+  const digits = [...num].map(c => DIG.indexOf(c));
+  const value = digits.reduce((acc, d) => acc * from + d, 0);
+  const answer = value.toString(to).toUpperCase();
+  const exam = num === '277' && from === 8 && to === 16;
+  const s = [];
+  const shortcut = isPow2(from) && isPow2(to) && from !== to;
+
+  s.push({method:'', view:{type:'none'}, title:`Convert ${num} (base ${from}) to base ${to}`,
+    text: shortcut ? `Both ${from} and ${to} are powers of 2, so the fastest way is through binary: each base-${from} digit is exactly ${log2(from)} bits, and each base-${to} digit is exactly ${log2(to)} bits.`
+      : `${!isPow2(from) || !isPow2(to) ? 'These bases aren\u2019t both powers of 2, so' : 'Here'} go through base 10: expand to decimal, then divide repeatedly by ${to}.`});
+
+  if(shortcut){
+    const w1 = log2(from), w2 = log2(to);
+    const src = digits.map(d => d.toString(2).padStart(w1, '0'));
+    digits.forEach((d, k) => {
+      s.push({method:'Method 1: through binary', view:{type:'src', src, digits, shown:k + 1, cur:k}, cp: k === 0 ? 'bin' : undefined,
+        title:`${DIG[d]} → ${src[k]}`,
+        text:`Write ${DIG[d]} as exactly ${w1} bits${w1 > 1 && src[k][0] === '0' ? ', keeping the leading 0' : ''}. ${w1} bits because 2^${w1} = ${from}.`,
+        rule: k === 0 ? `Each base-${from} digit becomes exactly ${w1} bits, padding with leading 0s.` : undefined});
+    });
+    const all = src.join('');
+    const padN = (w2 - all.length % w2) % w2;
+    const padded = '0'.repeat(padN) + all;
+    const tg = []; for(let i = 0; i < padded.length; i += w2) tg.push(padded.slice(i, i + w2));
+    const tgVals = tg.map(g => parseInt(g, 2));
+    s.push({method:'Method 1: through binary', view:{type:'regroup', all, padN, w2, tg, shown:0}, cp:'regroup',
+      title:`Regroup into ${w2}s from the right`,
+      text:`Same bits: ${all}. Cut into groups of ${w2} starting from the RIGHT end.` + (padN ? ` The leftmost group is short, so pad it with ${padN} leading 0${padN > 1 ? 's' : ''}.` : ''),
+      rule:'Always group from the right. Grouping from the left shifts every digit and gives a wrong answer.'});
+    for(let k = tg.length - 1; k >= 0; k--){
+      const shownFromRight = tg.length - k;
+      s.push({method:'Method 1: through binary', view:{type:'regroup', all, padN, w2, tg, shown: shownFromRight, cur:k},
+        title:`${tg[k]} → ${DIG[tgVals[k]]}`,
+        text:`${tg[k]} = ${[...tg[k]].map((b, i) => b === '1' ? 2 ** (w2 - 1 - i) : 0).filter(x => x).join(' + ') || '0'} = ${tgVals[k]}` + (tgVals[k] >= 10 ? `, which is ${DIG[tgVals[k]]} in base ${to}.` : '.') +
+          (k === 0 && tgVals[k] === 0 ? ' Leading 0, so drop it.' : '')});
+    }
+    s.push({method:'Method 1: through binary', view:{type:'regroup', all, padN, w2, tg, shown: tg.length, boxed: answer}, cp:'ans',
+      title:`Answer: ${answer} (base ${to})`, text:'Read the digits left to right, drop leading 0s, and put a box around it. The exam asks for the box.',
+      ans: `${num}₈ = ${answer}₁₆`.replace('₈', from === 8 ? '₈' : `_${from}`).replace('₁₆', to === 16 ? '₁₆' : `_${to}`) + (exam ? ' (matches answer key)' : '')});
+  }
+
+  // decimal method
+  const n = digits.length;
+  const terms = digits.map((d, k) => ({d, p: n - 1 - k, v: d * from ** (n - 1 - k)}));
+  const lines = [];
+  const termStr = terms.map(t => `${t.d}·${from}<sup>${t.p}</sup>`).join(' + ');
+  lines.push({html:`${num}<sub>${from}</sub> = ${termStr}`});
+  const label = shortcut ? 'Method 2: through base 10 (check)' : 'Through base 10';
+  s.push({method: label, view:{type:'lines', lines: lines.slice(), on:0}, cp:'dec',
+    title:'Expand by place value', text:`Rightmost digit is ${from}⁰, next is ${from}¹, and so on.`});
+  lines.push({html:`= ${terms.map(t => t.v).join(' + ')} = ${value}`, pts: '2 pts'});
+  s.push({method: label, view:{type:'lines', lines: lines.slice(), on:1},
+    title:`Decimal value: ${value}`, text: exam ? '2·64 + 7·8 + 7 = 128 + 56 + 7 = 191.' : 'Add the place values.'});
+  let q = value; const rems = [];
+  if(q === 0){ rems.push(0); }
+  while(q > 0){
+    const r = q % to, nq = Math.floor(q / to);
+    lines.push({html:`${q} ÷ ${to} = ${nq}  R ${r}${r >= 10 ? ' (' + DIG[r] + ')' : ''}`});
+    rems.push(r);
+    s.push({method: label, view:{type:'lines', lines: lines.slice(), on: lines.length - 1},
+      title:`Divide ${q} by ${to}`, text:`Quotient ${nq}, remainder ${r}${r >= 10 ? ' = ' + DIG[r] : ''}. Keep dividing the quotient until it's 0.`});
+    q = nq;
+  }
+  lines.push({html:`Read remainders bottom → top: ${rems.slice().reverse().map(r => DIG[r]).join('')}`, pts:'2 pts'});
+  s.push({method: label, view:{type:'lines', lines: lines.slice(), on: lines.length - 1, boxed: answer}, cp: shortcut ? 'check' : 'ans',
+    title: shortcut ? `Same answer: ${answer}` : `Answer: ${answer} (base ${to})`,
+    text:'The first remainder is the LAST digit. Read them from the bottom up.',
+    ans: shortcut ? 'Both methods agree' : `Answer: ${answer}`,
+    rule: shortcut ? `Powers of 2: digits ↔ ${'bit groups'}, regroup from the right. Otherwise: expand to base 10, divide by the new base, read remainders bottom-up.` : 'Expand to base 10, divide by the new base, read remainders bottom-up.'});
+  return s;
+}
+
+function bitsHTML(bits, padCount){
+  return [...bits].map((b, i) => `<span class="bit${i < padCount ? ' pad' : ''}">${b}</span>`).join('');
+}
+
+function renderBoard(s){
+  const box = document.getElementById('board'); box.innerHTML = '';
+  const v = s.view;
+  if(v.type === 'src'){
+    const lab = document.createElement('p'); lab.className = 'rowlab'; lab.textContent = `base-${cfg.from} digits → ${log2(cfg.from)} bits each`; box.appendChild(lab);
+    const row = document.createElement('div'); row.className = 'groups';
+    v.digits.forEach((d, k) => {
+      const g = document.createElement('div'); g.className = 'grp ' + (k % 2 ? 'g2' : 'g1') + (k >= v.shown ? ' dim' : '') + (k === v.cur ? ' cur' : '');
+      g.innerHTML = `<span class="dig">${DIG[d]}</span><span class="bits">${k < v.shown ? bitsHTML(v.src[k], 0) : bitsHTML('?'.repeat(v.src[k].length), 0)}</span>`;
+      row.appendChild(g);
+    });
+    box.appendChild(row);
+  } else if(v.type === 'regroup'){
+    const lab1 = document.createElement('p'); lab1.className = 'rowlab'; lab1.textContent = 'bits from the original digits'; box.appendChild(lab1);
+    const r1 = document.createElement('div'); r1.className = 'groups';
+    const w1 = log2(cfg.from);
+    for(let i = 0; i < v.all.length; i += w1){
+      const g = document.createElement('div'); g.className = 'grp ' + ((i / w1) % 2 ? 'g2' : 'g1');
+      g.innerHTML = `<span class="bits">${bitsHTML(v.all.slice(i, i + w1), 0)}</span>`;
+      r1.appendChild(g);
+    }
+    box.appendChild(r1);
+    const lab2 = document.createElement('p'); lab2.className = 'rowlab'; lab2.textContent = `regrouped in ${v.w2}s from the right${v.padN ? ' (grey = padding 0s)' : ''}`; box.appendChild(lab2);
+    const r2 = document.createElement('div'); r2.className = 'groups';
+    v.tg.forEach((gbits, k) => {
+      const fromRight = v.tg.length - k;
+      const revealed = fromRight <= v.shown;
+      const g = document.createElement('div'); g.className = 'grp ' + (k % 2 ? 'g2' : 'g1') + (k === v.cur ? ' cur' : '');
+      const val = parseInt(gbits, 2);
+      g.innerHTML = `<span class="bits">${bitsHTML(gbits, k === 0 ? v.padN : 0)}</span><span class="dig${revealed ? '' : ' hidden'}">${DIG[val]}${val >= 10 ? ` <small>(${val})</small>` : ''}</span>`;
+      r2.appendChild(g);
+    });
+    box.appendChild(r2);
+    if(v.boxed){ const b = document.createElement('div'); b.className = 'boxed'; b.textContent = v.boxed; box.appendChild(b); }
+  } else if(v.type === 'lines'){
+    const w = document.createElement('div'); w.className = 'lines';
+    v.lines.forEach((L, k) => {
+      const d = document.createElement('div'); d.className = 'wl' + (k === v.on ? ' on' : '');
+      const m = document.createElement('span'); m.innerHTML = L.html; d.appendChild(m);
+      if(L.pts){ const p = document.createElement('span'); p.className = 'pts'; p.textContent = L.pts; d.appendChild(p); }
+      w.appendChild(d);
+    });
+    box.appendChild(w);
+    if(v.boxed){ const b = document.createElement('div'); b.className = 'boxed'; b.textContent = v.boxed; box.appendChild(b); }
+  } else {
+    box.innerHTML = '<p class="rowlab">Press Next to start.</p>';
+  }
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById('given').innerHTML = `Convert <b>${cfg.num}</b> in base ${cfg.from} to base ${cfg.to}. Show work, box the answer.`;
+  document.getElementById('method').textContent = s.method;
+  renderBoard(s);
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans'; b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+  const marks = [['Start', 0]];
+  [['To binary', 'bin'], ['Regroup', 'regroup'], ['Answer', 'ans'], ['Via base 10', 'dec'], ['Check', 'check']].forEach(([l, k]) => { const i = steps.findIndex(x => x.cp === k); if(i >= 0) marks.push([l, i]); });
+  marks.sort((p, q) => p[1] - q[1]);
+  let active = 0; marks.forEach(([, idx], m) => { if(idx <= cur) active = m; });
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  marks.forEach(([lb, idx], m) => {
+    const b = document.createElement('button'); b.textContent = lb;
+    if(m === active) b.className = 'cur';
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+}
+
+function rebuild(){ steps = build(); cur = 0; render(); }
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input,select')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const num = document.getElementById('inN').value.trim().toUpperCase().replace(/^0+(?=.)/, '');
+  const from = Number(document.getElementById('inF').value), to = Number(document.getElementById('inT').value);
+  const msg = document.getElementById('msg');
+  if(!/^[0-9A-F]{1,8}$/.test(num)){ msg.textContent = 'Use 1 to 8 digits: 0 to 9 and A to F.'; return; }
+  const bad = [...num].find(c => DIG.indexOf(c) >= from);
+  if(bad){ msg.textContent = `${bad} isn't a valid digit in base ${from} (digits go 0 to ${DIG[from - 1]}).`; return; }
+  if(from === to){ msg.textContent = 'Pick two different bases.'; return; }
+  cfg = {num, from, to};
+  msg.textContent = `Converting ${num} from base ${from} to base ${to}.`;
+  document.getElementById('sub').textContent = 'Your conversion';
+  rebuild();
+};
+document.getElementById('reset').onclick = () => {
+  cfg = {num:'277', from:8, to:16};
+  document.getElementById('inN').value = '277'; document.getElementById('inF').value = 8; document.getElementById('inT').value = 16;
+  document.getElementById('msg').textContent = 'Bases 2 to 16, up to 8 digits. Pick two of 2, 4, 8, 16 to see the binary shortcut.';
+  document.getElementById('sub').textContent = 'Summer 2024, Section D, question 3';
+  rebuild();
+};
+rebuild();
+</script>
+</body>
+</html>

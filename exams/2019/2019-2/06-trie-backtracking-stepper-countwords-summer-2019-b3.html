@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trie Backtracking Stepper — countWords (Summer 2019 B3)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --gone:#c9c7c0; --amber:#f4c542; --amber-ink:#4a3700;
+    --bad:#b91c1c; --bad-bg:#fde8e6; --tile:#f3e2b3; --tile-ink:#4a3700;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --gone:#55555a; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; --bad-bg:#3a1d1a; --tile:#5a4a22; --tile-ink:#f6e7bf;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  pre.code{margin:0;font:12.5px/1.5 var(--mono);overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre}
+  .ln .cm{color:var(--muted)}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .count{font-size:13px;color:var(--muted)}
+  .count b{color:var(--ok)}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:4px 9px}
+  .jumps button.word{border-color:var(--ok);color:var(--ok)}
+  .jumps button.on{border-color:var(--accent);color:var(--accent);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+
+  /* tiles */
+  .pool{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end}
+  .tile{position:relative;width:38px;height:42px;border-radius:6px;background:var(--tile);color:var(--tile-ink);display:flex;align-items:center;justify-content:center;font:700 18px var(--mono);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+  .tile .c{position:absolute;right:3px;bottom:1px;font:600 10px var(--mono)}
+  .tile.zero{background:transparent;border:2px dashed var(--gone);color:var(--gone);box-shadow:none}
+  .tile.chg{outline:3px solid var(--accent);outline-offset:1px}
+  .tile.chk{outline:3px solid var(--bad);outline-offset:1px}
+  .placed{display:flex;gap:4px;align-items:center;min-height:42px}
+  .placed .tile{width:32px;height:36px;font-size:16px}
+  .arrowlbl{font-size:12px;color:var(--muted)}
+  .two{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:600px){ .two{grid-template-columns:1fr 1fr} }
+
+  /* trie */
+  svg{display:block;width:100%;height:auto}
+  .edge{stroke:var(--line);stroke-width:2}
+  .edge.path{stroke:var(--accent);stroke-width:3}
+  .elab{font:12px var(--mono);fill:var(--muted);text-anchor:middle;dominant-baseline:central}
+  .elab.path{fill:var(--accent);font-weight:700}
+  .nd circle{fill:var(--card);stroke:var(--muted);stroke-width:1.5}
+  .nd circle.ring{fill:none;stroke:var(--ink);stroke-width:1.2}
+  .nd text{font:12px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .nd.onstack circle.b{stroke:var(--stk);stroke-width:2.5;fill:var(--stk-bg)}
+  .nd.cur circle.b{fill:var(--amber);stroke:var(--accent);stroke-width:3}
+  .nd.cur text{fill:var(--amber-ink);font-weight:700}
+  .nd.done circle.b{fill:var(--ok-bg);stroke:var(--ok);stroke-width:2}
+  .nd.skip circle.b{fill:var(--bad-bg);stroke:var(--bad);stroke-width:2.5;stroke-dasharray:3 2}
+  .wlab{font:600 11px var(--mono);fill:var(--ok);text-anchor:middle}
+  .ret rect{fill:var(--ok)}
+  .ret text{font:bold 10.5px var(--mono);fill:#fff;text-anchor:middle;dominant-baseline:central}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid}
+
+  .frames{display:flex;flex-direction:column-reverse;gap:4px}
+  .fr{font:12px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--stack)}
+  .fr.top{border-color:var(--accent);background:var(--accent-bg)}
+  .empty{font-size:13px;color:var(--muted)}
+
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .pts{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:1px 8px;margin-left:6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .rule.bad{border-color:var(--bad);background:var(--bad-bg)}
+  .rule.ok{border-color:var(--ok);background:var(--ok-bg)}
+  code{font-family:var(--mono);font-size:.92em}
+  .found{display:flex;gap:6px;flex-wrap:wrap}
+  .wchip{font:600 13px var(--mono);padding:2px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok)}
+
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:8px 0}
+  .trap code{display:block;padding:3px 6px;margin:2px 0;background:var(--stack);border-radius:4px;overflow-x:auto;white-space:pre}
+  .bad{color:var(--bad)} .good{color:var(--ok)}
+
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  #inDict{width:260px} #inTiles{width:100px}
+  .chkrow{font-size:13px;display:flex;gap:6px;align-items:center;margin-top:8px}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>countWords — trie + tile pool backtracking (10 pts)</h1>
+  <div class="sub">Summer 2019 · Part B · Q3 · DSN (Tries) · The exam gives no data, so this uses a sample dictionary + tiles · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Code (answer key)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="count" id="count"></span>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="two">
+    <div class="card">
+      <div class="label">Tile pool — freq[]</div>
+      <div class="pool" id="pool"></div>
+    </div>
+    <div class="card">
+      <div class="label">Tiles placed (current path)</div>
+      <div class="placed" id="placed"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Trie</div>
+    <div id="trie"></div>
+    <div class="legend">
+      <span><span class="dot" style="border-color:var(--accent);background:var(--amber)"></span>current call</span>
+      <span><span class="dot" style="border-color:var(--stk);background:var(--stk-bg)"></span>on call stack</span>
+      <span><span class="dot" style="border-color:var(--ok);background:var(--ok-bg)"></span>returned (tag = count)</span>
+      <span><span class="dot" style="border-color:var(--bad);background:var(--bad-bg)"></span>child skipped (no tile)</span>
+      <span>◎ double ring = flag 1 (a word ends here)</span>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="label">Call stack (top = running)</div>
+      <div class="frames" id="frames"></div>
+    </div>
+    <div class="card">
+      <div class="label">Words counted so far</div>
+      <div class="found" id="found"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Point traps (what loses marks)</summary>
+      <div class="trap"><span class="bad">✗</span> Starting at 0 — then a word ending exactly here is never counted:
+        <code>int res = 0;</code>
+        <span class="good">✓</span> <code>int res = root->flag;</code></div>
+      <div class="trap"><span class="bad">✗</span> <code>&amp;&amp;</code> instead of <code>||</code> — you'd recurse into NULL or use a tile you don't have:
+        <code>if (freq[i] == 0 &amp;&amp; root->children[i] == NULL)</code>
+        <span class="good">✓</span> Skip if <b>either</b> is true: no tile <b>or</b> no child.</div>
+      <div class="trap"><span class="bad">✗</span> Recursing on <code>root</code> (infinite loop) instead of the child:
+        <code>countWords(root, freq)</code>
+        <span class="good">✓</span> <code>countWords(root->children[i], freq)</code></div>
+      <div class="trap"><span class="bad">✗</span> Forgetting <code>freq[i]++</code> — the tile never goes back, so later branches can't use it. Tick "bug mode" below to watch the count drop.
+        <span class="good">✓</span> Take (<code>--</code>) before the call, put back (<code>++</code>) after.</div>
+      <div class="trap"><span class="bad">✗</span> Passing a copy / <code>&amp;freq</code>. <code>freq</code> is already a pointer — pass it as is so every call shares the same pool.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="try">
+      <label>dictionary (comma-separated)<input type="text" id="inDict" value="a, at, ate, eat, tea, tee, ten"></label>
+      <label>tiles<input type="text" id="inTiles" value="aet"></label>
+      <button id="load">Load &amp; restart</button>
+    </div>
+    <label class="chkrow"><input type="checkbox" id="bug"> Bug mode: leave out <code>freq[i]++</code></label>
+    <div class="note" id="keynote"></div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  ["int countWords(TrieNode* root, int freq[]) {", ""],
+  ["    int res = root->flag;", "                 // 1"],
+  ["    int i;", ""],
+  ["    for (i=0; i<26; i++) {", ""],
+  ["        if (freq[i] == 0 ||", "              // 4"],
+  ["            root->children[i] == NULL)", ""],
+  ["            continue;", ""],
+  ["        freq[i]--;", "                        // 1"],
+  ["        res += countWords(root->children[i], freq);", " // 3"],
+  ["        freq[i]++;", "                        // 1"],
+  ["    }", ""],
+  ["    return res;", ""],
+  ["}", ""],
+];
+const PTS = {1:1, 4:4, 7:1, 8:3, 9:1};
+const L = c => String.fromCharCode(97+c);
+let DICT = ["a","at","ate","eat","tea","tee","ten"], TILES = "aet", BUG = false;
+let T = [], STEPS = [], step = 0, RESULT = 0, BRUTE = 0;
+
+function buildTrie(){
+  T = [{ch:"", word:"", flag:0, kids:{}, parent:-1}];
+  for (const w of DICT){
+    let n = 0;
+    for (const ch of w){
+      const c = ch.charCodeAt(0)-97;
+      if (T[n].kids[c] === undefined){ T.push({ch, word:T[n].word+ch, flag:0, kids:{}, parent:n}); T[n].kids[c] = T.length-1; }
+      n = T[n].kids[c];
+    }
+    T[n].flag = 1;
+  }
+  // layout: leaves get consecutive x, parents centered
+  let k = 0;
+  const lay = (n, d) => {
+    T[n].d = d;
+    const ks = Object.keys(T[n].kids).map(Number).sort((a,b)=>a-b);
+    if (!ks.length){ T[n].x = k++; return; }
+    ks.forEach(c => lay(T[n].kids[c], d+1));
+    const xs = ks.map(c => T[T[n].kids[c]].x);
+    T[n].x = (Math.min(...xs)+Math.max(...xs))/2;
+  };
+  lay(0, 0);
+}
+
+function simulate(){
+  STEPS = [];
+  const freq = Array(26).fill(0);
+  for (const ch of TILES) freq[ch.charCodeAt(0)-97]++;
+  const stack = [], ret = {}, found = [], placed = [];
+  const snap = o => STEPS.push(Object.assign({freq:freq.slice(), stack:stack.map(f=>({...f})), ret:{...ret}, found:found.slice(), placed:placed.slice()}, o));
+  const rec = (n) => {
+    const f = {n, res:T[n].flag, i:null};
+    stack.push(f);
+    if (T[n].flag) found.push(T[n].word);
+    snap({kind:"enter", n, lines:[0,1], wordHere:T[n].flag===1});
+    const kidsSet = new Set(Object.keys(T[n].kids).map(Number));
+    // letters that matter: has a child or has a tile
+    const quiet = [];
+    for (let i=0;i<26;i++){
+      const hasK = kidsSet.has(i), hasT = freq[i] > 0;
+      if (!hasK && !hasT){ quiet.push(i); continue; }
+      f.i = i;
+      if (!hasK || !hasT){
+        snap({kind:"skip", n, i, lines:[3,4,5,6], noTile:!hasT, noKid:!hasK, child: hasK ? T[n].kids[i] : -1});
+        continue;
+      }
+      freq[i]--; placed.push(L(i));
+      snap({kind:"take", n, i, lines:[3,4,5,7]});
+      const c = T[n].kids[i];
+      const r = rec(c);
+      f.res += r;
+      snap({kind:"add", n, i, c, r, lines:[8]});
+      if (!BUG){ freq[i]++; }
+      placed.pop();
+      snap({kind:"back", n, i, lines:[9], bug:BUG});
+    }
+    f.i = null;
+    ret[n] = f.res;
+    snap({kind:"ret", n, lines:[10,11], res:f.res});
+    stack.pop();
+    return f.res;
+  };
+  RESULT = rec(0);
+  // award points the first time each pointed line is highlighted for its real purpose
+  const seen = new Set(); let sk = false;
+  STEPS.forEach(s => {
+    if (s.kind==="skip" && !sk){ s.firstSkip = true; sk = true; }
+    if (s.kind==="take" && !seen.has(4)) s.firstCheck = true;
+    s.pts = 0;
+    const own = {enter:[1], skip:[4], take:[4,7], add:[8], back:[9]}[s.kind] || [];
+    own.forEach(l => { if (PTS[l] && !seen.has(l)){ seen.add(l); s.pts += PTS[l]; } });
+  });
+  // brute force check: which dictionary words fit in the tile multiset
+  const cnt = s => { const a = Array(26).fill(0); for (const ch of s) a[ch.charCodeAt(0)-97]++; return a; };
+  const tc = cnt(TILES);
+  BRUTE = [...new Set(DICT)].filter(w => cnt(w).every((v,i)=>v<=tc[i])).length;
+}
+
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function renderCode(){
+  const hl = new Set(STEPS[step].lines);
+  $("code").innerHTML = CODE.map((l,i)=>`<span class="ln${hl.has(i)?" hl":""}">${esc(l[0])}<span class="cm">${esc(l[1])}</span></span>`).join("");
+}
+
+function renderPool(){
+  const s = STEPS[step];
+  const letters = new Set();
+  for (const ch of TILES) letters.add(ch.charCodeAt(0)-97);
+  if (s.i !== undefined) letters.add(s.i);
+  const arr = [...letters].sort((a,b)=>a-b);
+  $("pool").innerHTML = arr.map(i => {
+    let cls = "tile";
+    if (s.freq[i] === 0) cls += " zero";
+    if ((s.kind==="take"||s.kind==="back") && s.i===i) cls += " chg";
+    if (s.kind==="skip" && s.noTile && s.i===i) cls += " chk";
+    return `<div class="tile ${cls}">${L(i)}<span class="c">${s.freq[i]}</span></div>`;
+  }).join("") || `<div class="empty">no tiles</div>`;
+  $("placed").innerHTML = s.placed.length
+    ? s.placed.map(c=>`<div class="tile">${c}</div>`).join("") + `<span class="arrowlbl">= "${s.placed.join("")}"</span>`
+    : `<span class="empty">none (at root)</span>`;
+}
+
+function renderTrie(){
+  const s = STEPS[step];
+  const onstack = new Set(s.stack.map(f=>f.n));
+  const pathEdges = new Set(s.stack.slice(1).map(f=>f.n));
+  const W = 46, H = 58, R = 13;
+  const maxX = Math.max(...T.map(n=>n.x)), maxD = Math.max(...T.map(n=>n.d));
+  const w = (maxX+1)*W + 10, h = (maxD+1)*H + 34;
+  const px = n => n.x*W + W/2 + 5, py = n => n.d*H + 22;
+  let e = "", c = "";
+  T.forEach((n,i) => {
+    if (n.parent < 0) return;
+    const p = T[n.parent], on = pathEdges.has(i);
+    e += `<line class="edge${on?" path":""}" x1="${px(p)}" y1="${py(p)}" x2="${px(n)}" y2="${py(n)}"/>`;
+    const mx = (px(p)+px(n))/2, my = (py(p)+py(n))/2;
+    e += `<text class="elab${on?" path":""}" x="${mx + (px(n)<px(p)?-7:px(n)>px(p)?7:9)}" y="${my}">${n.ch}</text>`;
+  });
+  T.forEach((n,i) => {
+    let cls = "nd";
+    if (i===s.n && s.kind!=="skip") cls += " cur";
+    else if (s.kind==="skip" && i===s.child) cls += " skip";
+    else if (i===s.n) cls += " cur";
+    else if (s.ret[i]!==undefined && !onstack.has(i)) cls += " done";
+    else if (onstack.has(i)) cls += " onstack";
+    const label = i===0 ? "root" : n.ch;
+    c += `<g class="${cls}"><circle class="b" cx="${px(n)}" cy="${py(n)}" r="${i===0?16:R}"/>${n.flag?`<circle class="ring" cx="${px(n)}" cy="${py(n)}" r="${R+4}"/>`:""}<text x="${px(n)}" y="${py(n)}" style="${i===0?"font-size:10px":""}">${label}</text></g>`;
+    if (n.flag) c += `<text class="wlab" x="${px(n)}" y="${py(n)+R+15}">"${n.word}"</text>`;
+    if (s.ret[i]!==undefined && !onstack.has(i)){
+      const t = "→"+s.ret[i], bw = 6 + t.length*7;
+      c += `<g class="ret"><rect rx="4" x="${px(n)+R-4}" y="${py(n)-R-10}" width="${bw}" height="14"/><text x="${px(n)+R-4+bw/2}" y="${py(n)-R-3}">${t}</text></g>`;
+    }
+  });
+  $("trie").innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="max-width:${Math.max(w*1.2,280)}px;margin:0 auto">${e}${c}</svg>`;
+}
+
+function renderFrames(){
+  const s = STEPS[step];
+  if (!s.stack.length){ $("frames").innerHTML = `<div class="empty">empty — finished</div>`; return; }
+  $("frames").innerHTML = s.stack.map((f,k)=>{
+    const nm = f.n===0 ? "root" : `"${T[f.n].word}"`;
+    return `<div class="fr${k===s.stack.length-1?" top":""}">countWords(${nm}) · res=${f.res}${f.i!==null?` · i='${L(f.i)}'`:""}</div>`;
+  }).join("");
+  $("found").innerHTML = s.found.length ? s.found.map(w=>`<span class="wchip">${w}</span>`).join("") : `<span class="empty">none yet</span>`;
+}
+
+function why(){
+  const s = STEPS[step], n = T[s.n], nm = s.n===0 ? "root" : `node "${n.word}"`, P = s.pts?` <span class="pts">+${s.pts}</span>`:"";
+  switch (s.kind){
+    case "enter": return s.n===0
+      ? `<h2>countWords(root): res = root->flag = ${n.flag}${P}</h2>
+         <p>Tiles: <b>${TILES.split("").join(", ")}</b>. Each step down an edge = placing that tile.</p>
+         <div class="rule">res starts as <code>root->flag</code>: 1 if the letters placed so far already spell a word, else 0.</div>`
+      : `<h2>At ${nm}: res = flag = ${n.flag}${P}</h2>
+         ${s.wordHere ? `<div class="rule ok">flag = 1 → "<b>${n.word}</b>" is a word we can spell with the tiles placed → counts as 1.</div>`
+                      : `<p>"${n.word}" isn't a word by itself (flag 0) — but a longer word might start with it, so keep going.</p>`}`;
+    case "skip": {
+      const why = s.noTile && s.noKid ? "" : s.noTile
+        ? `freq['${L(s.i)}'] = 0 → <b>no '${L(s.i)}' tile left</b>. A word continues with '${L(s.i)}' here ("${n.word+L(s.i)}…") but we can't place it.`
+        : `We have a '${L(s.i)}' tile, but children['${L(s.i)}'] is NULL → <b>no word</b> continues "${n.word}${L(s.i)}…".`;
+      return `<h2>i = '${L(s.i)}' → continue${P}</h2><p>${why}</p>
+        ${s.firstSkip ? `<div class="rule">Skip if <b>either</b>: no tile (<code>freq[i] == 0</code>) <b>or</b> no child (<code>children[i] == NULL</code>). Use <code>||</code>. (Letters with neither are skipped silently.)</div>`:""}`;
+    }
+    case "take": return `<h2>Place tile '${L(s.i)}': freq['${L(s.i)}']-- → ${s.freq[s.i]}${P}</h2>
+      ${s.firstCheck?`<p>Check: freq['${L(s.i)}'] = ${s.freq[s.i]+1} (not 0) <b>and</b> children['${L(s.i)}'] exists → don't continue. <i>(The if-condition: +4)</i></p>`:""}<p>Tile and child both exist. Take the tile out of the pool, then go down to "${n.word+L(s.i)}".</p>
+      ${s.pts?`<div class="rule">Remove the tile <b>before</b> recursing, so the deeper call can't use it again.</div>`:""}`;
+    case "add": return `<h2>Back at ${nm}: res += ${s.r} → ${s.stack[s.stack.length-1].res}${P}</h2>
+      <p>The call on "${T[s.c].word}" returned <b>${s.r}</b> = words found in that whole branch.</p>
+      ${s.pts?`<div class="rule">Recurse on the <b>child</b>: <code>countWords(root->children[i], freq)</code>, passing the same freq array.</div>`:""}`;
+    case "back": return s.bug
+      ? `<h2>BUG MODE: tile '${L(s.i)}' is NOT put back</h2><div class="rule bad">freq['${L(s.i)}'] stays ${s.freq[s.i]} — later branches can't use this tile.</div>`
+      : `<h2>Put tile '${L(s.i)}' back: freq['${L(s.i)}']++ → ${s.freq[s.i]}${P}</h2>
+         ${s.pts?`<div class="rule">"Finished trying a tile → put it back into your pool." Other branches (other first letters) need it.</div>`:""}`;
+    case "ret": {
+      const last = step === STEPS.length-1;
+      const chk = last ? (BUG ? `<div class="rule bad">Bug mode result: ${RESULT}. Correct answer: ${BRUTE}. The missing ++ lost ${BRUTE-RESULT} word(s).</div>`
+                              : `<div class="rule ok">Answer: <b>${RESULT}</b> word(s). Brute-force check (which dictionary words fit in the tiles): ${BRUTE} ${RESULT===BRUTE?"✓":"✗"}${isDefault()?" — also matches the answer key compiled in C (5).":""}</div>`) : "";
+      return `<h2>${s.n===0?"countWords(root)":`countWords("${n.word}")`} returns ${s.res}</h2>
+        <p>All 26 letters tried at ${nm}.</p>${chk}`;
+    }
+  }
+}
+function isDefault(){ return DICT.join()==="a,at,ate,eat,tea,tee,ten" && TILES==="aet"; }
+
+function render(){
+  renderCode(); renderPool(); renderTrie(); renderFrames();
+  $("why").innerHTML = why();
+  const earned = STEPS.slice(0,step+1).reduce((a,x)=>a+x.pts,0);
+  $("count").innerHTML = `Points: <b>${earned}</b>/10`;
+  $("stepno").textContent = `Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled = step===0; $("next").disabled = step===STEPS.length-1;
+  [...$("jumps").children].forEach(b=>b.classList.toggle("on", +b.dataset.i===step));
+}
+function renderJumps(){
+  let h = "", seenK = false, seenT = false;
+  STEPS.forEach((s,i)=>{
+    if (i===0) h += `<button data-i="0">Start</button>`;
+    else if (s.kind==="enter" && s.wordHere) h += `<button class="word" data-i="${i}">"${T[s.n].word}"</button>`;
+    else if (s.pts && s.kind!=="enter") h += `<button data-i="${i}">${{take:"if · 4 + freq-- · 1",add:"recurse · 3",back:"freq++ · 1"}[s.kind]}</button>`;
+    else if (s.kind==="skip" && s.noKid && !seenK){ seenK = true; h += `<button data-i="${i}">skip: no child</button>`; }
+    else if (s.kind==="skip" && s.noTile && !seenT){ seenT = true; h += `<button data-i="${i}">skip: no tile</button>`; }
+  });
+  h += `<button data-i="${STEPS.length-1}">Final</button>`;
+  $("jumps").innerHTML = h;
+}
+
+$("jumps").addEventListener("click", e=>{ const i=e.target.dataset.i; if(i!==undefined){step=+i;render();} });
+$("next").onclick = ()=>{ if(step<STEPS.length-1){step++;render();} };
+$("back").onclick = ()=>{ if(step>0){step--;render();} };
+document.addEventListener("keydown", e=>{
+  if (e.target.tagName==="INPUT") return;
+  if (e.key==="ArrowRight") $("next").click();
+  if (e.key==="ArrowLeft") $("back").click();
+});
+function loadAll(){
+  buildTrie(); simulate(); renderJumps(); step = 0; render();
+  $("keynote").textContent = `${DICT.length} words, tiles "${TILES}" → ${STEPS.length} steps.`;
+}
+$("load").onclick = ()=>{
+  const d = $("inDict").value.split(",").map(x=>x.trim().toLowerCase()).filter(x=>x.length);
+  const t = $("inTiles").value.replace(/[\s,]/g,"").toLowerCase();
+  if (!d.length || d.some(w=>!/^[a-z]{1,6}$/.test(w))){ $("warn").textContent = "Dictionary: words of 1–6 letters a–z, comma-separated."; return; }
+  if (!/^[a-z]{1,8}$/.test(t)){ $("warn").textContent = "Tiles: 1–8 letters a–z, e.g. aet"; return; }
+  const nodes = new Set(); d.forEach(w=>{ for(let k=1;k<=w.length;k++) nodes.add(w.slice(0,k)); });
+  if (d.length > 12 || nodes.size > 20){ $("warn").textContent = "Keep it small (≤12 words, ≤20 trie nodes) so the trie fits."; return; }
+  $("warn").textContent = "";
+  DICT = d; TILES = t; BUG = $("bug").checked; loadAll();
+};
+$("bug").onchange = ()=>{ BUG = $("bug").checked; loadAll(); };
+loadAll();
+</script>
+</body>
+</html>

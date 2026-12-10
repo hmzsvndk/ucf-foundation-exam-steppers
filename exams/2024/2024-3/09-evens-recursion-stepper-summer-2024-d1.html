@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>evens() recursion stepper (Summer 2024 D1)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+pre.code{margin:0;font:12.5px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent;}
+.ln.given{color:var(--muted);}
+.ln.trapline{color:var(--trap);}
+.ln.on{background:var(--hl);border-left-color:var(--ink);color:var(--ink);}
+.arr{display:flex;flex-wrap:wrap;gap:0;margin:4px 0 2px;}
+.cellw{display:flex;flex-direction:column;align-items:center;margin-left:-1px;}
+.cellw:first-child{margin-left:0;}
+.cell{width:38px;height:38px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92rem;background:var(--panel);}
+.cell.out{color:var(--muted);border-color:var(--line);background:var(--code);}
+.cell.cur{background:var(--hl);}
+.cell.even{background:var(--ok-bg);border-color:var(--ok);}
+.idx{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.72rem;color:var(--muted);}
+.tag{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.7rem;height:14px;color:var(--ptr);font-weight:600;}
+.tag.hi{color:var(--muted);}
+.stack{display:grid;gap:4px;margin-top:10px;}
+.frame{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:4px 8px;display:flex;gap:8px;flex-wrap:wrap;}
+.frame.top{border-color:var(--ink);background:var(--hl);}
+.frame.done{color:var(--muted);border-style:dashed;}
+.frame .st{margin-left:auto;}
+.frame .st.ret{color:var(--ok);font-weight:600;}
+.frame.boom{border-color:var(--trap);background:var(--trap-bg);color:var(--trap);}
+.stackh{font-size:.8rem;color:var(--muted);margin-top:10px;}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.9rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li.lost{color:var(--trap);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+.form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;font-size:.85rem;}
+.form label{display:grid;gap:3px;}
+input[type=text],input[type=number]{font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:100%;}
+.load{margin-top:10px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+@media (max-width:420px){ .form{grid-template-columns:1fr 1fr;} .form label:first-child{grid-column:1/-1;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>evens(): count evens in a range, recursively</h1>
+  <p class="sub">Summer 2024, Section D Q1 (5 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="ok">Correct</button>
+    <button class="chip" data-mode="alt">Also correct: low == high base</button>
+    <button class="chip trap" data-mode="eq0">Trap: low == high returns 0</button>
+    <button class="chip trap" data-mode="noplus">Trap: forgot lowInd+1</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Array and calls</h2>
+    <div class="arr" id="arr"></div>
+    <div class="stackh" id="stackh"></div>
+    <div class="stack" id="stack"></div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Code</h2>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own array</h2>
+    <div class="form">
+      <label>Array (commas) <input type="text" id="iArr" spellcheck="false"></label>
+      <label>lowInd <input type="number" id="iLo"></label>
+      <label>highInd <input type="number" id="iHi"></label>
+    </div>
+    <button class="load" id="loadBtn">Run it</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RUBRIC = [{k:"base", t:"base case", p:2}, {k:"rec", t:"recursive call", p:2}, {k:"ret", t:"return, adding the right amount", p:1}];
+  let arr = [3,5,8,6,7,9,4,11,8], lo0 = 2, hi0 = 6, mode = "ok", steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const isExam = () => arr.join() === "3,5,8,6,7,9,4,11,8" && lo0 === 2 && hi0 === 6;
+  const even = v => v % 2 === 0;
+
+  function codeLines(){
+    const L = [["H","int evens(int* arr, int len,","g"], ["H","          int lowInd, int highInd) {","g"]];
+    if (mode === "ok" || mode === "noplus") L.push(["base","  if (lowInd > highInd) return 0;",""]);
+    if (mode === "alt") { L.push(["base0","  if (lowInd > highInd) return 0;",""], ["base","  if (lowInd == highInd)",""], ["base","      return arr[lowInd] % 2 == 0;",""]); }
+    if (mode === "eq0") L.push(["base","  if (lowInd == highInd) return 0;","t"]);
+    L.push(["rec","  return (arr[lowInd] % 2 == 0) +",""]);
+    L.push(mode === "noplus" ? ["rec","         evens(arr, len, lowInd, highInd);","t"] : ["rec","         evens(arr, len, lowInd+1, highInd);",""]);
+    L.push(["H","}","g"]);
+    return L;
+  }
+
+  function build(){
+    const out = [], stack = [], earned = new Set(), counted = new Set();
+    const push = o => out.push({...o, stack:stack.map(f => ({...f})), counted:[...counted], earned:[...earned]});
+    push({line:"H", low:null, title:`evens(arr, ${arr.length}, ${lo0}, ${hi0})`, what:`Count the even values from index ${lo0} to ${hi0}. Each call handles ONE index (lowInd) and hands the rest of the range to a smaller call.`,
+      rule:"Recursion recipe: a base case that stops, and a call on a smaller version of the same problem. No loops, or 0 points."});
+
+    let overflow = false, depth = 0;
+    function call(low){
+      depth++;
+      stack.push({low, state:"called"});
+      // base checks
+      const tooFar = low > hi0;
+      if (mode === "noplus" && depth > 5) {
+        overflow = true;
+        stack[stack.length-1].state = "overflow";
+        push({line:"rec", low, boom:true, title:"…the same call, forever", what:`lowInd never changes, so the range never shrinks and the base case is never reached. In C this keeps calling until the stack runs out: a crash.`,
+          rule:"Every recursive call must move toward the base case. Here that means lowInd+1.", bad:true});
+        return null;
+      }
+      if (mode === "alt" || mode === "eq0") {
+        if (tooFar) {
+          stack[stack.length-1].state = "ret 0"; earned.add("base");
+          push({line:"base0", low, title:`lowInd ${low} > highInd ${hi0} → return 0`, what:"Empty range (only happens if the first call has low > high).", rule:"Keep this guard for an empty range."});
+          stack.pop(); depth--; return 0;
+        }
+        if (low === hi0) {
+          const v = mode === "alt" ? (even(arr[low]) ? 1 : 0) : 0;
+          if (mode === "alt" && v) counted.add(low);
+          stack[stack.length-1].state = `ret ${v}`;
+          earned.add("base");
+          push({line:"base", low, base:true, title:`lowInd == highInd == ${low} → return ${mode === "alt" ? `(${arr[low]} % 2 == 0) = ${v}` : "0"}`,
+            what: mode === "alt" ? `Only index ${low} is left. Return 1 if arr[${low}] = ${arr[low]} is even, otherwise 0.` : `Only index ${low} is left, but this base case returns 0 without checking arr[${low}] = ${arr[low]}.${even(arr[low]) ? " That even value is lost." : " It happens to be odd here, but in general this is wrong."}`,
+            rule: mode === "alt" ? "Allowed by the rubric: when one element is left, return whether it is even." : "A one-element range still has one element to check. Returning 0 skips it.",
+            bad: mode === "eq0" && even(arr[low])});
+          stack.pop(); depth--; return v;
+        }
+      } else if (tooFar) {
+        stack[stack.length-1].state = "ret 0"; earned.add("base");
+        push({line:"base", low, base:true, title:`lowInd ${low} > highInd ${hi0} → return 0`, what:"The range is empty, so there are no evens in it.",
+          rule:"2 pts. Base case: an empty range has 0 evens. Use >, not >=, or you skip the last index."});
+        stack.pop(); depth--; return 0;
+      }
+      const v = arr[low], e = even(v) ? 1 : 0;
+      stack[stack.length-1].state = `${e} + waiting`;
+      stack[stack.length-1].mine = e;
+      earned.add("rec");
+      const next = mode === "noplus" ? low : low + 1;
+      push({line:"rec", low, title:`arr[${low}] = ${v} → ${v} % 2 == 0 is ${e ? "true (1)" : "false (0)"}`,
+        what:`This call counts index ${low} itself, then asks evens(arr, len, ${next}, ${hi0}) for the rest.`,
+        rule: mode === "noplus" ? "The call doesn’t move lowInd, so the range doesn’t shrink." : (depth === 1 ? "2 pts for the recursive call: same function, lowInd+1, same highInd." : "Each call shrinks the range by one index."),
+        bad: mode === "noplus"});
+      const r = call(next);
+      if (r === null) return null;
+      const tot = e + r;
+      if (e) counted.add(low);
+      stack[stack.length-1].state = `ret ${tot}`;
+      earned.add("ret");
+      push({line:"rec", low, ret:true, title:`evens(…, ${low}, ${hi0}) returns ${e} + ${r} = ${tot}`, what:`Its own ${e} for arr[${low}] = ${v}, plus the ${r} that came back from the call on ${low+1}–${hi0}.`,
+        rule:"1 pt: return (this index’s 0 or 1) + (the answer for the rest)."});
+      stack.pop(); depth--; return tot;
+    }
+    const res = call(lo0);
+    let truth = 0; for (let i = lo0; i <= hi0; i++) if (even(arr[i])) truth++;
+    const ok = res === truth;
+    out.push({line:"H", low:null, final:true, title: res === null ? "Crash: stack overflow" : `Answer: ${res}`,
+      what: res === null ? "No value is ever returned." : `Evens in ${lo0}–${hi0}: ${[...Array(Math.max(0, hi0-lo0+1)).keys()].map(j => j + lo0).filter(i => even(arr[i])).map(i => `arr[${i}] = ${arr[i]}`).join(", ") || "none"}.`,
+      rule: ok ? "Check against the prompt’s example: it says 3." : `The right answer is ${truth}.`,
+      bad: !ok, check:{ok, text: ok ? (isExam() ? "✓ Matches the example in the prompt: 3." : `✓ Correct: ${truth} even value${truth === 1 ? "" : "s"}.`) : `✗ Should be ${truth}.`},
+      stack:[], counted:[...counted], earned:[...earned]});
+    return out;
+  }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    const r = $("rule"); r.textContent = st.rule; r.className = "rule" + (st.bad ? " bad" : "");
+
+    const counted = new Set(st.counted);
+    $("arr").innerHTML = arr.map((v, i) => {
+      const inR = i >= lo0 && i <= hi0;
+      let c = "cell";
+      if (!inR) c += " out";
+      if (counted.has(i)) c += " even";
+      if (st.low === i) c += " cur";
+      const tag = st.low === i ? "low" : (i === hi0 ? "high" : "");
+      return `<div class="cellw"><span class="tag${tag === "high" ? " hi" : ""}">${tag}</span><div class="${c}">${esc(v)}</div><span class="idx">${i}</span></div>`;
+    }).join("") + (st.low !== null && st.low > hi0 ? `<div class="cellw"><span class="tag">low</span><div class="cell out">·</div><span class="idx">${st.low}</span></div>` : "");
+
+    $("stackh").textContent = st.stack.length ? "Call stack (top call last)" : "";
+    $("stack").innerHTML = st.stack.map((f, j) => {
+      const top = j === st.stack.length - 1;
+      const cls = "frame" + (f.state === "overflow" ? " boom" : top ? " top" : "");
+      const s = f.state.startsWith("ret") ? `<span class="st ret">returns ${f.state.slice(4)}</span>` : f.state === "overflow" ? `<span class="st">stack overflow</span>` : f.state === "called" ? `<span class="st">checking</span>` : `<span class="st">${f.mine} + (waiting)</span>`;
+      return `<div class="${cls}"><span>evens(…, ${f.low}, ${hi0})</span>${s}</div>`;
+    }).join("");
+
+    const c = $("check");
+    if (st.check) { c.className = "check " + (st.check.ok ? "ok" : "bad"); c.textContent = st.check.text; } else { c.className = ""; c.textContent = ""; }
+
+    $("code").innerHTML = codeLines().map(([id, t, cls]) => `<span class="ln${cls === "g" ? " given" : ""}${cls === "t" ? " trapline" : ""}${id === st.line && id !== "H" ? " on" : ""}">${esc(t)}</span>`).join("");
+
+    const got = new Set(st.earned);
+    const lost = mode === "eq0" ? ["base"] : mode === "noplus" ? ["rec","ret"] : [];
+    let sum = 0;
+    $("rub").innerHTML = RUBRIC.map(rr => { const has = got.has(rr.k) || (lost.includes(rr.k) && st.final), l = lost.includes(rr.k) && has; if (has && !l) sum += rr.p;
+      return `<li class="${has ? "got" : ""}${l ? " lost" : ""}"><span class="mk">${has ? (l ? "✗" : "✓") : ""}</span><span>${rr.t}</span><span class="pts">${has ? (l ? "partial" : rr.p) : "–"}/${rr.p}</span></li>`; }).join("");
+    $("total").textContent = lost.length ? `${sum} / 5 so far, plus partial credit at the grader’s call` : `${sum} / 5 so far`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    add("First call", 1);
+    add("Base case", steps.findIndex(s => s.base || s.boom));
+    add("First return", steps.findIndex(s => s.ret));
+    add("Answer", steps.length - 1);
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    buildJumps(); render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+
+  $("iArr").value = arr.join(", "); $("iLo").value = lo0; $("iHi").value = hi0;
+  $("loadBtn").addEventListener("click", () => {
+    const err = $("err"); err.textContent = "";
+    const parts = $("iArr").value.split(",").map(s => s.trim()).filter(Boolean);
+    if (!parts.length || parts.some(p => !/^-?\d{1,5}$/.test(p))) { err.textContent = "Use whole numbers separated by commas."; return; }
+    if (parts.length > 14) { err.textContent = "Use 14 numbers or fewer."; return; }
+    const lo = Number($("iLo").value), hi = Number($("iHi").value);
+    if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 0 || hi >= parts.length) { err.textContent = `Indexes must be between 0 and ${parts.length - 1}.`; return; }
+    if (lo > hi) { err.textContent = "Use lowInd ≤ highInd."; return; }
+    arr = parts.map(Number); lo0 = lo; hi0 = hi;
+    rebuild(false); window.scrollTo({top:0, behavior:"smooth"});
+  });
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hybrid heap sort analysis (Fall 2024 C1)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.lane{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap;}
+.lane .nm{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;width:58px;flex:none;color:var(--muted);}
+.lane .nm.on{color:var(--ink);font-weight:600;}
+.cells{display:flex;flex-wrap:wrap;gap:0;}
+.cell{min-width:30px;height:30px;padding:0 4px;border:1px solid var(--ink);margin-left:-1px;display:inline-flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82rem;background:var(--panel);}
+.cell:first-child{margin-left:0;}
+.cell.raw{border-style:dashed;border-color:var(--muted);}
+.cell.hl{background:var(--hl);}
+.cell.scan{background:var(--ptr-bg);}
+.cell.min{background:var(--hl);font-weight:600;}
+.cell.new{background:var(--ok-bg);}
+.cell sub{font-size:.62rem;color:var(--muted);margin-left:1px;}
+.empty{font-size:.8rem;color:var(--muted);}
+.arrow{color:var(--muted);font-size:.8rem;margin:0 3px;}
+.ll{display:flex;flex-wrap:wrap;align-items:center;gap:2px;}
+.sep{height:1px;background:var(--line);margin:8px 0;}
+table.cost{border-collapse:collapse;font-size:.8rem;width:100%;}
+table.cost th,table.cost td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top;}
+table.cost th{font-weight:400;color:var(--muted);}
+table.cost td.m{font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap;}
+table.cost tr.on td{background:var(--hl);}
+table.cost tr.future td{color:var(--line);}
+table.cost tr.big td.tot{font-weight:600;}
+.sum{margin-top:8px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.85rem;}
+.verdict{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--ok-bg);font-size:.9rem;}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+.form{display:grid;gap:8px;font-size:.9rem;}
+select,input[type=text]{font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;}
+input[type=text]{width:100%;}
+.btns{display:flex;gap:8px;flex-wrap:wrap;}
+.load{padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.alt{padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.err{color:var(--trap);font-size:.85rem;}
+.hint{font-size:.82rem;color:var(--muted);margin:0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hybrid heap sort: worst-case run time</h1>
+  <p class="sub">Fall 2024, Section C Q1 (10 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="runHead">Running it</h2>
+    <div id="heaps"></div>
+    <div class="sep"></div>
+    <div class="lane"><span class="nm">list</span><div class="ll" id="list"></div></div>
+    <div class="lane"><span class="nm">sorted</span><div class="cells" id="sorted"></div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Cost of each step</h2>
+    <div style="overflow-x:auto"><table class="cost" id="cost"></table></div>
+    <div class="sum" id="sum"></div>
+    <div id="verdict"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own input</h2>
+    <div class="form">
+      <label>n <select id="nSel"><option>2</option><option selected>3</option><option>4</option></select> (sorts n² numbers)</label>
+      <input type="text" id="nums" spellcheck="false" aria-label="Numbers to sort">
+      <p class="hint">n² whole numbers, separated by commas.</p>
+      <div class="btns"><button class="load" id="loadBtn">Run it</button><button class="alt" id="randBtn">Random numbers</button></div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RUBRIC = [
+    {k:"s2",  t:"why step 2 is O(n²) (or O(n² lg n))", p:2},
+    {k:"s34", t:"run times of 3, 4a, 4b, 4c with explanation", p:3},
+    {k:"mul", t:"multiply the loop body by n²", p:3},
+    {k:"ans", t:"correct answer O(n³)", p:2}
+  ];
+  const ROWS = [
+    {k:"1",  name:"1. split into n groups", per:"O(1) per number", times:"n²", tot:"O(n²)"},
+    {k:"2",  name:"2. build n heaps", per:"O(n) per heap (bottom-up heapify)", times:"n", tot:"O(n²)"},
+    {k:"3",  name:"3. delete min from each heap", per:"O(lg n)", times:"n", tot:"O(n lg n)"},
+    {k:"4a", name:"4a. scan the list for the min", per:"O(n): list holds ≤ n items", times:"n²", tot:"O(n³)", big:true},
+    {k:"4b", name:"4b. move x to sorted, unlink", per:"O(1)", times:"n²", tot:"O(n²)"},
+    {k:"4c", name:"4c. refill from heap H", per:"O(lg n)", times:"≤ n²", tot:"O(n² lg n)"}
+  ];
+  let n = 3, nums = [7,2,9,4,8,1,6,3,5], steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function siftDown(h, i){ for(;;){ let s = i, l = 2*i+1, r = 2*i+2; if (l < h.length && h[l] < h[s]) s = l; if (r < h.length && h[r] < h[s]) s = r; if (s === i) return; [h[i],h[s]] = [h[s],h[i]]; i = s; } }
+  function heapify(a){ const h = a.slice(); for (let i = Math.floor(h.length/2)-1; i >= 0; i--) siftDown(h, i); return h; }
+  function delMin(h){ const m = h[0], last = h.pop(); if (h.length) { h[0] = last; siftDown(h, 0); } return m; }
+
+  function build(){
+    const out = [];
+    let groups = [], heaps = [], list = [], sorted = [];
+    const cnt = {"1":0,"2":0,"3":0,"4a":0,"4b":0,"4c":0}, scans = {cmp:0};
+    const earned = new Set();
+    const push = o => out.push({...o, groups:groups.map(g => g ? g.slice() : null), heaps:heaps.map(h => h ? h.slice() : null), list:list.map(x => ({...x})), sorted:sorted.slice(), cnt:{...cnt}, cmp:scans.cmp, earned:[...earned]});
+
+    push({row:null, title:`Sort n² = ${n*n} numbers with n = ${n}`, what:"Find the cost of each step, multiply by how many times it runs, and keep the biggest term.",
+      rule:"For a loop: (cost of one pass) × (number of passes). Then add the steps; the largest term is the answer."});
+
+    for (let g = 0; g < n; g++) groups.push(nums.slice(g*n, g*n+n));
+    cnt["1"] = n*n;
+    push({row:"1", title:"Step 1: split into n groups of n", what:`Each of the ${n*n} numbers is copied once into its group.`,
+      rule:"Touching each of n² numbers once is O(n²)."});
+
+    for (let g = 0; g < n; g++) {
+      heaps[g] = heapify(groups[g]); groups[g] = null; cnt["2"]++;
+      if (g === n-1) earned.add("s2");
+      push({row:"2", heapOn:g, title:`Step 2: build heap H${g} from ${n} numbers`, what:`H${g} is now a min-heap: its smallest value ${heaps[g][0]} is at index 0.`,
+        rule: g === 0 ? "Bottom-up heapify on n items is O(n). Doing it n times is O(n²)." : (g === n-1 ? "Step 2 total: n heaps × O(n) = O(n²). (n inserts at O(lg n) each gives O(n² lg n), which also gets credit.)" : "Same O(n) work for each heap.")});
+    }
+
+    for (let g = 0; g < n; g++) {
+      const v = delMin(heaps[g]); list.push({v, h:g}); cnt["3"]++;
+      push({row:"3", heapOn:g, newList:list.length-1, title:`Step 3: delete min from H${g} → ${v}`, what:`${v} goes to the end of the linked list, tagged with heap H${g}. The list now has ${list.length} item${list.length === 1 ? "" : "s"}.`,
+        rule: g === 0 ? "Delete min on a heap of at most n items is O(lg n)." : "Step 3 total: n × O(lg n) = O(n lg n). The list never holds more than n items: one per heap."});
+    }
+
+    for (let it = 1; it <= n*n; it++) {
+      let mi = 0; for (let j = 1; j < list.length; j++) { scans.cmp++; if (list[j].v < list[mi].v) mi = j; }
+      const x = list[mi];
+      cnt["4a"]++;
+      const len = list.length;
+      if (it === 1) push({row:"4a", scan:true, minIdx:mi, iter:it, title:`Step 4a (pass 1 of ${n*n}): scan the list → x = ${x.v} from H${x.h}`,
+        what:`To find the min you look at all ${len} items in the list (${len-1} comparisons).`,
+        rule:"The list has up to n items (one per heap), so the scan is O(n). This is the expensive line."});
+      list.splice(mi, 1); sorted.push(x.v); cnt["4b"]++;
+      if (it === 1) push({row:"4b", iter:it, title:`Step 4b: put ${x.v} in sorted, unlink it`, what:`${x.v} is appended to the sorted output and its node is removed from the list.`,
+        rule:"You already have the node from the scan, so appending and unlinking are O(1)."});
+      let refill = null;
+      if (heaps[x.h].length) { refill = delMin(heaps[x.h]); list.push({v:refill, h:x.h}); cnt["4c"]++; }
+      if (it === 1) {
+        earned.add("s34");
+        push({row:"4c", heapOn:x.h, newList:refill === null ? null : list.length-1, iter:it, title: refill === null ? `Step 4c: H${x.h} is empty, nothing to refill` : `Step 4c: delete min from H${x.h} → ${refill}, add to list`,
+          what: refill === null ? "No delete needed." : `H${x.h} supplied ${x.v}, so it sends its next smallest value, ${refill}, to the end of the list. The list is back to ${list.length} items.`,
+          rule:"Delete min is O(lg n). One pass of the loop costs O(n) + O(1) + O(lg n) = O(n)."});
+      } else {
+        push({row:"4a", iter:it, newList:refill === null ? null : list.length-1, compact:true, title:`Pass ${it} of ${n*n}: x = ${x.v} from H${x.h}${refill === null ? ", H" + x.h + " empty" : `, refill ${refill}`}`,
+          what:`Scanned ${len} item${len === 1 ? "" : "s"}, moved ${x.v} to sorted${refill === null ? ", and H" + x.h + " had nothing left" : `, then pulled ${refill} from H${x.h}`}.`,
+          rule: it === n*n ? `The loop ran n² = ${n*n} times, and every pass scanned up to n items.` : "Each pass: O(n) scan + O(1) move + O(lg n) refill = O(n)."});
+      }
+    }
+    earned.add("mul");
+    push({row:"sum", title:"Add it all up", what:"Multiply each loop line by n² passes, then add every step.",
+      rule:"O(n²) + O(n²) + O(n lg n) + O(n³) + O(n²) + O(n² lg n). The biggest term is n³ from step 4a."});
+    earned.add("ans");
+    push({row:"ans", title:"Answer: O(n³)", what:"The hybrid is better than insertion sort’s O(n⁴) but worse than a single heap sort’s O(n² lg n), because each pass rescans a list of n items.",
+      rule:"The linear scan in 4a is the bottleneck: n² passes × O(n) each = O(n³)."});
+    return out;
+  }
+
+  function cells(arr, cls){ return arr.length ? arr.map(v => `<span class="cell${cls ? " " + cls : ""}">${esc(v)}</span>`).join("") : `<span class="empty">empty</span>`; }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    $("rule").textContent = st.rule;
+    $("runHead").textContent = `Running it (n = ${n})`;
+
+    let h = "";
+    for (let g = 0; g < n; g++) {
+      const on = st.heapOn === g;
+      if (st.groups[g]) h += `<div class="lane"><span class="nm${on ? " on" : ""}">group ${g}</span><div class="cells">${cells(st.groups[g], "raw")}</div></div>`;
+      else if (st.heaps[g]) h += `<div class="lane"><span class="nm${on ? " on" : ""}">H${g}</span><div class="cells">${st.heaps[g].length ? st.heaps[g].map((v, j) => `<span class="cell${on && j === 0 ? " hl" : ""}">${esc(v)}</span>`).join("") : `<span class="empty">empty</span>`}</div></div>`;
+    }
+    if (!h) h = `<div class="lane"><span class="nm">input</span><div class="cells">${cells(nums, "raw")}</div></div>`;
+    $("heaps").innerHTML = h;
+
+    $("list").innerHTML = st.list.length ? st.list.map((x, j) => {
+      let c = "cell";
+      if (st.scan) c += j === st.minIdx ? " min" : " scan";
+      if (st.newList === j) c += " new";
+      return `<span class="${c}">${esc(x.v)}<sub>H${x.h}</sub></span>` + `<span class="arrow">→</span>`;
+    }).join("") + `<span class="empty">NULL</span>` : `<span class="empty">NULL</span>`;
+    $("sorted").innerHTML = st.sorted.length ? st.sorted.map((v, j) => `<span class="cell${j === st.sorted.length-1 && st.iter ? " new" : ""}">${esc(v)}</span>`).join("") : `<span class="empty">empty</span>`;
+
+    const order = ["1","2","3","4a","4b","4c"];
+    const reachedIdx = st.row === "sum" || st.row === "ans" ? 99 : order.indexOf(st.row);
+    const maxReached = Math.max(...steps.slice(0, cur+1).map(s => s.row === "sum" || s.row === "ans" ? 99 : order.indexOf(s.row)));
+    let t = `<tr><th>step</th><th>one call</th><th>times</th><th>total</th><th>this run</th></tr>`;
+    ROWS.forEach((r, i) => {
+      const shown = i <= maxReached;
+      const on = r.k === st.row || (st.compact && ["4a","4b","4c"].includes(r.k));
+      t += `<tr class="${on ? "on" : shown ? "" : "future"}${r.big ? " big" : ""}"><td>${esc(r.name)}</td><td>${shown ? esc(r.per) : "?"}</td><td class="m">${shown ? r.times : "?"}</td><td class="m tot">${shown ? r.tot : "?"}</td><td class="m">${st.cnt[r.k]}${r.k === "4a" && st.cnt["4a"] ? ` (${st.cmp} cmp)` : ""}</td></tr>`;
+    });
+    $("cost").innerHTML = t;
+    $("sum").textContent = reachedIdx === 99 ? "O(n²) + O(n²) + O(n lg n) + O(n³) + O(n²) + O(n² lg n) = O(n³)" : "";
+    $("verdict").innerHTML = st.row === "ans" ? `<div class="verdict">✓ Matches the answer key: O(n³).</div>` : "";
+
+    const got = new Set(st.earned);
+    let sum = 0;
+    $("rub").innerHTML = RUBRIC.map(r => { const has = got.has(r.k); if (has) sum += r.p; return `<li class="${has ? "got" : ""}"><span class="mk">${has ? "✓" : ""}</span><span>${esc(r.t)}</span><span class="pts">${has ? r.p : "–"}/${r.p}</span></li>`; }).join("");
+    $("total").textContent = `${sum} / 10 so far`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    [["Step 1","1"],["Step 2","2"],["Step 3","3"],["4a","4a"],["4b","4b"],["4c","4c"],["Add up","sum"],["Answer","ans"]].forEach(([l, r]) => add(l, steps.findIndex(s => s.row === r)));
+  }
+
+  function rebuild(){ steps = build(); cur = 0; buildJumps(); render(); }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (["INPUT","SELECT"].includes(e.target.tagName)) return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  $("nums").value = nums.join(", ");
+  $("randBtn").addEventListener("click", () => {
+    const k = Number($("nSel").value);
+    $("nums").value = Array.from({length:k*k}, () => Math.floor(Math.random()*90) + 1).join(", ");
+    $("err").textContent = "";
+  });
+  $("loadBtn").addEventListener("click", () => {
+    const k = Number($("nSel").value);
+    const parts = $("nums").value.split(",").map(s => s.trim()).filter(Boolean);
+    if (parts.some(p => !/^-?\d{1,4}$/.test(p))) { $("err").textContent = "Use whole numbers separated by commas."; return; }
+    if (parts.length !== k*k) { $("err").textContent = `n = ${k} needs exactly ${k*k} numbers; you have ${parts.length}.`; return; }
+    $("err").textContent = "";
+    n = k; nums = parts.map(Number); rebuild();
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+  rebuild();
+})();
+</script>
+</body>
+</html>

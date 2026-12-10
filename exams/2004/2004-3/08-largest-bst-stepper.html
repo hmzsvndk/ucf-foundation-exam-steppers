@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>largest() BST stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical exam tutor, one step at a time, no fluff
+   IDEA: a recursion trace sheet: tree, code line, call stack side by side
+   PICTURE: the binary tree, current call ringed, +5 nodes in signal red
+   COLOUR and TYPE: white/black/signal red, Archivo wide 800 + Archivo, mono for code
+   LAYOUT: tree on top, explanation + controls, then code | stack, then try-your-own */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--grey:light-dark(#e9e9e9,#262626);--mid:light-dark(#777,#999);--red:#e4002b;--card:light-dark(#fafafa,#161616)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-stretch:112%;font-weight:800;font-size:20px;margin:0 0 10px}
+.top{border-top:6px solid var(--ink)}
+.sub{color:var(--mid);margin:0 0 14px;max-width:70ch}
+.fig{position:relative;height:clamp(280px,42vw,400px);border:2px solid var(--ink);background:var(--card)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mid);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:2px solid var(--ink)}
+.explain{margin:16px 0 10px;min-height:5.2em}
+.explain .k{font-size:13px;color:var(--mid)}
+.explain .t{font-size:clamp(18px,2.2vw,22px);font-weight:700;line-height:1.3}
+.explain .r{margin-top:4px}
+.bad{color:var(--red)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;margin-left:auto;color:var(--mid)}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-weight:600;font-size:14px;min-height:40px;padding:0 12px}
+.jumps button.red{border-color:var(--red);color:var(--red)}
+label.chk{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:44px}
+label.chk input{width:20px;height:20px;accent-color:var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.count{margin-left:0;width:100%}}
+pre{overflow-x:auto;margin:0;border:2px solid var(--ink);background:var(--card);padding:10px 0;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace}
+pre span{display:block;padding:0 12px;white-space:pre}
+pre span.on{background:var(--ink);color:var(--bg)}
+pre span.hit{background:var(--red);color:#fff}
+.stack{display:flex;flex-direction:column;gap:6px}
+.frame{border:2px solid var(--ink);padding:8px 10px;font-size:14px;background:var(--card)}
+.frame b{font-family:"JetBrains Mono",monospace}
+.frame.top1{border-color:var(--red);box-shadow:4px 4px 0 var(--red)}
+.frame small{display:block;color:var(--mid)}
+.empty{color:var(--mid);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text]{font:16px "JetBrains Mono",monospace;min-height:44px;padding:0 10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);flex:1 1 280px}
+.err{color:var(--red);font-size:14px;min-height:1.4em}
+.note{font-size:14px;color:var(--mid);max-width:70ch}
+.res{font-size:15px;margin-top:6px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.nd{transition:fill .2s}}
+</style>
+
+</head>
+<body>
+<div class="band top">
+  <h1>Q3: find the largest node in a BST</h1>
+  <p class="sub">Step through <code>largest(B)</code> one call at a time. In a BST everything bigger is to the right, so keep going right until there is no right child.</p>
+  <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Binary search tree"></svg></div>
+  <div class="legend">
+    <span><i style="background:var(--bg)"></i>never visited</span>
+    <span><i style="background:var(--grey)"></i>visited, has a right child</span>
+    <span><i style="background:var(--red);border-color:var(--red)"></i>largest (right is NULL)</span>
+    <span><i style="background:transparent;box-shadow:0 0 0 3px var(--ink)"></i>current call</span>
+  </div>
+
+  <div class="explain" aria-live="polite">
+    <div class="k" id="kind"></div>
+    <div class="t" id="title"></div>
+    <div class="r" id="rule"></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="first" aria-label="Go to start">|◀</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="pri">Next ▶</button>
+    <button id="last" aria-label="Go to end">▶|</button>
+    
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+</div>
+
+<div class="band two">
+  <div>
+    <h2>The answer (what you write)</h2>
+<pre id="code"><span>struct node* largest(struct node *B)</span><span>{</span><span>    if (B == NULL)</span><span>        return NULL;</span><span>    else if (B-&gt;right == NULL)</span><span>        return B;</span><span>    else</span><span>        return largest(B-&gt;right);</span><span>}</span></pre>
+    <p class="note">Matches the answer key. Full 8 pts needs recursion; a loop gets only 4:</p>
+<pre class="iter"><span>while (B != NULL &amp;&amp; B-&gt;right != NULL)</span><span>    B = B-&gt;right;</span><span>return B;</span></pre>
+  </div>
+  <div>
+    <h2>Call stack</h2>
+    <div class="stack" id="stack"></div>
+  </div>
+</div>
+
+<div class="band">
+  <h2>Try your own BST</h2>
+  <p class="note">Numbers in insertion order; each one is inserted into the BST in turn (duplicates are skipped). Up to 31.</p>
+  <div class="row">
+    <input type="text" id="inp" aria-label="Tree in level order" spellcheck="false">
+    <button id="load" class="pri">Load</button>
+    <button id="rand">Random</button>
+    <button id="reset">Example</button>
+  </div>
+  <div class="err" id="err"></div>
+  <div class="res" id="res"></div>
+</div>
+
+<script>
+{
+const EXAM = "50 30 70 20 40 60 80 75 90 85";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function parse(str){
+  const t = str.split(/[\s,]+/).filter(Boolean);
+  if (t.length === 1 && /^null$/i.test(t[0])) return {root:null, nodes:[], dup:0};
+  if (!t.length) throw "Enter some numbers (or null for an empty tree).";
+  let root = null, id = 0, dup = 0; const nodes = [];
+  for (const x of t){
+    if (!/^-?\d+$/.test(x)) throw `"${x}" is not an integer.`;
+    const v = parseInt(x, 10);
+    const n = {id, v, l:null, r:null};
+    if (!root){ root = n; } else {
+      let c = root, placed = false;
+      while (!placed){
+        if (v === c.v){ dup++; break; }
+        if (v < c.v){ if (c.l) c = c.l; else { c.l = n; placed = true; } }
+        else { if (c.r) c = c.r; else { c.r = n; placed = true; } }
+      }
+      if (!placed) continue;
+    }
+    nodes.push(n); id++;
+    if (nodes.length > 31) throw "Keep it to 31 numbers or fewer so it fits on screen.";
+  }
+  return {root, nodes, dup};
+}
+
+function layout(tree){
+  let k = 0, maxD = 0;
+  (function walk(n, d){ if (!n) return; walk(n.l, d+1); n.x = k++; n.d = d; maxD = Math.max(maxD, d); walk(n.r, d+1); })(tree.root, 0);
+  tree.n = k; tree.maxD = maxD;
+}
+
+function trace(tree){
+  const steps = [], stack = [], state = {};
+  tree.nodes.forEach(n => { state[n.id] = 'new'; });
+  const snap = o => steps.push(Object.assign({state:{...state}, stack:stack.map(f => ({...f}))}, o));
+  function rec(n){
+    stack.push({name:String(n.v), id:n.id, at:'check'});
+    if (!n.r){
+      state[n.id] = 'hit'; stack[stack.length-1].at = 'found';
+      snap({type:'found', node:n, line:[2,4,5]});
+      stack.pop(); return n;
+    }
+    state[n.id] = 'seen';
+    snap({type:'go', node:n, line:[2,4,6,7]});
+    stack[stack.length-1].at = 'right';
+    const res = rec(n.r);
+    stack[stack.length-1].at = 'done'; stack[stack.length-1].got = res.v;
+    snap({type:'return', node:n, res, line:[7]});
+    stack.pop(); return res;
+  }
+  let res = null;
+  if (!tree.root){ stack.push({name:'NULL', at:'null'}); snap({type:'null', line:[2,3]}); }
+  else res = rec(tree.root);
+  return {steps, res};
+}
+
+let tree, steps, res, pos = 0;
+
+function setTree(str){
+  tree = parse(str); layout(tree); ({steps, res} = trace(tree)); pos = 0;
+  const fi = steps.findIndex(s => s.type === 'found');
+  $('jumps').innerHTML = '<button data-j="0">Start</button>' + (fi >= 0 ? `<button class="red" data-j="${fi}">Largest found: ${esc(res.v)}</button>` : '') +
+    `<button data-j="${steps.length-1}">Final return</button>`;
+  const mx = tree.nodes.length ? Math.max(...tree.nodes.map(n => n.v)) : null;
+  const calls = steps.filter(s => s.type !== 'return').length;
+  $('res').innerHTML = tree.root
+    ? `<b>largest(root) returns a pointer to ${esc(res.v)}</b> after ${calls} call${calls === 1 ? '' : 's'}, out of ${tree.nodes.length} nodes. Max of all values: ${esc(mx)} ${mx === res.v ? '✓' : '✗'}.` + (tree.dup ? ` (${tree.dup} duplicate${tree.dup > 1 ? 's' : ''} skipped.)` : '') + (str.trim().replace(/\s+/g,' ') === EXAM ? ' Example BST: the key’s function was also run in C on it and returned 90.' : '')
+    : '<b>Empty tree: largest(NULL) returns NULL.</b>';
+  render();
+}
+
+function draw(){
+  const svg = $('svg'), W = $('fig').clientWidth, H = $('fig').clientHeight;
+  if (!W || !tree) return;
+  const s = steps[pos];
+  if (!tree.root){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" font-size="16">Empty tree: B == NULL, return NULL.</text>`; return; }
+  const R = Math.max(13, Math.min(22, W / (tree.n * 2.6)));
+  const px = n => (n.x + .5) / tree.n * W, py = d => 34 + d * ((H - 70) / Math.max(1, tree.maxD));
+  let out = '';
+  tree.nodes.forEach(n => [n.l, n.r].forEach(c => { if (c){
+    const onPath = c === n.r && s.state[n.id] === 'seen';
+    out += `<line x1="${px(n)}" y1="${py(n.d)}" x2="${px(c)}" y2="${py(c.d)}" stroke="${onPath ? '#e4002b' : 'currentColor'}" stroke-width="${onPath ? 4 : 2}"/>`; } }));
+  if (s.type === 'found'){
+    const n = s.node, x = px(n) + Math.min(W / tree.n * .5, 46), y = py(n.d) + Math.min(56, (H - 70) / Math.max(1, tree.maxD) * .8);
+    out += `<line x1="${px(n)}" y1="${py(n.d)}" x2="${x}" y2="${y-9}" stroke="#e4002b" stroke-width="2" stroke-dasharray="4 3"/>
+      <rect x="${x-24}" y="${y-10}" width="48" height="20" fill="var(--bg)" stroke="#e4002b" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#e4002b">NULL</text>`;
+  }
+  const curId = s.node ? s.node.id : null;
+  const onStack = new Set(s.stack.filter(f => f.id !== undefined).map(f => f.id));
+  tree.nodes.forEach(n => {
+    const st = s.state[n.id], x = px(n), y = py(n.d);
+    const fill = st === 'hit' ? '#e4002b' : st === 'seen' ? 'var(--grey)' : 'var(--bg)';
+    if (n.id === curId) out += `<circle cx="${x}" cy="${y}" r="${R+6}" fill="none" stroke="currentColor" stroke-width="3"/>`;
+    else if (onStack.has(n.id)) out += `<circle cx="${x}" cy="${y}" r="${R+5}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    out += `<circle cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="${st === 'hit' ? '#e4002b' : 'currentColor'}" stroke-width="2"/>
+      <text x="${x}" y="${y+5}" text-anchor="middle" font-size="${R > 16 ? 15 : 12}" font-weight="700" fill="${st === 'hit' ? '#fff' : 'currentColor'}">${esc(n.v)}</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function render(){
+  const s = steps[pos];
+  if (s.type === 'go'){
+    $('kind').textContent = `Step ${pos+1} · largest(${s.node.v}) called`;
+    $('title').textContent = `B->right is ${s.node.r.v}, not NULL → something bigger exists → go right`;
+    $('rule').innerHTML = `B is not NULL, and its right child is not NULL. In a BST, ${s.node.r.v} and everything under it are bigger than ${s.node.v}, so ${s.node.v} cannot be the largest. Call <code>largest(B-&gt;right)</code> and <b>return</b> what it gives back.` + (s.node.l ? ` The left subtree of ${s.node.v} is all smaller: never visited.` : '');
+  } else if (s.type === 'found'){
+    $('kind').textContent = `Step ${pos+1} · largest(${s.node.v}) called`;
+    $('title').innerHTML = `<span class="bad">B->right is NULL → ${s.node.v} is the largest → return B</span>`;
+    $('rule').innerHTML = `Nothing is to the right, so nothing in the tree is bigger. Return the pointer <code>B</code> (the node), not <code>B-&gt;node_value</code>.` + (s.node.l ? ` ${s.node.v} has a left child (${s.node.l.v}), but that is smaller, so it doesn’t matter: the largest is not always a leaf.` : '');
+  } else if (s.type === 'return'){
+    const parentFrame = s.stack[s.stack.length-2];
+    $('kind').textContent = `Step ${pos+1} · largest(${s.node.v}) finishes`;
+    $('title').textContent = `Gets back the pointer to ${s.res.v} and returns it unchanged`;
+    $('rule').innerHTML = `This is why the code says <code>return largest(B-&gt;right);</code>: without the <code>return</code>, the pointer found deeper would be thrown away. ` + (parentFrame ? `It goes back to largest(${parentFrame.name}).` : `This was the first call: the answer is the node holding ${s.res.v}.`);
+  } else {
+    $('kind').textContent = `Step ${pos+1} · largest(NULL) called`;
+    $('title').textContent = 'B == NULL → return NULL';
+    $('rule').innerHTML = 'Empty tree: there is no largest node. This check also keeps <code>B-&gt;right</code> from crashing on NULL.';
+  }
+  [...$('code').children].forEach((el,k) => { el.className = s.line.includes(k) ? (k === 5 ? 'hit' : 'on') : ''; });
+  const where = f => f.at === 'right' ? 'waiting on largest(B->right)' : f.at === 'found' ? 'right is NULL: returning B' : f.at === 'done' ? `returning the pointer to ${f.got}` : f.at === 'null' ? 'returning NULL' : 'checking';
+  $('stack').innerHTML = s.stack.slice().reverse().map((f,k) =>
+    `<div class="frame${k === 0 ? ' top1' : ''}"><b>largest(${esc(f.name)})</b><small>${k === 0 ? 'running now: ' : ''}${where(f)}</small></div>`).join('') +
+    '<div class="empty">bottom: initial call largest(root)</div>';
+  $('count').textContent = `${pos+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = pos === 0;
+  $('next').disabled = $('last').disabled = pos === steps.length-1;
+  draw();
+}
+
+const go = p => { pos = Math.max(0, Math.min(steps.length-1, p)); render(); };
+$('next').onclick = () => go(pos+1); $('back').onclick = () => go(pos-1);
+$('first').onclick = () => go(0); $('last').onclick = () => go(steps.length-1);
+$('jumps').onclick = e => { const b = e.target.closest('button'); if (b) go(+b.dataset.j); };
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') go(pos+1); if (e.key === 'ArrowLeft') go(pos-1); });
+function load(str){ try { setTree(str); $('err').textContent = ''; $('inp').value = str; } catch(m){ $('err').textContent = typeof m === 'string' ? m : 'Could not read that tree.'; } }
+$('load').onclick = () => load($('inp').value);
+$('inp').onkeydown = e => { if (e.key === 'Enter') load($('inp').value); };
+$('reset').onclick = () => load(EXAM);
+$('rand').onclick = () => {
+  const pool = Array.from({length:99}, (_,i) => i+1).sort(() => Math.random() - .5);
+  load(pool.slice(0, 8 + Math.floor(Math.random()*8)).join(' '));
+};
+const ro = new ResizeObserver(draw); ro.observe($('fig'));
+load(EXAM);
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Summer 2015 A3 – Postfix Evaluation Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#cfcbc1; --line2:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --red:#c62828; --pop:#c2410c; --pop-soft:#fdeee5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --red:#ff6b6b; --pop:#ff8a5c; --pop-soft:#3a2219; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=text]{font:inherit;font-family:var(--mono);font-size:13px;flex:1;min-width:220px;padding:6px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .jump button{font-size:12.5px;padding:3px 8px}
+  .explain{min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .hint{font-size:12px;color:var(--mute);margin-top:4px}
+  .err{color:var(--red)} .ok{color:var(--good)}
+  /* tokens */
+  .toks{display:flex;flex-wrap:wrap;gap:3px 2px;font-family:var(--mono);font-weight:700;font-size:15px;align-items:flex-end}
+  .tk{display:flex;flex-direction:column;align-items:center;min-width:24px}
+  .tk .t{padding:2px 6px;border-radius:5px;border:1px solid transparent}
+  .tk.done .t{color:var(--mute);font-weight:500}
+  .tk.cur .t{background:var(--accent-soft);border-color:var(--accent)}
+  .mk{display:flex;flex-direction:column;align-items:center;font-family:var(--mono);font-size:12px;color:var(--red);font-weight:700;min-width:14px}
+  .mk .bar{width:2px;height:20px;background:var(--red);border-radius:1px}
+  .mk.cur .bar{width:4px}
+  /* stacks */
+  .stacks{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+  .stk{display:flex;flex-direction:column;align-items:center}
+  .stk .cap{font-size:12px;color:var(--mute);margin-top:4px;font-family:var(--mono)}
+  .slot{width:96px;height:22px;border:1px solid var(--line);border-top:none;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:13px;color:var(--red)}
+  .slot:first-child{border-top:1px solid var(--line)}
+  .slot.wide{width:190px;font-size:12px;color:var(--ink)}
+  .slot.pop{background:var(--pop-soft);color:var(--pop);font-weight:700}
+  .slot.push{background:var(--good-soft);color:var(--good);font-weight:700}
+  .tag{font-size:10px;margin-left:4px;color:var(--pop);font-weight:600}
+  .snaps .slot{width:76px}
+  .snaps .cap{font-weight:700;color:var(--ink)}
+  .snap.empty .slot{opacity:.45}
+  .ansline{font-size:15px;margin:4px 0}
+  .ansline b{font-family:var(--mono);color:var(--red)}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2015 · Part A Q3 — Evaluate postfix with a stack</h1>
+  <div class="sub">Number → push. Operator → pop <b>right</b>, pop <b>left</b>, push <b>left op right</b>. Snapshot the stack at A, B, C.</div>
+
+  <div class="card">
+    <div class="lbl">Expression (put A / B / C where the marks are)</div>
+    <div class="row">
+      <input id="inE" type="text" value="5 8 3 * A + 6 + 7 B / 4 2 - C *">
+      <button id="load" class="primary">Load</button>
+      <button id="reset">Exam</button>
+    </div>
+    <div class="hint">Separate tokens with spaces. Operators: + − * / (C integer division). Example: <code>2 3 4 * A + 5 B -</code></div>
+    <div id="verify" class="hint"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="toks" id="toks"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Stack now (bottom at the bottom)</div>
+    <div class="stacks">
+      <div class="stk"><div id="sv"></div><div class="cap">values</div></div>
+      <div class="stk"><div id="si"></div><div class="cap">same stack as infix (for the expression part)</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Your answer sheet (fills in as you reach each mark)</div>
+    <div class="stacks snaps" id="snaps"></div>
+    <div class="ansline" style="margin-top:10px">Value of the Expression: <b id="aVal">?</b></div>
+    <div class="ansline">Equivalent Infix: <b id="aInf">?</b></div>
+    <div class="hint" id="aInfFull"></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>What earns the 10 points</summary>
+      <ul class="tips">
+        <li>Each stack A, B, C: 2 pts. A mark sits <b>between</b> two tokens: everything to its left is done, nothing to its right has started.</li>
+        <li>Value: 1 pt.</li>
+        <li>Infix: 3 pts. Extra parentheses are allowed, so when unsure, add them.</li>
+        <li>Pop order trap: the <b>first</b> pop is the <b>right</b> operand. Matters for − and /.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+const SLOTS = 7;
+const PREC = { "+": 1, "-": 1, "*": 2, "/": 2 };
+const EXAM = "5 8 3 * A + 6 + 7 B / 4 2 - C *";
+const KEY = { A: ["5", "24"], B: ["35", "7"], C: ["5", "2"], val: 10 };
+
+let toks = [], events = [], cur = 0, jumps = [], marks = [];
+
+function wrap(e, need) { return need ? "(" + e.s + ")" : e.s; }
+function combine(l, op, r) {
+  const p = PREC[op];
+  const lp = l.p < p;
+  const rp = r.p < p || (r.p === p && (op === "-" || op === "/" || (op === "*" && r.op === "/")));
+  return {
+    s: wrap(l, lp) + " " + op + " " + wrap(r, rp), p, op,
+    full: "(" + l.full + " " + op + " " + r.full + ")"
+  };
+}
+const cdiv = (a, b) => Math.trunc(a / b);
+
+function build(text) {
+  toks = text.trim().split(/\s+/).filter(Boolean);
+  events = []; jumps = []; marks = [];
+  let st = [];     // {v, e}
+  const snap = () => st.map(x => ({ v: x.v, e: x.e }));
+  const snapsSoFar = {};
+  events.push({ ti: -1, st: snap(), snaps: { ...snapsSoFar },
+    msg: "Start with an empty stack. Read the tokens left to right." });
+  for (let ti = 0; ti < toks.length; ti++) {
+    const t = toks[ti];
+    if (/^[A-Z]$/.test(t)) {
+      snapsSoFar[t] = st.map(x => x.v);
+      marks.push(t);
+      events.push({ ti, st: snap(), snaps: { ...snapsSoFar }, mark: t,
+        msg: `<b>Mark ${t}</b>: copy the stack exactly as it is now (bottom → top): <b>${st.map(x => x.v).join(", ") || "empty"}</b>. The next token hasn't been read yet.` });
+      jumps.push(["Stack " + t, events.length - 1]);
+      continue;
+    }
+    if (/^-?\d+$/.test(t)) {
+      st.push({ v: parseInt(t, 10), e: { s: t, p: 3, full: t } });
+      events.push({ ti, st: snap(), snaps: { ...snapsSoFar }, push: st.length - 1,
+        msg: `<b>${t}</b> is a number → push it.` });
+      continue;
+    }
+    if (PREC[t]) {
+      if (st.length < 2) throw `“${t}” needs 2 numbers but the stack has ${st.length}.`;
+      const r = st[st.length - 1], l = st[st.length - 2];
+      events.push({ ti, st: snap(), snaps: { ...snapsSoFar }, pop: [st.length - 2, st.length - 1],
+        msg: `<b>${t}</b> is an operator → pop twice. First pop = <b>${r.v}</b> (right). Second pop = <b>${l.v}</b> (left).` });
+      if (t === "/" && r.v === 0) throw "Division by zero.";
+      const v = t === "+" ? l.v + r.v : t === "-" ? l.v - r.v : t === "*" ? l.v * r.v : cdiv(l.v, r.v);
+      st.pop(); st.pop();
+      st.push({ v, e: combine(l.e, t, r.e) });
+      const note = t === "/" && l.v % r.v !== 0 ? " (integer division, decimals dropped)" : "";
+      events.push({ ti, st: snap(), snaps: { ...snapsSoFar }, push: st.length - 1,
+        msg: `Compute left ${t} right = ${l.v} ${t} ${r.v} = <b>${v}</b>${note} → push it.` });
+      continue;
+    }
+    throw `Unknown token “${t}”.`;
+  }
+  if (st.length !== 1) throw `At the end the stack should hold exactly 1 value, but it holds ${st.length}.`;
+  const fin = st[0];
+  events.push({ ti: toks.length, st: snap(), snaps: { ...snapsSoFar }, val: fin.v,
+    msg: `All tokens read. The one value left is the answer: <b>${fin.v}</b>.` });
+  jumps.push(["Value " + fin.v, events.length - 1]);
+  events.push({ ti: toks.length, st: snap(), snaps: { ...snapsSoFar }, val: fin.v, inf: fin.e,
+    msg: `<b>Infix:</b> do the same pops, but build strings: pop right, pop left, push “left op right”. Add ( ) around a piece when its operator is weaker than the new one (+ − inside * /), or on the right side of − and /. Result: <b>${fin.e.s}</b>` });
+  jumps.push(["Infix", events.length - 1]);
+  return fin;
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+function stackHTML(st, e, field, wide) {
+  let h = "";
+  for (let s = SLOTS - 1; s >= 0; s--) {
+    let cls = "slot" + (wide ? " wide" : ""), txt = "", tag = "";
+    if (s < st.length) {
+      txt = field === "v" ? st[s].v : st[s].e.s;
+      if (e.pop && e.pop.includes(s)) { cls += " pop"; tag = `<span class="tag">${s === e.pop[1] ? "right" : "left"}</span>`; }
+      if (e.push === s) cls += " push";
+    }
+    h += `<div class="${cls}">${esc(txt)}${tag}</div>`;
+  }
+  if (st.length > SLOTS) h = `<div class="hint">(${st.length - SLOTS} more below)</div>` + h;
+  return h;
+}
+
+function render() {
+  const e = events[cur];
+  $("counter").textContent = `step ${cur + 1} / ${events.length}`;
+  $("slider").max = events.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === events.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", e.val !== undefined);
+
+  $("toks").innerHTML = toks.map((t, i) => {
+    if (/^[A-Z]$/.test(t))
+      return `<div class="mk${i === e.ti ? " cur" : ""}"><span>${t}</span><span class="bar"></span></div>`;
+    const cls = i === e.ti ? "cur" : i < e.ti ? "done" : "";
+    return `<div class="tk ${cls}"><span class="t">${esc(t)}</span></div>`;
+  }).join("");
+
+  $("sv").innerHTML = stackHTML(e.st, e, "v", false);
+  $("si").innerHTML = stackHTML(e.st, e, "e", true);
+
+  $("snaps").innerHTML = marks.map(m => {
+    const vals = e.snaps[m];
+    let h = "";
+    for (let s = SLOTS - 1; s >= 0; s--) h += `<div class="slot">${vals && s < vals.length ? vals[s] : ""}</div>`;
+    return `<div class="stk snap${vals ? "" : " empty"}">${h}<div class="cap">${m}</div></div>`;
+  }).join("");
+
+  $("aVal").textContent = e.val !== undefined ? e.val : "?";
+  $("aInf").textContent = e.inf ? e.inf.s : "?";
+  $("aInfFull").textContent = e.inf ? "Fully parenthesized (also full credit): " + e.inf.full : "";
+}
+
+function renderJumps() {
+  $("jumps").innerHTML = jumps.map(([l, i]) => `<button data-i="${i}">${l}</button>`).join("");
+  $("jumps").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+}
+
+function load(text) {
+  const prev = { toks, events, jumps, marks };
+  let fin;
+  try { fin = build(text); }
+  catch (err) {
+    ({ toks, events, jumps, marks } = prev);
+    $("verify").innerHTML = `<span class="err">${esc(err)}</span>`; return;
+  }
+  let msg = `${toks.filter(t => !/^[A-Z]$/.test(t)).length} tokens · value <b>${fin.v}</b>`;
+  if (text.trim().split(/\s+/).join(" ") === EXAM) {
+    const last = events[events.length - 1].snaps;
+    const ok = ["A", "B", "C"].every(m => last[m].join() === KEY[m].join()) && fin.v === KEY.val;
+    msg += ok ? ` · <span class="ok">✓ matches answer key: A = 5,24 · B = 35,7 · C = 5,2 · value 10 · (5 + (8 * 3) + 6) / 7 * (4 − 2)</span>`
+              : ` · <span class="err">✗ differs from answer key</span>`;
+  }
+  $("verify").innerHTML = msg;
+  cur = 0; renderJumps(); render();
+}
+
+$("load").onclick = () => load($("inE").value);
+$("reset").onclick = () => { $("inE").value = EXAM; load(EXAM); };
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < events.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+$("inE").addEventListener("keydown", ev => { if (ev.key === "Enter") $("load").click(); });
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "text") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+load(EXAM);
+</script>
+</body>
+</html>

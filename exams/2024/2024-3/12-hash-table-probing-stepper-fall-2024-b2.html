@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hash table probing stepper (Fall 2024 B2)</title>
+<meta name="claude:search" content="A step-through trainer for a hash table exam question: insert values one at a time with linear probing and watch each collision and wrap-around. Shows the table as index and value boxes, the probe sequence, and a bar chart of which slots the hash function can reach. Compare with quadratic probing or try your own hash function and values.">
+
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+.tbl{overflow-x:auto;}
+table.ht{border-collapse:collapse;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.85rem;}
+table.ht th,table.ht td{border:1.5px solid var(--ink);width:44px;height:36px;text-align:center;padding:0 2px;}
+table.ht th{font-weight:400;color:var(--muted);height:26px;font-size:.78rem;}
+table.ht th.lab,table.ht td.lab{width:auto;padding:0 8px;font-family:"IBM Plex Sans",sans-serif;font-size:.8rem;color:var(--muted);}
+table.ht td.probe{background:var(--trap-bg);}
+table.ht td.place{background:var(--ok-bg);font-weight:600;}
+table.ht td.home{box-shadow:inset 0 0 0 2px var(--ptr);}
+table.ht th.out,table.ht td.out{border-style:dashed;border-color:var(--trap);color:var(--trap);}
+.seq{margin-top:10px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82rem;display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
+.pr{border:1px solid var(--line);border-radius:4px;padding:1px 6px;}
+.pr.x{color:var(--trap);border-color:var(--trap);}
+.pr.ok{color:var(--ok);border-color:var(--ok);font-weight:600;}
+.queue{margin-top:8px;font-size:.82rem;color:var(--muted);}
+.queue b{color:var(--ink);font-family:"IBM Plex Mono",ui-monospace,monospace;}
+.queue .done{text-decoration:line-through;}
+.hist{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;align-items:end;height:120px;margin-top:6px;}
+.hb{background:var(--ptr);border-radius:3px 3px 0 0;min-height:2px;position:relative;}
+.hb.zero{background:var(--line);}
+.hl2{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.72rem;color:var(--muted);text-align:center;margin-top:2px;}
+.hval{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.7rem;text-align:center;margin-bottom:2px;}
+.calc{margin-top:8px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;background:var(--code);border-radius:6px;padding:6px 8px;overflow-x:auto;white-space:pre;}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.9rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li.lost{color:var(--trap);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;font-size:.85rem;}
+.form label{display:grid;gap:3px;}
+.form label.full{grid-column:1/-1;}
+input[type=text],input[type=number],select{font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:100%;}
+.load{margin-top:10px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hash table: linear probing</h1>
+  <p class="sub">Fall 2024, Section B Q2 (5 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="lin">Linear (the question)</button>
+    <button class="chip" data-mode="quad">Compare: quadratic</button>
+    <button class="chip trap" data-mode="nowrap">Trap: forgot to wrap</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+    <div class="calc" id="calc"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="tblHead">Table</h2>
+    <div class="tbl"><table class="ht" id="tbl"></table></div>
+    <div class="seq" id="seq"></div>
+    <div class="queue" id="queue"></div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel" id="histPanel">
+    <h2>Part (b): where does f send keys?</h2>
+    <div class="hint" id="histNote"></div>
+    <div class="hval" id="hval"></div>
+    <div class="hist" id="hist"></div>
+    <div class="hl2" id="hlab"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own</h2>
+    <p class="hint">Hash f(x) = (a·x + b) % size. Try a = 3 to see a good spread.</p>
+    <div class="form">
+      <label>a <input type="number" id="ia" value="5"></label>
+      <label>b <input type="number" id="ib" value="4"></label>
+      <label>size <input type="number" id="is" value="10" min="2" max="16"></label>
+      <label>probing <select id="ip"><option value="lin">linear</option><option value="quad">quadratic</option></select></label>
+      <label class="full">values (in order) <input type="text" id="iv" value="3, 9, 2, 1, 10, 6" spellcheck="false"></label>
+    </div>
+    <button class="load" id="loadBtn">Insert them</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const KEY = [9,1,null,null,2,10,6,null,null,3];
+  let A = 5, B = 4, SIZE = 10, VALS = [3,9,2,1,10,6], mode = "lin", steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const isExam = () => A === 5 && B === 4 && SIZE === 10 && VALS.join() === "3,9,2,1,10,6";
+  const mod = (x, m) => ((x % m) + m) % m;
+  const fx = x => mod(A*x + B, SIZE);
+  const fname = () => `(${A}x+${B})%${SIZE}`;
+
+  function build(){
+    const T = Array(SIZE).fill(null), out = [];
+    const push = o => out.push({...o, T:T.slice()});
+    const probeName = mode === "quad" ? "quadratic" : "linear";
+    push({vi:-1, title:`f(x) = ${fname()}, size ${SIZE}, ${probeName} probing`,
+      what:`Insert ${VALS.join(", ")} in that order. Compute f(x); if that slot is taken, try the next slot${mode === "quad" ? " h+1², h+2², h+3², …" : ", then the next, wrapping from the last slot back to 0"}.`,
+      rule: mode === "quad" ? "Quadratic: try (h + i²) % size for i = 0, 1, 2, …" : "Linear: try (h + i) % size for i = 0, 1, 2, … until a slot is empty."});
+    let firstCollision = true, wrapShown = false, broke = false;
+    VALS.forEach((x, vi) => {
+      if (broke) return;
+      const h = fx(x);
+      push({vi, home:h, seq:[], title:`insert ${x}: f(${x}) = (${A}·${x}+${B}) % ${SIZE} = ${A*x+B} % ${SIZE} = ${h}`,
+        what:`Home slot for ${x} is ${h}.`, rule:"Multiply, add, then take the last digit (mod 10).", calc:`${A}·${x} + ${B} = ${A*x+B}\n${A*x+B} % ${SIZE} = ${h}`});
+      const seq = [];
+      for (let i = 0; i < SIZE * 2; i++) {
+        const raw = mode === "quad" ? h + i*i : h + i;
+        const slot = mode === "nowrap" ? raw : mod(raw, SIZE);
+        if (mode === "nowrap" && slot >= SIZE) {
+          seq.push({s:slot, bad:true});
+          push({vi, home:h, seq:seq.slice(), out:slot, title:`slot ${slot} doesn’t exist`, what:`Without % ${SIZE}, the probe walks off the end of the table to index ${slot}. In C that writes outside the array.`,
+            rule:`Always wrap: (h + i) % ${SIZE}. After slot ${SIZE-1} comes slot 0.`, bad:true});
+          broke = true; return;
+        }
+        if (T[slot] === null) {
+          T[slot] = x; seq.push({s:slot, ok:true});
+          push({vi, home:h, seq:seq.slice(), place:slot, title: i === 0 ? `slot ${slot} is empty → put ${x} there` : `slot ${slot} is empty → ${x} goes in slot ${slot}`,
+            what: i === 0 ? "No collision." : `Took ${i} extra probe${i === 1 ? "" : "s"}.`,
+            rule: i === 0 ? "Empty home slot: done." : (mode === "quad" ? `Probe i = ${i}: (${h} + ${i*i}) % ${SIZE} = ${slot}.` : "Stop at the first empty slot.")});
+          return;
+        }
+        seq.push({s:slot});
+        const nraw = mode === "quad" ? h + (i+1)*(i+1) : h + i + 1;
+        const nslot = mode === "nowrap" ? nraw : mod(nraw, SIZE);
+        const wraps = mode !== "nowrap" && nraw >= SIZE && !wrapShown && mode === "lin";
+        if (wraps) wrapShown = true;
+        push({vi, home:h, seq:seq.slice(), probe:slot, title:`slot ${slot} has ${T[slot]} → try ${mode === "quad" ? `(${h}+${(i+1)*(i+1)}) % ${SIZE} = ${nslot}` : wraps ? `(${slot}+1) % ${SIZE} = ${nslot}` : nslot}`,
+          what: wraps ? `Slot ${slot} is the last one, so the next probe wraps around to slot 0.` : `Collision with ${T[slot]}.`,
+          rule: firstCollision ? (mode === "quad" ? "Collision: jump by 1, 4, 9, … from the home slot." : "Collision: move one slot to the right.") : wraps ? `Wrap with % ${SIZE}: after ${SIZE-1} comes 0.` : "Keep probing.",
+          calc:""});
+        firstCollision = false;
+      }
+      push({vi, home:h, seq:seq.slice(), title:`${x} can’t be placed`, what:"The probe sequence keeps hitting full slots without ever reaching an empty one.", rule:"Quadratic probing can miss empty slots when the table is more than half full.", bad:true});
+    });
+    let check = null;
+    if (isExam() && mode === "lin") {
+      const ok = T.every((v, i) => v === KEY[i]);
+      check = {ok, text: ok ? "✓ Matches the answer key: 9, 1, _, _, 2, 10, 6, _, _, 3." : "✗ Doesn’t match the answer key."};
+    } else if (isExam() && mode !== "lin") {
+      check = {ok:false, text: mode === "quad" ? "This is the quadratic version for comparison. The question asks for linear probing." : "✗ The table breaks when a probe goes past slot 9."};
+    }
+    out.push({vi:VALS.length, final:true, partA:true, title: broke ? "Stopped: index out of bounds" : "Part (a) done", what: broke ? "This version can’t finish." : `Final table: ${T.map(v => v === null ? "_" : v).join(", ")}.`,
+      rule:"½ pt per value in the right slot (rounded down).", check, T:T.slice(), bad: !!(check && !check.ok)});
+    const outs = [...new Set([...Array(SIZE).keys()].map(fx))].sort((p, q) => p - q);
+    out.push({vi:VALS.length, final:true, partB:true, title:`Part (b): f only outputs ${outs.join(" and ")}`,
+      what: A % SIZE === 5 && SIZE === 10 ? `5x always ends in 0 or 5, so 5x + 4 always ends in 4 or 9. Slots 0–3 and 5–8 can never be a home slot.` : `For this f, the possible home slots are: ${outs.join(", ")}.`,
+      rule: outs.length < SIZE ? `Bad hash: ${SIZE - outs.length} of ${SIZE} slots are impossible, so keys pile up and collide. (Cause: ${A} and ${SIZE} share a factor.)` : "Good spread: every slot is reachable.",
+      check: isExam() ? {ok:true, text:"✓ Full credit: say that some hash values (here everything except 4 and 9) are impossible."} : null, T:T.slice()});
+    return out;
+  }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    const r = $("rule"); r.textContent = st.rule; r.className = "rule" + (st.bad ? " bad" : "");
+    const c = $("calc"); c.textContent = st.calc || ""; c.style.display = st.calc ? "" : "none";
+
+    const extra = st.out !== undefined ? st.out - SIZE + 1 : 0;
+    let h = `<tr><th class="lab">Index</th>${[...Array(SIZE).keys()].map(i => `<th>${i}</th>`).join("")}${extra > 0 ? [...Array(extra).keys()].map(j => `<th class="out">${SIZE+j}</th>`).join("") : ""}</tr><tr><td class="lab">Value</td>`;
+    st.T.forEach((v, i) => {
+      let cls = [];
+      if (st.home === i && !st.final) cls.push("home");
+      if (st.probe === i) cls.push("probe");
+      if (st.place === i) cls.push("place");
+      h += `<td class="${cls.join(" ")}">${v === null ? "" : esc(v)}</td>`;
+    });
+    if (extra > 0) for (let j = 0; j < extra; j++) h += `<td class="out">${j === extra-1 ? "?" : ""}</td>`;
+    $("tbl").innerHTML = h + "</tr>";
+    $("tblHead").textContent = `Table (size ${SIZE}, f(x) = ${fname()})`;
+
+    $("seq").innerHTML = st.seq && st.seq.length ? `<span>probes:</span>` + st.seq.map(p => `<span class="pr${p.ok ? " ok" : p.bad ? " x" : " x"}">${p.s}${p.ok ? " ✓" : " ✗"}</span>`).join("<span>→</span>") : "";
+    $("queue").innerHTML = "Insert order: " + VALS.map((v, i) => `<b class="${i < st.vi || (i === st.vi && st.place !== undefined) || st.final ? "done" : ""}">${i === st.vi && !st.final ? `[${v}]` : v}</b>`).join(", ");
+
+    const ck = $("check");
+    if (st.check) { ck.className = "check " + (st.check.ok ? "ok" : "bad"); ck.textContent = st.check.text; } else { ck.className = ""; ck.textContent = ""; }
+
+    // histogram of f over x = 0..99
+    const counts = Array(SIZE).fill(0); for (let x = 0; x < 100; x++) counts[fx(x)]++;
+    const mx = Math.max(...counts);
+    $("histNote").textContent = `How many of the keys 0 to 99 land in each slot.${st.partB ? "" : " (Step to the end for the explanation.)"}`;
+    $("hist").style.gridTemplateColumns = $("hlab").style.gridTemplateColumns = $("hval").style.gridTemplateColumns = `repeat(${SIZE},1fr)`;
+    $("hval").innerHTML = counts.map(n => `<span>${n}</span>`).join("");
+    $("hist").innerHTML = counts.map(n => `<div class="hb${n ? "" : " zero"}" style="height:${Math.max(2, n/mx*110)}px" title="${n} keys"></div>`).join("");
+    $("hlab").innerHTML = counts.map((_, i) => `<span>${i}</span>`).join("");
+
+    // rubric (exam only)
+    if (!isExam()) { $("rub").innerHTML = ""; $("total").textContent = "The point breakdown applies to the exam’s values."; return; }
+    const placedOk = mode === "lin" ? st.T.filter((v, i) => v !== null && KEY[i] === v).length : st.T.filter((v, i) => v !== null && KEY[i] === v).length;
+    const bDone = !!st.partB;
+    const a = Math.floor(placedOk / 2);
+    $("rub").innerHTML = `<li class="${placedOk ? "got" : ""}"><span class="mk">${placedOk ? "✓" : ""}</span><span>(a) values in the right slot: ${placedOk} of 6 (½ pt each, round down)</span><span class="pts">${a}/3</span></li>` +
+      `<li class="${bDone ? "got" : ""}"><span class="mk">${bDone ? "✓" : ""}</span><span>(b) only 4 and 9 are possible</span><span class="pts">${bDone ? 2 : "–"}/2</span></li>`;
+    $("total").textContent = `${a + (bDone ? 2 : 0)} / 5 so far`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    VALS.forEach((v, i) => add(`insert ${v}`, steps.findIndex(s => s.vi === i)));
+    add("Part (a)", steps.findIndex(s => s.partA));
+    add("Part (b)", steps.findIndex(s => s.partB));
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    buildJumps(); render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (["INPUT","SELECT"].includes(e.target.tagName)) return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+  $("loadBtn").addEventListener("click", () => {
+    const err = $("err"); err.textContent = "";
+    const a = Number($("ia").value), b = Number($("ib").value), s = Number($("is").value);
+    if (![a, b, s].every(Number.isInteger)) { err.textContent = "a, b and size must be whole numbers."; return; }
+    if (s < 2 || s > 16) { err.textContent = "Size must be 2 to 16."; return; }
+    const vs = $("iv").value.split(",").map(t => t.trim()).filter(Boolean);
+    if (!vs.length || vs.some(t => !/^-?\d{1,5}$/.test(t))) { err.textContent = "Values: whole numbers separated by commas."; return; }
+    if (vs.length > s) { err.textContent = `At most ${s} values fit in a table of size ${s}.`; return; }
+    A = a; B = b; SIZE = s; VALS = vs.map(Number); mode = $("ip").value;
+    rebuild(false); window.scrollTo({top:0, behavior:"smooth"});
+  });
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

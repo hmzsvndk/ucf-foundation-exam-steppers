@@ -1,0 +1,329 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>minCutCost Chocolate Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: chocolate bar drawing on top, code + explanation beside the call stack, results table below; stacks on phones. */
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --fg:#1b2130; --muted:#5d6577; --line:#d9dde7;
+  --ink:#c8322b; --ink-soft:#fbe9e7; --acc:#1d7486; --acc-soft:#e3f2f5;
+  --hl:#fff4c2; --ok:#257a3e; --ok-soft:#e4f4e8;
+  --choc:#7a4a2b; --choc-soft:#ead8c8; --choc-line:#b88d6c;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322;
+  --choc:#e0b48e; --choc-soft:#3a2a20; --choc-line:#6b4d38; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322;
+  --choc:#e0b48e; --choc-soft:#3a2a20; --choc-line:#6b4d38; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.label{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-size:.78rem;padding:3px 9px;border-radius:99px}
+.chip.on{background:var(--ink-soft);border-color:var(--ink);color:var(--ink)}
+.hint{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+
+.barbox{overflow-x:auto;margin-top:8px}
+svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.cell{fill:var(--choc-soft);stroke:var(--choc-line);stroke-width:1}
+.region{fill:var(--acc);fill-opacity:.18;stroke:var(--acc);stroke-width:3}
+.cutl{stroke:var(--ink);stroke-width:3.5;stroke-dasharray:7 5}
+.dim{fill:var(--muted);font-family:var(--mono);font-size:12px;text-anchor:middle}
+.side{fill:var(--fg);font-family:var(--mono);font-size:12px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.cost{fill:var(--ink);font-family:var(--mono);font-size:12px;font-weight:700}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.code{font-family:var(--mono);font-size:.8rem;overflow-x:auto;margin-top:8px}
+.blk{padding:2px 8px;border-left:3px solid transparent;border-radius:4px;white-space:pre}
+.blk.cur{background:var(--hl);border-left-color:var(--ink)}
+.red{color:var(--ink)}
+.pts{color:var(--ink);font-weight:600}
+.step-title{font-weight:700;font-size:1.02rem;margin:4px 0 2px;font-family:var(--mono);word-break:break-word}
+.why{margin:0}
+.calc{font-family:var(--mono);font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.stack{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:420px;overflow:auto}
+.frame{font-family:var(--mono);font-size:.78rem;border:1px solid var(--line);border-radius:6px;padding:4px 8px;color:var(--muted)}
+.frame.act{border:2px solid var(--fg);color:var(--fg);background:var(--bg)}
+.frame .r{display:flex;flex-wrap:wrap;gap:2px 12px}
+
+.tbl{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;font-family:var(--mono);font-size:.82rem;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:right;white-space:nowrap}
+th{font-family:var(--sans);font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+td:first-child,th:first-child{text-align:left}
+td.ok{color:var(--ok);font-weight:600}
+tr.new td{background:var(--hl)}
+.rule{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;padding-left:18px}
+.rule b{color:var(--ink)}
+.rule code{font-family:var(--mono);font-size:.85rem}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+@media (max-width:600px){form{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+input{font:inherit;font-family:var(--mono);font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.err{color:var(--ink);font-size:.85rem;margin:6px 0 0}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>minCutCost: try both cuts, keep the cheaper</h1>
+    <p class="sub">Spring 2026 · Section D Q1 (DSN, 10 pts). Loaded with the question's 8 × 3 bar.</p>
+  </header>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+      <button id="over" title="Run the recursive call on this line without stepping inside it">Step over call</button>
+      <button id="out" title="Finish the current call and return to its caller">Finish this call</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chips" style="margin-top:10px"><span class="label">Graded line</span><span id="cpChips" class="chips"></span></div>
+    <div class="chips" style="margin-top:6px"><span class="label">Top call</span><span id="topChips" class="chips"></span></div>
+    <p class="hint">8 × 3 makes 97 calls. Use Step over to skip a whole sub-call, or Finish this call to jump back to the caller.</p>
+  </div>
+
+  <div class="panel">
+    <div class="label" id="barLabel">Bar</div>
+    <div class="barbox" id="barbox"></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Answer (as graded)</div>
+      <div class="code" id="code"></div>
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="step-title" id="title"></div>
+        <p class="why" id="why"></p>
+        <div class="calc" id="calc" hidden></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="label">Call stack (top = running now)</div>
+      <div class="stack" id="stack"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="label">Finished sub-bars so far</div>
+    <div class="tbl"><table id="memo"></table></div>
+    <p class="hint">Last column is the shortcut 2(L−1)·W + (W−1)·L. It always matches, because every way of cutting costs the same here. The exam still wants the try-both recursion.</p>
+  </div>
+
+  <div class="panel">
+    <div class="label">How to write it</div>
+    <ul class="rule">
+      <li><b>Base cases</b>: 1×1 costs 0. A 1-long strip needs width−1 cuts of cost 1. A 1-wide strip needs length−1 cuts of cost 2.</li>
+      <li><b>Cut the length</b> into <code>length/2</code> and <code>length - length/2</code>. Width is unchanged, so the cut costs <code>2*width</code>.</li>
+      <li><b>Cut the width</b> into <code>width/2</code> and <code>width - width/2</code>. Length is unchanged, so the cut costs <code>length</code>.</li>
+      <li>Use <code>n - n/2</code> for the second half, not <code>n/2</code> again, so odd sizes like 3 split into 1 and 2.</li>
+      <li><b>Return the smaller</b> of the two totals.</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <div class="label">Try your own bar</div>
+    <form id="own">
+      <label for="fL">length (1–10)<input id="fL" value="4" inputmode="numeric"></label>
+      <label for="fW">width (1–10)<input id="fW" value="2" inputmode="numeric"></label>
+      <button class="primary" type="submit">Run</button>
+    </form>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<script>
+var CODE = [
+  ['sig',  'int minCutCost(int length, int width) {'],
+  ['b11',  '    <span class="pts">// 2 pts</span>\n    <span class="red">if (length == 1 &amp;&amp; width == 1) return 0;</span>'],
+  ['b1',   '    <span class="pts">// 1 pt</span>\n    <span class="red">if (length == 1) return width-1;\n    if (width == 1) return 2*(length-1);</span>'],
+  ['clen', '    <span class="pts">// 2 pts</span>\n    <span class="red">int cutLen = minCutCost(length/2, width) +\n                 minCutCost(length-length/2, width) + 2*width;</span>'],
+  ['cwid', '    <span class="pts">// 2 pts</span>\n    <span class="red">int cutWid = minCutCost(length, width/2) +\n                 minCutCost(length, width-width/2) + length;</span>'],
+  ['cmp',  '    <span class="pts">// 3 pts: comparison + each return</span>\n    <span class="red">if (cutWid &lt; cutLen)\n        return cutWid;\n    return cutLen;</span>'],
+  ['end',  '}']
+];
+var L0, W0, steps = [], cur = 0, nCalls = 0, topMarks = [];
+function formula(l, w){ return 2 * (l - 1) * w + (w - 1) * l; }
+function countCalls(l, w){ if (l === 1 || w === 1) return 1; return 1 + countCalls(l >> 1, w) + countCalls(l - (l >> 1), w) + countCalls(l, w >> 1) + countCalls(l, w - (w >> 1)); }
+
+function build(l0, w0){
+  L0 = l0; W0 = w0; steps = []; nCalls = 0; topMarks = [];
+  var stack = [], done = [];
+  function push(o){
+    o.stack = stack.map(function(f){ return Object.assign({}, f); });
+    o.depth = stack.length; o.done = done.slice();
+    steps.push(o); return steps.length - 1;
+  }
+  function f(x, y, l, w, label){
+    nCalls++;
+    var fr = {l:l, w:w, x:x, y:y, label:label}; stack.push(fr);
+    var top = stack.length === 1;
+    if (l === 1 && w === 1){
+      push({hl:'b11', title:'minCutCost(1, 1) = 0', why:'Already a 1×1 square. No cuts needed.'});
+      done.push([l, w, 0]); stack.pop(); return 0;
+    }
+    if (l === 1){
+      push({hl:'b1', title:'minCutCost(1, ' + w + ') = ' + (w - 1), why:'A 1-inch-long strip. Only cuts across the width are possible: ' + (w - 1) + ' cuts, each keeps length (1) unchanged, cost 1 each.'});
+      done.push([l, w, w - 1]); stack.pop(); return w - 1;
+    }
+    if (w === 1){
+      push({hl:'b1', title:'minCutCost(' + l + ', 1) = ' + (2 * (l - 1)), why:'A 1-inch-wide strip. Only cuts across the length: ' + (l - 1) + ' cuts, each keeps width (1) unchanged, cost 2·1 = 2 each.'});
+      done.push([l, w, 2 * (l - 1)]); stack.pop(); return 2 * (l - 1);
+    }
+    var a = l >> 1, b = l - a;
+    push({hl:'sig', title:'minCutCost(' + l + ', ' + w + ')', why:'Not a base case: both sides are bigger than 1. Try both kinds of cut.'});
+    var i1 = push({hl:'clen', cut:'len', title:'Cut the length: ' + l + ' → ' + a + ' + ' + b,
+      why:'Two bars ' + a + '×' + w + ' and ' + b + '×' + w + '. Width stays ' + w + ', so this cut costs 2·' + w + ' = ' + (2 * w) + '. First solve ' + a + '×' + w + '.'});
+    if (top) topMarks.push([i1, 'cutLen']);
+    var r1 = f(x, y, a, w, 'left piece of length cut'); fr.r1 = r1;
+    push({hl:'clen', cut:'len', title:'Left piece ' + a + '×' + w + ' = ' + r1, why:'Now solve the other piece, ' + b + '×' + w + '.'});
+    var r2 = f(x + a, y, b, w, 'right piece of length cut');
+    var cutLen = r1 + r2 + 2 * w; fr.cutLen = cutLen; delete fr.r1;
+    var i2 = push({hl:'clen', cut:'len', title:'cutLen = ' + r1 + ' + ' + r2 + ' + ' + (2 * w) + ' = ' + cutLen,
+      why:'Total if the first cut goes across the length.', calc:'minCutCost(' + a + ',' + w + ') + minCutCost(' + b + ',' + w + ') + 2*' + w + '\n= ' + r1 + ' + ' + r2 + ' + ' + (2 * w) + ' = ' + cutLen});
+    if (top) topMarks.push([i2, 'cutLen = ' + cutLen]);
+    var c = w >> 1, d = w - c;
+    var i3 = push({hl:'cwid', cut:'wid', title:'Cut the width: ' + w + ' → ' + c + ' + ' + d,
+      why:'Two bars ' + l + '×' + c + ' and ' + l + '×' + d + '. Length stays ' + l + ', so this cut costs ' + l + '. First solve ' + l + '×' + c + '.'});
+    if (top) topMarks.push([i3, 'cutWid']);
+    var r3 = f(x, y, l, c, 'top piece of width cut'); fr.r3 = r3;
+    push({hl:'cwid', cut:'wid', title:'Top piece ' + l + '×' + c + ' = ' + r3, why:'Now solve the other piece, ' + l + '×' + d + '.'});
+    var r4 = f(x, y + c, l, d, 'bottom piece of width cut');
+    var cutWid = r3 + r4 + l; fr.cutWid = cutWid; delete fr.r3;
+    var i4 = push({hl:'cwid', cut:'wid', title:'cutWid = ' + r3 + ' + ' + r4 + ' + ' + l + ' = ' + cutWid,
+      why:'Total if the first cut goes across the width.', calc:'minCutCost(' + l + ',' + c + ') + minCutCost(' + l + ',' + d + ') + ' + l + '\n= ' + r3 + ' + ' + r4 + ' + ' + l + ' = ' + cutWid});
+    if (top) topMarks.push([i4, 'cutWid = ' + cutWid]);
+    var res = cutWid < cutLen ? cutWid : cutLen;
+    var i5 = push({hl:'cmp', title:'return ' + res, why:'cutWid (' + cutWid + ') < cutLen (' + cutLen + ')? ' + (cutWid < cutLen ? 'Yes, return cutWid.' : 'No, return cutLen.') + (cutWid === cutLen ? ' They tie, as they always do for this cost rule.' : '')});
+    if (top) topMarks.push([i5, 'return ' + res]);
+    done.push([l, w, res]); stack.pop(); return res;
+  }
+  var ans = f(0, 0, l0, w0, 'whole bar');
+  push({hl:null, title:'minCutCost(' + l0 + ', ' + w0 + ') = ' + ans, final:true,
+    why:nCalls + ' calls in total. Shortcut check: 2(' + l0 + '−1)·' + w0 + ' + (' + w0 + '−1)·' + l0 + ' = ' + formula(l0, w0) + '.'});
+}
+
+function renderBar(s){
+  var cs = Math.min(40, Math.floor(520 / Math.max(L0, 1))), pad = 30;
+  var W = L0 * cs + pad * 2, H = W0 * cs + pad * 2 + 6, g = '';
+  for (var i = 0; i < L0; i++) for (var j = 0; j < W0; j++)
+    g += '<rect class="cell" x="' + (pad + i * cs) + '" y="' + (pad + j * cs) + '" width="' + cs + '" height="' + cs + '"/>';
+  g += '<text class="dim" x="' + (pad + L0 * cs / 2) + '" y="' + (pad - 10) + '">length ' + L0 + '</text>';
+  g += '<text class="dim" x="' + (pad - 14) + '" y="' + (pad + W0 * cs / 2) + '" transform="rotate(-90 ' + (pad - 14) + ' ' + (pad + W0 * cs / 2) + ')">width ' + W0 + '</text>';
+  var f = s.stack.length ? s.stack[s.stack.length - 1] : null;
+  if (f){
+    var rx = pad + f.x * cs, ry = pad + f.y * cs, rw = f.l * cs, rh = f.w * cs;
+    g += '<rect class="region" x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '"/>';
+    if (s.cut === 'len'){
+      var a = f.l >> 1, cx = rx + a * cs;
+      g += '<line class="cutl" x1="' + cx + '" y1="' + (ry - 6) + '" x2="' + cx + '" y2="' + (ry + rh + 6) + '"/>';
+      g += '<text class="side" x="' + (rx + a * cs / 2) + '" y="' + (ry + rh / 2) + '">' + a + '×' + f.w + '</text>';
+      g += '<text class="side" x="' + (cx + (f.l - a) * cs / 2) + '" y="' + (ry + rh / 2) + '">' + (f.l - a) + '×' + f.w + '</text>';
+      g += '<text class="cost" x="' + (cx + 4) + '" y="' + (ry + rh + 18) + '">cost 2·' + f.w + ' = ' + (2 * f.w) + '</text>';
+    } else if (s.cut === 'wid'){
+      var c = f.w >> 1, cy = ry + c * cs;
+      g += '<line class="cutl" x1="' + (rx - 6) + '" y1="' + cy + '" x2="' + (rx + rw + 6) + '" y2="' + cy + '"/>';
+      g += '<text class="side" x="' + (rx + rw / 2) + '" y="' + (ry + c * cs / 2) + '">' + f.l + '×' + c + '</text>';
+      g += '<text class="side" x="' + (rx + rw / 2) + '" y="' + (cy + (f.w - c) * cs / 2) + '">' + f.l + '×' + (f.w - c) + '</text>';
+      g += '<text class="cost" x="' + (rx + rw + 8) + '" y="' + (cy + 4) + '">cost ' + f.l + '</text>';
+      W = Math.max(W, rx + rw + 70);
+    }
+  }
+  document.getElementById('barbox').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Chocolate bar">' + g + '</svg>';
+  document.getElementById('barLabel').textContent = f ? 'Bar · highlighted = the ' + f.l + '×' + f.w + ' piece this call is solving (' + f.label + ')' : 'Bar';
+}
+
+function render(){
+  var s = steps[cur];
+  document.getElementById('code').innerHTML = CODE.map(function(b){
+    return '<div class="blk' + (b[0] === s.hl ? ' cur' : '') + '">' + b[1] + '</div>';
+  }).join('');
+  renderBar(s);
+  document.getElementById('stack').innerHTML = s.stack.length ? s.stack.slice().reverse().map(function(f, i){
+    var parts = [];
+    if (f.r1 !== undefined) parts.push('left piece = ' + f.r1);
+    if (f.cutLen !== undefined) parts.push('cutLen = ' + f.cutLen);
+    if (f.r3 !== undefined) parts.push('top piece = ' + f.r3);
+    if (f.cutWid !== undefined) parts.push('cutWid = ' + f.cutWid);
+    return '<div class="frame' + (i === 0 ? ' act' : '') + '"><div>minCutCost(' + f.l + ', ' + f.w + ')</div><div class="r">' + parts.map(function(p){ return '<span>' + p + '</span>'; }).join('') + '</div></div>';
+  }).join('') : '<div class="frame act">all calls returned</div>';
+
+  // finished sub-bars table (unique)
+  var uniq = {}, order = [];
+  s.done.forEach(function(d){ var k = d[0] + '×' + d[1]; if (!uniq[k]){ uniq[k] = {l:d[0], w:d[1], v:d[2], n:0}; order.push(k); } uniq[k].n++; });
+  var last = s.done.length && (steps[cur - 1] ? s.done.length > steps[cur - 1].done.length : true) ? s.done[s.done.length - 1][0] + '×' + s.done[s.done.length - 1][1] : null;
+  order.sort(function(p, q){ return uniq[p].l * uniq[p].w - uniq[q].l * uniq[q].w || uniq[p].l - uniq[q].l; });
+  document.getElementById('memo').innerHTML = '<tr><th>bar</th><th>min cost</th><th>times solved</th><th>shortcut</th><th></th></tr>' +
+    (order.length ? order.map(function(k){ var u = uniq[k], fm = formula(u.l, u.w);
+      return '<tr class="' + (k === last ? 'new' : '') + '"><td>' + k + '</td><td>' + u.v + '</td><td>' + u.n + '</td><td>' + fm + '</td><td class="ok">' + (fm === u.v ? '✓' : '✗') + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:left;color:var(--muted)">Nothing finished yet.</td></tr>');
+
+  document.getElementById('cpChips').innerHTML = [['b11','1×1 base (2)'],['b1','strip cases (1)'],['clen','cutLen (2)'],['cwid','cutWid (2)'],['cmp','compare + return (3)']].map(function(c){
+    return '<button class="chip' + (s.hl === c[0] ? ' on' : '') + '" data-cp="' + c[0] + '">' + c[1] + '</button>';
+  }).join('');
+  document.getElementById('topChips').innerHTML = topMarks.map(function(m){
+    return '<button class="chip' + (m[0] === cur ? ' on' : '') + '" data-i="' + m[0] + '">' + m[1] + '</button>';
+  }).join('') + '<button class="chip' + (s.final ? ' on' : '') + '" data-i="' + (steps.length - 1) + '">answer</button>';
+
+  document.getElementById('count').textContent = 'step ' + (cur + 1) + ' / ' + steps.length;
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('why').textContent = s.why;
+  var calc = document.getElementById('calc'); calc.hidden = !s.calc; calc.textContent = s.calc || '';
+  var nxt = steps[cur + 1];
+  document.getElementById('over').disabled = !(nxt && nxt.depth > s.depth);
+  document.getElementById('out').disabled = s.depth <= 1;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+}
+function go(i){ cur = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+document.getElementById('back').onclick = function(){ go(cur - 1); };
+document.getElementById('next').onclick = function(){ go(cur + 1); };
+document.getElementById('reset').onclick = function(){ go(0); };
+document.getElementById('over').onclick = function(){
+  var d = steps[cur].depth, j = cur + 1; while (j < steps.length - 1 && steps[j].depth > d) j++; go(j);
+};
+document.getElementById('out').onclick = function(){
+  var d = steps[cur].depth, j = cur + 1; while (j < steps.length - 1 && steps[j].depth >= d) j++; go(j);
+};
+document.getElementById('cpChips').onclick = function(e){
+  var id = e.target.getAttribute && e.target.getAttribute('data-cp'); if (!id) return;
+  for (var k = 1; k <= steps.length; k++){ var j = (cur + k) % steps.length; if (steps[j].hl === id){ go(j); return; } }
+};
+document.getElementById('topChips').onclick = function(e){ var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i !== null && i !== undefined) go(+i); };
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+document.getElementById('own').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('err'), l = document.getElementById('fL').value.trim(), w = document.getElementById('fW').value.trim();
+  if (!/^\d+$/.test(l) || !/^\d+$/.test(w) || +l < 1 || +l > 10 || +w < 1 || +w > 10){ err.textContent = 'Use whole numbers from 1 to 10.'; err.hidden = false; return; }
+  var n = countCalls(+l, +w);
+  if (n > 400){ err.textContent = l + ' × ' + w + ' makes ' + n + ' calls. Pick a smaller bar (400 calls max).'; err.hidden = false; return; }
+  err.hidden = true; build(+l, +w); go(0);
+});
+build(8, 3); render();
+</script>
+
+</body></html>

@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>heapsort stepper (Summer 2024 B2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9;
+  --out:#d0471f; --out-bg:#fde4da; --cmp-bg:#dde8f8; --swap-bg:#ffe9a8; --cell:#eef3f8; --bad:#b42318; --bad-bg:#fde8e6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+    --out:#ff8a5c; --out-bg:#4a2416; --cmp-bg:#1d3047; --swap-bg:#4a3f15; --cell:#1a2b3b; --bad:#ff8a7a; --bad-bg:#3a1d1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+  --out:#ff8a5c; --out-bg:#4a2416; --cmp-bg:#1d3047; --swap-bg:#4a3f15; --cell:#1a2b3b; --bad:#ff8a7a; --bad-bg:#3a1d1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+pre.code{margin:0;font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.84rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:block;padding:1px 10px;white-space:pre;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--ptr)}
+.ln.bug{color:var(--bad);font-weight:600}
+.mode{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mode button{font-size:.85rem;padding:4px 11px}
+.mode button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.diagram svg{display:block;width:100%;height:auto;max-height:230px}
+svg text{font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;fill:var(--ink)}
+.edge{stroke:var(--ink);stroke-width:1.3}
+.node{fill:var(--panel);stroke:var(--ink);stroke-width:1.4}
+.node.out{fill:var(--out-bg);stroke:var(--out);stroke-width:2.2}
+.node.cmp{fill:var(--cmp-bg);stroke:var(--ptr);stroke-width:2}
+.node.swap{fill:var(--swap-bg);stroke:var(--ptr);stroke-width:2.2}
+.val{font-size:13px;font-weight:600}
+.ix{font-size:9px;fill:var(--muted)}
+.rowlabel{font-size:.82rem;color:var(--muted);margin:10px 0 4px}
+.strip{display:flex;gap:3px;overflow-x:auto;padding-bottom:2px}
+.box{min-width:32px;text-align:center;font-family:"Fira Code",ui-monospace,monospace}
+.box .c{border:1.4px solid var(--ink);border-radius:4px;padding:3px 0;background:var(--panel);font-weight:600}
+.box .i{font-size:.7rem;color:var(--muted)}
+.box.stale .c{border-style:dashed;border-color:var(--line);color:var(--muted);font-weight:400}
+.box.out .c{background:var(--out-bg);border-color:var(--out);color:var(--out)}
+.box.swap .c{background:var(--swap-bg);border-color:var(--ptr)}
+.box.cmp .c{background:var(--cmp-bg);border-color:var(--ptr)}
+.box.new .c{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.box.empty .c{border-style:dashed;border-color:var(--line);color:var(--muted)}
+.box.garb .c{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.tally{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-family:"Fira Code",ui-monospace,monospace;font-size:.82rem}
+.tally span{background:var(--code);border-radius:6px;padding:2px 8px}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.84rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.ans.bad{background:var(--bad-bg);color:var(--bad)}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+table.rt{border-collapse:collapse;margin-top:8px;font-size:.9rem;width:100%}
+table.rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}
+table.rt td:last-child{font-family:"Fira Code",ui-monospace,monospace;white-space:nowrap;font-weight:600}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input{font:inherit;font-family:"Fira Code",ui-monospace,monospace;font-size:.95rem;width:220px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>heapsort with removeMin</h1>
+  <p class="sub" id="sub">Summer 2024, Section B, question 2</p>
+
+  <div class="card">
+    <pre class="code" id="code"></pre>
+    <div class="mode" id="mode">
+      <button data-m="ok" class="cur">Correct loop: i &lt; n</button>
+      <button data-m="bug">Common mistake: i &lt; size(h)</button>
+    </div>
+  </div>
+
+  <div class="card diagram">
+    <div id="diagram"></div>
+    <p class="rowlabel">h-&gt;elements (dashed = past h-&gt;size, not in the heap anymore)</p>
+    <div class="strip" id="arr"></div>
+    <p class="rowlabel">res</p>
+    <div class="strip" id="res"></div>
+    <div class="tally" id="tally"></div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="extra"></div>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own values</h2>
+    <div class="row">
+      <label>Values (built into a min heap)<input id="inV" type="text" value="1, 4, 2, 9, 8, 7, 6"></label>
+      <button id="load">Load values</button>
+      <button id="reset">Back to the example</button>
+    </div>
+    <p class="msg" id="msg">2 to 10 whole numbers. They're heapified first, then sorted.</p>
+  </div>
+</main>
+
+<script>
+const EXAMPLE = [1, 4, 2, 9, 8, 7, 6];
+let start = EXAMPLE.slice(), mode = 'ok', steps = [], cur = 0;
+
+function heapify(a){
+  const h = a.slice();
+  for(let k = Math.floor(h.length / 2) - 1; k >= 0; k--){
+    let j = k;
+    while(true){
+      const l = 2*j + 1, r = 2*j + 2; let m = j;
+      if(l < h.length && h[l] < h[m]) m = l;
+      if(r < h.length && h[r] < h[m]) m = r;
+      if(m === j) break;
+      [h[j], h[m]] = [h[m], h[j]]; j = m;
+    }
+  }
+  return h;
+}
+
+function codeLines(){
+  return [
+    'int n = size(h);',
+    'int* res = malloc(n*sizeof(int));',
+    mode === 'bug' ? 'for (int i=0; i<size(h); i++)' : 'for (int i=0; i<n; i++)',
+    '    res[i] = removeMin(h);',
+    'return res;'
+  ];
+}
+
+function simulate(){
+  const arr = start.slice(), n = arr.length;
+  let size = n;
+  const res = Array(n).fill(null);
+  const s = [];
+  const snap = o => s.push(Object.assign({arr: arr.slice(), size, res: res.slice(), hl:{}}, o));
+  snap({lines:[0,1], title:'Set up', vars:{n},
+    text:`n = size(h) = ${n}. Save it now: every removeMin shrinks the heap. res gets room for ${n} ints.`});
+  let i = 0;
+  while(true){
+    const cond = mode === 'bug' ? i < size : i < n;
+    if(!cond){
+      snap({lines:[2], vars:{n, i}, cp:'end',
+        title:'Loop condition fails',
+        text: mode === 'bug'
+          ? `i = ${i} and size(h) = ${size}, so ${i} < ${size} is false. The loop quits with ${size} values still in the heap: i went up while size went down, so they met in the middle.`
+          : `i = ${n} is not < n = ${n}. All ${n} values have been removed.`});
+      break;
+    }
+    const root = arr[0];
+    res[i] = root;
+    snap({lines:[2,3], vars:{n, i}, hl:{out:0, resNew:i}, cp:'rm' + i,
+      title:`i = ${i}: removeMin returns ${root}`,
+      text:`The minimum is always at the root, elements[0]. It goes into res[${i}].` + (mode === 'bug' ? ` (Loop check was ${i} < size(h) = ${size}.)` : '')});
+    if(size === 1){
+      size = 0;
+      snap({lines:[3], vars:{n, i}, title:'Heap is now empty', text:'That was the last element. size becomes 0.'});
+      i++; continue;
+    }
+    const last = arr[size - 1];
+    arr[0] = last; size--;
+    snap({lines:[3], vars:{n, i}, hl:{swap:[0]},
+      title:`Move the last element (${last}) to the root`,
+      text:`removeMin fills the hole with the last element and does size-- itself (now ${size}). Don't also change h->size in heapsort, or it's counted twice.`});
+    let k = 0;
+    while(true){
+      const l = 2*k + 1, r = 2*k + 2;
+      if(l >= size){
+        snap({lines:[3], vars:{n, i}, hl:{cmp:[k]}, title:'Percolate down: stop',
+          text:`${arr[k]} has no children inside the heap. It's in place.`});
+        break;
+      }
+      let m = l;
+      if(r < size && arr[r] < arr[l]) m = r;
+      const kids = r < size ? `${arr[l]} and ${arr[r]}` : `${arr[l]}`;
+      if(arr[m] < arr[k]){
+        const a = arr[k], b = arr[m];
+        [arr[k], arr[m]] = [arr[m], arr[k]];
+        snap({lines:[3], vars:{n, i}, hl:{swap:[k, m]}, title:`Percolate down: swap ${a} and ${b}`,
+          text:`Children of ${a}: ${kids}. The smaller child ${b} is less than ${a}, so they swap.`});
+        k = m;
+      } else {
+        snap({lines:[3], vars:{n, i}, hl:{cmp:[k, m]}, title:'Percolate down: stop',
+          text:`Children of ${arr[k]}: ${kids}. ${arr[k]} is not bigger than the smaller child ${arr[m]}, so the heap is valid again.`});
+        break;
+      }
+    }
+    i++;
+  }
+  const filled = res.filter(x => x !== null).length;
+  snap({lines:[4], vars:{n}, cp:'ret',
+    title: mode === 'bug' ? 'Return res: broken' : 'Return res',
+    text: mode === 'bug'
+      ? `Only ${filled} of ${n} slots were filled. The rest of res is uninitialized garbage, and the heap isn't empty.`
+      : `res = [${res.join(', ')}], sorted smallest to largest, and the heap is empty (size 0).`,
+    ans: mode === 'bug' ? 'Wrong: loses points' : 'Sorted result, heap empty',
+    bad: mode === 'bug',
+    rule:'Store n = size(h) before the loop. removeMin already shrinks the heap.'});
+  snap({lines:[], vars:{n}, cp:'b', title:'(b) Worst-case run-times', table:true,
+    text:'Why each one: heapify does most of its work on the many short subtrees near the bottom, which adds up to O(n). Insert and deleteMin each move one value along a single root-to-leaf path of height lg n. Heapsort does n deleteMins.',
+    ans:'Matches answer key',
+    rule:'Heapify O(n). Insert O(lg n). DeleteMin O(lg n). Heapsort O(n lg n).'});
+  return s;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, text){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(text !== undefined) e.textContent = text; return e; }
+
+function draw(s){
+  const W = 330, levels = Math.max(1, Math.ceil(Math.log2(start.length + 1)));
+  const H = 30 + (levels - 1) * 52 + 26;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img'});
+  const P = k => { const d = Math.floor(Math.log2(k + 1)), off = k - (2 ** d - 1); return {x: (off + .5) * W / 2 ** d, y: 22 + d * 52}; };
+  for(let k = 1; k < s.size; k++){ const a = P(k), b = P(Math.floor((k - 1) / 2)); svg.appendChild(el('line', {x1:a.x, y1:a.y, x2:b.x, y2:b.y, class:'edge'})); }
+  for(let k = 0; k < s.size || (k === 0 && s.hl.out === 0); k++){
+    const {x, y} = P(k);
+    let cls = 'node';
+    if(s.hl.cmp && s.hl.cmp.includes(k)) cls = 'node cmp';
+    if(s.hl.swap && s.hl.swap.includes(k)) cls = 'node swap';
+    if(s.hl.out === k) cls = 'node out';
+    svg.appendChild(el('circle', {cx:x, cy:y, r:15, class:cls}));
+    svg.appendChild(el('text', {x, y:y + 4.5, 'text-anchor':'middle', class:'val'}, String(s.arr[k])));
+    svg.appendChild(el('text', {x:x + 17, y:y - 10, class:'ix'}, String(k)));
+  }
+  if(s.size === 0) svg.appendChild(el('text', {x:W/2, y:30, 'text-anchor':'middle', class:'ix', 'font-size':'12'}, 'heap is empty'));
+  const box = document.getElementById('diagram'); box.innerHTML = ''; box.appendChild(svg);
+}
+
+function strip(id, vals, clsFor){
+  const wrap = document.getElementById(id); wrap.innerHTML = '';
+  vals.forEach((v, k) => {
+    const b = document.createElement('div'); b.className = 'box ' + (clsFor(k) || '');
+    const c = document.createElement('div'); c.className = 'c'; c.textContent = v;
+    const i = document.createElement('div'); i.className = 'i'; i.textContent = k;
+    b.append(c, i); wrap.appendChild(b);
+  });
+}
+
+function render(){
+  const s = steps[cur];
+  const code = document.getElementById('code'); code.innerHTML = '';
+  codeLines().forEach((t, n) => {
+    const sp = document.createElement('span');
+    sp.className = 'ln' + (s.lines.includes(n) ? ' on' : '') + (mode === 'bug' && n === 2 ? ' bug' : '');
+    sp.textContent = t; code.appendChild(sp);
+  });
+  draw(s);
+  strip('arr', s.arr, k => k >= s.size ? (s.hl.out === k ? 'out' : 'stale')
+    : s.hl.out === k ? 'out' : s.hl.swap && s.hl.swap.includes(k) ? 'swap' : s.hl.cmp && s.hl.cmp.includes(k) ? 'cmp' : '');
+  const isEnd = s.cp === 'ret' || s.cp === 'b';
+  strip('res', s.res.map(v => v === null ? (isEnd && mode === 'bug' ? '?' : '·') : v),
+    k => s.res[k] === null ? (isEnd && mode === 'bug' ? 'garb' : 'empty') : s.hl.resNew === k ? 'new' : '');
+  const tally = document.getElementById('tally'); tally.innerHTML = '';
+  const items = [`size(h) = ${s.size}`].concat(Object.entries(s.vars || {}).map(([k, v]) => `${k} = ${v}`));
+  items.forEach(t => { const sp = document.createElement('span'); sp.textContent = t; tally.appendChild(sp); });
+
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const ex = document.getElementById('extra'); ex.innerHTML = '';
+  if(s.table){
+    const t = document.createElement('table'); t.className = 'rt';
+    [['Build a heap from an unordered array (heapify)', 'O(n)'], ['Insert into a heap of n items', 'O(lg n)'], ['Delete the min from a heap of n items', 'O(lg n)'], ['Heapsort of n items', 'O(n lg n)']]
+      .forEach(([a, b]) => { const tr = document.createElement('tr'); const t1 = document.createElement('td'); t1.textContent = a; const t2 = document.createElement('td'); t2.textContent = b; tr.append(t1, t2); t.appendChild(tr); });
+    ex.appendChild(t);
+  }
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans' + (s.bad ? ' bad' : ''); b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  const marks = [['Start', 0]];
+  steps.forEach((x, idx) => { if(x.cp && x.cp.startsWith('rm')) marks.push([`i=${x.cp.slice(2)}`, idx]); });
+  [['Loop ends', 'end'], ['Return', 'ret'], ['(b)', 'b']].forEach(([l, k]) => marks.push([l, steps.findIndex(x => x.cp === k)]));
+  let active = 0; marks.forEach(([, idx], m) => { if(idx <= cur) active = m; });
+  marks.forEach(([label, idx], m) => {
+    const b = document.createElement('button'); b.textContent = label;
+    if(m === active) b.className = 'cur';
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+}
+
+function rebuild(keepPart){ steps = simulate(); cur = 0; render(); }
+
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => {
+  mode = b.dataset.m;
+  document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('cur', x === b));
+  rebuild();
+});
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const parts = document.getElementById('inV').value.split(',').map(x => x.trim()).filter(x => x !== '');
+  const vals = parts.map(Number), msg = document.getElementById('msg');
+  if(parts.length < 2 || parts.length > 10 || vals.some(v => !Number.isInteger(v))){ msg.textContent = 'Enter 2 to 10 whole numbers separated by commas.'; return; }
+  start = heapify(vals);
+  msg.textContent = `Heapified into [${start.join(', ')}]. Step through the sort.`;
+  document.getElementById('sub').textContent = `Your values, as a min heap: [${start.join(', ')}]`;
+  rebuild();
+};
+document.getElementById('reset').onclick = () => {
+  start = EXAMPLE.slice();
+  document.getElementById('inV').value = EXAMPLE.join(', ');
+  document.getElementById('msg').textContent = '2 to 10 whole numbers. They\u2019re heapified first, then sorted.';
+  document.getElementById('sub').textContent = 'Summer 2024, Section B, question 2 (example heap, since the exam gives none)';
+  rebuild();
+};
+document.getElementById('sub').textContent = 'Summer 2024, Section B, question 2 (example heap, since the exam gives none)';
+rebuild();
+</script>
+</body>
+</html>

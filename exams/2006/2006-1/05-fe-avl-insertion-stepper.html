@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE AVL Insertion Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the exam's tree drawings, redrawn after every insertion and every rotation.
+   PICTURE: the AVL tree with balance factors beside each node; the unbalanced node ringed red.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for values, Plex Sans for text.
+   LAYOUT: part tabs, insertion chips, tree | case table, step card, try-your-own sequence. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input{font:inherit;color:inherit}
+.tabs,.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tab{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:none;border-radius:6px;cursor:pointer;font-weight:600}
+.tab.on{background:var(--ink);color:var(--bg)}
+.chip{min-height:38px;padding:0 10px;border:1px solid var(--line);background:var(--soft);border-radius:19px;cursor:pointer;font:14px "IBM Plex Mono",monospace}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip.rot{border-color:var(--red)}
+.chip em{font-style:normal;color:var(--red);font-weight:600;font-family:"IBM Plex Sans",sans-serif}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mine{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.mine.on{display:flex}
+.mine input{min-height:44px;width:min(24em,100%);font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}
+@media(max-width:800px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:6px}
+#svg{width:100%;height:auto;display:block;max-height:420px;margin:0 auto}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;margin-right:5px;vertical-align:-2px}
+.key .k1::before{background:var(--hl)}.key .k2::before{border-color:var(--red);border-width:3px}
+.seq{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+.sq{min-width:38px;height:34px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:4px;font:600 14px "IBM Plex Mono",monospace;padding:0 4px}
+.sq.done{background:var(--ink);color:var(--bg)}.sq.now{background:var(--hl)}
+.cases{width:100%;border-collapse:collapse;font-size:14px}
+.cases td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.cases td:first-child{font:600 14px "IBM Plex Mono",monospace;width:3em}
+.cases tr.on td{background:var(--hl)}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0 0}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.tip{margin-top:14px;padding:10px 14px;border-left:4px solid var(--red);background:var(--soft)}
+</style></head><body>
+<div class="band">
+  <h1>Q5 AVL insertions, redrawn after every imbalance</h1>
+  <p class="sub">Balance factor (bf) = height(left) − height(right), shown beside each node. A bf of ±2 means rotate at the <b>lowest</b> unbalanced node. ← → keys work too.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="mine" id="mine"><input id="mv" value="10, 20, 30, 25, 28, 5" aria-label="values to insert, in order"></div>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="panel"><div class="gt" id="tt"></div><svg id="svg" role="img" aria-label="AVL tree"></svg>
+      <div class="key"><span class="k1">just inserted / moved</span><span class="k2">unbalanced (bf ±2)</span></div></div>
+    <div class="panel">
+      <div class="gt">arrival order</div><div class="seq" id="seq"></div>
+      <div class="gt">which rotation? follow the path from the unbalanced node toward the new value</div>
+      <table class="cases" id="cases"></table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+  <div class="tip">On the exam, draw the tree right after the insertion that breaks balance, then redraw the rotated tree. Part (b) gives no partial credit: the final tree has to be exactly 60 / 50 80 / 30 70 90.</div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const N=v=>({v,l:null,r:null});
+const cl=n=>n&&{v:n.v,l:cl(n.l),r:cl(n.r)};
+const ht=n=>n?1+Math.max(ht(n.l),ht(n.r)):0;
+const bf=n=>ht(n.l)-ht(n.r);
+const rotR=z=>{const y=z.l;z.l=y.r;y.r=z;return y},rotL=z=>{const y=z.r;z.r=y.l;y.l=z;return y};
+function at(root,v,f){if(root.v===v)return f(root);if(v<root.v)root.l=at(root.l,v,f);else root.r=at(root.r,v,f);return root}
+const CASES=[["LL","new value went left, then left","one right rotation at the unbalanced node"],["RR","right, then right","one left rotation"],["LR","left, then right","left rotation at the child, then right rotation at the node"],["RL","right, then left","right rotation at the child, then left rotation at the node"]];
+function run(seq,marks={}){
+  const F=[];let root=null,i=0;
+  F.push({t:null,txt:`Insert the values in order: ${seq.join(", ")}. After each insertion, check every balance factor.`,title:"Start",i:-1});
+  for(const x of seq){
+    if(root&&(function has(n){return n&&(n.v===x||has(x<n.v?n.l:n.r))})(root)){F.push({t:cl(root),title:`Insert ${x}`,txt:`${x} is already in the tree, so it's skipped.`,i});i++;continue}
+    const path=[];let words=[];
+    if(!root)root=N(x);else{let n=root;while(true){path.push(n.v);const go=x<n.v?"l":"r";words.push(`${x} ${x<n.v?"<":">"} ${n.v} → ${go==="l"?"left":"right"}`);if(!n[go]){n[go]=N(x);break}n=n[go]}}
+    // lowest unbalanced on path
+    let z=null;const nodes=[];let n=root;while(n&&n.v!==x){nodes.push(n);n=x<n.v?n.l:n.r}
+    for(let k=nodes.length-1;k>=0;k--)if(Math.abs(bf(nodes[k]))>1){z=nodes[k];break}
+    const base={i,mark:marks[`${x}`]};
+    F.push({t:cl(root),nw:[x],bad:z?[z.v]:[],title:`Insert ${x}`,...(z?{}:base),
+      txt:(words.length?words.join(", ")+". ":"")+`${x} becomes a leaf. `+(z?`Now ${z.v} has bf ${bf(z)>0?"+":""}${bf(z)}, so the tree is unbalanced.`:"Every bf is −1, 0 or +1, so it's still an AVL tree."),i,pt:z?marks[`${x}!`]:marks[`${x}`]});
+    if(!z){i++;continue}
+    const c1=x<z.v?"L":"R",ch=c1==="L"?z.l:z.r,c2=x<ch.v?"L":"R",cs=c1+c2,g=c2==="L"?ch.l:ch.r;
+    F.push({t:cl(root),bad:[z.v],nw:[ch.v,g.v],cs,i,title:`${cs} case at ${z.v}`,
+      txt:`${z.v} is the lowest node with bf ±2. From ${z.v}, ${x} went ${c1==="L"?"left":"right"} (to ${ch.v}) then ${c2==="L"?"left":"right"} (to ${g.v}): the ${cs} case. ${CASES.find(c=>c[0]===cs)[2]}.`});
+    if(cs==="LL"||cs==="RR"){root=at(root,z.v,cs==="LL"?rotR:rotL);
+      F.push({t:cl(root),nw:[ch.v],cs,i,title:`${cs==="LL"?"Right":"Left"} rotation at ${z.v}`,pt:marks[`${x}r`],
+        txt:`${ch.v} moves up into ${z.v}'s place and ${z.v} becomes its ${cs==="LL"?"right":"left"} child. ${ch.v}'s old ${cs==="LL"?"right":"left"} subtree (if any) moves across to ${z.v}. Every bf is back in −1…+1.`})}
+    else{root=at(root,ch.v,cs==="LR"?rotL:rotR);
+      F.push({t:cl(root),nw:[g.v],bad:[z.v],cs,i,title:`Step 1: ${cs==="LR"?"left":"right"} rotation at ${ch.v}`,
+        txt:`This turns the zig-zag into a straight line: ${g.v} moves up above ${ch.v}. Now it's a plain ${cs==="LR"?"LL":"RR"} shape at ${z.v}.`});
+      root=at(root,z.v,cs==="LR"?rotR:rotL);
+      F.push({t:cl(root),nw:[g.v],cs,i,title:`Step 2: ${cs==="LR"?"right":"left"} rotation at ${z.v}`,pt:marks[`${x}r`],
+        txt:`${g.v} moves up to ${z.v}'s place, with ${cs==="LR"?ch.v+" on its left and "+z.v+" on its right":z.v+" on its left and "+ch.v+" on its right"}. ${g.v}'s old children are shared out. Every bf is back in −1…+1.`})}
+    i++}
+  F.push({t:cl(root),title:"Final AVL tree",txt:"All values are inserted and every balance factor is −1, 0 or +1.",i:seq.length,fin:1,pt:marks.fin});
+  return F}
+const PARTS={a:{seq:[50,80,30,20,70,60,55,10],marks:{"60!":"",["60r"]:"2 pts","10!":"2 pts","10r":"1 pt"}},b:{seq:[50,30,80,90,60,70],marks:{"70r":"3 pts"}}};
+let mode="a",F=[],cur=0;
+function load(){if(mode==="m"){const v=$("mv").value.split(/[\s,]+/).filter(Boolean).map(Number);F=v.length&&v.length<=20&&v.every(Number.isFinite)?run(v):[];F.seq=v}else{F=run(PARTS[mode].seq,PARTS[mode].marks);F.seq=PARTS[mode].seq}cur=0}
+function draw(f){const s=$("svg");if(!f.t){s.setAttribute("viewBox","0 0 300 60");s.innerHTML=`<text x="150" y="35" text-anchor="middle" fill="var(--mut)" font-size="14">empty tree</text>`;return}
+  const L=[];let x=0;(function g(n,d){if(!n)return;g(n.l,d+1);n.x=x++;n.d=d;L.push(n);g(n.r,d+1)})(f.t,0);
+  const W=Math.max(L.length,3)*56+20,dm=Math.max(...L.map(n=>n.d)),H=(dm+1)*66+20,X=n=>38+n.x*56,Y=n=>30+n.d*66;
+  let e="",c="";const nw=new Set(f.nw||[]),bad=new Set(f.bad||[]);
+  L.forEach(n=>[n.l,n.r].forEach(k=>{if(k)e+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(k)}" y2="${Y(k)}" stroke="var(--ink)" stroke-width="1.6"/>`}));
+  L.forEach(n=>{const b=bf(n),B=bad.has(n.v);
+    c+=`<circle cx="${X(n)}" cy="${Y(n)}" r="20" fill="${nw.has(n.v)?"var(--hl)":"var(--bg)"}" stroke="${B?"var(--red)":"var(--ink)"}" stroke-width="${B?4:1.8}"/>`
+      +`<text x="${X(n)}" y="${Y(n)+5}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" font-weight="600" fill="var(--ink)">${esc(n.v)}</text>`
+      +`<text x="${X(n)+24}" y="${Y(n)-16}" font-family="IBM Plex Mono,monospace" font-size="11.5" fill="${Math.abs(b)>1?"var(--red)":"var(--mut)"}" font-weight="${Math.abs(b)>1?600:400}">${b>0?"+":""}${b}</text>`});
+  s.setAttribute("viewBox",`0 0 ${W} ${H}`);s.style.maxWidth=W*1.3+"px";s.innerHTML=e+c}
+function render(){
+  $("tabs").innerHTML=[["a","a) 50 80 30 20 70 60 55 10 · 5 pts"],["b","b) 50 30 80 90 60 70 · 3 pts"],["m","Your own sequence"]].map(([k,t])=>`<button class="tab${k===mode?" on":""}" data-k="${k}">${t}</button>`).join("");
+  $("mine").classList.toggle("on",mode==="m");
+  if(!F.length){$("chips").innerHTML="";$("svg").innerHTML="";$("st").textContent="Enter 1–20 numbers";$("txt").textContent="Separate the values with commas.";$("pts").style.display="none";return}
+  const f=F[cur];
+  $("chips").innerHTML=F.map((g,i)=>[g,i]).filter(([g])=>/^Insert|^Final|case/.test(g.title)).map(([g,i])=>{const rot=/case/.test(g.title),on=F[cur]===g||(rot?F[cur].i===g.i&&F[cur].cs:false),lbl=g.title==="Final AVL tree"?"final":rot?"↻ "+g.title.replace(" case at "," at "):"+"+g.title.slice(7);
+    const pp=F.filter(h=>h.i===g.i&&h.pt&&(rot?h.cs:!h.cs)).map(h=>h.pt)[0];return`<button class="chip${rot?" rot":""}${on?" on":""}" data-i="${i}">${esc(lbl)}${pp?` <em>${pp}</em>`:""}</button>`}).join("");
+  draw(f);$("tt").textContent=f.fin?"final tree":f.cs?"rotation":"after insertion";
+  $("seq").innerHTML=F.seq.map((v,i)=>`<span class="sq ${i<f.i?"done":i===f.i?"now":""}">${esc(v)}</span>`).join("");
+  $("cases").innerHTML=CASES.map(c=>`<tr class="${f.cs===c[0]?"on":""}"><td>${c[0]}</td><td>${c[1]} → ${c[2]}</td></tr>`).join("");
+  $("st").textContent=f.title;$("txt").textContent=f.txt;$("pts").textContent=f.pt||"";$("pts").style.display=f.pt?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===F.length-1;$("ctr").textContent=`step ${cur+1} of ${F.length}`}
+const go=i=>{cur=Math.max(0,Math.min(F.length-1,i));render()};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){mode=b.dataset.k;load();render()}});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)go(+b.dataset.i)});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+$("mv").addEventListener("input",()=>{load();render()});
+document.addEventListener("keydown",e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+load();render();
+}
+</script>
+</body></html>

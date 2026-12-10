@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>delete_leaves Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the FE answer sheet: the tree drawn like the exam, with the call stack beside it
+   PICTURE the tree: current call in orange, freed leaves dashed red until the parent's pointer is reset
+   COLOUR sky band #4fb3e8, white ground, ink #10223a, orange #ff7a1a; night #0b1726
+   TYPE Outfit 600 titles + Inter text + JetBrains Mono for C code
+   LAYOUT laptop: tree + stack left, code + controls right; phone: title, tree, stack, code, sticky controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6f0f8);--sky:light-dark(#4fb3e8,#14415f);--skyink:light-dark(#0b2236,#ffffff);--org:#ff7a1a;--orgsoft:light-dark(#fff0e4,#3a2616);--red:light-dark(#d1342b,#ff7f73);--panel:light-dark(#eef7fd,#10223a);--line:light-dark(#c9e2f2,#24435f);--mute:light-dark(#4b627a,#9fb5c8);--ok:light-dark(#0f7a43,#4fd18b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--sky);color:var(--skyink)}
+.top h1{font:700 clamp(30px,4.4vw,46px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.top p{margin:0;max-width:64ch}
+.wrap{max-width:1240px;margin:0 auto}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+h2{font:600 20px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.sub{font:400 14px Inter,sans-serif;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.pic{display:grid;gap:18px}
+.fig svg{width:100%;height:auto;display:block}
+svg text{font-family:"JetBrains Mono",monospace}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid}
+.stack{display:flex;flex-direction:column;gap:6px}
+.fr{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font:14px/1.4 "JetBrains Mono",monospace}
+.fr.top1{border:2px solid var(--org);background:var(--orgsoft)}
+.fr em{font:500 13px/1.4 Inter,sans-serif;font-style:normal;color:var(--mute)}
+.fr.top1 em{color:var(--ink)}
+.base{font:13px Inter,sans-serif;color:var(--mute);text-align:center;border-top:2px solid var(--ink);padding-top:4px}
+.key{font-size:14px;color:var(--mute);margin-top:8px}
+.key b{color:var(--ink)}.key .y{color:var(--ok);font-weight:600}.key .n{color:var(--red);font-weight:600}
+.code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 0;overflow-x:auto;font:14px/1.7 "JetBrains Mono",monospace}
+.ln{display:flex;white-space:pre;padding-right:12px;border-left:4px solid transparent}
+.ln i{font-style:normal;width:2.4em;text-align:right;padding-right:10px;color:var(--mute);flex:none}
+.ln.on{background:var(--orgsoft);border-left-color:var(--org);font-weight:600}
+.ln.sw{color:var(--red)}
+.msg{min-height:110px;margin:14px 0 0;padding:12px 14px;border-left:4px solid var(--org);background:var(--bg);border-radius:0 8px 8px 0}
+.cnt{font-size:13px;color:var(--mute);margin-top:10px}
+.ctl{display:flex;gap:8px;margin-top:12px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);flex:1}
+.jumps,.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button,.seg button{font-size:14px;min-height:40px;padding:0 12px;border-width:1px}
+.jumps button.at{border-color:var(--org);border-width:2px}
+.seg button[aria-pressed=true]{background:var(--sky);color:var(--skyink);border-color:var(--sky)}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+.try{display:flex;gap:8px}
+input{flex:1;font:15px "JetBrains Mono",monospace;padding:0 12px;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:4px}
+.note{font-size:13px;color:var(--mute);margin:2px 0 0}
+.gr{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.gr b{font:700 20px/1.2 Outfit,sans-serif;color:var(--org)}
+.gr code{font:13px "JetBrains Mono",monospace;background:var(--bg);padding:1px 4px;border-radius:4px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ctl{position:sticky;bottom:0;background:var(--panel);padding:10px 0;margin-bottom:-6px;z-index:2}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>delete_leaves, one call at a time</h1>
+<p>FE Binary Trees (10 pts). A leaf frees itself and returns NULL. The <b>parent</b> removes it from the tree by storing that NULL: <code>root->left = delete_leaves(root->left)</code>.</p>
+</div></header>
+
+<main class="band"><div class="wrap main">
+<section class="pic">
+<div class="card">
+<h2>The tree</h2>
+<div class="fig" id="fig"></div>
+<div class="legend"><span><i style="border-color:var(--org);background:var(--orgsoft)"></i>current call</span><span><i style="border-color:var(--red);border-style:dashed"></i>freed, parent still points to it</span><span><i style="border-color:var(--line);border-style:dotted"></i>gone from the tree</span></div>
+<div class="key" id="key"></div>
+</div>
+<div class="card">
+<h2>Call stack <span class="sub">(newest on top)</span></h2>
+<div class="stack" id="stack"></div>
+<div class="base">caller</div>
+</div>
+<div class="card">
+<h2>Where the 10 points are</h2>
+<div class="gr"><b>1</b><div>NULL root: <code>return NULL;</code></div></div>
+<div class="gr"><b>2</b><div>Leaf test: <code>left == NULL &amp;&amp; right == NULL</code></div></div>
+<div class="gr"><b>1</b><div><code>free(root);</code></div></div>
+<div class="gr"><b>2</b><div>Removing it: return NULL <b>and</b> the parent assigns it to its child pointer.</div></div>
+<div class="gr"><b>3</b><div>Both recursive calls, each assigned back to <code>root->left</code> / <code>root->right</code>.</div></div>
+<div class="gr"><b>1</b><div>Non-leaf: <code>return root;</code></div></div>
+</div>
+</section>
+
+<section class="card">
+<h2>Code</h2>
+<div class="code" id="code"></div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="cnt" id="cnt"></div>
+<div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next step</button></div>
+<div class="jumps" id="jumps">
+<button data-t="start">Start</button>
+<button data-t="nul">First NULL call</button>
+<button data-t="leaf">First leaf freed</button>
+<button data-t="unhook">First leaf unhooked</button>
+<button data-t="ret">First return root</button>
+<button data-t="done">Done</button>
+</div>
+<label>Recursive calls</label>
+<div class="seg" id="seg">
+<button data-m="ok" aria-pressed="true">Answer key</button>
+<button data-m="bad" aria-pressed="false">Result not assigned (mistake)</button>
+</div>
+<label for="mine">Try your own tree (level order, _ = empty)</label>
+<form class="try" id="form"><input id="mine" value="50 30 70 20 40 _ 80 _ 25 _ _ 75 90" autocomplete="off"><button type="submit">Load</button></form>
+<div class="err" id="err"></div>
+<p class="note">List both children of every real node, left to right, level by level. Up to 15 nodes.</p>
+</section>
+</div></main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CODE=['struct treenode* delete_leaves(struct treenode* root) {','    if (root == NULL)','        return NULL;','    if (root->left == NULL && root->right == NULL) {','        free(root);','        return NULL;','    }','    root->left = delete_leaves(root->left);','    root->right = delete_leaves(root->right);','    return root;','}'];
+const BAD={7:'    delete_leaves(root->left);',8:'    delete_leaves(root->right);'};
+let src='50 30 70 20 40 _ 80 _ 25 _ _ 75 90',mode='ok',steps=[],k=0,N=[],root0=null;
+const parse=s=>{
+  const t=s.split(/[\s,]+/).filter(Boolean),isN=x=>/^(_|null|-)$/i.test(x);
+  if(!t.length)return {nodes:[],root:null};
+  if(isN(t[0]))return {nodes:[],root:null};
+  if(t.some(x=>!isN(x)&&!/^-?\d{1,3}$/.test(x)))throw 'Use whole numbers (up to 3 digits) and _ for empty.';
+  const nodes=[],mk=v=>{nodes.push({v,l:null,r:null});return nodes.length-1};
+  const root=mk(t[0]),q=[root];let i=1;
+  while(q.length&&i<t.length){const n=q.shift();for(const sd of['l','r']){if(i>=t.length)break;const x=t[i++];if(!isN(x)){const c=mk(x);nodes[n][sd]=c;q.push(c)}}}
+  if(i<t.length)throw 'Too many values: some children have no parent.';
+  if(nodes.length>15)throw 'Keep it to 15 nodes or fewer.';
+  return {nodes,root};
+};
+const layout=()=>{let x=0;const P={};(function w(i,d){if(i===null)return;w(N[i].l,d+1);P[i]={x:x++,d};w(N[i].r,d+1)})(root0,0);return P};
+let POS={};
+const build=()=>{
+  const T=N.map(n=>({l:n.l,r:n.r,freed:false}));
+  const st=[];steps=[];const seen=new Set();let root=root0;
+  const snap=(line,msg,tag)=>{let t='';if(tag&&!seen.has(tag)){seen.add(tag);t=tag}steps.push({line,msg,tag:t,T:T.map(x=>({...x})),st:st.map(f=>({...f})),root})};
+  const nm=i=>i===null?'NULL':esc(N[i].v);
+  const call=(i,label)=>{
+    if(i===null){st.push({i:null,label});snap(1,`delete_leaves(NULL)${label?' for '+label:''}: root == NULL, so <b>return NULL</b> right away.`,'nul');st.pop();return null}
+    st.push({i,label});
+    snap(0,`<b>Call</b> delete_leaves(${nm(i)}).`,steps.length?'':'start');
+    const n=T[i];
+    if(n.l===null&&n.r===null){
+      snap(3,`${nm(i)} has no children: it is a <b>leaf</b>.`);
+      n.freed=true;snap(4,`<b>free(root)</b>: ${nm(i)}'s memory is released. Its parent still points at it for now.`,'leaf');
+      snap(5,`<b>return NULL</b>. The parent will store this NULL in its child pointer.`);
+      st.pop();return null;
+    }
+    snap(3,`${nm(i)} has ${n.l!==null&&n.r!==null?'two children':n.l!==null?'a left child':'a right child'}, so it is <b>not</b> a leaf. Keep it and recurse.`);
+    for(const [sd,line,word] of [['l',7,'left'],['r',8,'right']]){
+      st[st.length-1].wait=word;
+      const before=n[sd];
+      snap(line,`Recurse on ${nm(i)}'s ${word} child (${nm(before)}). This call pauses here.`);
+      const res=call(before,`${nm(i)}'s ${word}`);
+      st[st.length-1].wait='';
+      if(mode==='ok'){
+        n[sd]=res;
+        const was=before!==null&&T[before].freed;
+        snap(line,was?`Back in ${nm(i)}: <b>root->${word} = NULL</b>. The freed leaf ${nm(before)} is now cut out of the tree.`:before===null?`Back in ${nm(i)}: root->${word} = NULL (it was already NULL).`:`Back in ${nm(i)}: root->${word} = ${nm(res)}, the same node. ${nm(res)} stays, with its own leaves removed.`,was?'unhook':'');
+      }else{
+        const was=before!==null&&T[before].freed;
+        snap(line,was?`Back in ${nm(i)}: the NULL that came back is <b>thrown away</b>. root->${word} still points at freed memory (a dangling pointer).`:`Back in ${nm(i)}: the return value is ignored.`,was?'unhook':'');
+      }
+    }
+    snap(9,`<b>return root</b> (${nm(i)}) so the caller keeps it.`,'ret');
+    st.pop();return i;
+  };
+  const r=call(root0,'');root=r;
+  snap(-1,mode==='ok'?`Done. The original leaves are gone. Nodes that became leaves along the way (their children were deleted) stay: the leaf test ran before their children were removed.`:`Done, but the tree still points into freed memory. The NULL return is only half the job; the parent has to store it. This loses the 2 "removing the leaf" points and part of the recursion points.`,'done');
+  steps[steps.length-1].root=r;
+};
+const reach=s=>{const out=[];(function w(i){if(i===null)return;out.push(i);if(!s.T[i].freed){w(s.T[i].l);w(s.T[i].r)}})(s.root);return out};
+const draw=s=>{
+  if(root0===null)return '<p class="sub">Empty tree: the function returns NULL immediately.</p>';
+  const gx=52,gy=72,r=19,pad=28,md=Math.max(...Object.values(POS).map(p=>p.d)),cnt=Object.keys(POS).length;
+  const W=(cnt-1)*gx+pad*2,H=md*gy+pad*2;
+  const X=i=>pad+POS[i].x*gx,Y=i=>pad+POS[i].d*gy;
+  const live=new Set(reach(s)),cur=s.st.length?s.st[s.st.length-1].i:undefined,onStack=new Set(s.st.map(f=>f.i));
+  let e='',g='',n='';
+  for(const i of live){if(s.T[i].freed)continue;for(const c of[s.T[i].l,s.T[i].r])if(c!==null){const bad=s.T[c].freed;e+=`<line x1="${X(i)}" y1="${Y(i)}" x2="${X(c)}" y2="${Y(c)}" stroke="${bad?'var(--red)':onStack.has(i)&&onStack.has(c)?'var(--org)':'var(--ink)'}" stroke-width="${onStack.has(i)&&onStack.has(c)?3:1.8}" ${bad?'stroke-dasharray="5 4"':''}/>`}}
+  N.forEach((nd,i)=>{
+    if(live.has(i)){const fr=s.T[i].freed,c=cur===i;
+      n+=`<circle cx="${X(i)}" cy="${Y(i)}" r="${r}" fill="${c?'var(--orgsoft)':'var(--bg)'}" stroke="${fr?'var(--red)':c?'var(--org)':'var(--ink)'}" stroke-width="${c?3:2}" ${fr?'stroke-dasharray="5 4"':''}/><text x="${X(i)}" y="${Y(i)+5}" text-anchor="middle" font-size="14" font-weight="600" fill="${fr?'var(--red)':'var(--ink)'}">${esc(nd.v)}</text>`;
+      if(fr)n+=`<text x="${X(i)}" y="${Y(i)+r+15}" text-anchor="middle" font-size="12" fill="var(--red)">freed</text>`;
+    }else g+=`<circle cx="${X(i)}" cy="${Y(i)}" r="${r}" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="2 4"/><text x="${X(i)}" y="${Y(i)+5}" text-anchor="middle" font-size="13" fill="var(--mute)" opacity=".6">${esc(nd.v)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H+14}" style="max-width:${Math.round(W*1.3)}px" role="img" aria-label="Binary tree">${g}${e}${n}</svg>`;
+};
+const expected=()=>{const keep=i=>i!==null&&(N[i].l!==null||N[i].r!==null);const out=[];(function w(i){if(!keep(i))return;out.push(N[i].v);w(N[i].l);w(N[i].r)})(root0);return out.join(' ')};
+const render=()=>{
+  const s=steps[k];
+  $('fig').innerHTML=draw(s);
+  $('stack').innerHTML=s.st.length?s.st.slice().reverse().map((f,j)=>`<div class="fr ${j===0?'top1':''}"><span>delete_leaves(${f.i===null?'NULL':esc(N[f.i].v)})</span><em>${j===0?'running':'paused at the '+f.wait+' call'}</em></div>`).join(''):'<div class="sub">Empty. All calls have returned.</div>';
+  const exp=expected();
+  let key=`Preorder after the function: <b>${esc(exp)||'(empty tree)'}</b>`;
+  if(s.tag==='done'||k===steps.length-1){const live=reach(s),dang=live.some(i=>s.T[i].freed);const got=live.filter(i=>!s.T[i].freed).map(i=>N[i].v).join(' ');
+    key+=!dang&&got===exp?' <span class="y">Matches.</span>':' <span class="n">Tree still points to freed nodes.</span>'}
+  $('key').innerHTML=key;
+  const bad=mode==='bad';
+  $('code').innerHTML=CODE.map((t,i)=>`<div class="ln${i===s.line?' on':''}${bad&&BAD[i]?' sw':''}"><i>${i+1}</i>${esc(bad&&BAD[i]?BAD[i]:t)}</div>`).join('');
+  $('msg').innerHTML=s.msg;
+  $('cnt').textContent=`Step ${k+1} of ${steps.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  document.querySelectorAll('#jumps button').forEach(b=>{b.disabled=!steps.some(x=>x.tag===b.dataset.t);b.classList.toggle('at',s.tag===b.dataset.t)});
+};
+const load=()=>{const p=parse(src);N=p.nodes;root0=p.root;POS=root0===null?{}:layout();build();go(0)};
+const go=i=>{k=Math.max(0,Math.min(steps.length-1,i));render()};
+$('next').addEventListener('click',()=>go(k+1));
+$('back').addEventListener('click',()=>go(k-1));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1)});
+$('jumps').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const i=steps.findIndex(x=>x.tag===t.dataset.t);if(i>=0)go(i)});
+$('seg').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;mode=t.dataset.m;document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b===t));build();go(0)});
+$('form').addEventListener('submit',e=>{e.preventDefault();const old=src;src=$('mine').value;try{load();$('err').textContent=''}catch(x){src=old;$('err').textContent=x}});
+load();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Recursion: Digital Root</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: the indented call tree (like the merge-sort split tree): each call a line, children indented, values filled in as they return
+   PICTURE: a growing indented trace of root() calls, the running call lit blue, finished calls showing "= value" in green
+   COLOUR and TYPE: white paper, black ink, answer-key blue, green returns, red-pen grading; Public Sans + JetBrains Mono
+   LAYOUT: one narrow column: jumps, call tree, code, rule, nav, check, own n */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#cfd3da,#343944);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#e6ecff,#1d2747);--amber:light-dark(#9a5b00,#ffc566);--amberBg:light-dark(#fff4dc,#3a2c10);--red:light-dark(#c42b1f,#ff7f73);--redBg:light-dark(#fde8e6,#3a1d1a);--ok:light-dark(#11804a,#5fd39a);--okBg:light-dark(#e2f5ea,#15301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 16px}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.jumps button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.ded{margin:0 0 10px;font-size:14px;color:var(--red);font-weight:600}
+h3{font-size:14px;margin:0 0 6px;color:var(--mute);font-weight:600}
+.tree{background:var(--bg);border-radius:10px;padding:8px 10px;font:14px/1.5 "JetBrains Mono",monospace;overflow-x:auto;min-height:120px}
+.ln{display:flex;align-items:baseline;gap:8px;padding:3px 6px;border-radius:6px;white-space:nowrap}
+.ln .g{flex:none;color:var(--line)}
+.ln .k{flex:none;font:600 11px "Public Sans";color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.ln.run{background:var(--blueBg);font-weight:600}
+.ln.wait{color:var(--ink)}
+.ln.done{color:var(--mute)}
+.ln .r{color:var(--ok);font-weight:700}
+.ln.just{background:var(--okBg)}
+.stat{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:8px}
+.stat b{color:var(--ink);font-family:"JetBrains Mono",monospace}
+pre.code{margin:16px 0 0;font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--bg);border-radius:10px;padding:8px 0;overflow:auto}
+pre.code span{display:block;padding:0 12px 0 6px;border-left:3px solid transparent;white-space:pre}
+pre.code span b{display:inline-block;width:2.2em;color:var(--mute);font-weight:400;user-select:none}
+pre.code span.on{background:var(--blueBg);border-color:var(--blue);font-weight:600}
+.rule{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+.res{margin-top:12px;padding:10px 14px;border-radius:8px;font-weight:600;font-size:15px}
+.res.ok{background:var(--okBg);color:var(--ok)}.res.no{background:var(--redBg);color:var(--red)}
+.own{margin-top:30px}.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:end;max-width:520px}
+form label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+form input{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.err{color:var(--red);margin:6px 0 0;min-height:1em}
+</style></head><body>
+<div class="wrap">
+<h1>Digital root, one recursive call at a time</h1>
+<p class="sub">Part B Problem 1 (12 pts). Each line is one call to root(). Calls made inside another call are indented under it, and each line shows its value once that call returns. Use Next/Back or the arrow keys.</p>
+<div class="jumps" id="jumps"></div>
+<div class="sheet">
+  <p class="ded">It has to be recursive: no for, no while. A correct loop version gets at most 6 points (the top note says 4).</p>
+  <h3>Call tree</h3>
+  <div class="tree" id="tree"></div>
+  <div class="stat"><span>calls so far: <b id="nc">0</b></span><span>stack depth now: <b id="nd">0</b></span></div>
+  <pre class="code" id="code"></pre>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><span class="count" id="count"></span></div>
+  <div id="res"></div>
+</div>
+<section class="own">
+  <h2>Try your own n</h2>
+  <p class="sub">Predict the call tree on paper first, then check it here.</p>
+  <form id="own"><label>n =<input id="in" inputmode="numeric" value="7854"></label><button type="submit">Trace it</button><button type="button" id="reset">Exam value</button></form>
+  <p class="err" id="err"></p>
+</section>
+</div>
+<script>
+{
+const CODE=['int root(int n)','{','    if (n / 10 == 0)          // one digit left','        return n % 10;        // (that digit is n)','    else','        return root(n % 10 + root(n / 10));','}'];
+function trace(N){
+ const nodes=[],st=[],stack=[];let calls=0;
+ const S=(line,t,m,o={})=>st.push(Object.assign({line,t,m,nodes:nodes.map(x=>({...x})),calls,depth:stack.length,cur:stack.length?stack[stack.length-1]:-1},o));
+ function root(n,depth,kind,why){
+  const id=nodes.length;nodes.push({n,depth,kind,txt:'',ret:null});calls++;stack.push(id);
+  S(0,`Call root(${n})`,why,id===0?{j:'Start'}:{});
+  const q=Math.trunc(n/10),d=n%10;
+  if(q===0){nodes[id].txt=' → one digit';nodes[id].ret=d;
+   S(2,`root(${n}): base case`,`${n} / 10 = 0, so ${n} is a single digit. Return it: ${n} % 10 = ${d}. This is where the recursion stops.`,{just:id});
+   stack.pop();return d}
+  nodes[id].txt=` = root(${d} + root(${q}))`;
+  S(5,`root(${n}): split off the last digit`,`${n} / 10 = ${q}, which is not 0, so there's more than one digit. The last digit is ${n} % 10 = ${d}, and the rest is ${n} / 10 = ${q}. C has to work out the inner call root(${q}) before it can do the addition, so that runs first.`);
+  const r=root(q,depth+1,'inner',`Inner call: the digital root of the remaining digits ${q}. root(${n}) waits.`);
+  const s=d+r;nodes[id].txt=` = root(${d} + ${r}) = root(${s})`;stack.splice(stack.indexOf(id)+1);
+  S(5,`Back in root(${n})`,`root(${q}) returned ${r}. ${d} + ${r} = ${s}. ${s>9?`${s} still has two digits, so it needs another root() call.`:`${s} is one digit, but the code still calls root(${s}), which returns it right away.`}`);
+  const r2=root(s,depth+1,'outer',`Outer call: the digital root of ${d} + ${r} = ${s}. This is at most 9 + 9 = 18, so it is always small.`);
+  nodes[id].ret=r2;stack.splice(stack.indexOf(id)+1);
+  S(5,`root(${n}) returns ${r2}`,`It passes the outer call's answer straight up: root(${n}) = ${r2}.`,{just:id});
+  stack.pop();return r2;
+ }
+ const ans=root(N,0,'top',`Start with n = ${N}. root works on one digit at a time: the last digit (n % 10) and the rest (n / 10).`);
+ st[st.length-1].fin=ans;st[st.length-1].j='Result';
+ const fb=st.findIndex(s=>/base case/.test(s.t));if(fb>0&&!st[fb].j)st[fb].j='First base case';
+ return st;
+}
+function byDefinition(n){const chain=[n];while(n>9){n=String(n).split('').reduce((a,c)=>a+ +c,0);chain.push(n)}return chain}
+let N=7854,steps=[],idx=0;
+const $=id=>document.getElementById(id);
+function build(){
+ steps=trace(N);idx=0;
+ $('code').innerHTML=CODE.map((l,i)=>`<span><b>${i+1}</b>${l}</span>`).join('');
+ $('jumps').innerHTML=steps.map((s,i)=>s.j?`<button data-i="${i}">${s.j}</button>`:'').join('');
+ render()}
+function render(){
+ const s=steps[idx];
+ $('tree').innerHTML=s.nodes.map((x,i)=>{const run=i===s.cur,done=x.ret!=null;
+  const cl=['ln',run?'run':done?'done':'wait',s.just===i?'just':''].join(' ');
+  const guide='│ '.repeat(x.depth);
+  const k=x.kind==='inner'?'inner':x.kind==='outer'?'outer':'';
+  return `<div class="${cl}"><span class="g">${guide}</span>${k?`<span class="k">${k}</span>`:''}<span>root(${x.n})${x.txt}${done?` <span class="r">= ${x.ret}</span>`:''}</span></div>`}).join('');
+ $('nc').textContent=s.calls;$('nd').textContent=s.depth;
+ [...$('code').children].forEach((el,i)=>el.classList.toggle('on',i===s.line||(s.line===2&&i===3)));
+ $('rt').textContent=s.t;$('rp').textContent=s.m;
+ if(s.fin!=null){const ch=byDefinition(N),ok=ch[ch.length-1]===s.fin;
+  $('res').innerHTML=`<div class="res ${ok?'ok':'no'}">By the definition: ${ch.map((v,i)=>i<ch.length-1?String(v).split('').join('+')+' = '+ch[i+1]:'').filter(Boolean).join(', ')||N+' is one digit'}. Digital root ${ch[ch.length-1]}, and root(${N}) = ${s.fin} ${ok?'✓':'✗'}${N===7854?'. Matches the answer key.':''}</div>`}
+ else $('res').innerHTML='';
+ $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;$('count').textContent=`${idx+1} / ${steps.length}`;
+ for(const b of $('jumps').children)b.classList.toggle('on',+b.dataset.i===idx);
+}
+const go=i=>{idx=Math.max(0,Math.min(steps.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('jumps').onclick=e=>{const i=e.target.dataset.i;if(i!=null)go(+i)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+$('own').onsubmit=e=>{e.preventDefault();const v=$('in').value.trim();
+ if(!/^\d{1,7}$/.test(v)){$('err').textContent='Use a whole number from 0 to 9999999.';return}
+ $('err').textContent='';N=+v;build();$('tree').scrollIntoView({behavior:'smooth',block:'center'})};
+$('reset').onclick=()=>{N=7854;$('in').value='7854';$('err').textContent='';build()};
+build();
+}
+</script>
+</body></html>

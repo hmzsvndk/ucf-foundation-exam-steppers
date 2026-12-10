@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete Every Other Node</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-prep tool, clinical and direct
+   IDEA: the box-and-arrow diagram you draw on scrap paper for linked lists, redrawn after every line of code
+   PICTURE: [data|next] nodes, arrows re-routed when a link is patched, freed nodes ghosted, head/tmp pointers underneath
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans + JetBrains Mono
+   LAYOUT: list diagram full width, then step text + controls left, code + stack right, traps + try-your-own below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ece8);--mut:light-dark(#6b6460,#a89d97);--line:light-dark(#d9d3cf,#3a302b);--acc:#ff4a1c;--accs:light-dark(#ffe3d9,#4a1e12);--card:light-dark(#f6f3f1,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0;max-width:70ch}
+.tabs{display:flex;margin-top:18px;border-bottom:2px solid var(--ink)}
+.tabs button{border-bottom:0}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.fig{background:var(--card);padding:14px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:540px;height:auto}
+svg text{font-family:"JetBrains Mono",monospace}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.msg{background:var(--card);border-left:4px solid var(--acc);padding:14px 16px;margin:0 0 14px;min-height:120px;font-size:17px}
+.msg b{font-weight:600}
+.msg code{font:600 15px "JetBrains Mono",monospace}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{font:600 14px "JetBrains Mono",monospace;color:var(--mut);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jumps button{font-size:14px;padding:0 12px;border-width:1px}
+.jumps button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+pre.code{margin:0;padding:12px 0;background:var(--card);font:14px/1.7 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:flex;gap:8px;padding:0 12px;white-space:pre}
+.ln .no{color:var(--mut);width:2ch;text-align:right;flex:none}
+.ln .tx{flex:1}
+.ln .pt{color:var(--mut);font-size:13px;flex:none}
+.ln.on{background:var(--accs);box-shadow:inset 4px 0 var(--acc)}
+.ln.on .pt{color:var(--ink)}
+.map{font-size:14px;margin:10px 0 0;color:var(--mut)}
+.stack{display:flex;flex-direction:column;gap:4px;margin-top:18px}
+.fr{font:14px "JetBrains Mono",monospace;padding:8px 12px;border:1px solid var(--line)}
+.fr.top{border:2px solid var(--ink);font-weight:600}
+.fr.empty{color:var(--mut);border-style:dashed}
+.low{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:8px}
+@media(max-width:900px){.low{grid-template-columns:minmax(0,1fr)}}
+.traps{margin:0;padding:0;list-style:none;font-size:15px}
+.traps li{padding:8px 0;border-bottom:1px solid var(--line)}
+.traps b{color:var(--acc)}
+.traps code{font:600 14px "JetBrains Mono",monospace}
+.try{display:flex;flex-wrap:wrap;gap:8px}
+.try input{flex:1 1 220px;font:16px "JetBrains Mono",monospace;min-height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0 0}
+.note{font-size:13px;color:var(--mut);margin:4px 0 0}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <h1>Delete every other node: save, patch, free, move on</h1>
+  <p class="sub">FE Linked Lists, 10 points. The diagram is redrawn after every line, so you can see each pointer change. Nodes 2, 4, 6, &hellip; get deleted.</p>
+  <div class="tabs"><button id="mr" class="on">Recursive (answer key)</button><button id="mi">Iterative</button></div>
+</header>
+
+<main class="band" style="padding-top:0">
+  <div class="fig" id="fig"></div>
+  <div class="grid">
+    <section>
+      <div class="msg" id="msg" aria-live="polite"></div>
+      <div class="ctrl">
+        <button id="first">&#8676; Start</button>
+        <button id="back">&#8592; Back</button>
+        <button id="next" class="pri">Next &#8594;</button>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </section>
+    <section>
+      <pre class="code" id="code"></pre>
+      <p class="map" id="map"></p>
+      <div class="stack" id="stack"></div>
+    </section>
+  </div>
+  <div class="low">
+    <section>
+      <h2 style="margin-top:26px">Ways to lose points</h2>
+      <ul class="traps">
+        <li><b>Free before patching.</b> <code>free(tmp); head-&gt;next = tmp-&gt;next;</code> reads freed memory. Always patch the link first, then free.</li>
+        <li><b>Checking in the wrong order.</b> Writing <code>head-&gt;next == NULL || head == NULL</code> crashes on an empty list. Check <code>head == NULL</code> first: <code>||</code> stops as soon as one side is true.</li>
+        <li><b>Recursing on <code>tmp-&gt;next</code></b> after the free. Use <code>head-&gt;next</code>, which already points to the next node you keep.</li>
+        <li><b>Returning early but forgetting size 1.</b> Both checks are worth the 3 points.</li>
+      </ul>
+    </section>
+    <section>
+      <h2 style="margin-top:26px">Try your own list</h2>
+      <form id="form" class="try">
+        <input id="inp" aria-label="List values" value="10, 20, 30, 40, 50">
+        <button class="pri" type="submit">Run</button>
+      </form>
+      <p class="err" id="err"></p>
+      <p class="note">0 to 8 whole numbers. Leave it empty to see the size-0 case, or try an even length so the last call gets head == NULL.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CODE={
+ r:[['void delEveryOther(struct listnode* head)',''],['{',''],['  if (head == NULL || head->next == NULL)','3 pts'],['    return;',''],['  struct listnode* tmp = head->next;','1 pt'],['  head->next = tmp->next;','2 pts'],['  free(tmp);','2 pts'],['  delEveryOther(head->next);','2 pts'],['}','']],
+ i:[['void delEveryOther(struct listnode* head)',''],['{',''],['  while (head != NULL && head->next != NULL) {','3 pts'],['    struct listnode* tmp = head->next;','1 pt'],['    head->next = tmp->next;','2 pts'],['    free(tmp);','2 pts'],['    head = head->next;','2 pts'],['  }',''],['}','']]
+};
+const MAP={r:'',i:'Mapping the key\'s criteria: the loop condition handles size 0 or 1 (3 pts). The <code>while</code> plus <code>head = head-&gt;next</code> is the repetition (2 pts). tmp, patch and free are the same as the recursive version.'};
+let V=[],mode='r',S=[],k=0;
+
+function build(vals,md){
+  const n=vals.length,nx=vals.map((_,i)=>i<n-1?i+1:-1),fr=[],stk=[],st=[];
+  const v=i=>i<0?'NULL':esc(vals[i]);
+  const L=md==='r'?{chk:3,tmp:5,patch:6,free:7,go:8,end:9}:{chk:3,tmp:4,patch:5,free:6,go:7,end:9};
+  const push=(o)=>st.push(Object.assign({nx:nx.slice(),fr:fr.slice(),stk:stk.slice(),h:null,t:null},o));
+  push({line:1,msg:n?`The caller passes in the list: ${vals.map(esc).join(' &rarr; ')} &rarr; NULL. Goal: keep nodes 1, 3, 5, &hellip; and delete 2, 4, 6, &hellip;`:'The caller passes in an <b>empty list</b> (head == NULL).'});
+  let h=n?0:-1,it=0;
+  const kept=()=>{const a=[];for(let i=n?0:-1;i>=0;i=nx[i])a.push(v(i));return a};
+  while(true){
+    if(md==='r')stk.push(h);
+    const lab=md==='r'?`Call ${stk.length}`:`Loop ${it+1}`;
+    if(h<0){push({h,line:L.chk,cp:'Base case',msg:`<code>head == NULL</code> is true${n?' (the list had an even length, so we stepped past the end)':' (empty list)'} &rarr; ${md==='r'?'<b>return</b>':'the loop condition is false, so <b>exit the loop</b>'}. Size 0 is handled.`});break}
+    if(nx[h]<0){push({h,line:L.chk,cp:'Base case',msg:`head = ${v(h)}, but <code>head-&gt;next == NULL</code>: there's no node after ${v(h)} to delete &rarr; ${md==='r'?'<b>return</b>':'<b>exit the loop</b>'}. Size 1 is handled.`});break}
+    push({h,line:L.chk,cp:`${lab}: head = ${v(h)}`,msg:`${lab}. head = ${v(h)} and head-&gt;next = ${v(nx[h])}. Neither is NULL, so keep going.`});
+    const t=nx[h];
+    push({h,t,line:L.tmp,msg:`<code>tmp = head-&gt;next</code>: tmp now points to <b>${v(t)}</b>, the node to delete. Save it <b>before</b> changing any link, or you lose your only way to reach it.`});
+    nx[h]=nx[t];
+    push({h,t,line:L.patch,msg:`<code>head-&gt;next = tmp-&gt;next</code>: ${v(h)} now points to <b>${v(nx[h])}</b>, skipping ${v(t)}. ${v(t)} is out of the list, but it is still in memory (tmp still points to it).`,pt:h});
+    fr.push(t);
+    push({h,t,line:L.free,msg:`<code>free(tmp)</code>: ${v(t)}'s memory is released. This is safe because the link was already patched. tmp is now a dangling pointer, so don't use it again.`});
+    if(md==='r'){push({h,line:L.go,msg:`<code>delEveryOther(head-&gt;next)</code>: recurse on <b>${v(nx[h])}</b>, the next node we keep. That call deletes the node after it.`})}
+    else{push({h:nx[h],line:L.go,msg:`<code>head = head-&gt;next</code>: move head to <b>${v(nx[h])}</b>, the next node we keep. Back to the loop condition.`})}
+    h=nx[h];it++;
+  }
+  const freed=fr.map(v);
+  push({line:L.end,stk:[],cp:'Done',end:1,msg:`${md==='r'?'All calls return.':'Loop finished.'} List is now <b>${kept().length?kept().join(' &rarr; ')+' &rarr; NULL':'NULL (still empty)'}</b>. Freed: ${freed.length?freed.join(', '):'nothing'}.`});
+  return st;
+}
+
+function draw(s){
+  const n=V.length,gap=120,w=76,hh=40,pad=40,y=64,W=Math.max(n,1)*gap+pad+90,H=176;
+  const X=i=>pad+i*gap;
+  if(!n)return `<svg viewBox="0 0 540 120"><text x="40" y="60" font-size="18" fill="var(--ink)">list &rarr; NULL</text><text x="40" y="92" font-size="14" fill="var(--mut)">head = NULL</text></svg>`;
+  let g=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>`;
+  for(let i=0;i<n;i++){
+    const f=s.fr.includes(i),j=s.nx[i],x=X(i),hot=s.pt===i;
+    const st=hot?'var(--acc)':'var(--ink)',mk=hot?'aa':'ah',dash=f?' stroke-dasharray="5 4" opacity=".4"':'';
+    if(j<0){g+=`<line x1="${x+w*0.75}" y1="${y+hh/2}" x2="${x+w+22}" y2="${y+hh/2}" stroke="${st}" stroke-width="2"${dash}/><text x="${x+w+26}" y="${y+hh/2+5}" font-size="13" fill="var(--mut)"${f?' opacity=".4"':''}>NULL</text>`}
+    else if(j===i+1){g+=`<line x1="${x+w*0.75}" y1="${y+hh/2}" x2="${X(j)-2}" y2="${y+hh/2}" stroke="${st}" stroke-width="2" marker-end="url(#${mk})"${dash}/>`}
+    else{const x1=x+w*0.75,x2=X(j)+w*0.3,top=y-26-(j-i)*4;g+=`<path d="M${x1} ${y}C${x1} ${top},${x2} ${top},${x2} ${y-2}" fill="none" stroke="${st}" stroke-width="${hot?3:2}" marker-end="url(#${mk})"${dash}/>`}
+  }
+  for(let i=0;i<n;i++){
+    const f=s.fr.includes(i),x=X(i),cur=s.h===i,tm=s.t===i;
+    g+=`<g${f?' opacity=".35"':''}><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${tm?'var(--accs)':'var(--bg)'}" stroke="${cur||tm?'var(--acc)':'var(--ink)'}" stroke-width="${cur||tm?3:2}"${f?' stroke-dasharray="5 4"':''}/><line x1="${x+w*0.6}" y1="${y}" x2="${x+w*0.6}" y2="${y+hh}" stroke="var(--ink)" stroke-width="1.5"/><text x="${x+w*0.3}" y="${y+hh/2+6}" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">${esc(V[i])}</text><circle cx="${x+w*0.8}" cy="${y+hh/2}" r="3" fill="var(--ink)"/></g>`;
+    if(f)g+=`<text x="${x+w/2}" y="${y-8}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--acc)">freed</text>`;
+    const labs=[];if(i===0)labs.push(['list',false]);if(cur)labs.push(['head',true]);if(tm)labs.push(['tmp',true]);
+    labs.forEach(([t,a],q)=>{const yy=y+hh+28+q*22;g+=`<line x1="${x+12+q*20}" y1="${yy-14}" x2="${x+12+q*20}" y2="${y+hh+3}" stroke="${a?'var(--acc)':'var(--mut)'}" stroke-width="2" marker-end="url(#${a?'aa':'ah'})"/><text x="${x+18+q*20}" y="${yy}" font-size="13" font-weight="600" fill="${a?'var(--acc)':'var(--mut)'}">${t}</text>`});
+  }
+  if(s.h===-1)g+=`<text x="${X(n-1)+w+26}" y="${y+hh+40}" font-size="13" font-weight="600" fill="var(--acc)">head = NULL</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Linked list diagram">${g}</svg>`;
+}
+function render(){
+  const s=S[k];
+  $('fig').innerHTML=draw(s);
+  $('msg').innerHTML=s.msg;
+  $('code').innerHTML=CODE[mode].map((l,j)=>`<div class="ln${j+1===s.line?' on':''}"><span class="no">${j+1}</span><span class="tx">${esc(l[0])}</span><span class="pt">${l[1]}</span></div>`).join('');
+  $('map').innerHTML=MAP[mode];
+  if(mode==='r'){const st=s.stk.slice().reverse();$('stack').innerHTML='<h2 style="margin:0 0 6px;font-size:20px">Call stack</h2>'+(st.length?st.map((h,j)=>`<div class="fr${j===0?' top':''}">delEveryOther(${h<0?'NULL':'&rarr; '+esc(V[h])})${j===0?'  &#8592; running':''}</div>`).join(''):'<div class="fr empty">'+(s.end?'empty: all calls returned':'not called yet')+'</div>')}
+  else $('stack').innerHTML='';
+  $('count').textContent=`step ${k+1} / ${S.length}`;
+  $('first').disabled=$('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  let cur=-1;S.forEach((x,j)=>{if(x.cp&&j<=k)cur=j});
+  $('jumps').innerHTML=S.map((x,j)=>x.cp?`<button data-j="${j}" class="${j===cur?'on':''}">${x.cp}</button>`:'').join('');
+}
+function load(){S=build(V,mode);k=0;render()}
+const go=d=>{k=Math.max(0,Math.min(S.length-1,k+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('first').onclick=()=>{k=0;render()};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render()}};
+const tab=m=>{mode=m;$('mr').classList.toggle('on',m==='r');$('mi').classList.toggle('on',m==='i');load()};
+$('mr').onclick=()=>tab('r');$('mi').onclick=()=>tab('i');
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){go(1);e.preventDefault()}if(e.key==='ArrowLeft'){go(-1);e.preventDefault()}});
+$('form').onsubmit=e=>{e.preventDefault();const p=$('inp').value.split(/[\s,]+/).filter(Boolean),nums=p.map(Number);
+  if(p.length>8){$('err').textContent='Use at most 8 values.';return}
+  if(nums.some(x=>!Number.isInteger(x)||Math.abs(x)>9999)){$('err').textContent='Use whole numbers between -9999 and 9999.';return}
+  $('err').textContent='';V=nums;load()};
+V=[10,20,30,40,50];load();
+}
+</script>
+</body>
+</html>

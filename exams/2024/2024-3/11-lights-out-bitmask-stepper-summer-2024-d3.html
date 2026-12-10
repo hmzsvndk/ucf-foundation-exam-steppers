@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lights out bitmask stepper (Summer 2024 D3)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8; --lit:#f2b705; --lit-ink:#2a2200; --off:#e6e9e3;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --lit:#f2c230; --lit-ink:#1a1500; --off:#26302b; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --lit:#f2c230; --lit-ink:#1a1500; --off:#26302b; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+.math{margin-top:8px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82rem;background:var(--code);border-radius:6px;padding:6px 8px;white-space:pre;overflow-x:auto;}
+.gridwrap{overflow-x:auto;}
+table.g{border-collapse:separate;border-spacing:3px;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+table.g th{font-weight:400;font-size:.7rem;color:var(--muted);text-align:center;}
+table.g td.rl{font-size:.75rem;color:var(--muted);padding-right:4px;white-space:nowrap;text-align:right;}
+table.g td.val{font-size:.8rem;padding-left:8px;white-space:nowrap;}
+table.g td.val.ch{background:var(--hl);border-radius:4px;}
+.c{width:34px;height:34px;border-radius:6px;border:1.5px solid var(--line);background:var(--off);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.7rem;color:var(--muted);padding:0;}
+.c.on{background:var(--lit);border-color:var(--lit);color:var(--lit-ink);}
+.c.press{outline:3px solid var(--ink);outline-offset:1px;}
+.c.target{box-shadow:0 0 0 3px var(--ptr);}
+.c.flip{border-style:dashed;border-color:var(--ink);}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted);margin-top:6px;}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;}
+pre.code{margin:0;font:12.5px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent;}
+.ln.given{color:var(--muted);}
+.ln.trapline{color:var(--trap);}
+.ln.on{background:var(--hl);border-left-color:var(--ink);}
+.ln.skip{background:var(--code);text-decoration:line-through;color:var(--muted);}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.9rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.86rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li.lost{color:var(--trap);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:.85rem;}
+.form label{display:grid;gap:3px;}
+.form label.full{grid-column:1/-1;}
+input[type=text],input[type=number]{font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:100%;}
+.load{margin-top:10px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Lights out: toggle bits with XOR</h1>
+  <p class="sub">Summer 2024, Section D Q3 (10 pts). Use ← / → keys or the buttons. Tap any cell to press it.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="ok">Answer key</button>
+    <button class="chip trap" data-mode="or">Trap: |= instead of ^=</button>
+    <button class="chip trap" data-mode="nob">Trap: no bounds checks</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+    <div class="math" id="math"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Grid (each row is one int; column c is bit c)</h2>
+    <div class="gridwrap"><table class="g" id="grid"></table></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--lit)"></span>on (bit = 1)</span>
+      <span><span class="sw" style="background:var(--off);border:1px solid var(--line)"></span>off</span>
+      <span><span class="sw" style="outline:2px solid var(--ink)"></span>pressed cell</span>
+      <span><span class="sw" style="box-shadow:0 0 0 2px var(--ptr)"></span>bit being changed now</span>
+    </div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Code</h2>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own grid</h2>
+    <p class="hint">Row values as decimal ints, top row first. Presses as row,col pairs separated by semicolons.</p>
+    <div class="form">
+      <label>width <input type="number" id="iW" min="1" max="10"></label>
+      <label>rows (ints) <input type="text" id="iRows" spellcheck="false"></label>
+      <label class="full">presses <input type="text" id="iPress" spellcheck="false"></label>
+    </div>
+    <button class="load" id="loadBtn">Run it</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RUBRIC = [
+    {k:"self",  t:"toggle the pressed bit", p:2, split:false},
+    {k:"left",  t:"if (col) + toggle col−1", p:2, split:true},
+    {k:"up",    t:"if (row) + toggle row−1", p:2, split:true},
+    {k:"down",  t:"if (row < height−1) + toggle row+1", p:2, split:true},
+    {k:"right", t:"if (col < width−1) + toggle col+1", p:2, split:true}
+  ];
+  const DEF = {W:7, rows:[18,97,5], presses:[[1,1],[0,0],[2,6]]};
+  let W = DEF.W, rows0 = DEF.rows.slice(), presses = DEF.presses.map(p => p.slice()), mode = "ok", steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const isDefault = () => W === DEF.W && rows0.join() === DEF.rows.join() && presses.map(p => p.join(",")).join(";") === DEF.presses.map(p => p.join(",")).join(";");
+  const bin = (v, w) => (v >>> 0).toString(2).padStart(w, "0").slice(-Math.max(w, (v >>> 0).toString(2).length));
+
+  function codeLines(){
+    const op = mode === "or" ? "|=" : "^=";
+    const t = mode === "or" ? "t" : "";
+    const L = [["H","void cellPress(int row, int col, int height,","g"],["H","               int width, int* grid) {","g"],
+      ["self",`  grid[row] ${op} (1<<col);`,t]];
+    const add = (k, cond, body) => { if (mode !== "nob") L.push([k, `  if (${cond})`, ""]); L.push([k, `${mode !== "nob" ? "    " : "  "}${body}`, t || (mode === "nob" ? "t" : "")]); };
+    add("left", "col", `grid[row] ${op} (1<<(col-1));`);
+    add("up", "row", `grid[row-1] ${op} (1<<col);`);
+    add("down", "row < height - 1", `grid[row+1] ${op} (1<<col);`);
+    add("right", "col < width - 1", `grid[row] ${op} (1<<(col+1));`);
+    L.push(["H","}","g"]);
+    return L;
+  }
+
+  function build(){
+    const H = rows0.length, g = rows0.slice(), out = [], earned = new Set();
+    const push = o => out.push({...o, g:g.slice(), earned:[...earned]});
+    push({sec:null, pi:-1, title:`${H} rows × ${W} columns`, what:`Each row is one int. Bit c of grid[r] is the light in column c: 1 = on, 0 = off. ${isDefault() ? "Row 1 is 97 = 2⁰ + 2⁵ + 2⁶, the prompt’s example." : ""}`,
+      rule:"Toggle a bit with x ^= (1<<k): XOR with 1 flips a bit, XOR with 0 leaves it alone.", math:"x ^ 0 = x      x ^ 1 = flipped x"});
+    presses.forEach(([r, c], pi) => {
+      push({sec:null, pi, press:[r,c], title:`cellPress(${r}, ${c}, ${H}, ${W}, grid)`, what:`Press row ${r}, column ${c}. Up to 5 bits flip: the cell itself and its neighbors left, up, down, right, but only the ones inside the grid.`,
+        rule:"One toggle always happens. The other four each need a bounds check first.", math:""});
+      const secs = [
+        {k:"self", cond:null, tr:r, tb:c, name:"the pressed cell"},
+        {k:"left", cond:c > 0, condTxt:`col = ${c}`, tr:r, tb:c-1, name:"left neighbor", why:"col is 0: there is no column to the left"},
+        {k:"up", cond:r > 0, condTxt:`row = ${r}`, tr:r-1, tb:c, name:"neighbor above", why:"row is 0: there is no row above"},
+        {k:"down", cond:r < H-1, condTxt:`${r} < ${H-1}`, tr:r+1, tb:c, name:"neighbor below", why:`row is ${H-1}, the last row`},
+        {k:"right", cond:c < W-1, condTxt:`${c} < ${W-1}`, tr:r, tb:c+1, name:"right neighbor", why:`col is ${W-1}, the last column`}
+      ];
+      secs.forEach(s => {
+        const inB = s.cond === null || s.cond;
+        const label = s.k === "self" ? `grid[${r}] ^= (1<<${c})` : `if (${s.condTxt}) → ${inB}`;
+        if (!inB && mode !== "nob") {
+          earned.add(s.k + "_if");
+          push({sec:s.k, pi, press:[r,c], skip:true, title:label, what:`Skip the ${s.name}: ${s.why}.`,
+            rule: s.k === "up" || s.k === "down" ? "Without this check you would write to grid[-1] or grid[height], outside the array." : "Without this check you would shift by −1 or set a bit past the last column.", math:""});
+          return;
+        }
+        if (!inB && mode === "nob") {
+          let what, math = "";
+          if (s.tr < 0 || s.tr >= H) { what = `No check, so this writes to grid[${s.tr}], which is outside the array. Undefined behavior: it can corrupt other memory or crash.`; }
+          else if (s.tb < 0) { what = "No check, so this computes 1<<(−1). Shifting by a negative amount is undefined behavior in C."; }
+          else { const before = g[s.tr]; g[s.tr] ^= (1 << s.tb); math = `grid[${s.tr}] = ${before} ^ ${1 << s.tb} = ${g[s.tr]}`; what = `No check, so bit ${s.tb} gets set even though the grid only has columns 0–${W-1}. The row value changes to ${g[s.tr]}, which is wrong.`; }
+          push({sec:s.k, pi, press:[r,c], bad:true, title:`${s.k}: no bounds check`, what, rule:"Lose the if point on each missing check.", math});
+          return;
+        }
+        if (s.k !== "self") earned.add(s.k + "_if");
+        earned.add(s.k + "_tg");
+        const mask = 1 << s.tb, before = g[s.tr];
+        const after = mode === "or" ? (before | mask) : (before ^ mask);
+        g[s.tr] = after;
+        const wasOn = (before >> s.tb) & 1, nowOn = (after >> s.tb) & 1;
+        const w = Math.max(W, 1);
+        const op = mode === "or" ? "|" : "^";
+        push({sec:s.k, pi, press:[r,c], target:[s.tr, s.tb], bad: mode === "or" && wasOn === 1,
+          title: s.k === "self" ? `grid[${r}] ${op}= (1<<${c})` : `${label}: grid[${s.tr}] ${op}= (1<<${s.tb})`,
+          what:`Bit ${s.tb} of row ${s.tr} (${s.name}) was ${wasOn ? "on" : "off"}, now ${nowOn ? "on" : "off"}. grid[${s.tr}]: ${before} → ${after}.` + (mode === "or" && wasOn ? " With |= a light that was on can never turn off." : ""),
+          rule: mode === "or" ? "| can only set bits to 1. Toggling needs ^." : (s.k === "self" ? "2 pts. 1<<col is a mask with only bit col set." : "1 pt for the if, 1 pt for the toggle. Same row: shift by col±1. Other row: same col, row±1."),
+          math:`  ${bin(before, w)}   (${before})\n${op} ${bin(mask, w)}   (1<<${s.tb} = ${mask})\n= ${bin(after, w)}   (${after})\n  binary, bit 0 on the right`});
+      });
+    });
+    let check = null;
+    if (isDefault()) {
+      const ok = out[6] && out[6].g[1] === 102;
+      check = ok ? {ok:true, text:"✓ After pressing (1, 1), row 1 is 102, matching the prompt."} : {ok:false, text:`✗ After pressing (1, 1), row 1 should be 102.`};
+    }
+    if (mode === "nob") check = {ok:false, text:"✗ Interior presses work, but presses on an edge write outside the grid or set bits past the last column."};
+    out.push({sec:null, pi:presses.length, final:true, title:"Done", what:`Final row values: ${g.join(", ")}.`, rule:"Five sections, 2 pts each. Tap any cell to try another press.", math:"", check, g:g.slice(), earned:[...earned]});
+    return out;
+  }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    const r = $("rule"); r.textContent = st.rule; r.className = "rule" + (st.bad ? " bad" : "");
+    const m = $("math"); m.textContent = st.math || ""; m.style.display = st.math ? "" : "none";
+
+    const prev = cur > 0 ? steps[cur-1].g : st.g;
+    let h = `<tr><th></th>${[...Array(W).keys()].map(c => `<th>${c}</th>`).join("")}<th></th></tr>`;
+    st.g.forEach((v, ri) => {
+      h += `<tr><td class="rl">grid[${ri}]</td>`;
+      for (let c = 0; c < W; c++) {
+        const on = (v >> c) & 1;
+        let cls = "c" + (on ? " on" : "");
+        if (st.press && st.press[0] === ri && st.press[1] === c) cls += " press";
+        if (st.target && st.target[0] === ri && st.target[1] === c) cls += " target";
+        h += `<td><button class="${cls}" data-r="${ri}" data-c="${c}" aria-label="Press row ${ri} column ${c}">${on ? "1" : "0"}</button></td>`;
+      }
+      h += `<td class="val${prev[ri] !== v ? " ch" : ""}">= ${v}</td></tr>`;
+    });
+    $("grid").innerHTML = h;
+    $("grid").querySelectorAll("button").forEach(b => b.addEventListener("click", () => pressCell(Number(b.dataset.r), Number(b.dataset.c))));
+
+    const c = $("check");
+    if (st.check) { c.className = "check " + (st.check.ok ? "ok" : "bad"); c.textContent = st.check.text; } else { c.className = ""; c.textContent = ""; }
+
+    $("code").innerHTML = codeLines().map(([id, t, cls]) => `<span class="ln${cls === "g" ? " given" : ""}${cls === "t" ? " trapline" : ""}${id === st.sec ? (st.skip ? " on skip" : " on") : ""}">${esc(t)}</span>`).join("");
+
+    const got = new Set(st.earned);
+    let sum = 0;
+    $("rub").innerHTML = RUBRIC.map(rr => {
+      let pts = 0, seen = false, lost = false;
+      if (rr.split) {
+        const ifOk = got.has(rr.k + "_if") && mode !== "nob", tgOk = got.has(rr.k + "_tg") && mode !== "or";
+        seen = got.has(rr.k + "_if") || got.has(rr.k + "_tg") || (mode === "nob" && st.final);
+        pts = (ifOk ? 1 : 0) + (tgOk ? 1 : 0);
+        lost = seen && (mode === "nob" || (mode === "or" && got.has(rr.k + "_tg")));
+        if (mode === "nob" && st.final) pts = 1;
+      } else { seen = got.has(rr.k + "_tg"); pts = seen && mode !== "or" ? 2 : seen ? 1 : 0; lost = seen && mode === "or"; }
+      sum += seen ? pts : 0;
+      return `<li class="${seen ? "got" : ""}${lost ? " lost" : ""}"><span class="mk">${seen ? (lost ? "✗" : "✓") : ""}</span><span>${esc(rr.t)}</span><span class="pts">${seen ? pts : "–"}/${rr.p}</span></li>`;
+    }).join("");
+    $("total").textContent = mode === "ok" ? `${sum} / 10 so far` : `${sum} / 10 so far (grader may give partial credit)`;
+  }
+
+  function pressCell(r, c){
+    const st = steps[cur];
+    let done = st.final ? presses.length : Math.max(0, st.pi);
+    if (!st.final && st.pi >= 0) {
+      const lastOfPress = steps.reduce((a, s, i) => s.pi === st.pi ? i : a, -1);
+      if (cur === lastOfPress) done = st.pi + 1;
+    }
+    presses = presses.slice(0, done).concat([[r, c]]);
+    steps = build();
+    cur = steps.findIndex(s => s.pi === presses.length - 1);
+    buildJumps(); render();
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    presses.forEach(([r, c], i) => add(`Press (${r},${c})`, steps.findIndex(s => s.pi === i)));
+    if (isDefault()) add("Row 1 = 102", 6);
+    add("Done", steps.length - 1);
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    buildJumps(); render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+
+  $("iW").value = W; $("iRows").value = rows0.join(", "); $("iPress").value = presses.map(p => p.join(",")).join("; ");
+  $("loadBtn").addEventListener("click", () => {
+    const err = $("err"); err.textContent = "";
+    const w = Number($("iW").value);
+    if (!Number.isInteger(w) || w < 1 || w > 10) { err.textContent = "Width must be 1 to 10."; return; }
+    const rs = $("iRows").value.split(",").map(s => s.trim()).filter(Boolean);
+    if (!rs.length || rs.length > 8 || rs.some(s => !/^\d{1,4}$/.test(s))) { err.textContent = "Rows: 1 to 8 non-negative whole numbers."; return; }
+    const rv = rs.map(Number);
+    if (rv.some(v => v >= (1 << w))) { err.textContent = `With width ${w}, each row must be below ${1 << w}.`; return; }
+    const ps = $("iPress").value.split(";").map(s => s.trim()).filter(Boolean).map(s => s.split(",").map(x => Number(x.trim())));
+    if (!ps.length || ps.length > 6) { err.textContent = "Give 1 to 6 presses, like 1,2; 0,0."; return; }
+    if (ps.some(p => p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1]) || p[0] < 0 || p[0] >= rv.length || p[1] < 0 || p[1] >= w)) { err.textContent = "Each press needs a row and column inside the grid."; return; }
+    W = w; rows0 = rv; presses = ps; mode = "ok";
+    rebuild(false); window.scrollTo({top:0, behavior:"smooth"});
+  });
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

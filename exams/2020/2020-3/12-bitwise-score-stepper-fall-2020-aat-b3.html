@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitwise Score Stepper (Fall 2020 AAT B3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: code, explanation, preferences strip, three 20-bit rows (applicant, mask, AND); step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --one:#1f5fbf; --onebg:#dce8fb; --mask:#b07800; --maskbg:#fdf0cc; --good:#2a7a3b; --goodbg:#dff2e5; --bad:#c0352b; --badbg:#fde8e6;
+  --hl:#fff1bd; --cellbg:#ffffff; --codebg:#f8f9fb;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --one:#8fb6ff; --onebg:#1d2e4d; --mask:#f0c04f; --maskbg:#3b3416; --good:#72cf86; --goodbg:#183526; --bad:#ff7b6f; --badbg:#3a1d1a;
+    --hl:#2a3545; --cellbg:#1d2631; --codebg:#131a22;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --one:#8fb6ff; --onebg:#1d2e4d; --mask:#f0c04f; --maskbg:#3b3416; --good:#72cf86; --goodbg:#183526; --bad:#ff7b6f; --badbg:#3a1d1a;
+  --hl:#2a3545; --cellbg:#1d2631; --codebg:#131a22;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.chips button.badmode[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+
+.code{background:var(--codebg);border:1px solid var(--line);border-radius:10px;padding:8px 0;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.65}
+.ln{display:flex;align-items:center;gap:10px;padding:0 12px;white-space:pre;min-width:max-content;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--accent)}
+.ln .badge{font-family:var(--body);font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);line-height:18px}
+.ln .badge.minus{border-color:var(--bad);color:var(--bad)}
+.ln.wrong .t{color:var(--bad)}
+
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.calc{margin-top:8px !important;padding:6px 10px;background:var(--codebg);border-radius:6px;font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.bad{border-color:var(--bad);color:var(--bad)}
+.pill.ink{border-color:var(--ink);color:var(--ink)}
+
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.jumps button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+.prefs{display:flex;flex-wrap:wrap;gap:0}
+.pc{display:flex;flex-direction:column;align-items:center;margin:0 -1px -1px 0}
+.pc .v{min-width:30px;height:28px;border:1px solid var(--line);display:grid;place-items:center;font-family:var(--mono);font-size:13px;background:var(--cellbg)}
+.pc .i{font-size:10px;color:var(--muted)}
+.pc.done .v{background:var(--goodbg);color:var(--good);font-weight:600}
+.pc.now .v{background:var(--maskbg);border:2px solid var(--mask);font-weight:700}
+.pc.fail .v{background:var(--badbg);color:var(--bad);font-weight:700;border:2px solid var(--bad)}
+
+.bitswrap{overflow-x:auto}
+.bits{display:grid;grid-template-columns:96px repeat(20, minmax(18px, 1fr)) 70px;align-items:center;min-width:560px;row-gap:3px}
+.bits .lab{font-size:12px;color:var(--muted);font-family:var(--mono);padding-right:6px;white-space:nowrap}
+.bits .num{font-size:12px;font-family:var(--mono);text-align:right;padding-left:6px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bits .hd{font-size:10px;color:var(--muted);text-align:center;font-family:var(--mono)}
+.bits .hd.q{color:var(--mask);font-weight:700}
+.b{height:26px;border:1px solid var(--line);margin-right:-1px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;background:var(--cellbg);color:var(--muted)}
+.b.one{color:var(--one);font-weight:700;background:var(--onebg)}
+.b.m1{color:var(--mask);font-weight:700;background:var(--maskbg)}
+.b.r1{color:var(--good);font-weight:700;background:var(--goodbg)}
+.b.col{outline:2px solid var(--mask);outline-offset:-2px;position:relative;z-index:1}
+.b.col.zero{outline-color:var(--bad)}
+button.b{cursor:pointer;font:inherit;font-family:var(--mono);font-size:13px}
+.gap4{border-left:2px solid var(--muted)}
+.bitnote{font-size:12px;color:var(--muted);margin:6px 0 0}
+
+.try form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end}
+.try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.try input{font:inherit;font-family:var(--mono);font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;min-height:1em}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+
+.answer pre{margin:8px 0 0;background:var(--codebg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6}
+.answer ul{margin:8px 0 0;padding-left:20px}
+.answer li{margin:4px 0}
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>score(): count yes answers in order of importance, using bits</h1>
+    <p class="sub">Fall 2020 Algorithms Part B Q3 · Bitwise operators (10 pts). Use Next/Back or the arrow keys.</p>
+  </div>
+
+  <div>
+    <p class="rowlabel">Version of the code</p>
+    <div class="chips" id="modes" role="group" aria-label="Code version">
+      <button data-mode="correct" aria-pressed="true">Answer key</button>
+      <button class="badmode" data-mode="noshift" aria-pressed="false">Mistake: applicant &amp; preferences[res]</button>
+      <button class="badmode" data-mode="nopref" aria-pressed="false">Mistake: 1 &lt;&lt; res</button>
+    </div>
+  </div>
+
+  <div id="code" class="code" aria-label="Code"></div>
+
+  <div>
+    <p class="rowlabel">Jump to</p>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="card">
+    <p class="rowlabel">preferences[] (most important first)</p>
+    <div class="prefs" id="prefs"></div>
+  </div>
+
+  <div class="card">
+    <p class="rowlabel">The bits (question number above each box). Click an applicant bit to flip it.</p>
+    <div class="bitswrap"><div class="bits" id="bits"></div></div>
+    <p class="bitnote">Bit i is question i. Bit 0 is on the right, the same way the exam writes 00000000010100101101₂.</p>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own</h2>
+    <form id="tryForm">
+      <label for="appIn">applicant (a decimal integer)<input id="appIn" value="1325" inputmode="numeric" autocomplete="off"></label>
+      <label for="prefIn">preferences (the start is enough; the rest fills in ascending)<input id="prefIn" value="8 10 1" autocomplete="off"></label>
+      <button class="btn" type="submit">Run</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="hint">Try applicant 1048575 (all 20 yes): the loop never breaks and returns SIZE = 20.</p>
+  </div>
+
+  <div class="card answer">
+    <div class="ahead"><h2>What to write (answer key)</h2><button class="btn ghost" id="copyBtn" type="button">Copy code</button></div>
+<pre id="answerCode">int res = 0;
+for (res = 0; res &lt; SIZE; res++)
+    if ((applicant &amp; (1 &lt;&lt; preferences[res])) == 0)
+        break;
+return res;</pre>
+    <ul>
+      <li>preferences[res] is the question number to check next (2 pts).</li>
+      <li>1 &lt;&lt; that number makes a mask with only that question's bit on (1 pt).</li>
+      <li>applicant &amp; mask is nonzero for yes and 0 for no (2 pts).</li>
+      <li>Stop at the first no (1 pt). res is then how many yes answers came before it.</li>
+      <li>Same idea, other way: (applicant &gt;&gt; preferences[res]) &amp; 1 is also accepted.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SIZE = 20;
+  function fillPrefs(start){
+    var p = start.slice();
+    for (var q = 0; q < SIZE; q++) if (p.indexOf(q) < 0) p.push(q);
+    return p;
+  }
+  var applicant = 1325;
+  var prefs = fillPrefs([8, 10, 1]);
+  var mode = "correct";
+  var steps = [], cur = 0, finalRes = 0, trueRes = 0;
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function bin(v){ var s = ""; for (var i = SIZE - 1; i >= 0; i--) s += (v >> i) & 1; return s; }
+  function yesList(v){ var a = []; for (var i = 0; i < SIZE; i++) if ((v >> i) & 1) a.push(i); return a; }
+  function scoreTrue(){ var r = 0; while (r < SIZE && (applicant & (1 << prefs[r])) !== 0) r++; return r; }
+
+  function codeLines(){
+    var test = mode === "noshift" ? "applicant & preferences[res]" : mode === "nopref" ? "applicant & (1 << res)" : "applicant & (1 << preferences[res])";
+    return [
+      {k:"sig", t:"int score(int preferences[], int applicant) {"},
+      {k:"init", t:"    int res = 0;", b:"1 pt"},
+      {k:"for", t:"    for (res = 0; res < SIZE; res++)", b:"2 pts"},
+      {k:"if", t:"        if ((" + test + ") == 0)", b: mode === "correct" ? "5 pts" : "−", bad: mode !== "correct"},
+      {k:"brk", t:"            break;", b:"1 pt"},
+      {k:"ret", t:"    return res;", b:"1 pt"},
+      {k:"end", t:"}"}
+    ];
+  }
+
+  function build(){
+    steps = [];
+    trueRes = scoreTrue();
+    var yes = yesList(applicant);
+    steps.push({lines:["sig"], res:null, mask:null, title:"Read the applicant as bits",
+      text:"applicant = " + applicant + ". Each bit is one question: 1 means yes, 0 means no. Yes answers here: questions " + (yes.length ? yes.join(", ") : "none") + ".",
+      calc: applicant + " = " + bin(applicant) + "₂", cp:"start"});
+    steps.push({lines:["init"], res:0, mask:null, title:"res = 0",
+      text:"res counts how many of the most important questions in a row got a yes. It is also the index into preferences.", cp:"loop"});
+    var res = 0, broke = false;
+    for (res = 0; res < SIZE; res++){
+      var q, mask, label;
+      if (mode === "noshift"){ q = prefs[res]; mask = prefs[res]; }
+      else if (mode === "nopref"){ q = res; mask = 1 << res; }
+      else { q = prefs[res]; mask = 1 << q; }
+      var and = applicant & mask;
+      var isYes = and !== 0;
+      var realYes = (applicant & (1 << prefs[res])) !== 0;
+      var mtext;
+      if (mode === "noshift"){
+        var bitsOn = yesList(mask);
+        mtext = "This uses the number " + mask + " itself as the mask, not bit " + mask + ". " + mask + " = " + bin(mask).replace(/^0+/, "") + "₂ turns on bit" + (bitsOn.length === 1 ? " " : "s ") + bitsOn.join(", ") + ", so it tests the wrong question" + (bitsOn.length > 1 ? "s" : "") + ".";
+      } else if (mode === "nopref"){
+        mtext = "This tests question " + res + ", just going 0, 1, 2, … It ignores the preference order. The real question to check is preferences[" + res + "] = " + prefs[res] + ".";
+      } else {
+        mtext = "preferences[" + res + "] = " + q + ", so check question " + q + ". 1 << " + q + " is a 1 moved " + q + " places left: only bit " + q + " is on.";
+      }
+      steps.push({lines:["for","if"], res:res, mask:mask, q:q, title:"res = " + res + ": build the mask" + (mode === "correct" ? " for question " + q : ""),
+        text:mtext, calc:"mask = " + bin(mask) + "₂ = " + mask, cp: res === 0 ? "mask" : null});
+      var wrong = mode !== "correct" && isYes !== realYes;
+      if (isYes){
+        steps.push({lines:["if"], res:res, mask:mask, q:q, and:and, title:"applicant & mask = " + and + " ≠ 0: yes, keep going",
+          text: mode === "correct" ? "Question " + q + "'s bit is 1 in applicant, so she said yes. The if is false, the loop continues and res++ counts it."
+               : "The AND came out nonzero, so the code counts a yes." + (wrong ? " But question " + prefs[res] + " was really a no." : ""),
+          calc:"  " + bin(applicant) + "\n& " + bin(mask) + "\n= " + bin(and), bad: wrong ? "wrong question tested" : "", cp: res === 0 ? "and" : null});
+      } else {
+        steps.push({lines:["if","brk"], res:res, mask:mask, q:q, and:0, fail:true, title:"applicant & mask = 0: no, break",
+          text: mode === "correct" ? "Question " + q + "'s bit is 0, so she said no. Stop here: the score is the number of yes answers before this, which is res = " + res + "."
+               : "The AND came out 0, so the code stops." + (wrong ? " But question " + prefs[res] + " was really a yes." : ""),
+          calc:"  " + bin(applicant) + "\n& " + bin(mask) + "\n= " + bin(0), bad: wrong ? "wrong question tested" : "", cp:"break"});
+        broke = true; break;
+      }
+    }
+    finalRes = res;
+    var ok = finalRes === trueRes;
+    steps.push({lines:["ret"], res:res, mask:null, title:"return " + res,
+      text: broke ? "The loop broke at the first no, so res is how many top-priority questions in a row got a yes."
+                  : "Every question was a yes, so the loop ran out at res = SIZE = 20 and returns 20.",
+      ok:ok, cp:"ret"});
+  }
+
+  function renderCode(st){
+    $("code").innerHTML = codeLines().map(function(l){
+      var on = st.lines.indexOf(l.k) >= 0;
+      var badge = l.b && l.b !== "−" ? '<span class="badge' + (l.bad ? ' minus' : '') + '">' + l.b + '</span>' : (l.bad ? '<span class="badge minus">wrong</span>' : '');
+      return '<div class="ln' + (on ? ' on' : '') + (l.bad ? ' wrong' : '') + '"><span class="t">' + esc(l.t) + '</span>' + badge + '</div>';
+    }).join("");
+  }
+
+  function renderExplain(st){
+    var pills = "";
+    if (st.res !== null && st.res !== undefined) pills += '<span class="pill ink">res = ' + st.res + '</span>';
+    if (st.bad) pills += '<span class="pill bad">' + esc(st.bad) + '</span>';
+    if (st.ok === true) pills += '<span class="pill good">correct score: ' + trueRes + '</span>';
+    if (st.ok === false) pills += '<span class="pill bad">wrong: the real score is ' + trueRes + '</span>';
+    $("explain").innerHTML = '<h2>' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p>' +
+      (st.calc ? '<p class="calc">' + esc(st.calc).replace(/\n/g, "<br>").replace(/ /g, "&nbsp;") + '</p>' : '') + (pills ? '<div class="pills">' + pills + '</div>' : '');
+  }
+
+  function renderPrefs(st){
+    var h = "";
+    prefs.forEach(function(q, i){
+      var cls = "pc";
+      if (st.res !== null && st.res !== undefined){
+        if (i < st.res) cls += " done";
+        else if (i === st.res && st.fail) cls += " fail";
+        else if (i === st.res && st.mask !== null) cls += " now";
+      }
+      h += '<div class="' + cls + '"><span class="v">' + q + '</span><span class="i">[' + i + ']</span></div>';
+    });
+    $("prefs").innerHTML = h;
+  }
+
+  function row(label, v, kind, num, clickable, maskCols){
+    var h = '<span class="lab">' + label + '</span>';
+    for (var i = SIZE - 1; i >= 0; i--){
+      var bit = (v >> i) & 1;
+      var cls = "b";
+      if (bit) cls += kind === "a" ? " one" : kind === "m" ? " m1" : " r1";
+      if (maskCols && maskCols.indexOf(i) >= 0) cls += " col" + (kind === "r" && !bit ? " zero" : "");
+      if (i % 4 === 3 && i !== SIZE - 1) cls += " gap4";
+      if (clickable) h += '<button type="button" class="' + cls + '" data-bit="' + i + '" aria-label="Question ' + i + ': ' + (bit ? 'yes' : 'no') + '">' + bit + '</button>';
+      else h += '<span class="' + cls + '">' + bit + '</span>';
+    }
+    h += '<span class="num">' + num + '</span>';
+    return h;
+  }
+
+  function renderBits(st){
+    var maskCols = st.mask !== null && st.mask !== undefined ? yesList(st.mask) : [];
+    var h = '<span class="lab"></span>';
+    for (var i = SIZE - 1; i >= 0; i--) h += '<span class="hd' + (maskCols.indexOf(i) >= 0 ? ' q' : '') + '">' + i + '</span>';
+    h += '<span></span>';
+    h += row("applicant", applicant, "a", applicant, true, maskCols);
+    if (st.mask !== null && st.mask !== undefined){
+      h += row("mask", st.mask, "m", st.mask, false, maskCols);
+      if (st.and !== undefined) h += row("a & mask", st.and, "r", st.and, false, maskCols);
+    }
+    $("bits").innerHTML = h;
+  }
+
+  var CPS = [["start","Bits"],["loop","res = 0"],["mask","First mask"],["and","First AND"],["break","Break"],["ret","Return"]];
+  function renderJumps(){
+    var curCp = null;
+    for (var i = cur; i >= 0; i--){ if (steps[i].cp){ curCp = steps[i].cp; break; } }
+    var have = {}; steps.forEach(function(s){ if (s.cp) have[s.cp] = true; });
+    $("jumps").innerHTML = CPS.filter(function(c){ return have[c[0]]; }).map(function(c){
+      return '<button type="button" data-cp="' + c[0] + '" class="' + (c[0] === curCp ? 'cur' : '') + '">' + c[1] + '</button>';
+    }).join("");
+  }
+
+  function render(){
+    var st = steps[cur];
+    renderCode(st); renderExplain(st); renderPrefs(st); renderBits(st); renderJumps();
+    $("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    $("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+  }
+  function rerun(keep){ build(); cur = keep ? Math.min(cur, steps.length - 1) : 0; render(); }
+
+  $("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  $("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  $("jumps").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cp]"); if (!b) return;
+    for (var i = 0; i < steps.length; i++){ if (steps[i].cp === b.getAttribute("data-cp")){ cur = i; render(); return; } }
+  });
+  $("bits").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-bit]"); if (!b) return;
+    applicant ^= (1 << +b.getAttribute("data-bit"));
+    $("appIn").value = applicant;
+    rerun(false);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#modes button"), function(btn){
+    btn.addEventListener("click", function(){
+      mode = btn.getAttribute("data-mode");
+      Array.prototype.forEach.call(document.querySelectorAll("#modes button"), function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      rerun(false);
+    });
+  });
+  $("tryForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var a = $("appIn").value.trim();
+    if (!/^\d{1,7}$/.test(a) || +a > 1048575){ $("err").textContent = "applicant has to be a whole number from 0 to 1,048,575 (20 bits)."; return; }
+    var parts = $("prefIn").value.trim().split(/[\s,]+/).filter(Boolean);
+    var p = [];
+    for (var i = 0; i < parts.length; i++){
+      if (!/^\d{1,2}$/.test(parts[i]) || +parts[i] > 19){ $("err").textContent = "\"" + parts[i] + "\" is not a question number from 0 to 19."; return; }
+      if (p.indexOf(+parts[i]) >= 0){ $("err").textContent = parts[i] + " appears twice. preferences is a permutation."; return; }
+      p.push(+parts[i]);
+    }
+    $("err").textContent = "";
+    applicant = +a; prefs = fillPrefs(p);
+    rerun(false);
+  });
+  $("copyBtn").addEventListener("click", function(){
+    var btn = this, txt = $("answerCode").textContent;
+    try {
+      navigator.clipboard.writeText(txt).then(function(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy code"; }, 1500); },
+        function(){ btn.textContent = "Select and copy manually"; });
+    } catch(ex){ btn.textContent = "Select and copy manually"; }
+  });
+
+  rerun(false);
+})();
+</script>
+</body>
+</html>

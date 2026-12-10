@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop Count Grid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper precise
+   IDEA: graph paper: one square per (i, j) pass of the loops, ticked when x++ runs
+   PICTURE: the grid filling in row by row: a staircase in the top n rows, solid rows below
+   COLOUR and TYPE: exam-blue band, paper white, green ticks, grey misses; IBM Plex Sans + Mono
+   LAYOUT: grid + explanation + controls left; code, variables, worked answer and settings right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#3a3f4c);
+--blue:light-dark(#1f5fd6,#78a3ff);--wait:light-dark(#dbe6ff,#243659);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#cdebd9,#1d4a31);--miss:light-dark(#ecebe6,#2a2d35);
+--bad:light-dark(#c5302a,#ff6c63);--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 0;color:#c9d6f2;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+button,select{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.side{display:grid;gap:16px}
+.gwrap{overflow-x:auto}
+.grid{display:grid;gap:3px;width:max-content;margin:0 auto;font:600 12px "IBM Plex Mono",monospace}
+.grid div{width:var(--cs,26px);height:calc(var(--cs,26px)*.82);display:grid;place-items:center;border-radius:4px}
+.grid .h{color:var(--mut)}
+.grid .c{background:var(--card);border:1px solid var(--line)}
+.grid .y{background:var(--okbg);border:1px solid var(--ok);color:var(--ok)}
+.grid .n{background:var(--miss);border:1px solid var(--line);color:var(--mut)}
+.grid .cur{outline:3px solid var(--blue);outline-offset:1px}
+.grid .split{border-top:3px dashed var(--bad)!important}
+.grid .rc{color:var(--ink);font-weight:700;justify-self:start;width:auto;padding-left:6px}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin:0 0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;border:1px solid}
+.why{margin-top:14px;min-height:110px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--blue);min-height:44px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;padding:0 12px}
+pre{overflow-x:auto;margin:0;font:14px/1.6 "IBM Plex Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 0}
+.ln{display:block;padding:0 12px;border-left:4px solid transparent;white-space:pre}
+.ln.on{background:var(--hl);border-left-color:var(--blue)}
+.vars{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vars span{font:600 15px "IBM Plex Mono",monospace;padding:4px 10px;border-radius:99px;background:var(--wait)}
+.answ h3{font-size:16px;margin:12px 0 4px}.answ h3:first-of-type{margin-top:0}
+.answ p{margin:4px 0;font-size:15px}
+.eq{font:15px/1.7 "IBM Plex Mono",monospace;background:var(--bg);border-radius:8px;padding:6px 10px;margin:6px 0;overflow-x:auto;white-space:nowrap}
+.pts{font-size:13px;color:var(--ok);font-weight:600}
+.verdict{font-weight:700;color:var(--ok)}
+.set{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:520px){.set{grid-template-columns:minmax(0,1fr)}}
+.set label{font-size:14px;font-weight:600}.set select,.set input{display:block;width:100%;margin-top:4px}
+input[type=number]{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>How many times does x = x + 1 run?</h1>
+  <p>FE Summer 2011 · Part B, Q1 · Order analysis (10 pts) — one square per pass of the inner loop</p>
+</header>
+<div class="wrap">
+  <div class="main">
+    <div>
+      <section class="card">
+        <div class="axis"><span>rows: i (outer loop)</span><span>columns: j (inner loop) →</span></div>
+        <div class="gwrap"><div class="grid" id="grid"></div></div>
+        <div class="legend">
+          <span><i style="background:var(--okbg);border-color:var(--ok)"></i>if true: x++ runs</span>
+          <span><i style="background:var(--miss);border-color:var(--line)"></i>if false</span>
+          <span><i style="border:2px dashed var(--bad);height:0;border-width:2px 0 0"></i>after row i = n</span>
+          <span>number at the end of a row = x++ count in that row</span>
+        </div>
+      </section>
+      <section class="card why" aria-live="polite">
+        <p class="msg" id="msg"></p>
+        <p class="rule" id="rule"></p>
+      </section>
+      <div class="ctl">
+        <button id="first" aria-label="First step">⏮</button>
+        <button id="back">◀ Back</button>
+        <button id="next" class="on">Next ▶</button>
+        <button id="row">Next row ⏭</button>
+        <span class="cnt" id="cnt"></span>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+    <div class="side">
+      <section class="card">
+        <h2>Code (the line running now is highlighted)</h2>
+        <pre id="code"></pre>
+        <div class="vars" id="vars"></div>
+      </section>
+      <section class="card answ" id="answ"></section>
+      <section class="card">
+        <h2>Try your own</h2>
+        <div class="set">
+          <label>n<input type="number" id="n" min="1" max="8" value="4"></label>
+          <label>Outer loop to<select id="k"><option value="1">n</option><option value="2" selected>2*n</option><option value="3">3*n</option></select></label>
+          <label>if condition<select id="cond"><option value="lt" selected>j &lt; i</option><option value="le">j &lt;= i</option><option value="gt">j &gt; i</option><option value="ge">j &gt;= i</option></select></label>
+        </div>
+        <div class="ctl" style="margin-top:10px"><button id="exam">Reset to the exam</button></div>
+        <p class="note">n up to 8 so the grid stays readable. The exam is outer loop to 2*n with j &lt; i.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const OPS={lt:['<',(j,i)=>j<i],le:['<=',(j,i)=>j<=i],gt:['>',(j,i)=>j>i],ge:['>=',(j,i)=>j>=i]};
+let n=4,k=2,cond='lt',steps=[],cur=0,lastSig='';
+const kn=()=>k===1?'n':k+'*n';
+const fmt=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function code(){return ['int x = 0;',`for (i = 1; i <= (${kn()}); i++) {`,'    for (j = 1; j <= n; j++) {',`        if ( j ${OPS[cond][0]} i )`,'            x = x + 1;','    }','}']}
+// closed forms per condition
+function forms(){
+  const N=n,K=k;
+  const A={lt:{r:'i − 1',top:'0 + 1 + … + (n−1) = n(n−1)/2',topv:N*(N-1)/2,bot:'n each',botv:(K-1)*N*N,tot:`(${2*K-1===1?'':2*K-1}n² − n)/2`,miss:'n(n+1)/2',missv:N*(N+1)/2},
+           le:{r:'i',top:'1 + 2 + … + n = n(n+1)/2',topv:N*(N+1)/2,bot:'n each',botv:(K-1)*N*N,tot:`(${2*K-1===1?'':2*K-1}n² + n)/2`,miss:'n(n−1)/2',missv:N*(N-1)/2},
+           gt:{r:'n − i',top:'(n−1) + … + 1 + 0 = n(n−1)/2',topv:N*(N-1)/2,bot:'0 each',botv:0,tot:'(n² − n)/2',miss:null,missv:null},
+           ge:{r:'n − i + 1',top:'n + … + 2 + 1 = n(n+1)/2',topv:N*(N+1)/2,bot:'0 each',botv:0,tot:'(n² + n)/2',miss:null,missv:null}}[cond];
+  return A;
+}
+function build(){
+  const S=[],f=OPS[cond][1];let x=0,checks=0;
+  S.push({i:null,j:null,x,checks,line:0,msg:`Start: x = 0. The outer loop will run i = 1 … ${k===1?'n':k+'n'} (${k*n} rows), the inner loop j = 1 … n (${n} columns).`,rule:'<b>Picture it as a grid:</b> one square for every (i, j) pair the loops visit. Every square runs the if once.'});
+  for(let i=1;i<=k*n;i++) for(let j=1;j<=n;j++){
+    const t=f(j,i);checks++;if(t)x++;
+    const top=i<=n;
+    let rule;
+    if(cond==='lt') rule=top?`<b>Row i = ${i} (i ≤ n):</b> only j = 1 … ${i-1||'(none)'} are less than ${i}, so this row adds i − 1 = ${i-1}.`:`<b>Row i = ${i} (i > n):</b> j never goes above n = ${n}, so every j < ${i}. The whole row counts: n = ${n}.`;
+    else if(cond==='le') rule=top?`<b>Row i = ${i}:</b> j = 1 … ${i} pass, so this row adds i = ${i}.`:`<b>Row i = ${i} (i > n):</b> every j ≤ n < i, so the whole row counts: n = ${n}.`;
+    else if(cond==='gt') rule=top?`<b>Row i = ${i}:</b> j = ${i+1} … n pass, so this row adds n − i = ${n-i}.`:`<b>Row i = ${i} (i > n):</b> j can never be bigger than i, so this row adds 0.`;
+    else rule=top?`<b>Row i = ${i}:</b> j = ${i} … n pass, so this row adds n − i + 1 = ${n-i+1}.`:`<b>Row i = ${i} (i > n):</b> j can never reach i, so this row adds 0.`;
+    S.push({i,j,t,x,checks,line:t?4:3,tag:j===n&&i===n?'half':null,msg:`i = ${i}, j = ${j}: is ${j} ${OPS[cond][0]} ${i}? <b>${t?'Yes':'No'}</b>${t?` → x = x + 1, so x = <b>${x}</b>.`:'. x stays '+x+'.'}`,rule});
+  }
+  S.push({i:null,j:null,x,checks,line:-1,tag:'final',done:true,msg:`Loops finished. Final x = <b>${x}</b>; the if ran ${checks} times.`,rule:`<b>Check:</b> the closed form gives ${forms().topv+forms().botv}. ${forms().topv+forms().botv===x?'✓ Same.':'✗ Different.'}`});
+  return S;
+}
+function grid(s){
+  const cols=n+2,f=OPS[cond][1];
+  let h=`<div class="h"></div>`+Array.from({length:n},(_,j)=>`<div class="h">${j+1}</div>`).join('')+'<div class="h rc">+</div>';
+  for(let i=1;i<=k*n;i++){
+    h+=`<div class="h">${i}</div>`;
+    let rowCount=0,rowDone=false;
+    for(let j=1;j<=n;j++){
+      const seen=s.done||(s.i!==null&&(i<s.i||(i===s.i&&j<=s.j)));
+      const t=f(j,i);if(seen&&t) rowCount++;
+      const split=i===n+1&&k>1?' split':'';
+      const curC=s.i===i&&s.j===j?' cur':'';
+      h+=`<div class="${seen?(t?'y':'n'):'c'}${split}${curC}">${seen?(t?'+1':'·'):''}</div>`;
+      if(j===n&&seen) rowDone=true;
+    }
+    h+=`<div class="rc">${rowDone?rowCount:''}</div>`;
+  }
+  const cs=n<=4?42:n<=6?34:28;$('grid').style.setProperty('--cs',cs+'px');$('grid').style.fontSize=(cs>=40?14:12)+'px';$('grid').style.gridTemplateColumns=`${cs}px repeat(${n},${cs}px) ${cs}px`;
+  $('grid').innerHTML=h;
+}
+function answer(){
+  const F=forms(),isExam=k===2&&cond==='lt',tot=F.topv+F.botv;
+  let h=`<h2>${isExam?'The answer, worked':'Closed form for this version'}</h2>`;
+  h+=`<h3>(a) Big-O ${isExam?'<span class="pts">4 pts</span>':''}</h3>
+  <p>The if runs once per square: ${k===1?'n':k+'n'} rows × n columns = <b>${k===1?'n²':k+'n²'}</b> times, no matter what the condition is.</p>
+  <div class="eq">${k===1?'n':k+'n'} · n = ${k===1?'':k}n² → O(n²)</div>
+  ${isExam?'<p class="note">1 pt nested loops, 2 pts each loop is O(n), 1 pt multiply them.</p>':''}`;
+  h+=`<h3>(b) Final x ${isExam?'<span class="pts">6 pts</span>':''}</h3>
+  <p><b>Rows i = 1 … n</b> (above the dashed line): row i adds ${F.r}.</p><div class="eq">${F.top} = ${F.topv}</div>`;
+  if(k>1) h+=`<p><b>Rows i = n+1 … ${k}n</b> (below it): ${F.bot}, over ${(k-1)===1?'n':(k-1)+'n'} rows.</p><div class="eq">${cond==='lt'||cond==='le'?((k-1)===1?'n · n = n²':`${k-1}n · n = ${k-1}n²`):'0'} = ${F.botv}</div>`;
+  h+=`<p><b>Total</b>, with n = ${n}:</p><div class="eq">x = ${F.tot} = ${tot}</div>`;
+  if(isExam) h+=`<p class="note">Key's way, same answer: all 2n² squares minus the grey ones. Grey squares (j ≥ i) are 1 + 2 + … + n = n(n+1)/2, so x = 2n² − n(n+1)/2 = (3n² − n)/2. Grading: 4 pts for the 0, 1, 2 … part = n(n−1)/2, 2 pts for the last n rows adding n each.</p>`;
+  $('answ').innerHTML=h;
+}
+function render(){
+  const s=steps[cur];grid(s);
+  $('msg').innerHTML=s.msg;$('rule').innerHTML=s.rule;
+  $('code').innerHTML=code().map((l,i)=>`<span class="ln${i===s.line||(s.line===4&&i===3)?' on':''}">${fmt(l)}</span>`).join('');
+  $('vars').innerHTML=`<span>i = ${s.i??'–'}</span><span>j = ${s.j??'–'}</span><span>x = ${s.x}</span><span>if checks = ${s.checks}</span>`;
+  $('cnt').textContent=`Step ${cur+1} / ${steps.length}`;$('scrub').value=cur;
+  $('back').disabled=$('first').disabled=cur===0;$('next').disabled=$('row').disabled=cur===steps.length-1;
+}
+function load(){
+  n=Math.max(1,Math.min(8,parseInt($('n').value,10)||4));$('n').value=n;
+  k=+$('k').value;cond=$('cond').value;
+  const sig=n+'|'+k+'|'+cond;if(sig===lastSig) return;lastSig=sig;
+  steps=build();cur=0;$('scrub').max=steps.length-1;
+  const J=[];const half=steps.findIndex(s=>s.tag==='half');
+  if(k>1&&half>0) J.push(`<button data-k="${half}">End of row i = n (top part)</button>`);
+  J.push(`<button data-k="${steps.length-1}">Final x</button>`);
+  $('jumps').innerHTML=J.join('');
+  answer();render();
+}
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('first').onclick=()=>{cur=0;render()};
+$('row').onclick=()=>{const s=steps[cur];let t=cur+1;while(t<steps.length-1&&!(steps[t].j===n&&(s.i===null||steps[t].i>=(s.j===n?s.i+1:s.i))))t++;cur=Math.min(t,steps.length-1);render()};
+$('scrub').oninput=e=>{cur=+e.target.value;render()};
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.k;render()}});
+for(const id of ['n','k','cond']) $(id).addEventListener('change',load);
+$('exam').onclick=()=>{$('n').value=4;$('k').value='2';$('cond').value='lt';load()};
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName)&&e.target.type!=='range')return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}
+});
+load();
+}
+</script>
+</body>
+</html>

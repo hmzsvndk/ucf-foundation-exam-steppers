@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bisection Loop Count (AAT Fall 2018)</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a65; --line:#dedbd2;
+    --acc:#2f6fdb; --accbg:#e6efff; --ok:#1f8a4c; --okbg:#e3f5ea;
+    --warn:#b26a00; --warnbg:#fff1d6; --hl:#fff6c2; --code:#f3f1ea;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222226; --ink:#ececea; --mute:#a3a29d; --line:#38383d;
+      --acc:#7aa7ff; --accbg:#22314d; --ok:#5cd08e; --okbg:#1d3427;
+      --warn:#f0b04a; --warnbg:#3a2d14; --hl:#3b3720; --code:#1c1c20;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+  h1{font-size:19px;margin:0 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+  code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font-size:13px;overflow-x:auto}
+  pre .ln{display:block;padding:1px 10px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.on{background:var(--hl);border-left-color:var(--acc)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=text]{flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+       background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,monospace}
+  button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;
+         padding:7px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;border-radius:0;font-weight:500;font-size:13px}
+  .seg button.on{background:var(--accbg);color:var(--acc);font-weight:700}
+  .err{color:#d33;font-size:13px;margin-top:6px;min-height:0}
+  .nav{display:flex;align-items:center;gap:8px}
+  .nav .count{flex:1;text-align:center;color:var(--mute);font-size:13px}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:5px 8px;font-weight:600}
+  .jumps button.here{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+  /* points */
+  .pts{display:flex;gap:4px;margin-top:4px}
+  .pt{flex:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:11px;
+      color:var(--mute);text-align:center;transition:.2s}
+  .pt.got{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .total{font-weight:700;font-size:13px;float:right;color:var(--ok)}
+  /* memory */
+  .vars{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+  .var b{font-family:ui-monospace,Menlo,monospace}
+  .cells{display:flex;flex-wrap:wrap;gap:0}
+  .cell{width:26px;height:26px;border:1px solid var(--mute);margin-left:-1px;display:flex;align-items:center;
+        justify-content:center;font:12px ui-monospace,Menlo,monospace;background:var(--card)}
+  .cell:first-child{margin-left:0}
+  .cell.cur{background:var(--hl);border-color:var(--acc);position:relative;z-index:1}
+  .cell.z{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .cell.g{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+  .more{font-size:11px;color:var(--mute);align-self:center;margin-left:6px;white-space:nowrap}
+  .idx{font-size:10px;color:var(--mute);display:flex}
+  .idx span{width:26px;text-align:center;margin-left:-1px}
+  .idx span:first-child{margin-left:0}
+  .sec{margin-top:10px}
+  .ptr{display:flex;align-items:center;gap:6px;font:13px ui-monospace,Menlo,monospace}
+  .slotgrid{margin-top:6px;border-left:2px solid var(--line);padding-left:8px}
+  .slot{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;min-height:32px}
+  .slot.cur{background:var(--hl)}
+  .slot .k{width:32px;font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-align:right}
+  .pbox{width:30px;height:26px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+        font:13px ui-monospace,Menlo,monospace;flex:none;background:var(--card)}
+  .pbox.g{border-color:var(--warn);color:var(--warn);background:var(--warnbg)}
+  .arrow{color:var(--acc);font-weight:700;flex:none}
+  .na{color:var(--mute);font-size:13px;font-style:italic}
+  /* explain */
+  .ttl{font-weight:700;font-size:16px;margin-bottom:4px}
+  .rule{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accbg);font-size:14px}
+  .rule b{color:var(--acc)}
+  .earn{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:700;font-size:13px}
+  ul.trap{margin:4px 0 0;padding-left:18px;font-size:14px}
+  ul.trap li{margin:3px 0}
+  .legend{font-size:12px;color:var(--mute);margin-top:8px}
+  .sw{display:inline-block;width:11px;height:11px;border:1px solid;vertical-align:-1px;margin:0 3px 0 8px}
+</style>
+</head>
+<body>
+<style>
+  .eq{font:15px ui-monospace,Menlo,monospace;background:var(--code);border-radius:8px;padding:10px 12px;line-height:1.9}
+  .eq .hl{background:var(--hl);border-radius:4px;padding:0 3px}
+  table.it{width:100%;border-collapse:collapse;font:12px ui-monospace,Menlo,monospace}
+  table.it th{text-align:right;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line);padding:3px 4px}
+  table.it td{text-align:right;padding:3px 4px;border-bottom:1px solid var(--line)}
+  table.it tr.cur td{background:var(--hl)}
+  .scroll{max-height:260px;overflow-y:auto}
+  .lbar{position:relative;height:28px;background:var(--code);border-radius:6px;margin:20px 0 22px}
+  .lbar .fill{position:absolute;top:0;bottom:0;left:0;background:var(--accbg);border-right:3px solid var(--acc);border-radius:6px 0 0 6px}
+  .lbar .thr{position:absolute;top:-6px;bottom:-6px;width:2px;background:#d33}
+  .lbar .thr span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font:10px ui-monospace,Menlo,monospace;color:#d33;white-space:nowrap}
+  .ticks{position:relative;height:14px;font:10px ui-monospace,Menlo,monospace;color:var(--mute);margin-top:-18px}
+  .ticks span{position:absolute;transform:translateX(-50%)}
+  .nl{position:relative;height:40px;margin:8px 4px 4px}
+  .nl .axis{position:absolute;left:0;right:0;top:18px;height:2px;background:var(--line)}
+  .nl .seg{position:absolute;top:12px;height:14px;background:var(--accbg);border:2px solid var(--acc);border-radius:4px}
+  .nl .m{position:absolute;top:6px;width:2px;height:26px;background:var(--warn)}
+  .nl .lab{position:absolute;top:30px;font:10px ui-monospace,Menlo,monospace;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+  .big{font:700 22px ui-monospace,Menlo,monospace}
+</style>
+
+<div class="wrap">
+  <h1>How many times does the while loop run?</h1>
+  <div class="sub">AAT Fall 2018, Part A #1 (10 pts) · Algorithm analysis (bisection)</div>
+
+  <div class="card">
+    <div class="lbl">Try your own</div>
+    <div class="row">
+      <span style="font-size:13px">mysqrt(</span><input id="n" type="text" value="1000" style="min-width:70px;flex:0 1 110px" aria-label="n"><span style="font-size:13px">), stop when gap ≤ 10<sup>−</sup></span>
+      <input id="p" type="text" value="6" style="min-width:40px;flex:0 1 50px" aria-label="tolerance exponent">
+      <button class="pri" id="run">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">◀ Back</button>
+      <div class="count" id="count"></div>
+      <button class="pri" id="next">Next ▶</button>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Points <span class="total" id="total"></span></div>
+    <div class="pts" id="pts"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code</div>
+    <pre id="code"></pre>
+  </div>
+
+  <div class="card" id="explain"></div>
+
+  <div class="card" id="vis"></div>
+
+  <div class="card">
+    <div class="lbl">Full-credit answer (write this)</div>
+    <div class="eq">
+      gap starts at 1000 − 1 = 999 ≈ 1000<br>
+      each iteration halves it → after k: 1000 / 2<sup>k</sup><br>
+      stop when 1000 / 2<sup>k</sup> &lt; 10<sup>−6</sup><br>
+      → 2<sup>k</sup> &gt; 10<sup>9</sup> → k &gt; log<sub>2</sub>10<sup>9</sup><br>
+      2<sup>10</sup> ≈ 10<sup>3</sup> ⇒ 2<sup>30</sup> ≈ 10<sup>9</sup> ⇒ <b>k ≈ 30</b>
+    </div>
+    <div style="font-size:12px;color:var(--mute);margin-top:6px">Setup + explanation 5 · solving 3 · the 2<sup>10</sup> ≈ 10<sup>3</sup> approximation 2</div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "double mysqrt(double n) {",
+  "    double low = 1, high = n;",
+  "    if (n < 1) {",
+  "        low = n;",
+  "        high = 1;",
+  "    }",
+  "    while (high - low > .000001) {",
+  "        double mid = (low+high)/2;",
+  "        if (mid*mid < n)",
+  "            low = mid;",
+  "        else",
+  "            high = mid;",
+  "    }",
+  "}"
+];
+const PTS = [{k:"setup", label:"equation setup", p:5},{k:"solve", label:"solve for k", p:3},{k:"approx", label:"2¹⁰≈10³", p:2}];
+let N = 1000, PEXP = 6, steps = [], cur = 0, iters = [];
+
+const fmt = x => { const a = Math.abs(x); return a === 0 ? "0" : (a >= 1e4 || a < 1e-3) ? x.toExponential(2) : x.toFixed(a >= 100 ? 2 : 6).replace(/0+$/,"").replace(/\.$/,""); };
+const sup = x => `10<sup>${x}</sup>`;
+
+function simulate(){
+  const tol = Math.pow(10, -PEXP);
+  let low = 1, high = N; if (N < 1){ low = N; high = 1; }
+  const g0 = high - low; iters = [];
+  while (high - low > tol && iters.length < 200){
+    const mid = (low + high) / 2, plow = low, phigh = high;
+    const less = mid*mid < N;
+    if (less) low = mid; else high = mid;
+    iters.push({k: iters.length + 1, plow, phigh, mid, less, low, high, gap: high - low});
+  }
+  return {g0, tol, low0: N < 1 ? N : 1, high0: N < 1 ? 1 : N};
+}
+
+function build(){
+  const sim = simulate(), S = [], earned = [];
+  const snap = o => S.push(Object.assign({earned: earned.slice(), it: -1}, o));
+  const g0 = sim.g0, gR = Math.pow(10, Math.round(Math.log10(g0)));   // rounded gap (999 → 1000)
+  const gE = Math.round(Math.log10(gR));
+  const ratioExp = gE + PEXP;                                         // 10^(gE+P)
+  const exact = Math.log2(g0 / sim.tol);
+  const approx = Math.round(ratioExp * 10 / 3);
+  const K = iters.length;
+
+  snap({lines:[1,2,3,4,5], title:"Before the loop",
+    text:`<code>low = ${fmt(sim.low0)}</code>, <code>high = ${fmt(sim.high0)}</code>. Gap = ${fmt(g0)}${gR !== g0 ? ` ≈ <b>${fmt(gR)}</b> (round it, this is an estimate)` : ""}.`,
+    rule:`<b>What matters:</b> not the values of low/high, just the <b>gap</b> <code>high − low</code>, because that's what the loop condition checks.`});
+  const show = Math.min(3, K);
+  for (let i = 0; i < show; i++){
+    const r = iters[i];
+    snap({lines:[6,7,8, r.less ? 9 : 11], it:i, cp: i === 0 ? "first" : null,
+      title:`Iteration ${r.k}`,
+      text:`mid = ${fmt(r.mid)}; mid² = ${fmt(r.mid*r.mid)} ${r.less ? "&lt;" : "≥"} ${fmt(N)} → <code>${r.less ? "low" : "high"} = mid</code>. Gap: ${fmt(r.phigh - r.plow)} → <b>${fmt(r.gap)}</b>.`,
+      rule: i === 0 ? `<b>Pattern:</b> either way, mid is the middle, so the gap is cut exactly in <b>half</b>.`
+                    : `<b>Pattern:</b> after k iterations, gap = ${fmt(gR)} / 2<sup>k</sup>.`});
+  }
+  earned.push("setup");
+  snap({lines:[6], it: show-1, cp:"setup", kind:"eq", title:"Set up the equation",
+    text:`The loop stops once the gap is no longer bigger than ${sup("−"+PEXP)}. So find the smallest k with:`,
+    eq:`${fmt(gR)} / 2<sup>k</sup> &lt; ${sup("−"+PEXP)}`,
+    rule:`<b>Rule:</b> halving each time → divide by 2<sup>k</sup>. This setup + "halves each time" explanation is the 5-point part.`,
+    pts:"+5: equation setup and explanation"});
+  earned.push("solve");
+  snap({lines:[6], it: show-1, cp:"solve", kind:"eq", title:"Solve for k",
+    text:`Multiply both sides by 2<sup>k</sup> and divide by ${sup("−"+PEXP)}:`,
+    eq:`${fmt(gR)} / 2<sup>k</sup> &lt; ${sup("−"+PEXP)}<br>${sup(gE)} / ${sup("−"+PEXP)} &lt; 2<sup>k</sup><br><span class="hl">2<sup>k</sup> &gt; ${sup(ratioExp)}</span><br>k &gt; log<sub>2</sub> ${sup(ratioExp)}`,
+    rule:`<b>Rule:</b> dividing by ${sup("−"+PEXP)} = multiplying by ${sup(PEXP)}: exponents add (${gE} + ${PEXP} = ${ratioExp}).`,
+    pts:"+3: solving the equation"});
+  earned.push("approx");
+  const fullThirds = ratioExp % 3 === 0;
+  snap({lines:[6], it: show-1, cp:"approx", kind:"eq", title:"Estimate without a calculator",
+    text:`Use 2<sup>10</sup> = 1024 ≈ 10<sup>3</sup>.`,
+    eq: fullThirds
+      ? `${sup(ratioExp)} = (10<sup>3</sup>)<sup>${ratioExp/3}</sup> ≈ (2<sup>10</sup>)<sup>${ratioExp/3}</sup> = 2<sup>${ratioExp*10/3}</sup><br><span class="hl">k ≈ ${ratioExp*10/3}</span>`
+      : `${sup(ratioExp)}: each 10<sup>3</sup> ≈ 2<sup>10</sup>, so log<sub>2</sub> ≈ ${ratioExp} × 10/3<br><span class="hl">k ≈ ${approx}</span>`,
+    rule:`<b>Trick:</b> every factor of 1000 costs about 10 halvings. ${ratioExp} powers of 10 → ~${approx} iterations.`,
+    pts:"+2: approximation. Total 10/10"});
+  for (let i = show; i < K; i++){
+    const r = iters[i];
+    snap({lines:[6,7,8, r.less ? 9 : 11], it:i, cp: i === show ? "rest" : null,
+      title:`Iteration ${r.k}`,
+      text:`mid ≈ ${fmt(r.mid)} → <code>${r.less ? "low" : "high"} = mid</code>. Gap = <b>${fmt(r.gap)}</b> (estimate ${fmt(gR)}/2<sup>${r.k}</sup> = ${fmt(gR/Math.pow(2,r.k))}).`,
+      rule: r.gap > sim.tol ? `<b>Check:</b> ${fmt(r.gap)} &gt; ${sup("−"+PEXP)}, so the loop runs again.` : `<b>Check:</b> gap ≤ ${sup("−"+PEXP)} now, so the loop stops.`});
+  }
+  snap({lines:[6], it: K-1, cp:"check", kind:"done", title:`Real count: ${K}`,
+    text:`The real loop ran <b>${K}</b> times. Our estimate: <b>${approx}</b>. Exact: log<sub>2</sub>(${fmt(g0)} / ${sup("−"+PEXP)}) = ${exact.toFixed(2)} → ${Math.ceil(exact)} iterations. Final low ≈ ${iters.length ? iters[K-1].low.toFixed(6) : "-"} (√${fmt(N)} = ${Math.sqrt(N).toFixed(6)}).`,
+    rule:`<b>Takeaway:</b> bisection takes about log<sub>2</sub>(start gap / tolerance) iterations.`});
+  S.meta = {g0, tol: sim.tol, K};
+  steps = S; cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], meta = steps.meta;
+  document.getElementById("code").innerHTML = CODE
+    .map((t,k) => `<span class="ln${s.lines.includes(k)?' on':''}">${t.replace(/</g,"&lt;").replace(/>/g,"&gt;")}</span>`).join("");
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  const J = document.getElementById("jumps"); J.innerHTML = "";
+  [{cp:"first",t:"① gap halves"},{cp:"setup",t:"② set up (5)"},{cp:"solve",t:"③ solve (3)"},{cp:"approx",t:"④ estimate (2)"},{cp:"check",t:"⑤ real count"}].forEach(j => {
+    const idx = steps.findIndex(x => x.cp === j.cp); if (idx < 0) return;
+    const b = document.createElement("button"); b.textContent = j.t;
+    if (idx === cur) b.className = "here"; b.onclick = () => { cur = idx; render(); }; J.appendChild(b);
+  });
+  let tot = 0;
+  document.getElementById("pts").innerHTML = PTS.map(P => {
+    const g = s.earned.includes(P.k); if (g) tot += P.p;
+    return `<div class="pt${g?' got':''}" style="--w:${P.p}">${P.label}<br>${P.p} pts</div>`;
+  }).join("");
+  document.getElementById("total").textContent = `${tot} / 10`;
+  document.getElementById("explain").innerHTML =
+    `<div class="lbl">What happens</div><div class="ttl">${s.title}</div><div>${s.text}</div>
+     ${s.eq ? `<div class="eq" style="margin-top:8px">${s.eq}</div>` : ""}
+     <div class="rule">${s.rule}</div>${s.pts ? `<div class="earn">${s.pts}</div>` : ""}`;
+
+  // visual: log-scale gap bar + number line + table
+  const gap = s.it >= 0 ? iters[s.it].gap : meta.g0;
+  const top = Math.ceil(Math.log10(meta.g0)), bot = -PEXP - 1;
+  const pos = v => (top - Math.log10(v)) / (top - bot) * 100;
+  let ticks = ""; for (let e = top; e >= bot; e--) if ((top - e) % 2 === 0 || e === -PEXP) ticks += `<span style="left:${pos(Math.pow(10,e))}%">1e${e}</span>`;
+  let h = `<div class="lbl">Gap on a log scale (each halving = same-size step)</div>
+    <div class="lbar"><div class="fill" style="width:${Math.min(pos(gap),100)}%"></div>
+      <div class="thr" style="left:${pos(meta.tol)}%"><span>stop: 1e-${PEXP}</span></div></div>
+    <div class="ticks">${ticks}</div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px">
+      <span>iterations so far: <span class="big">${s.it + 1}</span></span><span style="font:13px ui-monospace,Menlo,monospace">gap = ${fmt(gap)}</span></div>`;
+  if (s.it >= 0){
+    const r = iters[s.it], L = r.plow, R = r.phigh, w = R - L;
+    const x = v => ((v - L) / w * 100).toFixed(2);
+    h += `<div class="lbl" style="margin-top:12px">Zoom on iteration ${r.k}: old interval → kept half</div>
+      <div class="nl"><div class="axis"></div>
+        <div class="seg" style="left:${x(r.low)}%;width:${(r.gap / w * 100).toFixed(2)}%"></div>
+        <div class="m" style="left:${x(r.mid)}%"></div>
+        <span class="lab" style="left:0%">${fmt(L)}</span><span class="lab" style="left:50%">mid</span><span class="lab" style="left:100%">${fmt(R)}</span></div>`;
+  }
+  const upto = Math.max(s.it, -1);
+  let rows = "";
+  for (let i = 0; i <= upto; i++){ const r = iters[i];
+    rows += `<tr class="${i === s.it ? 'cur' : ''}"><td>${r.k}</td><td>${fmt(r.mid)}</td><td>${r.less ? "low" : "high"}</td><td>${fmt(r.gap)}</td></tr>`; }
+  h += `<div class="lbl" style="margin-top:12px">Iterations</div><div class="scroll"><table class="it"><tr><th>k</th><th>mid</th><th>moves</th><th>gap</th></tr>${rows || `<tr><td colspan="4" style="text-align:center;color:var(--mute)">none yet</td></tr>`}</table></div>`;
+  document.getElementById("vis").innerHTML = h;
+  const sc = document.querySelector("#vis .scroll"); if (sc) sc.scrollTop = sc.scrollHeight;
+}
+
+function parse(){
+  const n = Number(document.getElementById("n").value), p = Number(document.getElementById("p").value), err = document.getElementById("err");
+  if (!(n > 0) || n > 1e9){ err.textContent = "n must be a positive number up to 1e9."; return false; }
+  if (!Number.isInteger(p) || p < 1 || p > 9){ err.textContent = "Tolerance exponent: whole number 1–9."; return false; }
+  err.textContent = ""; N = n; PEXP = p; return true;
+}
+document.getElementById("run").onclick = () => { if (parse()) build(); };
+["n","p"].forEach(id => document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter" && parse()) build(); }));
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+build();
+</script>
+
+</body>
+</html>

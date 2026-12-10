@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Counting multiplications stepper (Dec 2004 B1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,.tok,.slot,.ob,.rules b{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 12px;font-size:.95rem}
+.tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.tabs button.sel{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.expr{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:flex-end}
+.tw{display:flex;flex-direction:column;align-items:center}
+.mk{height:16px;font-size:.75rem;font-weight:600;color:var(--mark);line-height:16px}
+.tok{min-width:22px;padding:2px 4px;text-align:center;border-radius:4px;font-size:.92rem}
+.tok.done{color:var(--garb)}
+.tok.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.flag{width:2px;height:24px;background:var(--mark);align-self:flex-end;margin:0 1px;border-radius:1px}
+.vars{font-size:.88rem;color:var(--muted);margin:8px 0 0}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.stackcol{display:flex;flex-direction:column;align-items:center}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none}
+.slot{width:64px;height:28px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.95rem}
+.slot.top{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.slot.pop{background:var(--no-bg);color:var(--no);text-decoration:line-through}
+.slot.push{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.sname{font-size:.8rem;color:var(--muted);margin-top:4px}
+.out{display:flex;flex-wrap:wrap;gap:0;align-content:flex-start}
+.ob{min-width:28px;height:28px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.85rem;padding:0 3px}
+.ob.e{color:transparent}
+.ob.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.ob.op{color:var(--mark)}
+.ob.new.op{color:var(--amber-ink)}
+.ob.used{color:var(--garb);border-color:var(--rule)}
+.cnt{font-size:.8rem;color:var(--muted);margin-top:8px}
+@media (max-width:420px){ .slot{width:54px} }
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.rules{list-style:none;margin:0;padding:0;font-size:.9rem}
+.rules li{padding:5px 10px;border-radius:6px}
+.rules li.on{background:var(--hl)}
+.rules .h{font-size:.8rem;color:var(--muted);padding-top:8px}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.own input{flex:1 1 220px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+
+pre.code{margin:0;padding:8px 0;background:var(--code);border:1px solid var(--rule);border-radius:8px;overflow-x:auto;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace}
+pre.code span.ln{display:block;padding:0 12px;white-space:pre}
+pre.code span.ln.on{background:var(--hl)}
+pre.code span.ln.ctx{background:var(--ctx)}
+pre.code b.st{background:var(--mark);color:#fff;border-radius:3px;padding:0 2px}
+.deriv{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.dl{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:6px;border:1px solid transparent;flex-wrap:wrap}
+.dl.on{background:var(--hl);border-color:var(--amber)}
+.dl.old{color:var(--muted)}
+.dl .pts{font-size:.8rem;color:var(--mark);white-space:nowrap;font-weight:600}
+.m{font-family:"Literata",Georgia,serif;font-size:1.15rem;display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.sg{display:inline-flex;flex-direction:column;align-items:center;line-height:1;vertical-align:middle;margin:0 2px}
+.sg small{font-size:.62rem;font-family:"JetBrains Mono",monospace;color:inherit}
+.sg i{font-style:normal;font-size:1.55rem;line-height:1}
+.tally{display:flex;flex-direction:column;gap:3px;margin-top:12px}
+.tr{display:grid;grid-template-columns:52px minmax(0,1fr) 92px;gap:8px;align-items:center;font-size:.8rem;font-family:"JetBrains Mono",monospace}
+.tr .b{height:14px;background:var(--teal);border-radius:2px}
+.tr .v{text-align:right;color:var(--muted)}
+.tot{margin-top:6px;font-family:"JetBrains Mono",monospace;font-size:.95rem}
+.tot b{color:var(--ptr);font-size:1.1rem}
+.grid4{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:8px}
+.grid4 label{font-size:.82rem;color:var(--muted);margin:0}
+.grid4 input{width:100%}
+</style>
+</head>
+<body>
+<main>
+  <h1>How many multiplications? One loop at a time</h1>
+  <p class="sub">Dec 2004, Part B Q1, 8 pts. The red tags are the answer key’s points for each line of work. An answer alone does not get full credit.</p>
+
+  <section class="sheet">
+    <p class="lbl">Code (red = a multiplication being counted)</p>
+    <pre class="code" id="code"></pre>
+    <div class="deriv" id="deriv"></div>
+    <div id="extra"></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The rules</p>
+    <ul class="rules" id="rules">
+      <li data-r="star"><b>count</b>: each <code>*</code> sign is one multiplication. <code>++</code>, <code>&lt;=</code> and <code>=</code> are not.</li>
+      <li data-r="inside"><b>work inside out</b>: innermost statement first, then wrap each loop around it as a Σ.</li>
+      <li data-r="sum"><b>loop → Σ</b>: <code>for (x = lo; x &lt;= hi; …)</code> becomes Σ from x = lo to hi.</li>
+      <li data-r="const"><b>Σ of a constant</b>: Σ<sub>x=1..n</sub> c = c·n.</li>
+      <li data-r="split"><b>sum not starting at 1</b>: Σ<sub>k=a..b</sub> = Σ<sub>k=1..b</sub> − Σ<sub>k=1..a−1</sub>.</li>
+      <li data-r="gauss"><b>Gauss</b>: Σ<sub>k=1..n</sub> k = n(n+1)/2.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <label>Try your own version of this loop (the code above updates to match)</label>
+    <div class="grid4">
+      <div><label for="inA">k starts at</label><input id="inA" type="number" min="1" max="100" value="11"></div>
+      <div><label for="inB">k ends at</label><input id="inB" type="number" min="1" max="100" value="20"></div>
+      <div><label for="inM">j ends at</label><input id="inM" type="number" min="1" max="100" value="14"></div>
+      <div><label for="inP">* in i-loop body (outside j)</label><input id="inP" type="number" min="0" max="4" value="2"></div>
+      <div><label for="inQ">* in the j-loop line</label><input id="inQ" type="number" min="1" max="4" value="2"></div>
+    </div>
+    <div class="row">
+      <button id="load" class="main">Load</button>
+      <button id="reset">Exam question</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const EX = {a:11, b:20, m:14, p:2, q:2};
+  let S = [], cur = 0, isExam = true, codeLines = [];
+
+  const sg = (top, bot) => `<span class="sg"><small>${top}</small><i>Σ</i><small>${bot}</small></span>`;
+  const star = s => s.replace(/\*/g, '<b class="st">*</b>');
+
+  function makeCode(P){
+    const ib = [['w','t * k'],['p','z * i'],['r','t * i'],['u','z * k']].slice(0, P.p);
+    const jv = ['k','t','j','v','x'].slice(0, P.q + 1).join(' * ');
+    return [
+      {t:`for (k = ${P.a}; k <= ${P.b}; k++) {`, role:'k'},
+      {t:`    for (i = 1; i <= k; i++) {`, role:'i'},
+      ...ib.map(([v,e]) => ({t:`        ${v} = ${e};`, role:'ib'})),
+      {t:`        for (j = 1; j <= ${P.m}; j++)`, role:'j'},
+      {t:`            s = ${jv};`, role:'jb'},
+      {t:`    }`, role:'i'},
+      {t:`}`, role:'k'}
+    ];
+  }
+
+  function build(P, examMode){
+    const {a, b, m, p, q} = P, C = p + m*q;
+    codeLines = makeCode(P); S = [];
+    const tri = n => n*(n+1)/2;
+    const hiSum = C*tri(b), loSum = C*tri(a-1), ans = hiSum - loSum;
+    // brute force
+    let brute = 0; for (let k = a; k <= b; k++) for (let i = 1; i <= k; i++){ brute += p; for (let j = 1; j <= m; j++) brute += q; }
+
+    const L1 = `<span class="m">${sg(b,'k='+a)}${sg('k','i=1')}(${p} + ${sg(m,'j=1')} ${q} )</span>`;
+    const L2 = `<span class="m">${sg(b,'k='+a)} ${C}k</span>`;
+    const L3 = a > 1 ? `<span class="m">( ${sg(b,'k=1')} ${C}k − ${sg(a-1,'k=1')} ${C}k )</span>` : `<span class="m">k already starts at 1: nothing to subtract</span>`;
+    const L4 = a > 1 ? `<span class="m">= ${C}(${b})(${b+1})/2 − ${C}(${a-1})(${a})/2</span>` : `<span class="m">= ${C}(${b})(${b+1})/2</span>`;
+    const L5 = `<span class="m">= ${ans}</span>`;
+    const lines = [[L1,'2 pts'],[L2,'1 pt'],[L3,'2 pts'],[L4,'2 pts'],[L5,'1 pt']];
+
+    const snap = o => S.push(o);
+    snap({hl:[], marks:[], show:0, r:'inside',
+      msg:'Start at the innermost statement and work outward. Every loop you pass becomes one Σ.',
+      rule:'<b>Rule:</b> only count the <code>*</code> signs. Loop headers (k++, i <= k) do no multiplying.'});
+    snap({hl:['jb'], marks:['jb'], show:0, r:'star',
+      msg:`<code>${codeLines.find(l => l.role === 'jb').t.trim()}</code> has ${q} <code>*</code> sign${q>1?'s':''} → ${q} multiplication${q>1?'s':''} every time it runs.`,
+      rule:`<b>Rule:</b> k * t * j is (k * t) * j: two multiplications, not one.`});
+    snap({hl:['j','jb'], marks:['jb'], show:0, r:'const',
+      msg:`The j loop runs j = 1 to ${m}: ${m} times → ${sg(m,'j=1')} ${q} = ${q} × ${m} = ${m*q}.`,
+      rule:'<b>Rule:</b> Σ of a constant = constant × number of terms.'});
+    snap({hl:['ib','j','jb'], marks:['ib','jb'], show:0, r:'star',
+      msg: p ? `One pass of the i loop: ${p} from ${codeLines.filter(l => l.role === 'ib').map(l => '<code>' + l.t.trim() + '</code>').join(' and ')} + ${m*q} from the j loop = ${C}.` : `One pass of the i loop: no other multiplications, just the j loop's ${m*q}.`,
+      rule:`<b>Rule:</b> statements in the same body add: ${p} + ${m*q} = ${C}.`});
+    snap({hl:['i','ib','j','jb'], marks:['ib','jb'], show:1, cp:0, r:'sum',
+      msg:`Now wrap the two outer loops: i goes 1 to k, k goes ${a} to ${b}. Write it with nested Σs. This line is worth 2 pts.`,
+      rule:'<b>Rule:</b> the i loop’s upper bound is k, so the inner Σ goes up to k, not to a number.'});
+    snap({hl:['i','ib','j','jb'], marks:[], show:2, cp:1, r:'const',
+      msg:`Inner part: ${p} + ${m*q} = ${C}, and Σ from i = 1 to k of ${C} = ${C}k.`,
+      rule:`<b>Rule:</b> Σ of a constant: ${C} added k times = ${C}k.`});
+    snap({hl:['k','i','ib','j','jb'], marks:[], show:3, cp:2, r:'split',
+      msg: a > 1 ? `The sum starts at k = ${a}, not 1. Gauss only works from 1, so take 1 to ${b} and subtract 1 to ${a-1}.` : 'The sum already starts at k = 1, so no split is needed.',
+      rule:`<b>Rule:</b> Σ<sub>k=${a}..${b}</sub> = Σ<sub>k=1..${b}</sub> − Σ<sub>k=1..${a-1}</sub>. Subtract up to ${a-1}, not ${a}.`});
+    snap({hl:[], marks:[], show:4, cp:3, r:'gauss',
+      msg: a > 1 ? `Pull the ${C} out and use n(n+1)/2 on both sums: ${C}·${tri(b)} − ${C}·${tri(a-1)} = ${hiSum} − ${loSum}.` : `Pull the ${C} out and use n(n+1)/2: ${C}·${tri(b)} = ${hiSum}.`,
+      rule:'<b>Rule:</b> Σ<sub>k=1..n</sub> k = n(n+1)/2.'});
+    snap({hl:[], marks:[], show:5, cp:4, r:'gauss', fin:true,
+      msg:`Answer: <b>${ans}</b> multiplications.`,
+      rule:'<b>Rule:</b> write every line above. The final number is only 1 of the 8 points.'});
+    let rows = '', maxV = C*b;
+    for (let k = a; k <= b && k < a + 20; k++) rows += `<div class="tr"><span>k=${k}</span><span class="b" style="width:${C*k/maxV*100}%"></span><span class="v">${C}×${k}=${C*k}</span></div>`;
+    if (b - a >= 20) rows += `<div class="tr"><span>…</span><span></span><span class="v">${b-a-19} more rows</span></div>`;
+    snap({hl:[], marks:[], show:5, r:null, tally:`<div class="tally">${rows}</div><div class="tot">running the loops and counting every * gives <b>${brute}</b> ${brute === ans ? '✓ same as the formula' : '✗ does not match'}</div>`,
+      msg:`Check: each k row does ${C}k multiplications. Adding the rows (what the computer actually does) gives ${brute}.`,
+      rule:'<b>Rule:</b> quick sanity check on paper: ' + (a > 1 ? `the middle k is about ${((a+b)/2).toFixed(1)}, × ${b-a+1} rows × ${C} ≈ ${Math.round((a+b)/2*(b-a+1)*C)}.` : 'the result should be roughly C·b²/2.')});
+
+    $('jumps').innerHTML = [['Start',0],['Σ setup [2]',4],[`${C}k [1]`,5],['Split [2]',6],['Formula [2]',7],['Answer [1]',8],['Check by counting',9]]
+      .map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    S.lines = lines;
+    isExam = examMode;
+    $('keynote').textContent = examMode
+      ? (ans === 4650 && brute === 4650 ? 'Loaded with the exam’s code. Every line matches the answer key, and actually running the loops also gives 4650.' : 'Warning: something does not match the answer key.')
+      : `Your version: ${ans} multiplications (counted by running the loops: ${brute}).`;
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    $('code').innerHTML = codeLines.map(l => {
+      const on = s.hl.includes(l.role), mk = s.marks.includes(l.role);
+      const txt = l.t.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+      return `<span class="ln${on ? (l.role === 'k' || l.role === 'i' || l.role === 'j' ? ' ctx' : ' on') : ''}">${mk ? star(txt) : txt}</span>`;
+    }).join('');
+    $('deriv').innerHTML = S.lines.slice(0, s.show).map(([h,p],k) => `<div class="dl ${k === s.show-1 && s.cp !== undefined ? 'on' : 'old'}">${h}<span class="pts">[${p}]</span></div>`).join('');
+    $('extra').innerHTML = s.tally || '';
+    $('what').innerHTML = s.msg; $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (isExam && s.cp !== undefined){ bd.textContent = s.fin ? 'Final answer 4650 matches the answer key ✓' : 'This line matches the answer key ✓'; bd.classList.add('on'); } else bd.classList.remove('on');
+    document.querySelectorAll('#rules li[data-r]').forEach(li => li.classList.toggle('on', li.dataset.r === s.r));
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0; $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1); $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') go(cur+1); if (e.key === 'ArrowLeft') go(cur-1); });
+
+  const ids = {a:'inA', b:'inB', m:'inM', p:'inP', q:'inQ'};
+  function load(){
+    try {
+      const P = {}; for (const k in ids){ P[k] = parseInt($(ids[k]).value, 10); if (Number.isNaN(P[k])) throw new Error('Fill in every box with a whole number.'); }
+      if (P.a < 1 || P.b > 100 || P.a > P.b) throw new Error('k must go from a start ≥ 1 up to an end ≤ 100, start ≤ end.');
+      if (P.m < 1 || P.m > 100) throw new Error('j must end between 1 and 100.');
+      if (P.p < 0 || P.p > 4 || P.q < 1 || P.q > 4) throw new Error('Use 0–4 * in the i body and 1–4 * in the j line.');
+      build(P, Object.keys(EX).every(k => P[k] === EX[k]));
+      $('err').textContent = '';
+    } catch (e){ $('err').textContent = e.message; }
+  }
+  $('load').onclick = load;
+  Object.values(ids).forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
+  $('reset').onclick = () => { for (const k in ids) $(ids[k]).value = EX[k]; load(); };
+  load();
+})();
+</script>
+</body>
+</html>

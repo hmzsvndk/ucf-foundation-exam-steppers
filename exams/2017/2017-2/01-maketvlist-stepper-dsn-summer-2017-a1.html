@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>makeTVList Stepper (DSN Summer 2017 A1)</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a65; --line:#dedbd2;
+    --acc:#2f6fdb; --accbg:#e6efff; --ok:#1f8a4c; --okbg:#e3f5ea;
+    --warn:#b26a00; --warnbg:#fff1d6; --hl:#fff6c2; --code:#f3f1ea;
+    --bad:#c62828; --badbg:#fde4e4;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222226; --ink:#ececea; --mute:#a3a29d; --line:#38383d;
+      --acc:#7aa7ff; --accbg:#22314d; --ok:#5cd08e; --okbg:#1d3427;
+      --warn:#f0b04a; --warnbg:#3a2d14; --hl:#3b3720; --code:#1c1c20;
+      --bad:#ff7b7b; --badbg:#3d1d1d;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+  h1{font-size:19px;margin:0 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+  code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font-size:12.5px;overflow-x:auto}
+  pre .ln{display:block;padding:1px 10px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.on{background:var(--hl);border-left-color:var(--acc)}
+  pre .ln.bug{color:var(--bad)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+  textarea{flex:1;min-width:180px;height:92px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+       background:var(--bg);color:var(--ink);font:13px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
+  button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;
+         padding:7px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;border-radius:0;font-weight:500;font-size:13px}
+  .seg button.on{background:var(--accbg);color:var(--acc);font-weight:700}
+  .seg button.on.b{background:var(--badbg);color:var(--bad)}
+  .hint{font-size:12px;color:var(--mute);margin-top:4px}
+  .err{color:var(--bad);font-size:13px;margin-top:6px}
+  .nav{display:flex;align-items:center;gap:8px}
+  .nav .count{flex:1;text-align:center;color:var(--mute);font-size:13px}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:5px 8px;font-weight:600}
+  .jumps button.here{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+  .pts{display:flex;gap:4px;margin-top:4px}
+  .pt{flex:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px 3px;font-size:10.5px;
+      color:var(--mute);text-align:center;transition:.2s;line-height:1.25}
+  .pt.got{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .pt.lost{background:var(--badbg);border-color:var(--bad);color:var(--bad);font-weight:700}
+  .total{font-weight:700;font-size:13px;float:right;color:var(--ok)}
+  /* memory */
+  .vars{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:6px}
+  .var b{font-family:ui-monospace,Menlo,monospace}
+  .sec{margin-top:12px}
+  .name{font:13px ui-monospace,Menlo,monospace;margin-bottom:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .small{color:var(--mute);font-size:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .file{border:1px solid var(--line);border-radius:7px;background:var(--code);padding:4px 0;font:12.5px ui-monospace,Menlo,monospace}
+  .fl{padding:1px 10px;display:flex;gap:8px}
+  .fl .n{color:var(--mute);width:16px;text-align:right}
+  .fl.read{color:var(--mute);text-decoration:line-through}
+  .fl.cur{background:var(--hl);color:var(--ink);text-decoration:none;font-weight:700}
+  .cells{display:flex;flex-wrap:wrap;align-items:center}
+  .cell{width:21px;height:24px;border:1px solid var(--mute);margin-left:-1px;display:flex;align-items:center;
+        justify-content:center;font:12px ui-monospace,Menlo,monospace;background:var(--card);flex:none}
+  .cell:first-child{margin-left:0}
+  .cell.nul{background:var(--okbg);color:var(--ok);border-color:var(--ok);font-size:10px;position:relative;z-index:1}
+  .cell.g{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+  .cell.old{color:var(--mute);opacity:.55}
+  .cell.new{background:var(--hl)}
+  .cell.over{background:var(--badbg);color:var(--bad);border:1.5px dashed var(--bad);margin-left:4px;font-size:10px}
+  .more{font-size:11px;color:var(--mute);margin-left:6px;white-space:nowrap}
+  .slotgrid{margin-top:6px;border-left:2px solid var(--line);padding-left:8px}
+  .slot{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;min-height:32px}
+  .slot.cur{background:var(--hl)}
+  .slot .k{width:26px;font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-align:right;flex:none}
+  .pbox{width:28px;height:24px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+        font:13px ui-monospace,Menlo,monospace;flex:none;background:var(--card)}
+  .pbox.g{border-color:var(--warn);color:var(--warn);background:var(--warnbg)}
+  .arrow{color:var(--acc);font-weight:700;flex:none}
+  .na{color:var(--mute);font-size:13px;font-style:italic}
+  .ttl{font-weight:700;font-size:16px;margin-bottom:4px}
+  .rule{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accbg);font-size:14px}
+  .rule b{color:var(--acc)}
+  .rule.b{background:var(--badbg)} .rule.b b{color:var(--bad)}
+  .earn{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:700;font-size:13px}
+  .earn.b{background:var(--badbg);color:var(--bad)}
+  ul.trap{margin:4px 0 0;padding-left:18px;font-size:14px}
+  ul.trap li{margin:3px 0}
+  .legend{font-size:12px;color:var(--mute);margin-top:10px;line-height:1.8}
+  .sw{display:inline-block;width:11px;height:11px;border:1px solid;vertical-align:-1px;margin:0 3px 0 8px}
+  .sw:first-child{margin-left:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>makeTVList: array of strings</h1>
+  <div class="sub">DSN Summer 2017, Part A #1 (10 pts) · Dynamic memory in C</div>
+
+  <div class="card">
+    <div class="lbl">Your input: the file's contents</div>
+    <div class="row">
+      <textarea id="inp" aria-label="show names" spellcheck="false">Stranger_Things
+The_Office
+Dark
+Breaking_Bad</textarea>
+      <button class="pri" id="run">Run</button>
+    </div>
+    <div class="hint">One show per line (letters and underscores, ≤ 127 chars, max 8 shows). numShows = number of lines.</div>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <span style="font-size:13px;color:var(--mute)">Version:</span>
+      <div class="seg" id="mode">
+        <button data-m="key" class="on">Answer key</button>
+        <button data-m="bug" class="b">Bug: no +1</button>
+      </div>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">◀ Back</button>
+      <div class="count" id="count"></div>
+      <button class="pri" id="next">Next ▶</button>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Points <span class="total" id="total"></span></div>
+    <div class="pts" id="pts"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code</div>
+    <pre id="code"></pre>
+  </div>
+
+  <div class="card" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Memory</div>
+    <div id="mem"></div>
+    <div class="legend">
+      <span class="sw" style="background:var(--warnbg);border-color:var(--warn)"></span>garbage
+      <span class="sw" style="background:var(--okbg);border-color:var(--ok)"></span>\0
+      <span class="sw" style="background:var(--hl);border-color:var(--mute)"></span>just written
+      <span class="sw" style="background:var(--card);border-color:var(--mute);opacity:.55"></span>leftover from an older name
+      <br>Sizes assume 64-bit: char* = 8 B, char = 1 B.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Where points get lost</div>
+    <ul class="trap">
+      <li>Forgetting <code>+1</code>: no room for <code>'\0'</code>, so <code>strcpy</code> writes past the end. Flip to <b>Bug: no +1</b> to watch it.</li>
+      <li><code>malloc(128)</code> per name: works, but the question forbids it. You lose the 3 malloc pts.</li>
+      <li><code>sizeof(char)</code> in the <b>outer</b> malloc: slots must be <code>sizeof(char*)</code>.</li>
+      <li><code>TVList[i] = buffer;</code> instead of malloc + strcpy: every slot points at the same buffer, which dies when the function returns.</li>
+      <li><code>fscanf(ifp, "%s", &amp;buffer)</code>: no <code>&amp;</code>. <code>buffer</code> is already an address.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const CODE_KEY = [
+  "char ** makeTVList(FILE *ifp, int numShows) {",
+  "    char buffer[128];",
+  "    char **TVList = NULL;",
+  "    int i;",
+  "    TVList = malloc(numShows * sizeof(char *));",
+  "    for (i=0; i<numShows; i++) {",
+  "        fscanf(ifp, \"%s\", buffer);",
+  "        TVList[i] = malloc((strlen(buffer)+1)*sizeof(char));",
+  "        strcpy(TVList[i], buffer);",
+  "    }",
+  "    return TVList;",
+  "}"
+];
+const CODE_BUG = CODE_KEY.slice();
+CODE_BUG[7] = "        TVList[i] = malloc(strlen(buffer)*sizeof(char));";
+
+const PTS = [
+  {k:"outer",  label:"outer<br>malloc", p:2},
+  {k:"loop",   label:"for", p:1},
+  {k:"fscanf", label:"fscanf", p:1},
+  {k:"row",    label:"malloc<br>strlen+1", p:3},
+  {k:"strcpy", label:"strcpy", p:2},
+  {k:"ret",    label:"return", p:1}
+];
+const JUMPS = [
+  {cp:"outer",  t:"① outer malloc (2)"},
+  {cp:"loop",   t:"② for (1)"},
+  {cp:"fscanf", t:"③ fscanf (1)"},
+  {cp:"row",    t:"④ malloc +1 (3)"},
+  {cp:"strcpy", t:"⑤ strcpy (2)"},
+  {cp:"ret",    t:"⑥ return (1)"}
+];
+const MAXC = 17;
+
+let mode = "key", names = ["Stranger_Things","The_Office","Dark","Breaking_Bad"], steps = [], cur = 0;
+
+function build(){
+  const n = names.length, S = [];
+  const bug = mode === "bug";
+  let buffer = Array(128).fill(null);       // null = garbage, else {ch, gen}
+  let rows = Array(n).fill(null);           // null | {size, data:[...]|null, over:bool}
+  let alloc = false, earned = [], lost = [], readUpTo = -1, curLine = -1, bufLen = null, gen = 0;
+
+  const snap = o => S.push(Object.assign({
+    buffer: buffer.map(c => c && Object.assign({}, c)), rows: rows.map(r => r && JSON.parse(JSON.stringify(r))),
+    alloc, earned: earned.slice(), lost: lost.slice(), readUpTo, curLine, bufLen, i: null, gen
+  }, o));
+
+  snap({lines:[0,1,2,3], title:"Function called",
+    text:`<code>makeTVList(ifp, ${n})</code>. The file has ${n} show name${n>1?'s':''}. <code>buffer</code> is 128 chars of garbage, <code>TVList</code> is NULL.`,
+    rule:`<b>Goal:</b> ${n} separate strings, each exactly as long as it needs, plus one array of <i>pointers</i> to them. A pointer to <code>char*</code>s is <code>char**</code>.`});
+
+  alloc = true; earned.push("outer");
+  snap({lines:[4], cp:"outer", title:"Outer malloc: the pointer slots",
+    text:`<code>malloc(${n} * sizeof(char *))</code> = ${n} × 8 = <b>${8*n} bytes</b> → ${n} pointer slots, still garbage.`,
+    rule:`<b>Rule:</b> the outer array holds <b>pointers</b>, so each slot is <code>sizeof(char *)</code>. This is the "2-D char array" the question asks for.`,
+    pts:"+2: malloc(numShows * sizeof(char *))"});
+
+  earned.push("loop");
+  snap({lines:[5], i:0, cp:"loop", title:"Loop starts",
+    text:`<code>i = 0</code>, check <code>0 &lt; ${n}</code> ✓. One iteration per show.`,
+    rule:`<b>Rule:</b> every iteration does the same 3 things: <b>read</b> into buffer → <b>malloc</b> the exact size → <b>copy</b> it over.`,
+    pts:"+1: loop numShows times"});
+
+  for (let i = 0; i < n; i++){
+    const s = names[i], L = s.length;
+    gen++;
+    for (let k = 0; k < L; k++) buffer[k] = {ch:s[k], gen};
+    buffer[L] = {ch:"\\0", gen};
+    readUpTo = i; curLine = i; bufLen = L;
+    if (i === 0) earned.push("fscanf");
+    const leftover = buffer.slice(L+1).some(c => c && c.gen < gen);
+    snap({lines: i===0 ? [6] : [5,6], i, cp: i===0 ? "fscanf" : null,
+      title:`Show ${i}: read "${s}"`,
+      text:(i>0 ? `<code>i++</code> → i = ${i}, <code>${i} &lt; ${n}</code> ✓. ` : "") +
+        `<code>fscanf</code> reads the next word from the file into <code>buffer</code>: ${L} chars + <code>'\\0'</code>.` +
+        (leftover ? ` Letters from the older, longer name stay after the <code>'\\0'</code>; that's fine, everything stops at <code>'\\0'</code>.` : ""),
+      rule:`<b>Rule:</b> <code>%s</code> with a char array: <b>no &amp;</b>. <code>buffer</code> already is the address. The 128-char buffer is temporary, reused every time.`,
+      pts: i===0 ? "+1: fscanf(ifp, \"%s\", buffer)" : null});
+
+    const size = bug ? L : L + 1;
+    rows[i] = {size, data:null, over:false};
+    curLine = -1;
+    if (i === 0 && !bug) earned.push("row");
+    if (i === 0 && bug) lost.push("row");
+    snap({lines:[7], i, cp: i===0 ? "row" : null, bug,
+      title:`Show ${i}: malloc ${size} bytes`,
+      text: bug
+        ? `<code>strlen(buffer)</code> = ${L}, so <code>malloc(${L})</code> = <b>${L} bytes</b>. That fits the letters but <b>not</b> the <code>'\\0'</code>.`
+        : `<code>strlen(buffer)</code> = ${L} (doesn't count <code>'\\0'</code>), so <code>malloc((${L}+1)*1)</code> = <b>${L+1} bytes</b>. <code>TVList[${i}]</code> points to it (garbage inside).`,
+      rule: bug
+        ? `<b>Bug:</b> <code>strlen</code> never counts the <code>'\\0'</code>. Without <code>+1</code> the string has nowhere to end.`
+        : `<b>Rule:</b> string space = <code>strlen + 1</code>. The +1 is for <code>'\\0'</code>. Not 128: only as much as needed.`,
+      pts: i===0 ? (bug ? "✗ malloc points lost: missing +1" : "+3: malloc · strlen(buffer) · +1") : null});
+
+    rows[i].data = s.split("").concat(["\\0"]);
+    rows[i].over = bug;
+    if (i === 0) earned.push("strcpy");
+    snap({lines:[8], i, cp: i===0 ? "strcpy" : null, bug,
+      title:`Show ${i}: strcpy`,
+      text: bug
+        ? `<code>strcpy</code> copies ${L} letters <b>and</b> the <code>'\\0'</code> = ${L+1} bytes into a ${L}-byte block. The <code>'\\0'</code> lands <b>outside</b> (red): buffer overflow, undefined behavior.`
+        : `<code>strcpy(TVList[${i}], buffer)</code> copies "${s}" + <code>'\\0'</code> = ${L+1} bytes. Fits exactly. Leftover letters in buffer are <b>not</b> copied: strcpy stops at <code>'\\0'</code>.`,
+      rule:`<b>Rule:</b> <code>strcpy(destination, source)</code>: destination first. You can't do <code>TVList[i] = buffer</code>: that copies the address, not the letters.`,
+      pts: i===0 ? "+2: strcpy(TVList[i], buffer)" : null});
+  }
+
+  curLine = -1;
+  snap({lines:[5], i:n, title:"Loop ends",
+    text:`<code>i = ${n}</code>, check <code>${n} &lt; ${n}</code> ✗ → exit. Every <code>TVList[i]</code> points to its own right-sized copy.`,
+    rule:`<b>Total string memory:</b> ${names.reduce((a,s)=>a+s.length+(bug?0:1),0)} bytes instead of ${128*n} with malloc(128) each.`});
+
+  earned.push("ret");
+  snap({lines:[10], i:n, cp:"ret", title:"Return",
+    text:`<code>return TVList;</code> The caller gets the <code>char**</code>. <code>buffer</code> disappears now; the malloc'd copies survive.`,
+    rule:`<b>Rule:</b> return the outer pointer. That's why we copied: anything pointing into <code>buffer</code> would be dead after this line.`,
+    pts: bug ? "+1: return. 7/10 on this page (missing +1 costs malloc points)" : "+1: return. Total 10/10"});
+
+  steps = S; cur = 0; render();
+}
+
+function cell(ch, cls){ return `<div class="cell ${cls||""}">${ch===null?"?":ch}</div>`; }
+
+function render(){
+  const s = steps[cur], n = names.length, bug = mode === "bug";
+  const code = bug ? CODE_BUG : CODE_KEY;
+  document.getElementById("code").innerHTML = code.map((t,k) =>
+    `<span class="ln${s.lines.includes(k)?' on':''}${bug&&k===7?' bug':''}">${t.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</span>`).join("");
+
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  const jumps = document.getElementById("jumps"); jumps.innerHTML = "";
+  JUMPS.forEach(J => {
+    const idx = steps.findIndex(x => x.cp === J.cp);
+    const b = document.createElement("button");
+    b.textContent = J.t; if (idx === cur) b.className = "here";
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+
+  let tot = 0;
+  document.getElementById("pts").innerHTML = PTS.map(P => {
+    const got = s.earned.includes(P.k), lost = s.lost.includes(P.k);
+    if (got) tot += P.p;
+    return `<div class="pt${got?' got':''}${lost?' lost':''}" style="--w:${P.p+1}">${P.label}<br>${lost?'✗ ':''}${P.p} pt${P.p>1?'s':''}</div>`;
+  }).join("");
+  document.getElementById("total").textContent = `${tot} / 10`;
+
+  const b = s.bug ? " b" : "";
+  document.getElementById("explain").innerHTML =
+    `<div class="lbl">What happens</div><div class="ttl">${s.title}</div><div>${s.text}</div>
+     <div class="rule${b}">${s.rule}</div>${s.pts ? `<div class="earn${s.pts.startsWith('✗')?' b':''}">${s.pts}</div>` : ""}`;
+
+  // memory
+  let h = `<div class="vars"><span class="var">numShows = <b>${n}</b></span><span class="var">i = <b>${s.i===null?'–':s.i}</b></span>`;
+  h += `<span class="var">strlen(buffer) = <b>${s.bufLen===null?'–':s.bufLen}</b></span></div>`;
+
+  // file
+  h += `<div class="sec"><div class="name">ifp <span class="small">(the file; crossed out = already read)</span></div><div class="file">`;
+  names.forEach((nm,k) => {
+    const cls = k === s.curLine ? "cur" : (k <= s.readUpTo ? "read" : "");
+    h += `<div class="fl ${cls}"><span class="n">${k+1}</span><span>${nm}</span></div>`;
+  });
+  h += `</div></div>`;
+
+  // buffer
+  let hi = -1;
+  s.buffer.forEach((c,k) => { if (c) hi = k; });
+  const showB = Math.min(Math.max(hi+1, 6), MAXC);
+  let bc = "";
+  for (let k = 0; k < showB; k++){
+    const c = s.buffer[k];
+    if (!c) bc += cell(null, "g");
+    else {
+      let cls = c.ch === "\\0" ? "nul" : "";
+      if (c.gen < s.gen && s.bufLen !== null && k > s.bufLen) cls += " old";
+      else if (c.gen === s.gen && s.curLine >= 0) cls += c.ch === "\\0" ? "" : " new";
+      bc += cell(c.ch, cls);
+    }
+  }
+  h += `<div class="sec"><div class="name">buffer[128] <span class="small">(local, temporary)</span></div>
+        <div class="cells">${bc}<span class="more">… ${128-showB} more (128 total)</span></div></div>`;
+
+  // TVList
+  h += `<div class="sec"><div class="name">TVList <div class="pbox${s.alloc?'':' g'}">${s.alloc?'•':'∅'}</div>`;
+  if (!s.alloc){
+    h += `<span class="na">NULL, nothing allocated</span></div></div>`;
+  } else {
+    h += `<span class="arrow">↓</span><span class="small">${n} × char* (${8*n} B)</span></div><div class="slotgrid">`;
+    s.rows.forEach((r,k) => {
+      h += `<div class="slot${k===s.i?' cur':''}"><span class="k">[${k}]</span>`;
+      if (!r) h += `<div class="pbox g">?</div><span class="na">→ nowhere yet</span>`;
+      else {
+        let rc = "";
+        const show = Math.min(r.size, MAXC);
+        for (let j = 0; j < show; j++){
+          const ch = r.data ? r.data[j] : null;
+          rc += r.data ? cell(ch, ch === "\\0" ? "nul" : "") : cell(null, "g");
+        }
+        let tail = r.size > show ? `<span class="more">+${r.size-show} more (${r.size} B)</span>` : `<span class="more">${r.size} B</span>`;
+        if (r.data && r.over) rc += `<div class="cell over" title="written past the end">\\0</div>`;
+        h += `<div class="pbox">•</div><span class="arrow">→</span><div class="cells">${rc}${tail}</div>`;
+      }
+      h += `</div>`;
+    });
+    h += `</div></div>`;
+  }
+  document.getElementById("mem").innerHTML = h;
+}
+
+function parse(){
+  const err = document.getElementById("err");
+  const parts = document.getElementById("inp").value.split(/\s+/).filter(Boolean);
+  if (!parts.length){ err.textContent = "Enter at least one show name."; return false; }
+  if (parts.some(p => !/^[A-Za-z_]{1,127}$/.test(p))){
+    err.textContent = "Names may only use letters and underscores (≤ 127 chars). Spaces split names, like %s does."; return false;
+  }
+  if (parts.length > 8){ err.textContent = "Max 8 shows so it stays readable."; return false; }
+  err.textContent = ""; names = parts; return true;
+}
+
+document.getElementById("run").onclick = () => { if (parse()) build(); };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.querySelectorAll("#mode button").forEach(bt => bt.onclick = () => {
+  document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x === bt));
+  mode = bt.dataset.m; if (parse()) build(); else build();
+});
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+build();
+</script>
+</body>
+</html>

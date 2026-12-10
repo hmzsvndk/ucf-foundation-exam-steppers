@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double Summation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-sheet clarity, one line of algebra at a time.
+   IDEA: the exam's worked solution as answer lines, beside the grid of terms the double sum adds up.
+   PICTURE: current answer line large, the i x j grid of terms showing what that line is doing.
+   COLOUR and TYPE: white sheet / near-black night, cobalt for the 5i part, berry for the 3j part; Inter Tight + MathJax.
+   LAYOUT: modest title, all answer lines with the current one lit, grid + numeric check, controls, try-your-own. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121418);--ink:light-dark(#16181d,#eceef2);--mut:light-dark(#5d6370,#9aa1ad);
+--card:light-dark(#f4f5f7,#1c1f25);--line:light-dark(#dfe2e7,#2c3038);
+--now:light-dark(#2f5bff,#7d9bff);--nowbg:light-dark(#e6ecff,#1f2a4d);
+--a:light-dark(#2f5bff,#86a2ff);--abg:light-dark(#e6ecff,#1f2a4d);
+--b:light-dark(#c2366b,#ff7fae);--bbg:light-dark(#fbe6ee,#3a1c29);
+--yes:light-dark(#1d8a4c,#5fd394);--no:light-dark(#d23b2a,#ff7d6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0;max-width:64ch}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:14px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.lines{display:flex;flex-direction:column;gap:4px}
+.l{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 8px;border-radius:8px;border:2px solid transparent;cursor:pointer;opacity:.4}
+.l.done{opacity:.75}
+.l.on{opacity:1;background:var(--nowbg);border-color:var(--now)}
+.l .no{color:var(--mut);font-size:13px}
+.l .m{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.l .p{font-size:13px;font-weight:600;white-space:nowrap;color:var(--mut)}
+.l.on .p{color:var(--now)}
+.tbl{display:grid;gap:3px;font:13px "JetBrains Mono",monospace}
+.c{border-radius:5px;background:var(--bg);border:1px solid var(--line);text-align:center;padding:3px 0;line-height:1.25;overflow:hidden}
+.c.h{font:600 12px "Inter Tight",sans-serif;background:none;border:0;color:var(--mut)}
+.c.side{background:none;border:0;font-weight:600;text-align:start;padding-left:4px;white-space:nowrap}
+.c.ghost{background:repeating-linear-gradient(45deg,transparent 0 5px,var(--line) 5px 7px);color:var(--mut);text-decoration:line-through}
+.c.hl{outline:2px solid var(--now)}
+.pa{color:var(--a)}.pb{color:var(--b)}
+.c.ta{background:var(--abg)}.c.tb{background:var(--bbg)}
+.foot{margin-top:8px;font-size:15px}
+.check{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:15px}
+.check b{font-variant-numeric:tabular-nums}
+.ok{color:var(--yes);font-weight:600}.bad{color:var(--no);font-weight:600}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px "Inter Tight",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--now);color:#fff;border-color:var(--now)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,.l:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.cnt{color:var(--mut);font-size:14px;margin-left:auto;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.jumps button{font-size:14px;min-height:38px;padding:0 12px}
+.explain{margin-top:12px;border-left:4px solid var(--now);background:var(--card);border-radius:0 10px 10px 0;padding:12px 16px;font-size:17px}
+.explain .m{overflow-x:auto;overflow-y:hidden}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;margin-right:6px;color:#fff;background:var(--now)}
+.try{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+input{font:16px "JetBrains Mono",monospace;width:72px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.err{color:var(--no);font-size:14px;min-height:1.4em;margin-top:6px}
+.form{margin-top:6px;font-size:15px;color:var(--mut)}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cnt{margin-left:0;width:100%}.l{grid-template-columns:1.6em minmax(0,1fr)}.l .p{grid-column:2}}
+@media(prefers-reduced-motion:no-preference){.l,.c{transition:background .2s,opacity .2s,border-color .2s}}
+</style>
+<script>
+window.MathJax={svg:{fontCache:"global"},startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>{window.__mj=true;window.__r&&window.__r()})}}};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" async></script>
+</head>
+<body>
+<div class="band">
+  <h1>Double summation: split it, count it, Gauss it</h1>
+  <p class="sub">Split into a <span class="pa">5i part</span> and a <span class="pb">3j part</span>. Anything that doesn't depend on the loop variable is just <b>count × term</b>. Use <b>1 + 2 + … + k = k(k+1)/2</b> for the rest.</p>
+
+  <div class="grid2">
+    <div class="panel"><h2>Answer lines (Spring 2011, Q2)</h2><div class="lines" id="lines"></div></div>
+    <div class="panel"><h2 id="gtitle">Every term in the sum</h2><div class="tbl" id="tbl"></div><div class="foot" id="foot"></div><div class="check" id="check"></div></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="back">◀ Back</button>
+    <button id="next" class="pri">Next ▶</button>
+    <button id="reset">Restart</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<div class="band">
+  <div class="panel">
+    <h2>Try your own sum</h2>
+    <div class="form" id="shape"></div>
+    <form class="try" id="form" style="margin-top:10px">
+      <label>A (i to An)<input id="iA" type="number" value="3"></label>
+      <label>B (j from Bn+1)<input id="iB" type="number" value="1"></label>
+      <label>C (j to Cn)<input id="iC" type="number" value="5"></label>
+      <label>P (Pi)<input id="iP" type="number" value="5"></label>
+      <label>Q (Qj)<input id="iQ" type="number" value="3"></label>
+      <label>check n<input id="iN" type="number" value="1"></label>
+      <button class="pri" type="submit">Run</button>
+      <button type="button" id="exam">Exam values</button>
+    </form>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let S={A:3,B:1,C:5,P:5,Q:3},N=1,steps=[],i=0;
+
+/* formatting helpers */
+const kn=k=>k==0?"0":k==1?"n":k+"n";
+const kv=(k,v)=>k==1?v:k+v;
+const par=k=>k==1?"n":`(${k}n)`;
+const h2=d=>d%2==0?String(d/2):String.raw`\frac{${d}}{2}`;
+function poly(t){ /* t: [[doubledCoef,power],...] */
+  const p=t.filter(x=>x[0]!=0).map(([d,e])=>{const c=d==2?"":h2(d);return c+(e==1?"n":`n^{${e}}`)});
+  return p.length?p.join("+"):"0";
+}
+const jLow=B=>B==0?"1":B==1?"n+1":`${B}n+1`;
+const SS=(body,{A,B,C})=>String.raw`\sum_{i=1}^{${kn(A)}}\sum_{j=${jLow(B)}}^{${kn(C)}}${body}`;
+const gauss=k=>String.raw`\frac{${kn(k)}(${kn(k)}+1)}{2}`;
+
+function build(){
+  const {A,B,C,P,Q}=S,D=C-B;
+  const t1=[[P*D*A*A,3],[P*D*A,2]];
+  const in2=[[Q*(C*C-B*B),2],[Q*D,1]];
+  const t2=[[A*Q*(C*C-B*B),3],[A*Q*D,2]];
+  const tot=[[t1[0][0]+t2[0][0],3],[t1[1][0]+t2[1][0],2]];
+  const ev=(t,n)=>t.reduce((s,[d,e])=>s+d/2*n**e,0);
+  const bf1=n=>{let s=0;for(let a=1;a<=A*n;a++)for(let b=B*n+1;b<=C*n;b++)s+=P*a;return s};
+  const bf2=n=>{let s=0;for(let a=1;a<=A*n;a++)for(let b=B*n+1;b<=C*n;b++)s+=Q*b;return s};
+  const Pi=kv(P,"i"),Qj=kv(Q,"j"),Pp=P==1?"":String(P),Qp=Q==1?"":String(Q);
+  const R=SS(Qj,S);
+  const sumQ=(k)=>{let s=0;for(let j=1;j<=k;j++)s+=Q*j;return s};
+  const tri=k=>k*(k+1)/2;
+  const L4=String.raw`\sum_{i=1}^{${kn(A)}}\left(\sum_{j=1}^{${kn(C)}}${Qj}-\sum_{j=1}^{${kn(B)}}${Qj}\right)`;
+  const fq=k=>k==0?"0":String.raw`\frac{${Qp}${Q==1&&k==1?"n":par(k)}(${kn(k)}+1)}{2}`;
+  const L5=String.raw`\sum_{i=1}^{${kn(A)}}\left(${fq(C)}-${fq(B)}\right)`;
+  const cntTex=D==1?"n":D+"n";
+  steps=[
+   {tex:SS(`(${Pi}+${Qj})`,S),pts:"",mode:"term",tag:"Start",
+    msg:String.raw`Each pair (i, j) is one term. i runs ${kn(A)} values, j runs from ${jLow(B)} to ${kn(C)}, which is ${kn(C)} − ${kn(B)} = ${cntTex} values.`,
+    v:n=>[bf1(n),bf2(n)]},
+   {tex:SS(Pi,S)+"+"+R,pts:"1 pt",mode:"split",tag:"Split",
+    msg:String.raw`A sum of (x + y) splits into two sums. Each cell splits into a <span class="pa">${Pi}</span> part and a <span class="pb">${Qj}</span> part.`,
+    v:n=>[bf1(n),bf2(n)]},
+   {tex:String.raw`\sum_{i=1}^{${kn(A)}}${cntTex}\cdot ${Pi}+`+R,pts:"1 pt",mode:"rowP",tag:"Count",
+    msg:String.raw`<span class="pa">${Pi}</span> has no j in it, so the inner sum adds the same value ${cntTex} times (the j count). Look at any row: every cell is equal.`,
+    v:n=>{let s=0;for(let a=1;a<=A*n;a++)s+=D*n*P*a;return[s,bf2(n)]}},
+   {tex:String.raw`${cntTex}\cdot ${P}\cdot${gauss(A)}+`+R,pts:"2 pts",mode:"P",tag:"Gauss",
+    msg:String.raw`Pull out the constants: ${cntTex}·${P} times Σ i from 1 to ${kn(A)}. Gauss: 1 + 2 + … + k = k(k+1)/2 with k = ${kn(A)}.`,
+    v:n=>[D*n*P*tri(A*n),bf2(n)]},
+   {tex:poly(t1)+"+"+L4,pts:"1 pt",mode:"Qghost",tag:"Shift range",
+    msg:String.raw`Multiply out the left part: ${cntTex}·${P}·${kn(A)}(${kn(A)}+1)/2 = <span class="pa">$${poly(t1)}$</span>. Gauss only works from j = 1, so write Σ from ${jLow(B)} to ${kn(C)} as (Σ from 1 to ${kn(C)}) − (Σ from 1 to ${kn(B)}). The striped columns are the ones subtracted.`,
+    v:n=>[ev(t1,n),A*n*(sumQ(C*n)-sumQ(B*n))]},
+   {tex:poly(t1)+"+"+L5,pts:"2 pts",mode:"Q",tag:"Gauss",
+    msg:String.raw`Gauss on both inner sums, with the ${Q} pulled out: k = ${kn(C)} and k = ${kn(B)}. Neither result has i in it, so every row sums to the same value.`,
+    v:n=>[ev(t1,n),A*n*(Q*tri(C*n)-Q*tri(B*n))]},
+   {tex:poly(t1)+"+"+String.raw`${kn(A)}\left(${poly(in2)}\right)`,pts:"2 pts",mode:"Qrows",tag:"Count",
+    msg:String.raw`Simplify the bracket to $${poly(in2)}$. There's no i in it, so the outer sum is just ${kn(A)} copies: multiply by ${kn(A)}.`,
+    v:n=>[ev(t1,n),A*n*ev(in2,n)]},
+   {tex:poly(tot),pts:"1 pt",mode:"term",tag:"Combine",
+    msg:String.raw`Multiply out ${kn(A)}(${poly(in2)}) = <span class="pb">$${poly(t2)}$</span>, then add like terms: $${poly(t1)}+${poly(t2)}=${poly(tot)}$.`,
+    v:n=>[ev(t1,n),ev(t2,n)],final:true}
+  ];
+  const key=(A==3&&B==1&&C==5&&P==5&&Q==3);
+  steps.at(-1).key=key?"✓ Matches the answer key: 198n³ + 48n²":"";
+  steps.bf=n=>bf1(n)+bf2(n);
+  $("shape").innerHTML="Shape: Σ<sub>i=1</sub><sup>An</sup> Σ<sub>j=Bn+1</sub><sup>Cn</sup> (Pi + Qj), with C &gt; B. The check value n is used for the grid and the number check.";
+  $("jumps").innerHTML=steps.map((s,k)=>`<button data-j="${k}">${k==0?"Start":"Line "+k+" · "+s.pts}</button>`).join("");
+  go(0);
+}
+
+function grid(s){
+  const {A,B,C,P,Q}=S,n=N,rows=A*n,c0=B*n+1,c1=C*n;
+  const ghost=s.mode=="Qghost";
+  const js=[];for(let j=ghost?1:c0;j<=c1;j++)js.push(j);
+  const side=["rowP","P","Q","Qrows"].includes(s.mode);
+  $("gtitle").textContent=`Every term at n = ${n}: rows i = 1..${rows}, columns j = ${c0}..${c1}`;
+  if(rows>9||js.length>12){$("tbl").innerHTML="";$("foot").textContent=`Grid too big to draw at n = ${n}. Pick a smaller check n to see it.`;return}
+  const cols=js.length+1+(side?1:0);
+  $("tbl").style.gridTemplateColumns=`2.2em repeat(${js.length},minmax(0,1fr))${side?" auto":""}`;
+  let h=`<div class="c h">i\\j</div>`+js.map(j=>`<div class="c h">${j}</div>`).join("")+(side?`<div class="c h">row sum</div>`:"");
+  for(let a=1;a<=rows;a++){
+    h+=`<div class="c h">${a}</div>`;
+    let rs=0;
+    for(const j of js){
+      const g=j<c0;let t="",cl="";
+      if(s.mode=="term"){t=P*a+Q*j}
+      else if(s.mode=="split"){t=`<span class="pa">${P*a}</span><br><span class="pb">${Q*j}</span>`}
+      else if(s.mode=="rowP"||s.mode=="P"){t=P*a;cl="ta";rs+=P*a;if(s.mode=="rowP"&&a==1)cl+=" hl"}
+      else{t=Q*j;cl=g?"ghost":"tb";if(!g)rs+=Q*j}
+      h+=`<div class="c ${cl}">${t}</div>`;
+    }
+    if(side)h+=`<div class="c side ${s.mode.startsWith("Q")?"pb":"pa"}">${rs}</div>`;
+  }
+  $("tbl").innerHTML=h;
+  const D=(C-B)*n;
+  let f="";
+  if(s.mode=="term")f=`${rows} rows × ${D} columns = ${rows*D} terms.`;
+  if(s.mode=="rowP")f=`Row 1: ${D} cells of ${P}·1, so the row sum is ${D}·${P} = ${D*P}. Row i sums to ${D}·${P}·i.`;
+  if(s.mode=="P")f=`Row sums ${D*P}·1 + ${D*P}·2 + … + ${D*P}·${rows} = ${D*P}·${rows*(rows+1)/2}.`;
+  if(s.mode=="Qghost")f=`Striped: j = 1..${B*n}, counted in Σ from 1 to ${c1}, then subtracted.`;
+  if(s.mode=="Q"||s.mode=="Qrows"){let r=0;for(let j=c0;j<=c1;j++)r+=Q*j;f=s.mode=="Q"?`Every row sums to ${r}, because the 3j part doesn't depend on i.`:`${rows} identical rows × ${r} = ${rows*r}.`}
+  $("foot").textContent=f;
+}
+
+function render(){
+  const s=steps[i];
+  $("lines").innerHTML=steps.map((t,k)=>`<div class="l${k==i?" on":k<i?" done":""}" data-j="${k}" tabindex="0"><span class="no">${k==0?"Q":k}</span><span class="m">\\(${t.tex}\\)</span><span class="p">${t.pts}</span></div>`).join("");
+  $("explain").innerHTML=`<span class="tag">${s.tag}</span><span class="m">${s.msg.replace(/\$(.+?)\$/g,"\\($1\\)")}</span>`;
+  grid(s);
+  const [l,r]=s.v(N),bf=steps.bf(N),ok=Math.abs(l+r-bf)<1e-9;
+  $("check").innerHTML=`At n = ${N}, this line gives <b class="pa">${l}</b> + <b class="pb">${r}</b> = <b>${l+r}</b>. Brute-force sum = <b>${bf}</b>. <span class="${ok?"ok":"bad"}">${ok?"✓ equal":"✗ not equal"}</span>`+(s.final&&s.key?`<div class="ok" style="margin-top:6px">${s.key}</div>`:"");
+  $("cnt").textContent=`Step ${i+1} of ${steps.length}`;
+  $("back").disabled=i==0;$("next").disabled=i==steps.length-1;
+  if(window.__mj&&MathJax.typesetPromise){MathJax.typesetClear&&MathJax.typesetClear();MathJax.typesetPromise([$("lines"),$("explain")]).catch(()=>{})}
+}
+window.__r=()=>render();
+const go=k=>{i=Math.max(0,Math.min(steps.length-1,k));render()};
+$("next").onclick=()=>go(i+1);
+$("back").onclick=()=>go(i-1);
+$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.j)};
+$("lines").onclick=e=>{const b=e.target.closest(".l");if(b)go(+b.dataset.j)};
+$("lines").onkeydown=e=>{const b=e.target.closest(".l");if(b&&e.key=="Enter")go(+b.dataset.j)};
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight")go(i+1);if(e.key=="ArrowLeft")go(i-1)});
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const g=id=>parseInt($(id).value,10);
+  const v={A:g("iA"),B:g("iB"),C:g("iC"),P:g("iP"),Q:g("iQ")},n=g("iN");
+  let err="";
+  if(Object.values(v).some(isNaN)||isNaN(n))err="Enter whole numbers in every box.";
+  else if(v.A<1||v.A>9||v.C>9||v.B<0)err="Use A from 1 to 9, B from 0, C up to 9.";
+  else if(v.C<=v.B)err="C must be bigger than B so the j range isn't empty.";
+  else if(v.P<1||v.Q<1||v.P>20||v.Q>20)err="Use P and Q from 1 to 20.";
+  else if(n<1||n>6)err="Use a check n from 1 to 6.";
+  $("err").textContent=err;
+  if(!err){S=v;N=n;build()}
+};
+$("exam").onclick=()=>{[["iA",3],["iB",1],["iC",5],["iP",5],["iQ",3],["iN",1]].forEach(([k,x])=>$(k).value=x);$("err").textContent="";S={A:3,B:1,C:5,P:5,Q:3};N=1;build()};
+build();
+}
+</script>
+</body>
+</html>

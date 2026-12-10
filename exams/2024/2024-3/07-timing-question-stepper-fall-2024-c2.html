@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timing question stepper (Fall 2024 C2)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-size:.95rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+.work{font:14px/1.9 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;}
+.wl{display:block;padding:0 12px;white-space:pre;border-left:3px solid transparent;}
+.wl.on{background:var(--hl);border-left-color:var(--ink);}
+.wl.final{font-weight:600;}
+.wl.future{display:none;}
+.cancel{margin-top:10px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;}
+.frac{display:inline-grid;gap:4px;}
+.fr{display:flex;flex-wrap:wrap;gap:0;align-items:center;}
+.fr .lab{width:34px;color:var(--muted);}
+.k{min-width:26px;height:26px;border:1px solid var(--line);margin-left:-1px;display:inline-flex;align-items:center;justify-content:center;background:var(--panel);}
+.k.keep{background:var(--hl);border-color:var(--ink);font-weight:600;}
+.k.gone{color:var(--muted);text-decoration:line-through;}
+.fr.den{border-top:1.5px solid var(--ink);padding-top:4px;}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.9rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li.lost{color:var(--trap);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;font-size:.88rem;}
+.form label{display:grid;gap:3px;}
+select,input[type=number]{font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:100%;}
+.load{margin-top:10px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Timing question: solve for c, then plug in</h1>
+  <p class="sub">Fall 2024, Section C Q2 (10 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="ok">Correct</button>
+    <button class="chip trap" data-mode="drop">Trap: drop the n factor</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Your answer box</h2>
+    <div class="work" id="work"></div>
+    <div id="cancel"></div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own numbers</h2>
+    <div class="form">
+      <label>Run time <select id="fSel">
+        <option value="nfact">O(n · n!)</option><option value="fact">O(n!)</option>
+        <option value="p1">O(n)</option><option value="p2">O(n²)</option><option value="p3">O(n³)</option>
+        <option value="nlogn">O(n lg n)</option><option value="exp">O(2ⁿ)</option></select></label>
+      <label>First n <input type="number" id="n1" value="9" min="1" max="2000"></label>
+      <label>Time for it <input type="number" id="t1" value="180" min="1" step="any"></label>
+      <label>Unit <select id="u1"><option value="ms">ms</option><option value="s">seconds</option></select></label>
+      <label>New n <input type="number" id="n2" value="11" min="1" max="2000"></label>
+    </div>
+    <button class="load" id="loadBtn">Solve it</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RUBRIC = [
+    {k:"set", t:"set up the equation for c", p:1},
+    {k:"c",   t:"solve for c", p:3},
+    {k:"tset",t:"set up the expression for T(new n)", p:1},
+    {k:"sub", t:"substitute c and the new n", p:1},
+    {k:"simp",t:"algebraic simplification", p:3},
+    {k:"conv",t:"convert to seconds", p:1}
+  ];
+  let cfg = {f:"nfact", n1:9, t1:180, u:"ms", n2:11}, mode = "ok", steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const isExam = () => cfg.f === "nfact" && cfg.n1 === 9 && cfg.t1 === 180 && cfg.u === "ms" && cfg.n2 === 11;
+
+  // exact fractions with BigInt
+  const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+  const F = (n, d = 1n) => { n = BigInt(n); d = BigInt(d); const g = gcd(n, d) || 1n; return {n:n/g, d:d/g}; };
+  const mul = (a, b) => F(a.n*b.n, a.d*b.d), div = (a, b) => F(a.n*b.d, a.d*b.n);
+  function dec(fr, digits = 6){
+    const neg = fr.n < 0n; let n = neg ? -fr.n : fr.n; const ip = n / fr.d; let rem = n % fr.d, s = "";
+    for (let i = 0; i < digits && rem; i++) { rem *= 10n; s += (rem / fr.d).toString(); rem %= fr.d; }
+    const approx = rem !== 0n;
+    s = s.replace(/0+$/, "");
+    return {txt:(neg ? "-" : "") + ip.toLocaleString("en-US").replace(/,/g, "") + (s ? "." + s : ""), approx};
+  }
+  const fstr = fr => fr.d === 1n ? fr.n.toString() : `${fr.n}/${fr.d}`;
+  const fact = n => { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; };
+  const lg = n => Math.log2(n);
+
+  const LABEL = {nfact:"n · n!", fact:"n!", p1:"n", p2:"n²", p3:"n³", nlogn:"n lg n", exp:"2ⁿ"};
+  const SUP = {1:"", 2:"²", 3:"³"};
+  function fexpr(f, n){ return {nfact:`${n} · ${n}!`, fact:`${n}!`, p1:`${n}`, p2:`${n}²`, p3:`${n}³`, nlogn:`${n} lg ${n}`, exp:`2^${n}`}[f]; }
+
+  function build(){
+    const f = mode === "drop" && isExam() ? "fact" : cfg.f;
+    const {n1, n2, t1, u} = cfg, unit = u;
+    const out = [], lines = [];
+    let earned = new Set();
+    const add = (txt, cls) => lines.push({txt, cls:cls || ""});
+    const push = (o) => out.push({...o, lines:lines.map(l => ({...l})), on:lines.length - 1, earned:[...earned]});
+    const T = n => `T(${n})`;
+    const tTxt = `${t1} ${unit}`;
+
+    push({title:`O(${LABEL[cfg.f]}) means T(n) = c · ${LABEL[cfg.f]}`, what:`Big-O hides a constant c that depends on the computer. One measured run (n = ${n1} took ${tTxt}) lets you solve for c; then you plug in n = ${n2}.`,
+      rule:"Always two moves: solve for c with the known run, then use c for the new n."});
+
+    add(`T(n) = c · ${LABEL[f]}`);
+    add(`${T(n1)} = c · ${fexpr(f, n1)} = ${tTxt}`);
+    earned.add("set");
+    push({title:"Set up the equation for c", what: mode === "drop" ? `Here the n factor is dropped: T(n) = c · n!. The prompt says O(n × n!), so this equation is already wrong.` : `Write the general formula, then plug in the run you know: n = ${n1}, T = ${tTxt}.`,
+      rule: mode === "drop" ? "Copy the Big-O exactly. Losing one factor of n changes the answer." : "1 pt.", bad: mode === "drop"});
+
+    // solve for c
+    let cLine2 = null, cNum = F(Math.round(t1 * 1000), 1000), cDen;
+    if (f === "nfact") {
+      add(`c = ${tTxt} / (${n1} · ${n1}!)`);
+      if (Number.isInteger(t1) && t1 % n1 === 0) { cLine2 = `${t1 / n1} ${unit} / ${n1}!`; add(`  = ${cLine2}`); }
+    } else if (f === "fact") add(`c = ${tTxt} / ${n1}!`);
+    else if (f === "exp") add(`c = ${tTxt} / 2^${n1}`);
+    else if (f === "nlogn") add(`c = ${tTxt} / (${n1} · ${lg(n1)})`);
+    else add(`c = ${tTxt} / ${n1}${SUP[{p1:1,p2:2,p3:3}[f]]}`);
+    earned.add("c");
+    push({title:"Solve for c", what: f === "nfact" || f === "fact" ? `Divide both sides by ${fexpr(f, n1)}. Leave ${n1}! as ${n1}! — don’t multiply it out. It cancels later.` : `Divide both sides by f(${n1}).`,
+      rule: f === "nlogn" ? `lg ${n1} = ${lg(n1)}. 3 pts; no simplification needed.` : "3 pts. No simplification needed, but dividing the small numbers now keeps the work short."});
+
+    add(`${T(n2)} = c · ${fexpr(f, n2)}`);
+    earned.add("tset");
+    push({title:`Set up T(${n2})`, what:"Same formula, same c, new n.", rule:"1 pt."});
+
+    const cShown = cLine2 ? `(${cLine2})` : `(${lines.find(l => l.txt.startsWith("c = ")).txt.slice(4)})`;
+    add(`  = ${cShown} × ${fexpr(f, n2).replace(" · ", " × ")}`);
+    earned.add("sub");
+    push({title:"Substitute c", what:`Replace c with what you found.`, rule:"1 pt."});
+
+    // simplification
+    let ratio, result;
+    const t1F = F(Math.round(t1 * 1000), 1000);
+    const lead = cLine2 ? `${t1 / n1} ${unit}` : tTxt;
+    if (f === "nfact" || f === "fact") {
+      const prod = []; for (let i = n1 + 1; i <= n2; i++) prod.push(i);
+      const extra = f === "nfact" ? (cLine2 ? ` × ${n2}` : ` × ${n2}/${n1}`) : "";
+      add(`  = ${lead}${extra} × ${n2}!/${n1}!`);
+      push({title:`Group ${n2}!/${n1}!`, what:`Pull the factorials together so they can cancel.`, rule:"Factorial ratios are the trick in these questions.", cancel:true, cancelOn:false});
+      add(`  = ${lead}${extra} × ${prod.join(" × ") || "1"}`);
+      push({title:`${n2}!/${n1}! = ${prod.join(" × ") || "1"}`, what:`${n2}! = ${n2} × … × ${n1+1} × ${n1}!, so the ${n1}! cancels and only ${prod.join(", ") || "nothing"} is left.`,
+        rule:`n!/m! (n > m) = (m+1) × (m+2) × … × n.`, cancel:true, cancelOn:true});
+      ratio = F(fact(n2), fact(n1)); if (f === "nfact") ratio = mul(ratio, F(n2, n1));
+      result = mul(t1F, ratio);
+      const k = cLine2 ? mul(F(n2), F(fact(n2), fact(n1))) : null;
+      if (k) add(`  = ${lead} × ${fstr(k)}`);
+    } else if (f === "exp") {
+      add(`  = ${tTxt} × 2^${n2}/2^${n1} = ${tTxt} × 2^${n2-n1}`);
+      ratio = F(2n ** BigInt(Math.max(0, n2-n1)), n2 >= n1 ? 1n : 2n ** BigInt(n1-n2)); result = mul(t1F, ratio);
+      add(`  = ${tTxt} × ${fstr(ratio)}`);
+    } else if (f === "nlogn") {
+      add(`  = ${tTxt} × (${n2} · ${lg(n2)}) / (${n1} · ${lg(n1)})`);
+      ratio = F(n2 * lg(n2), n1 * lg(n1)); result = mul(t1F, ratio);
+      add(`  = ${tTxt} × ${fstr(ratio)}`);
+    } else {
+      const kk = {p1:1, p2:2, p3:3}[f];
+      add(`  = ${tTxt} × (${n2}/${n1})${SUP[kk]}`);
+      ratio = F(BigInt(n2) ** BigInt(kk), BigInt(n1) ** BigInt(kk)); result = mul(t1F, ratio);
+      add(`  = ${tTxt} × ${fstr(ratio)}`);
+    }
+    const ms = unit === "ms" ? result : mul(result, F(1000));
+    const r1 = dec(result);
+    add(`  = ${r1.approx ? "≈ " : ""}${r1.txt} ${unit}`);
+    earned.add("simp");
+    push({title:"Multiply out", what:`Multiply the small numbers left over.`,
+      rule:"3 pts for the simplification. Do the cancelling before multiplying so you never touch a huge number like 11!."});
+
+    const sec = div(ms, F(1000)), rs = dec(sec);
+    add(`  = ${rs.approx ? "≈ " : ""}${rs.txt} seconds`, "final");
+    earned.add("conv");
+    let check = null;
+    if (isExam()) {
+      const ok = sec.n === 121n && sec.d === 5n;
+      check = {ok, text: ok ? "✓ Matches the answer key: 24.2 seconds." : `✗ The answer key says 24.2 seconds. Dropping the n factor gives ${rs.txt} s.`};
+    }
+    push({title:"Convert to seconds", what: unit === "ms" ? "1 second = 1000 ms, so divide by 1000." : "Already in seconds.",
+      rule:"1 pt. Read the units the question asks for.", check, bad: check && !check.ok});
+    return out;
+  }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    const r = $("rule"); r.textContent = st.rule; r.className = "rule" + (st.bad ? " bad" : "");
+    const all = steps[steps.length - 1].lines;
+    $("work").innerHTML = all.map((l, j) => `<span class="wl${j <= st.on ? "" : " future"}${j === st.on ? " on" : ""}${l.cls ? " " + l.cls : ""}">${esc(l.txt)}</span>`).join("") || `<span class="wl" style="color:var(--muted)">(empty)</span>`;
+
+    if (st.cancel && cfg.n2 <= 20) {
+      const {n1, n2} = cfg;
+      const top = [], bot = [];
+      for (let i = n2; i >= 1; i--) top.push(`<span class="k${st.cancelOn ? (i > n1 ? " keep" : " gone") : ""}">${i}</span>`);
+      for (let i = n1; i >= 1; i--) bot.push(`<span class="k${st.cancelOn ? " gone" : ""}">${i}</span>`);
+      $("cancel").innerHTML = `<div class="cancel"><div class="frac"><div class="fr"><span class="lab">${n2}!</span>${top.join("")}</div><div class="fr den"><span class="lab">${n1}!</span>${bot.join("")}</div></div></div>`;
+    } else $("cancel").innerHTML = "";
+
+    const c = $("check");
+    if (st.check) { c.className = "check " + (st.check.ok ? "ok" : "bad"); c.textContent = st.check.text; } else { c.className = ""; c.textContent = ""; }
+
+    const got = new Set(st.earned);
+    let sum = 0;
+    const lostAll = mode === "drop" && isExam();
+    $("rub").innerHTML = RUBRIC.map(rr => {
+      const has = got.has(rr.k), lost = has && lostAll && rr.k !== "conv";
+      if (has && !lost) sum += rr.p;
+      return `<li class="${has ? "got" : ""}${lost ? " lost" : ""}"><span class="mk">${has ? (lost ? "✗" : "✓") : ""}</span><span>${esc(rr.t)}</span><span class="pts">${!has ? "–/" + rr.p : lost ? "partial" : rr.p + "/" + rr.p}</span></li>`;
+    }).join("");
+    $("total").textContent = lostAll ? `${sum} / 10 so far, plus partial credit at the grader’s call` : `${sum} / 10 so far`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    const firstWith = k => steps.findIndex(s => s.earned.includes(k));
+    add("Set up c", firstWith("set")); add("Solve c", firstWith("c")); add("Set up T", firstWith("tset"));
+    add("Substitute", firstWith("sub"));
+    const cIdx = steps.findIndex(s => s.cancelOn); add("Cancel factorials", cIdx);
+    add("Seconds", steps.length - 1);
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    $("modes").style.display = isExam() ? "" : "none";
+    buildJumps(); render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (["INPUT","SELECT"].includes(e.target.tagName)) return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+
+  $("loadBtn").addEventListener("click", () => {
+    const f = $("fSel").value, n1 = Number($("n1").value), n2 = Number($("n2").value), t1 = Number($("t1").value), u = $("u1").value;
+    const err = $("err"); err.textContent = "";
+    if (!Number.isInteger(n1) || !Number.isInteger(n2) || n1 < 1 || n2 < 1) { err.textContent = "Both n values must be positive whole numbers."; return; }
+    if (!(t1 > 0)) { err.textContent = "The time must be a positive number."; return; }
+    if ((f === "nfact" || f === "fact") && (n2 <= n1 || n2 > 20)) { err.textContent = "For factorials, use a new n bigger than the first, and at most 20."; return; }
+    if (f === "exp" && (n2 > 60 || n1 > 60)) { err.textContent = "For 2ⁿ, keep both n at 60 or below."; return; }
+    if (f === "nlogn" && (!Number.isInteger(lg(n1)) || !Number.isInteger(lg(n2)) || n1 < 2)) { err.textContent = "For n lg n, use powers of 2 (2, 4, 8, … 1024), like the exam does."; return; }
+    cfg = {f, n1, n2, t1, u}; mode = "ok";
+    rebuild(false); window.scrollTo({top:0, behavior:"smooth"});
+  });
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

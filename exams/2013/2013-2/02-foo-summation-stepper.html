@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>foo Summation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tutor's marked-up exam sheet — calm, exact, one red pen.
+   IDEA: the exam's answer page: the loop adds terms into a row of boxes, then the algebra is worked line by line.
+   PICTURE: code + the 11 terms of the sum as boxes filling in + running x, then the derivation lighting up.
+   COLOUR and TYPE: paper white, blue-black ink, red-pen accent; Public Sans + JetBrains Mono.
+   LAYOUT: controls on top, code|terms side by side (stacked on phones), derivation card, part (c) below. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14161c);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b2233,#e6e8ee);--mute:light-dark(#69707f,#9aa1b0);--line:light-dark(#dfe3ea,#2d323d);--pen:light-dark(#c8322a,#ff6b5e);--penbg:light-dark(#fdecea,#3a1f1e);--blue:light-dark(#2457b8,#7ea6ff);--bluebg:light-dark(#eaf0fc,#1d2740);--ok:light-dark(#1d7a46,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1100px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h1 code{font-family:"JetBrains Mono",monospace;color:var(--pen)}
+.sub{color:var(--mute);margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px}
+input{font:16px "JetBrains Mono",monospace;width:120px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.err{color:var(--pen);font-size:14px;min-height:20px;margin:4px 0}
+.jumps button{font-size:14px}
+.jumps button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+pre{margin:0;font:14px/1.75 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-left:4px solid transparent;border-radius:4px;white-space:pre}
+.ln.hot{background:var(--penbg);border-left-color:var(--pen)}
+.c{color:var(--mute)}
+.msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:76px}
+.msg b{color:var(--blue)}
+.vars{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.var{border:2px solid var(--line);border-radius:8px;padding:6px 12px;font:15px "JetBrains Mono",monospace;white-space:nowrap}
+.var b{font-size:20px}
+.var.chg{border-color:var(--pen)}
+.var.chg b{color:var(--pen)}
+.terms{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center}
+.t{display:flex;flex-direction:column;align-items:center;gap:2px}
+.t .k{font:11.5px "JetBrains Mono",monospace;color:var(--mute)}
+.t .v{min-width:48px;height:44px;padding:0 6px;border:2px dashed var(--line);border-radius:6px;display:grid;place-items:center;font:700 16px "JetBrains Mono",monospace;color:var(--mute)}
+.t.added .v{border-style:solid;border-color:var(--ink);color:var(--ink)}
+.t.cur .v{border-color:var(--pen);color:var(--pen);background:var(--penbg);animation:pop .3s}
+@keyframes pop{from{transform:scale(.7)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.t.cur .v{animation:none}}
+.plus{color:var(--mute);font-weight:700;padding-top:14px}
+.iters{margin-top:10px;font-size:15px}
+.iters b{color:var(--pen)}
+.der{font:15px/1.5 "JetBrains Mono",monospace}
+.dl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px 16px;padding:8px 10px;border-left:4px solid transparent;border-radius:4px;opacity:.35}
+@media(max-width:600px){.dl{grid-template-columns:minmax(0,1fr)}}
+.dl.seen{opacity:1}
+.dl.hot{background:var(--penbg);border-left-color:var(--pen);opacity:1}
+.dl .num{color:var(--blue);overflow-wrap:anywhere}
+.dl .why{grid-column:1/-1;font:13.5px "Public Sans",sans-serif;color:var(--mute)}
+.dl .why b{color:var(--pen)}
+sub,sup{font-size:.72em}
+.check{margin-top:10px;font-size:15px}
+.ok{color:var(--ok);font-weight:700}
+.nav{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.nav input[type=range]{flex:1;min-width:140px;width:auto;padding:0;border:0;accent-color:var(--pen);background:none}
+.count{font:14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.keys{font-size:13px;color:var(--mute);margin-top:6px}
+.partc p{margin:6px 0;max-width:72ch}
+.pts{font-size:14px;color:var(--mute)}
+.pts b{color:var(--pen)}
+.sticky{position:sticky;bottom:0;background:var(--bg);padding:6px 0 10px;margin-top:10px;z-index:2}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Summer 2013 · 2(a)(b)(c): <code>foo(n)</code> summation</h1>
+<p class="sub">Watch the loop add up its terms, then work the closed form line by line with your own n plugged in.</p>
+
+<div class="row">
+<label for="n">n</label><input id="n" type="number" min="11" max="100000" value="20">
+<button id="go" class="main">Run</button>
+<span class="row" id="presets"></span>
+</div>
+<div class="err" id="err"></div>
+<div class="row jumps" id="jumps"></div>
+
+<div class="grid">
+<div class="card">
+<h2>Code</h2>
+<pre id="code"></pre>
+<div class="msg" id="msg"></div>
+</div>
+<div class="card">
+<h2>Variables and the terms being added</h2>
+<div class="vars" id="vars"></div>
+<div class="terms" id="terms"></div>
+<div class="iters" id="iters"></div>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h2>Part (a) and (b): the sum and its closed form (left = symbols, right = your n)</h2>
+<div class="der" id="der"></div>
+<div class="check" id="check"></div>
+</div>
+
+<div class="sticky">
+<div class="nav">
+<button id="back">‹ Back</button>
+<button id="next" class="main">Next ›</button>
+<input type="range" id="slider" min="0" value="0" aria-label="Step">
+<span class="count" id="count"></span>
+</div>
+<div class="keys">Arrow keys ← → also step.</div>
+</div>
+
+<div class="card partc" style="margin-top:8px">
+<h2>Part (c): runtime</h2>
+<p><b>Answer: O(1).</b> i always goes from n − 10 to n, so the loop runs a fixed number of times no matter how big n is.</p>
+<p>Careful with the count: n − 10 up to n <b>inclusive</b> is <b>11</b> iterations (n − (n − 10) + 1 = 11). The key says "10 times", which is off by one, but it's still a constant, so O(1).</p>
+<p class="pts">Points: (a) <b>1</b> limits · <b>1</b> summing i (not 1). (b) <b>2</b> splitting into two sums · <b>3</b> using n(n+1)/2 · <b>1</b> simplifying. (c) <b>1</b> O(1) · <b>1</b> justification.</p>
+</div>
+</div>
+
+<script>
+{
+const CODE=[
+ 'int foo(int n) {',
+ '    int i, x = 0;',
+ '    for (i = n - 10; i <= n; i++)',
+ '        x = x + i;',
+ '    return x;',
+ '}'
+];
+const PRESETS=[11,20,100,1000];
+const $=id=>document.getElementById(id);
+let steps=[],idx=0,N=20;
+
+function der(n){
+  const a=n*(n+1)/2,b=(n-11)*(n-10)/2;
+  return [
+    {s:'Σ<sub>i=n−10</sub><sup>n</sup> i',v:`Σ<sub>i=${n-10}</sub><sup>${n}</sup> i`,w:'Part (a): <b>limits</b> n−10 to n, and we add <b>i</b> (not 1).'},
+    {s:'= Σ<sub>i=1</sub><sup>n</sup> i − Σ<sub>i=1</sub><sup>n−11</sup> i',v:`= Σ<sub>1</sub><sup>${n}</sup> i − Σ<sub>1</sub><sup>${n-11}</sup> i`,w:'Split: sum all of 1..n, then subtract the terms <b>below</b> n−10, which is 1..(n−11). Upper limit is n−11, not n−10!'},
+    {s:'= n(n+1)/2 − (n−11)(n−10)/2',v:`= ${a} − ${b}`,w:'Apply <b>Σ<sub>i=1</sub><sup>k</sup> i = k(k+1)/2</b> to each. For the second, k = n−11 so k+1 = n−10.'},
+    {s:'= [(n²+n) − (n²−21n+110)] / 2',v:`= (${n*n+n} − ${n*n-21*n+110}) / 2`,w:'Expand: (n−11)(n−10) = n² −10n −11n +110 = n² −21n +110.'},
+    {s:'= (22n − 110) / 2',v:`= ${22*n-110} / 2`,w:'n² cancels. n − (−21n) = 22n, and 0 − 110 = −110.'},
+    {s:'= 11n − 55',v:`= ${11*n-55}`,w:'Divide by 2. <b>Final answer for (b).</b>'}
+  ];
+}
+
+function build(n){
+  const st=[];let i,x=0,added=[];
+  const snap=(line,msg,tag,o={})=>st.push({line,msg,tag,i,x,added:[...added],d:-1,...o});
+  snap(2,`<b>x = 0</b>. i is declared but not set yet.`,null,{chg:'x'});
+  i=n-10;
+  snap(3,`Loop start: <b>i = n − 10 = ${n} − 10 = ${i}</b>.`,'start',{chg:'i'});
+  let k=0;
+  while(true){
+    if(k>0){i++;}
+    const ok=i<=n;
+    if(k>0) snap(3,`i++ → i = ${i}. Check ${i} &lt;= ${n}: <b>${ok}</b>.${ok?'':' The loop ends.'}`,ok?null:'end',{chg:'i'});
+    else snap(3,`Check ${i} &lt;= ${n}: <b>true</b>, enter the loop.`);
+    if(!ok)break;
+    x+=i;added.push(i);k++;
+    snap(4,`x = x + i = ${x-i} + ${i} = <b>${x}</b>. That's term ${k} of the sum.${i===n?' This is the last term (i = n).':''}`,i===n?'last':null,{chg:'x',cur:i});
+  }
+  snap(5,`<b>return x = ${x}</b>. The loop body ran <b>${k}</b> times.`,'ret');
+  const D=der(n);
+  D.forEach((_,j)=>snap(0,j===0?`Part (a): x is the sum of i from n−10 to n.`:D[j].w.replace(/<b>Final answer for \(b\)\.<\/b>/,'<b>Final answer for (b).</b>'),j===1?'alg':(j===5?'ans':null),{d:j}));
+  return st;
+}
+
+function render(){
+  const s=steps[idx],n=N;
+  $('code').innerHTML=CODE.map((l,k)=>`<span class="ln${s.line===k+1?' hot':''}">${l}</span>`).join('');
+  $('msg').innerHTML=s.msg;
+  $('vars').innerHTML=`<div class="var${s.chg==='i'?' chg':''}">i = <b>${s.i===undefined?'?':s.i}</b></div><div class="var${s.chg==='x'?' chg':''}">x = <b>${s.x}</b></div>`;
+  const vals=Array.from({length:11},(_,k)=>n-10+k);
+  $('terms').innerHTML=vals.map((v,k)=>{
+    const cls=v===s.cur?'t added cur':(s.added.includes(v)?'t added':'t');
+    return (k?'<span class="plus">+</span>':'')+`<div class="${cls}"><span class="k">${k===0?'n−10':(k===10?'n':'n−'+(10-k))}</span><span class="v">${v}</span></div>`;
+  }).join('');
+  $('iters').innerHTML=`Iterations so far: <b>${s.added.length}</b> / 11`;
+  const D=der(n);
+  $('der').innerHTML=D.map((r,j)=>`<div class="dl${j===s.d?' hot':(j<s.d?' seen':'')}"><span>${r.s}</span><span class="num">${r.v}</span>${j<=s.d?`<span class="why">${r.w}</span>`:''}</div>`).join('');
+  $('check').innerHTML=s.d===5?`Check: loop returned <b>${steps.find(t=>t.tag==='ret').x}</b>, formula 11·${n} − 55 = <b>${11*n-55}</b> <span class="ok">✓ matches</span>`:'';
+  $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;
+  $('slider').max=steps.length-1;$('slider').value=idx;
+  $('count').textContent=`step ${idx+1} / ${steps.length}`;
+  const cur=[...steps.slice(0,idx+1)].reverse().find(x=>x.tag)?.tag;
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on',b.dataset.t===cur));
+}
+
+function load(n){N=n;steps=build(n);idx=0;render()}
+function run(){
+  const n=Number($('n').value);
+  if(!Number.isInteger(n)||n<11||n>100000){$('err').textContent='Use a whole number n from 11 to 100,000 (n ≥ 11 so the split sum 1..n−11 makes sense).';return}
+  $('err').textContent='';load(n);
+}
+$('presets').innerHTML=PRESETS.map(n=>`<button data-n="${n}">n = ${n}</button>`).join('');
+$('presets').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;$('n').value=t.dataset.n;run()});
+$('jumps').innerHTML=[['start','Loop starts'],['last','Last iteration'],['end','Loop ends'],['ret','return x'],['alg','Split the sum'],['ans','11n − 55']].map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('');
+$('jumps').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const k=steps.findIndex(s=>s.tag===t.dataset.t);if(k>=0){idx=k;render()}});
+$('go').addEventListener('click',run);
+$('n').addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+$('next').addEventListener('click',()=>{if(idx<steps.length-1){idx++;render()}});
+$('back').addEventListener('click',()=>{if(idx>0){idx--;render()}});
+$('slider').addEventListener('input',e=>{idx=Number(e.target.value);render()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&idx<steps.length-1){idx++;render()}if(e.key==='ArrowLeft'&&idx>0){idx--;render()}});
+load(20);
+}
+</script>
+</body>
+</html>

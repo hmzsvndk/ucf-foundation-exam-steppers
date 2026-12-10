@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Summer 2014 B2 – Run-Time Scaling Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --bad:#c2410c; --bad-soft:#fdeee5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; color-scheme:dark; }
+  }
+  :root[data-theme=dark]{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; color-scheme:dark; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:12px;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button,select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 9px;cursor:pointer;min-height:38px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.tab.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  input[type=text]{font-family:var(--mono);font-size:16px;width:96px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .explain{font-size:15px;min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .explain .pts{color:var(--bad);font-weight:600;font-size:13px}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .note{font-size:12px;color:var(--mute);margin-top:6px}
+  .jump button{font-size:12.5px;padding:4px 8px;min-height:32px}
+  .verify{font-size:13px;margin-top:6px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  .grid2{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;font-size:14px}
+  .grid2 .k{color:var(--mute);font-size:13px}
+  .work{display:flex;flex-direction:column;gap:3px;overflow-x:auto}
+  .ln{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:7px;border:1px solid transparent;font-family:"Times New Roman",Georgia,serif;font-size:17px;white-space:nowrap}
+  .ln.done{opacity:.7}
+  .ln.on{background:var(--accent-soft);border-color:var(--accent);opacity:1}
+  .ln .pp{font-family:var(--mono);font-size:11px;color:var(--bad);margin-left:auto;padding-left:10px}
+  .ln .sec{font-family:system-ui,sans-serif;font-size:12.5px;color:var(--mute);font-style:italic}
+  .hl{color:var(--bad);font-weight:700}
+  sup{font-size:.7em}
+  .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.9em;line-height:1.15;margin:0 2px}
+  .fr span:last-child{border-top:1px solid currentColor;padding:0 3px}
+  .scale{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;align-items:center;font-family:var(--mono);font-size:13px}
+  .scale .h{color:var(--mute);font-size:11px}
+  .scale .mul{color:var(--accent);font-weight:700;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2014 · Part B Q2 — run-time scaling</h1>
+  <div class="sub">Write T(n) = c · f(n). Use the known run to solve for c, then plug in the new n. Leave c unsimplified so it cancels.</div>
+
+  <div class="card sticky">
+    <div class="row" id="tabs">
+      <button class="tab on" data-p="a">(a) Θ(n²): 10,000 → 40,000</button>
+      <button class="tab" data-p="b">(b) Θ((n+1)!): 10 → 12</button>
+      <button class="tab" data-p="u">Your own</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="step">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card" id="own" style="display:none">
+    <div class="lbl">Your own problem</div>
+    <div class="grid2">
+      <span class="k">Run time</span>
+      <span><select id="uf">
+        <option value="lg">O(lg n)</option><option value="sqrt">O(√n)</option><option value="n">O(n)</option>
+        <option value="nlg">O(n lg n)</option><option value="n2" selected>O(n²)</option><option value="n3">O(n³)</option><option value="exp">O(2ⁿ)</option><option value="fact">O((n+1)!)</option>
+      </select></span>
+      <span class="k">Known run</span>
+      <span class="row"><input id="ur1" type="text" value="1" title="repetitions"> × size <input id="un1" type="text" value="1000"> takes <input id="ut1" type="text" value="10">
+        <select id="uu1"><option>ns</option><option>µs</option><option selected>ms</option><option>s</option></select></span>
+      <span class="k">Find</span>
+      <span class="row"><select id="umode"><option value="time">the time</option><option value="size">the size</option></select></span>
+      <span class="k">New run</span>
+      <span class="row"><input id="ur2" type="text" value="1" title="repetitions"> ×
+        <span id="un2w">size <input id="un2" type="text" value="3000"></span>
+        <span id="ut2w">takes <input id="ut2" type="text" value="90"> <select id="uu2"><option>ns</option><option>µs</option><option selected>ms</option><option>s</option></select></span></span>
+    </div>
+    <div class="row" style="margin-top:8px"><button id="uload" class="primary">Load</button></div>
+    <div class="note">Repetitions = how many times the algorithm runs (use 1 for a single run). Numbers like 1e6 or 1000000 both work.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Problem</div>
+    <div id="prob" style="font-size:14px"></div>
+    <div id="verify" class="verify"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Your work (like the answer box)</div>
+    <div class="work" id="work"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Shortcut check: what scaled by how much</div>
+    <div class="scale" id="scale"></div>
+    <div class="note" id="scaleNote"></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the points</summary>
+      <ul class="tips">
+        <li><b>(a)</b> 2 pts: T(10000) = c·10000² = 20 ms, so c = 20/10⁸ ms (no need to simplify). 3 pts: T(40000) = c·40000² = <b>320 ms</b>.</li>
+        <li><b>(b)</b> 1 pt: T(10) = c·11! = 50 ms. 3 pts: <b>7800 ms</b>. 1 pt: convert to <b>7.8 seconds</b>, because the question asks for seconds.</li>
+        <li>Never compute 11! or 13!. Write 13! = 13 · 12 · 11!, and c · 11! is exactly the 50 ms you were given.</li>
+        <li>In (b) the function is (n+1)!, not n!. For n = 10 that's 11!, and for n = 12 it's 13!.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const UNIT = { "ns": 1e-9, "µs": 1e-6, "ms": 1e-3, "s": 1 };
+const UNAME = { "ns": "ns", "µs": "µs", "ms": "ms", "s": "sec" };
+const factorial = k => { let r = 1; for (let i = 2; i <= k; i++) r *= i; return r; };
+const FN = {
+  lg:   { name: "lg n",   tex: x => `lg ${x}`,   f: n => Math.log2(n), inv: v => 2 ** v, invTxt: v => `x = 2<sup>${fm(v)}</sup>`, invName: "lg x" },
+  sqrt: { name: "√n",     tex: x => `√${x}`,     f: n => Math.sqrt(n), inv: v => v * v, invTxt: v => `x = ${fm(v)}²`, invName: "√x" },
+  n:    { name: "n",      tex: x => `${x}`,      f: n => n, inv: v => v, invTxt: v => `x = ${fm(v)}`, invName: "x" },
+  nlg:  { name: "n lg n", tex: x => `${x} lg ${x}`, f: n => n * Math.log2(n), inv: v => { let lo = 1, hi = 2; while (hi * Math.log2(hi) < v) hi *= 2; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (m * Math.log2(m) < v) lo = m; else hi = m; } return (lo + hi) / 2; }, invTxt: v => `x lg x = ${fm(v)} → try powers of 2`, invName: "x lg x" },
+  n2:   { name: "n²",     tex: x => `${x}²`,     f: n => n * n, inv: v => Math.sqrt(v), invTxt: v => `x = √${fm(v)}`, invName: "x²" },
+  n3:   { name: "n³",     tex: x => `${x}³`,     f: n => n ** 3, inv: v => Math.cbrt(v), invTxt: v => `x = ∛${fm(v)}`, invName: "x³" },
+  exp:  { name: "2ⁿ",     tex: x => `2<sup>${x}</sup>`, f: n => 2 ** n, inv: v => Math.log2(v), invTxt: v => `x = lg ${fm(v)}`, invName: "2<sup>x</sup>" },
+  fact: { name: "(n+1)!", tex: x => `(${x}+1)!`, f: n => factorial(n + 1), inv: v => { let x = 0; while (factorial(x + 1) < v * (1 - 1e-12)) x++; return x; }, invTxt: v => `(x+1)! ≈ ${fm(v)} → try x = 1, 2, 3…`, invName: "(x+1)!" }
+};
+
+function fm(v) {
+  if (!Number.isFinite(v)) return "∞";
+  const r = Math.round(v);
+  if (Math.abs(v - r) < 1e-9 * Math.max(1, Math.abs(v))) {
+    if (Math.abs(r) >= 1e7) { const e = Math.floor(Math.log10(Math.abs(r))), m = r / 10 ** e; return (+m.toPrecision(6) === 1 ? '' : `${+m.toPrecision(6)}·`) + `10<sup>${e}</sup>`; }
+    return r.toLocaleString("en-US");
+  }
+  if (Math.abs(v) >= 1e7 || Math.abs(v) < 1e-3) { const e = Math.floor(Math.log10(Math.abs(v))), m = v / 10 ** e; return `${+m.toPrecision(6)}·10<sup>${e}</sup>`; }
+  return String(+v.toPrecision(6));
+}
+function tfmt(sec, prefer) {
+  if (prefer) return `${fm(sec / UNIT[prefer])} ${UNAME[prefer]}`;
+  const u = Math.abs(sec) >= 1 ? "s" : Math.abs(sec) >= 1e-3 ? "ms" : Math.abs(sec) >= 1e-6 ? "µs" : "ns";
+  return `${fm(sec / UNIT[u])} ${UNAME[u]}`;
+}
+const reps = r => r === 1 ? "" : `${fm(r)}·`;
+const fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const T8 = `10<sup>8</sup>`;
+
+// Exam presets: steps written like the key's work, with the key's points
+const PRESET = {
+  a: { f: "n2", r1: 1, n1: 10000, t1: 20, u1: "ms", mode: "time", r2: 1, n2: 40000,
+       prob: `Θ(n²) sort. 10,000 records take 20 ms. About how long, <b>in ms</b>, for 40,000 records?`,
+       key: 320, ku: "ms", keyTxt: "320 ms",
+       custom: [
+         { html: `T(n) = c · n<sup>2</sup>`, msg: `General form: the run time is a constant times n². → <b>T(n) = c·n²</b>.` },
+         { html: `T(10000) = c · (10000)<sup>2</sup> = c · ${T8} = 20 ms`, sec: "Use the known run:", msg: `Plug in n = 10,000. 10,000 = 10<sup>4</sup>, so 10,000² = <b>10<sup>8</sup></b>.` },
+         { html: `c = ${fr("20", T8)} ms &nbsp;(= 2 × 10<sup>−7</sup> ms)`, pts: 2, msg: `Solve for c: <b>c = 20/10<sup>8</sup> ms</b>. The key says you don't need to simplify it, so the fraction alone gets the 2 points.` },
+         { html: `T(40000) = c · (40000)<sup>2</sup> = ${fr("20", T8)} × 16 × ${T8}`, sec: "Plug in the new n:", msg: `40,000² = 4² × (10<sup>4</sup>)² = <b>16 × 10<sup>8</sup></b>. Substitute c.` },
+         { html: `= 20 × 16 = <b>320 ms</b>`, pts: 3, fin: true, msg: `The 10<sup>8</sup> cancels: 20 × 16 = <b>320 ms</b>.` }
+       ], cj: [["solve c", 2], ["plug in", 3], ["answer", 4]] },
+  b: { f: "fact", r1: 1, n1: 10, t1: 50, u1: "ms", mode: "time", r2: 1, n2: 12,
+       prob: `Θ((n+1)!) scheduling algorithm. n = 10 takes 50 ms. About how long, <b>in seconds</b>, for n = 12?`,
+       key: 7.8, ku: "s", keyTxt: "7.8 seconds",
+       custom: [
+         { html: `T(n) = c · (n+1)!`, msg: `General form: <b>T(n) = c·(n+1)!</b>. Watch the +1: it's (n+1)!, not n!.` },
+         { html: `T(10) = c · (10+1)! = c · 11! = 50 ms`, pts: 1, sec: "Use the known run:", msg: `Plug in n = 10: (10+1)! = <b>11!</b>. So <b>c · 11! = 50 ms</b>. Don't divide by 11!, because this product is all you need.` },
+         { html: `T(12) = c · 13! = c · 13 · 12 · 11!`, sec: "Plug in the new n:", msg: `n = 12 gives (12+1)! = 13!. Write <b>13! = 13 · 12 · 11!</b> so the c · 11! from before shows up.` },
+         { html: `= (c · 11!) · 156 = (50 ms) · 156 = <b>7800 ms</b>`, pts: 3, msg: `13 · 12 = 156, and c · 11! = 50 ms, so 50 × 156 = <b>7800 ms</b>.` },
+         { html: `= <b>7.8 seconds</b>`, pts: 1, fin: true, msg: `The question asks for <b>seconds</b>: 7800 ms ÷ 1000 = <b>7.8 s</b>. This is a separate point, so don't skip it.` }
+       ], cj: [["c · 11!", 1], ["plug in", 2], ["answer", 4]] }
+};
+
+let P = null, steps = [], cur = 0, jumps = [], tab = "a";
+
+function build(p) {
+  P = p;
+  const F = FN[p.f];
+  const t1s = p.t1 * UNIT[p.u1];
+  const f1 = F.f(p.n1);
+  const c = t1s / (p.r1 * f1);
+  steps = []; jumps = [];
+  const add = (html, msg, extra = {}) => steps.push(Object.assign({ html, msg, pts: 0 }, extra));
+  add(`T(n) = ${p.r1 !== 1 || p.r2 !== 1 ? "(reps)·" : ""}c · ${F.name}`,
+      `Write the run time with an unknown constant c: <b>T(n) = ${p.r1 !== 1 || p.r2 !== 1 ? "(number of runs) · " : ""}c · ${F.name}</b>.`);
+  add(`${reps(p.r1)}c · ${F.tex(fm(p.n1))} = ${fm(p.t1)} ${UNAME[p.u1]} &nbsp;→&nbsp; ${reps(p.r1)}c · <span class="hl">${fm(f1)}</span> = ${fm(p.t1)} ${UNAME[p.u1]}`,
+      `Plug in the known run: ${p.r1 !== 1 ? `${fm(p.r1)} runs, ` : ""}n = ${fm(p.n1)}. ${F.name.replace(/n/g, fm(p.n1))} = <b>${fm(f1)}</b>.`);
+  const cTxt = p.r1 * f1 === 1 ? `${fm(p.t1)} ${UNAME[p.u1]}` : `${fm(p.t1)} / ${fm(p.r1 * f1)} ${UNAME[p.u1]}`;
+  add(`c = ${cTxt} = <b>${tfmt(c, Math.abs(c / UNIT[p.u1]) >= 1e-3 ? p.u1 : null)}</b>`,
+      `Solve for c: divide the time by ${p.r1 !== 1 ? `${fm(p.r1)} × ${fm(f1)} = ${fm(p.r1 * f1)}` : fm(f1)}.`);
+  jumps.push(["solve c", steps.length - 1]);
+  let answer;
+  if (p.mode === "size") {
+    const t2s = p.t2 * UNIT[p.u2];
+    const v = t2s / (p.r2 * c);
+    answer = F.inv(v);
+    add(`${reps(p.r2)}c · ${F.invName} = ${fm(p.t2)} ${UNAME[p.u2]}`,
+        `Let x be the unknown size and set the new time: <b>${reps(p.r2)}c · ${F.invName} = ${fm(p.t2)} ${UNAME[p.u2]}</b>.`, { sec: "Let x be the new input size:" });
+    add(`${F.invName} = <span class="hl">${fm(v)}</span>`, `Divide by ${p.r2 !== 1 ? "reps · " : ""}c, keeping the units the same: ${F.invName} = <b>${fm(v)}</b>.`);
+    add(`${F.invTxt(v)} = <b>${fm(answer)}</b>`, `Solve for x: <b>x = ${fm(answer)}</b>.`, { fin: true });
+  } else {
+    const f2 = F.f(p.n2);
+    answer = p.r2 * c * f2;
+    add(`T = ${reps(p.r2)}c · ${F.tex(fm(p.n2))} = ${reps(p.r2)}c · <span class="hl">${fm(f2)}</span>`,
+        `Plug in the new run: n = ${fm(p.n2)}. ${F.name.replace(/n/g, fm(p.n2))} = <b>${fm(f2)}</b>.`, { sec: "The new run:" });
+    add(`= ${p.r2 !== 1 ? fm(p.r2) + " × " : ""}${tfmt(c)} × ${fm(f2)}`, `Multiply.`);
+    add(`= <b>${tfmt(answer, p.u1)}</b>`, `<b>${tfmt(answer, p.u1)}</b>${Math.abs(answer) >= 1 && p.u1 !== "s" ? ` = ${tfmt(answer, "s")}` : ""}.`, { fin: true });
+  }
+  jumps.push(["plug in", steps.length - 3]);
+  jumps.push(["answer", steps.length - 1]);
+  if (p.custom) { steps = p.custom.map(s => Object.assign({ pts: 0 }, s)); jumps = p.cj; }
+  return answer;
+}
+
+function render() {
+  const s = steps[cur];
+  $("counter").textContent = `step ${cur + 1} / ${steps.length}`;
+  $("slider").max = steps.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === steps.length - 1;
+  $("explain").innerHTML = s.msg + (s.pts ? ` <span class="pts">[${s.pts} pt${s.pts > 1 ? "s" : ""}]</span>` : "");
+  $("explain").classList.toggle("final", !!s.fin);
+  $("work").innerHTML = steps.map((st, i) => i > cur ? "" :
+    (st.sec ? `<div class="ln ${i === cur ? "on" : "done"}" style="padding-bottom:0"><span class="sec">${st.sec}</span></div>` : "") +
+    `<div class="ln ${i === cur ? "on" : "done"}"><span>${st.html}</span>${st.pts ? `<span class="pp">${st.pts}pt</span>` : ""}</div>`).join("");
+}
+
+function renderScale(ans) {
+  const p = P, F = FN[p.f];
+  const n2 = p.mode === "size" ? ans : p.n2;
+  const t1 = p.t1 * UNIT[p.u1], t2 = p.mode === "size" ? p.t2 * UNIT[p.u2] : ans;
+  const f1 = F.f(p.n1), f2 = F.f(n2);
+  $("scale").innerHTML =
+    `<span class="h"></span><span class="h">before</span><span class="h"></span><span class="h">after</span>` +
+    (p.r1 !== 1 || p.r2 !== 1 ? `<span>runs</span><span>${fm(p.r1)}</span><span class="mul">×${fm(p.r2 / p.r1)}</span><span>${fm(p.r2)}</span>` : "") +
+    `<span>n</span><span>${fm(p.n1)}</span><span class="mul">×${fm(n2 / p.n1)}</span><span>${fm(n2)}</span>` +
+    `<span>${F.name}</span><span>${fm(f1)}</span><span class="mul">×${fm(f2 / f1)}</span><span>${fm(f2)}</span>` +
+    `<span>time</span><span>${tfmt(t1, p.u1)}</span><span class="mul">×${fm(t2 / t1)}</span><span>${tfmt(t2, p.u1)}</span>`;
+  const ratio = (p.r2 / p.r1) * (f2 / f1), tr = t2 / t1;
+  let extra = "";
+  if (p === PRESET.a) extra = ` Here: n grows ×4, so n² grows ×4² = ×16, and 20 ms × 16 = 320 ms.`;
+  if (p === PRESET.b) extra = ` Here: (n+1)! goes from 11! to 13!, which is ×(12 · 13) = ×156, and 50 ms × 156 = 7800 ms.`;
+  $("scaleNote").innerHTML = `Time multiplier = ${p.r1 !== 1 || p.r2 !== 1 ? "runs multiplier × " : ""}${F.name} multiplier = <b>${fm(ratio)}</b> ` +
+    (Math.abs(ratio - tr) < 1e-9 * Math.max(1, tr) ? `<span class="ok">✓ same as the time column</span>` : `<span class="err">✗</span>`) + `.` + extra;
+}
+
+function show(p, keyCheck) {
+  const ans = build(p);
+  $("prob").innerHTML = p.prob || `O(${FN[p.f].name}). ${p.r1 !== 1 ? fm(p.r1) + " runs on " : ""}n = ${fm(p.n1)} take ${fm(p.t1)} ${UNAME[p.u1]}. ` +
+    (p.mode === "size" ? `${p.r2 !== 1 ? fm(p.r2) + " runs" : "A run"} take${p.r2 !== 1 ? "" : "s"} ${fm(p.t2)} ${UNAME[p.u2]}: how big is n?` : `How long do ${p.r2 !== 1 ? fm(p.r2) + " runs" : "a run"} on n = ${fm(p.n2)} take?`);
+  let msg = p.mode === "size" ? `Answer: n ≈ ${fm(ans)}` : `Answer: ${tfmt(ans, p.ku || p.u1)}`;
+  const F = FN[p.f], c = p.t1 * UNIT[p.u1] / (p.r1 * F.f(p.n1));
+  const back = p.mode === "size" ? p.r2 * c * F.f(ans) : ans;
+  const want = p.mode === "size" ? p.t2 * UNIT[p.u2] : p.r2 * p.t1 * UNIT[p.u1] * F.f(p.n2) / (p.r1 * F.f(p.n1));
+  if (p.mode === "size" && p.f === "fact") msg += ` · <span class="note">(n must be a whole number here, so this is the smallest n whose time reaches the target)</span>`;
+  else msg += Math.abs(back - want) < 1e-9 * Math.abs(want) ? ` · <span class="ok">✓ plugging it back in gives the right time</span>` : ` · <span class="err">✗ check failed</span>`;
+  if (keyCheck) {
+    const v = ans / UNIT[p.ku];
+    msg += Math.abs(v - p.key) < 1e-9 ? ` · <span class="ok">✓ answer key: ${p.keyTxt}</span>` : ` · <span class="err">✗ key says ${p.keyTxt}</span>`;
+  }
+  $("verify").innerHTML = msg;
+  renderScale(ans);
+  cur = 0;
+  $("jumps").innerHTML = jumps.map(([l, i]) => `<button data-i="${i}">${l}</button>`).join("");
+  render();
+}
+
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.p === t));
+  $("own").style.display = t === "u" ? "" : "none";
+  if (t === "u") loadOwn(); else show(PRESET[t], true);
+}
+
+const num = s => Number(String(s).replace(/,/g, ""));
+function loadOwn() {
+  const p = { f: $("uf").value, r1: num($("ur1").value), n1: num($("un1").value), t1: num($("ut1").value), u1: $("uu1").value,
+    mode: $("umode").value, r2: num($("ur2").value), n2: num($("un2").value), t2: num($("ut2").value), u2: $("uu2").value };
+  $("un2w").style.display = p.mode === "time" ? "" : "none";
+  $("ut2w").style.display = p.mode === "size" ? "" : "none";
+  const need = [p.r1, p.n1, p.t1, p.r2, p.mode === "time" ? p.n2 : p.t2];
+  if (need.some(v => !Number.isFinite(v) || v <= 0)) { $("verify").innerHTML = `<span class="err">All numbers must be positive.</span>`; return; }
+  if ((p.f === "lg" || p.f === "nlg") && p.n1 <= 1) { $("verify").innerHTML = `<span class="err">For lg n and n lg n, the known size must be > 1 (lg 1 = 0).</span>`; return; }
+  if (p.f === "exp" && (p.n1 > 1000 || p.n2 > 1000)) { $("verify").innerHTML = `<span class="err">For 2ⁿ keep n ≤ 1000.</span>`; return; }
+  if (p.f === "fact" && (!Number.isInteger(p.n1) || p.n1 > 150 || (p.mode === "time" && (!Number.isInteger(p.n2) || p.n2 > 150)))) { $("verify").innerHTML = `<span class="err">For (n+1)! use whole numbers up to 150.</span>`; return; }
+  show(p, false);
+}
+
+$("jumps").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { cur = +b.dataset.i; render(); } };
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => setTab(b.dataset.p));
+$("uload").onclick = loadOwn;
+$("umode").onchange = () => { $("un2w").style.display = $("umode").value === "time" ? "" : "none"; $("ut2w").style.display = $("umode").value === "size" ? "" : "none"; };
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < steps.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+$("ut2w").style.display = "none";
+setTab("a");
+}
+</script>
+</body>
+</html>

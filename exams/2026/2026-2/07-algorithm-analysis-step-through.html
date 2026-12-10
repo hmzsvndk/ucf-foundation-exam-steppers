@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Algorithm Analysis — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#fff;
+    --cur:#f59e0b; --done:#2563eb; --sum:#10b981; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8; --warn:#ef4444;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --done:#60a5fa; --sum:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --warn:#f87171;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --done:#60a5fa; --sum:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --warn:#f87171;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:660px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input[type=text]{flex:1 1 180px; min-width:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.72rem; line-height:1.5;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--cur);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;}
+
+  .pyrwrap{overflow-x:auto; padding:2px;}
+  svg{display:block; margin:0 auto;}
+  svg .edge{stroke:var(--cell-line); stroke-width:1.5; fill:none;}
+  svg .box{fill:var(--cell); stroke:var(--cell-line); stroke-width:1.3;}
+  svg .box.done{fill:color-mix(in srgb,var(--done) 14%,var(--cell)); stroke:var(--done);}
+  svg .box.cur{fill:color-mix(in srgb,var(--cur) 18%,var(--cell)); stroke:var(--cur); stroke-width:2;}
+  svg .bv{fill:var(--ink); font:600 10px ui-monospace,monospace; text-anchor:middle;}
+  svg .rl{fill:var(--muted); font:10px ui-monospace,monospace;}
+  svg .rl.cur{fill:var(--cur); font-weight:700;}
+
+  .sumline{font-family:ui-monospace,monospace; font-size:.9rem; background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:9px 11px; overflow-x:auto; white-space:nowrap;}
+  .sumline b{color:var(--sum);}
+  .total{display:flex; align-items:baseline; gap:8px; margin-top:8px;}
+  .total .tk{font-size:.72rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .total .tv{font-size:1.4rem; font-weight:800; font-family:ui-monospace,monospace; color:var(--sum);}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  .warnbox{background:color-mix(in srgb,var(--warn) 12%,transparent); border:1px solid var(--warn); border-radius:8px; padding:8px 10px; margin-top:8px; font-size:.84rem;}
+  .warnbox b{color:var(--warn);}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+  .sizes{display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;}
+  .szpill{font-family:ui-monospace,monospace; font-size:.82rem; background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:4px 9px;}
+  .szpill b{color:var(--done);}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>f(array, k) — Why it’s O(n), not O(n log n)</h1>
+  <p class="sub">Summer 2026 · Section C · ANL. n = 2<sup>k</sup>. Each level is <b>half</b> the one above, so the inner-loop counts are falling powers of 2 — a geometric series that sums to 2n − 1.</p>
+
+  <div class="panel">
+    <h2>Input array (length must be a power of 2)</h2>
+    <div class="inrow">
+      <input id="inp" type="text" value="5 2 8 1 9 3 7 4" autocomplete="off" spellcheck="false">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <div class="presets">
+      <button class="chip" data-v="5 2 8 1">k = 2 (n=4)</button>
+      <button class="chip" data-v="5 2 8 1 9 3 7 4">k = 3 (n=8)</button>
+      <button class="chip" data-v="12 5 9 2 14 7 11 1 13 6 10 3 15 8 16 4">k = 4 (n=16)</button>
+    </div>
+    <p class="hint">The function reduces the array to its minimum by pairwise <code>min</code> — each level halves. The values are just to make the levels concrete; the analysis is about the <b>sizes</b>.</p>
+  </div>
+
+  <div class="panel"><pre class="code" id="code"></pre></div>
+
+  <div class="panel">
+    <h2>res[] — each level is half the one above</h2>
+    <div class="pyrwrap"><div id="pyr"></div></div>
+    <div class="total">
+      <span class="tk">inner-loop iterations so far:</span>
+      <span class="tv" id="total">0</span>
+    </div>
+    <div class="sumline" id="sum" style="margin-top:8px"></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="warn"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const CODE=[
+    [[], '<span class="tok-t">int</span> <span class="tok-f">min</span>(<span class="tok-t">int</span> a, <span class="tok-t">int</span> b) { <span class="tok-k">return</span> a &lt; b ? a : b; }'],
+    [[], ''],
+    [[], '<span class="tok-t">int</span>** <span class="tok-f">f</span>(<span class="tok-t">int</span>* array, <span class="tok-t">int</span> k) {'],
+    [[], '    <span class="tok-t">int</span>** res = <span class="tok-f">calloc</span>(k+1, <span class="tok-k">sizeof</span>(<span class="tok-t">int</span>*));'],
+    [['outer'], '    <span class="tok-k">for</span> (<span class="tok-t">int</span> i=0; i&lt;k+1; i++) {'],
+    [['sz'], '        <span class="tok-t">int</span> sz = (1 &lt;&lt; (k-i));          <span class="tok-k">// 2^(k-i)</span>'],
+    [[], '        res[i] = <span class="tok-f">calloc</span>(sz, <span class="tok-k">sizeof</span>(<span class="tok-t">int</span>));'],
+    [['copy'], '        <span class="tok-k">if</span> (i == 0) {'],
+    [['copy'], '            <span class="tok-k">for</span> (<span class="tok-t">int</span> j=0; j&lt;sz; j++) res[i][j] = array[j];'],
+    [[], '        }'],
+    [['min'], '        <span class="tok-k">else</span> {'],
+    [['min'], '            <span class="tok-k">for</span> (<span class="tok-t">int</span> j=0; j&lt;sz; j++)'],
+    [['min'], '                res[i][j] = <span class="tok-f">min</span>(res[i-1][2*j], res[i-1][2*j+1]);'],
+    [[], '        }'],
+    [[], '    }'],
+    [['ret'], '    <span class="tok-k">return</span> res;'],
+    [[], '}']
+  ];
+  function renderCode(key){
+    return CODE.map(([keys,html])=>{
+      const on=keys.includes(key)?' on':'';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  function simulate(arr){
+    const n=arr.length, k=Math.round(Math.log2(n));
+    const levels=[arr.slice()];
+    for(let i=1;i<=k;i++){
+      const prev=levels[i-1], cur=[];
+      for(let j=0;j<prev.length/2;j++) cur.push(Math.min(prev[2*j],prev[2*j+1]));
+      levels.push(cur);
+    }
+    const steps=[];
+    steps.push({phase:'Setup', region:'outer', curLevel:-1, total:0, sumParts:[],
+      explain:`<code>n = 2<sup>k</sup></code>, so here n = ${n}, k = ${k}. <code>res</code> has <b>k+1 = ${k+1}</b> levels. The outer loop runs i = 0 … k. The real question is how many times the <b>inner</b> loop runs in total.`,
+      badge:null});
+
+    let total=0; const sumParts=[];
+    for(let i=0;i<=k;i++){
+      const sz=1<<(k-i); total+=sz; sumParts.push(sz);
+      steps.push({phase:'Build level '+i, region:(i===0?'copy':'min'), curLevel:i, total, sumParts:sumParts.slice(),
+        explain:`<code>i = ${i}</code>: <code>sz = 1&lt;&lt;(k-i) = 2<sup>${k-i}</sup> = ${sz}</code>. The inner loop runs <b>${sz}</b> times${i===0?' (copying the input array)':' (pairwise min of the level above)'}. Running total of inner-loop iterations = <b>${total}</b>.`,
+        badge: i===0?'4 pts — the inner loop count is a successive power of 2':null});
+    }
+
+    steps.push({phase:'Summation', region:'outer', curLevel:k, total, sumParts:sumParts.slice(), showSumClosed:false,
+      explain:`Total inner-loop work = sum of every level’s size: <code>&Sigma;<sub>i=0</sub><sup>k</sup> 2<sup>k−i</sup></code>. Reverse the index (i → k−i) and it’s the same set of terms the other way: <code>&Sigma;<sub>i=0</sub><sup>k</sup> 2<sup>i</sup> = 2<sup>0</sup> + 2<sup>1</sup> + … + 2<sup>k</sup></code>.`,
+      badge:'2 pts — the summation in terms of k'});
+
+    steps.push({phase:'Closed form', region:'outer', curLevel:k, total, sumParts:sumParts.slice(),
+      explain:`Geometric series: <code>&Sigma;<sub>i=0</sub><sup>k</sup> 2<sup>i</sup> = 2<sup>k+1</sup> − 1</code>. Substitute <code>n = 2<sup>k</sup></code> → <code>2<sup>k+1</sup> − 1 = 2·2<sup>k</sup> − 1 = <b>2n − 1</b></code>. For n = ${n} that’s <b>${2*n-1}</b> — and indeed the running total above is ${total}.`,
+      badge:'1 pt — substitute n for k'});
+
+    steps.push({phase:'Big-O', region:'ret', curLevel:k, total, sumParts:sumParts.slice(),
+      explain:`<code>2n − 1 = <b>O(n)</b></code>. The halving is everything: the inner loop does <b>not</b> run n times on every level — it runs n, then n/2, then n/4, … The whole pyramid holds only about <b>2n</b> cells, roughly twice the top row.`,
+      warn:`<b>The O(n log n) trap (partial credit only):</b> the tempting bound is “outer runs k+1 ≈ log n times × inner runs at most n times = O(n log n).” That treats every level as a full row of n — the rectangle. But the levels shrink geometrically, so the true count is the pyramid: 2n, not n·log n.`,
+      badge:'1 pt — the Big-Oh answer: O(n)'});
+
+    steps.push({phase:'Part (b)', region:null, curLevel:k, total, sumParts:sumParts.slice(), partB:true,
+      explain:`<b>Part (b):</b> for a given k, <code>res[i]</code> has length <code>2<sup>k−i</sup></code>. So the lengths are the falling powers of 2 from <code>2<sup>k</sup> = n</code> down to <code>2<sup>0</sup> = 1</code>.`,
+      sizes: Array.from({length:k+1},(_,i)=>1<<(k-i)),
+      badge:'2 pts — sizes in the right order (powers of 2, largest first)'});
+
+    return {steps, levels, n, k};
+  }
+
+  let model=null, idx=0;
+  const $=id=>document.getElementById(id);
+  const $code=$('code'),$pyr=$('pyr'),$total=$('total'),$sum=$('sum'),$phase=$('phase'),$explain=$('explain'),
+        $warn=$('warn'),$badge=$('badge'),$counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  const W0=26, GAP=6, ROWH=46, PADX=14, PADY=16;
+
+  function renderPyr(step){
+    const {levels,n,k}=model;
+    // centers
+    const cx=[]; cx[0]=[];
+    for(let j=0;j<n;j++) cx[0][j]=PADX + j*(W0+GAP) + W0/2;
+    for(let i=1;i<=k;i++){ cx[i]=[]; for(let j=0;j<levels[i].length;j++) cx[i][j]=(cx[i-1][2*j]+cx[i-1][2*j+1])/2; }
+    const W=PADX*2 + n*(W0+GAP) - GAP + 46;   // extra room for right labels
+    const H=PADY*2 + k*ROWH + W0;
+    const y=i=>PADY + i*ROWH;
+    let s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg">';
+    // edges from level i to its children (i-1)
+    for(let i=1;i<=k;i++){ if(i>step.curLevel) break;
+      for(let j=0;j<levels[i].length;j++){
+        s+='<line class="edge" x1="'+cx[i][j]+'" y1="'+(y(i)+2)+'" x2="'+cx[i-1][2*j]+'" y2="'+(y(i-1)+W0-2)+'"/>';
+        s+='<line class="edge" x1="'+cx[i][j]+'" y1="'+(y(i)+2)+'" x2="'+cx[i-1][2*j+1]+'" y2="'+(y(i-1)+W0-2)+'"/>';
+      }
+    }
+    // boxes
+    for(let i=0;i<=k;i++){
+      const built = i<=step.curLevel;
+      for(let j=0;j<levels[i].length;j++){
+        const x=cx[i][j]-W0/2;
+        let cls='box'+(i===step.curLevel?' cur':(built?' done':''));
+        s+='<rect class="'+cls+'" x="'+x+'" y="'+y(i)+'" width="'+W0+'" height="'+W0+'" rx="5"/>';
+        if(built) s+='<text class="bv" x="'+cx[i][j]+'" y="'+(y(i)+W0/2+3)+'">'+levels[i][j]+'</text>';
+      }
+      // right-side size label
+      const sz=1<<(k-i);
+      const lx=PADX + n*(W0+GAP) - GAP + 6;
+      const cls = i===step.curLevel ? 'rl cur':'rl';
+      if(i<=step.curLevel) s+='<text class="'+cls+'" x="'+lx+'" y="'+(y(i)+W0/2+3)+'">'+sz+'</text>';
+    }
+    s+='</svg>';
+    return s;
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $code.innerHTML=renderCode(s.region);
+    const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    $pyr.innerHTML=renderPyr(s);
+    $total.textContent=s.total;
+    // summation line
+    if(s.sumParts.length){
+      $sum.innerHTML = s.sumParts.map(v=>'<b>'+v+'</b>').join(' + ') + ' = ' + s.total;
+    } else { $sum.innerHTML='<span style="color:var(--muted)">inner-loop counts appear here as each level is built</span>'; }
+    $phase.textContent=s.phase;
+    $explain.innerHTML=s.explain;
+    $warn.innerHTML = s.warn ? '<div class="warnbox">'+s.warn+'</div>' : '';
+    if(s.sizes){
+      $warn.innerHTML += '<div class="sizes">'+s.sizes.map((v,i)=>'<span class="szpill">res['+i+'] = <b>'+v+'</b></span>').join('')+'</div>';
+    }
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    [...$cps.children].forEach(el=>el.classList.toggle('active', +el.dataset.at===idx));
+  }
+
+  function buildCps(){
+    const steps=model.steps;
+    const firstBuild=steps.findIndex(s=>/^Build/.test(s.phase));
+    const sumI=steps.findIndex(s=>s.phase==='Summation');
+    const bigI=steps.findIndex(s=>s.phase==='Big-O');
+    const pbI=steps.findIndex(s=>s.phase==='Part (b)');
+    const list=[['Start',0]];
+    if(firstBuild>=0) list.push(['Build levels', firstBuild]);
+    if(sumI>=0) list.push(['Summation', sumI]);
+    if(bigI>=0) list.push(['Big-O', bigI]);
+    if(pbI>=0) list.push(['Part (b)', pbI]);
+    $cps.innerHTML='';
+    list.forEach(([label,at])=>{ const b=document.createElement('button'); b.className='cp'; b.dataset.at=at; b.textContent=label;
+      b.onclick=()=>{ idx=at; render(); }; $cps.appendChild(b); });
+  }
+
+  function load(str){
+    let arr=str.split(/[\s,]+/).map(x=>x.trim()).filter(x=>x.length).map(Number).filter(x=>Number.isFinite(x)).map(x=>Math.trunc(x));
+    // force a power-of-2 length by trimming to the largest power of 2 <= length
+    const k=Math.floor(Math.log2(arr.length));
+    const n=1<<k;
+    if(arr.length>n) arr=arr.slice(0,n);
+    if(arr.length<1) return;
+    model=simulate(arr); idx=0; buildCps(); render();
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=()=>load($('inp').value);
+  $('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') load(e.target.value); });
+  document.querySelectorAll('.chip').forEach(c=>{ c.onclick=()=>{ $('inp').value=c.dataset.v; load(c.dataset.v); }; });
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  load($('inp').value);
+})();
+</script>
+</body>
+</html>

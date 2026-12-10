@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>earlier_letter_count Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-desk clear, calm, one step at a time
+   IDEA: a call stack written on the exam page, frames stacking like answer boxes
+   PICTURE: the string as numbered cells + the live call stack + the code with the running line lit
+   COLOUR and TYPE: Lab poster: oxford blue band, white panels, magenta for "counted"/result; Red Hat
+   LAYOUT: one narrow column on phones, two panels (string+stack | code+rule) above 900px */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e6ebf7);--mute:light-dark(#5a6684,#9aa6c4);--line:light-dark(#d3d9e6,#22305a);--band:#0b1f4b;--hot:#e0115f;--hotbg:light-dark(#fde6ef,#3a0b22);--skip:light-dark(#e3e7ef,#1b2749);--cur:light-dark(#ffd23f,#d4a800)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header.band{background:var(--band);color:#fff;padding-bottom:18px}
+h1{font:700 clamp(26px,4vw,40px)/1.05 "Red Hat Display",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:#c6d0ea;max-width:70ch}
+code,.mono{font-family:"Red Hat Mono",ui-monospace,monospace}
+.inputs{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:end}
+.inputs label{display:grid;gap:4px;font-size:13px;color:#c6d0ea}
+.inputs input{font:16px "Red Hat Mono",monospace;padding:9px 10px;border-radius:8px;border:1px solid #3a4c80;background:#132a63;color:#fff;min-height:44px;width:9.5em}
+.inputs input.sm{width:5em}
+button{font:600 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.pri{background:var(--hot);border-color:var(--hot);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.err{color:#ffb3cb;font-size:14px;min-height:1.2em;margin-top:6px}
+main{max-width:1240px;margin:0 auto}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font:700 17px "Red Hat Display",sans-serif;margin:0 0 10px}
+.cells{display:flex;flex-wrap:wrap;gap:6px}
+.cell{width:44px;text-align:center}
+.box{height:48px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:6px;font:600 20px "Red Hat Mono",monospace;background:var(--panel);transition:background .2s}
+.idx{font-size:13px;color:var(--mute)}
+.mark{font-size:13px;height:1.3em;font-weight:700}
+.cell.out .box{border-style:dashed;opacity:.35}
+.cell.yes .box{background:var(--hotbg);border-color:var(--hot)}
+.cell.yes .mark{color:var(--hot)}
+.cell.no .box{background:var(--skip)}
+.cell.no .mark{color:var(--mute)}
+.cell.now .box{box-shadow:0 0 0 4px var(--cur)}
+.tgt{margin-top:10px;font-size:15px}
+.tgt b{font:600 17px "Red Hat Mono",monospace;color:var(--hot)}
+.stack{display:flex;flex-direction:column-reverse;gap:6px;margin-top:4px}
+.fr{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border:2px solid var(--ink);border-radius:8px;padding:8px 12px;font:15px "Red Hat Mono",monospace;background:var(--panel)}
+.fr.act{border-color:var(--hot);box-shadow:0 0 0 3px var(--hotbg)}
+.fr.done{opacity:.45;border-style:dashed}
+.fr .r{font-weight:600}
+.fr.justret{opacity:1;border-color:var(--hot);border-style:solid}
+.fr.justret .r{color:var(--hot)}
+.stacknote{font-size:13px;color:var(--mute);margin:0 0 6px}
+pre{margin:0;overflow-x:auto;font:14px/1.7 "Red Hat Mono",monospace;padding:6px 0}
+pre span{display:block;padding:0 10px;border-left:4px solid transparent;white-space:pre}
+pre span.on{background:var(--hotbg);border-left-color:var(--hot)}
+.msg{font-size:17px;line-height:1.5;min-height:5.2em}
+.msg b{color:var(--hot)}
+.tally{display:flex;align-items:baseline;gap:10px;margin-top:8px;font-size:15px;color:var(--mute)}
+.tally strong{font:700 clamp(32px,5vw,44px)/1 "Red Hat Display",sans-serif;color:var(--hot)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 10px}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px}
+.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.jumps button.here{border-color:var(--hot);color:var(--hot)}
+.pts{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.pts li{display:flex;gap:10px;align-items:baseline}
+.pts .p{flex:none;font:700 14px "Red Hat Display",sans-serif;background:var(--band);color:#fff;border-radius:6px;padding:2px 8px}
+.warn{margin:12px 0 0;font-size:15px;color:var(--mute)}
+.warn li{margin-bottom:4px}
+@media(prefers-reduced-motion:reduce){.box{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>earlier_letter_count, one call at a time</h1>
+  <p>Counts letters in the first <code>length</code> characters that come <em>strictly</em> before <code>target</code>. Loaded with the exam's example: "computer", 8, 'p' → answer 4.</p>
+  <form class="inputs" id="f">
+    <label>String (lowercase)<input id="iS" value="computer" autocomplete="off" spellcheck="false"></label>
+    <label>length<input id="iL" class="sm" type="number" min="0" value="8"></label>
+    <label>target<input id="iT" class="sm" value="p" maxlength="1" autocomplete="off"></label>
+    <button class="pri" type="submit">Run</button>
+    <button type="button" id="reset">Exam example</button>
+  </form>
+  <div class="err" id="err"></div>
+</header>
+
+<main class="band">
+  <div class="ctrl">
+    <button id="back">◀ Back</button>
+    <button class="pri" id="next">Next ▶</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <div class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>The string (only the first length cells count)</h2>
+      <div class="cells" id="cells"></div>
+      <div class="tgt">target = <b id="tg"></b> &nbsp;·&nbsp; <span style="color:var(--hot);font-weight:700">✓</span> counted &nbsp; <span style="color:var(--mute);font-weight:700">✗</span> not before target</div>
+      <h2 style="margin-top:18px">Call stack <span style="font-weight:500;color:var(--mute)">(newest on top)</span></h2>
+      <p class="stacknote">f(n) is short for earlier_letter_count(str, n, target)</p>
+      <div class="stack" id="stack"></div>
+    </div>
+    <div style="display:grid;gap:16px;align-content:start">
+      <div class="card">
+        <h2>What happens now</h2>
+        <div class="msg" id="msg"></div>
+        <div class="tally"><strong id="tally">–</strong><span id="tallyLbl"></span></div>
+      </div>
+      <div class="card">
+        <h2>Code (the exam's answer)</h2>
+        <pre id="code"></pre>
+      </div>
+      <div class="card">
+        <h2>Where the 11 points are</h2>
+        <ul class="pts">
+          <li><span class="p">3</span><span>Base case: <code>if(length == 0) return 0;</code></span></li>
+          <li><span class="p">3</span><span>Decision: compare <code>str[length-1] &lt; target</code> (strictly less).</span></li>
+          <li><span class="p">5</span><span>Recursive calls with <code>length-1</code>, adding <code>1 +</code> only when the letter counts, and actually <code>return</code>ing the result.</span></li>
+        </ul>
+        <ul class="warn">
+          <li><code>&lt;=</code> is wrong: the 'p' in "computer" must not count.</li>
+          <li>Checking <code>str[0]</code> and calling with <code>str+1, length-1</code> also earns full points.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+{
+const CODE=["int earlier_letter_count(char* str, int length, char target) {","    if(length == 0)","        return 0;","    else if(str[length-1] < target)","        return 1 + earlier_letter_count(str, length-1, target);","    else","        return earlier_letter_count(str, length-1, target);","}"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S="",L=0,T="",steps=[],at=0,jumps=[];
+
+function build(str,len,t){
+  const st=[],fr=[],res={};
+  const snap=o=>st.push(Object.assign({frames:fr.map(f=>Object.assign({},f))},o));
+  snap({lines:[0],cur:-1,checked:L0(len),msg:`Main calls <b>f(${len})</b>: look at the first ${len} letters of "${esc(str)}" and count the ones before '${esc(t)}'. The function checks the <b>last</b> letter, then recurses on a shorter length.`,tally:null,tag:"start"});
+  for(let n=len;n>=0;n--){
+    fr.forEach(f=>f.act=false);
+    if(n===0){
+      fr.push({n:0,expr:"base case",act:true,ret:0,add:0});
+      snap({lines:[1,2],cur:-1,checked:range(0,len),msg:`<b>f(0)</b>: length == 0 → base case, <b>return 0</b>. No more letters to look at. Now the stack unwinds.`,tally:0,tallyLbl:"returned by f(0)",tag:"base"});
+      break;
+    }
+    const c=str[n-1],yes=c<t;
+    fr.push({n,expr:yes?`return 1 + f(${n-1})`:`return f(${n-1})`,act:true,ret:null,add:yes?1:0});
+    const eq=c===t;
+    const why=yes?`'${esc(c)}' &lt; '${esc(t)}' is <b>true</b> → this letter counts, so the line is <b>return 1 + f(${n-1})</b>. The 1 waits until f(${n-1}) comes back.`
+      :eq?`'${esc(c)}' &lt; '${esc(t)}' is <b>false</b>: they are equal, and the problem says <b>strictly</b> before. Not counted → <b>return f(${n-1})</b>.`
+      :`'${esc(c)}' &lt; '${esc(t)}' is <b>false</b> ('${esc(c)}' comes after '${esc(t)}') → not counted, just <b>return f(${n-1})</b>.`;
+    snap({lines:yes?[3,4]:[3,5,6],cur:n-1,checked:range(n,len),pendingYes:yes,msg:`<b>f(${n})</b>: length ≠ 0, so check str[${n-1}] = '${esc(c)}'. ${why}`,tally:null,tag:eq?"eq":(n===len?"first":"")});
+  }
+  for(let i=fr.length-2;i>=0;i--){
+    const f=fr[i],below=fr[i+1];
+    f.ret=f.add+below.ret;
+    fr.forEach(x=>{x.act=false;x.just=false});
+    below.done=true;f.act=true;f.just=true;
+    const m=f.add?`f(${f.n-1}) gave back <b>${below.ret}</b>. This frame was waiting on <b>1 + f(${f.n-1})</b> → returns 1 + ${below.ret} = <b>${f.ret}</b>.`
+      :`f(${f.n-1}) gave back <b>${below.ret}</b>. This frame was <b>return f(${f.n-1})</b> → passes it straight up: <b>${f.ret}</b>.`;
+    const last=i===0;
+    snap({lines:f.add?[4]:[6],cur:-1,checked:range(0,len),msg:`<b>f(${f.n})</b>: ${m}${last?` This was the first call, so the answer is <b>${f.ret}</b>.`:""}`,tally:f.ret,tallyLbl:last?`final answer of f(${len})`:`returned by f(${f.n})`,tag:i===fr.length-2?"unwind":last?"final":""});
+  }
+  if(len===0){st[st.length-1].tag="final";st[st.length-1].tallyLbl="final answer of f(0)"}
+  return st;
+}
+function L0(){return new Set()}
+function range(a,b){const s=new Set();for(let i=a;i<b;i++)s.add(i);return s}
+
+function render(){
+  const s=steps[at];
+  $("cells").innerHTML=[...S].map((c,i)=>{
+    let cl="cell";
+    if(i>=L)cl+=" out";
+    else if(s.checked.has(i))cl+=c<T?" yes":" no";
+    let mark=i>=L?"":s.checked.has(i)?(c<T?"✓":"✗"):"";
+    if(i===s.cur){cl+=" now";mark=s.pendingYes?"✓":"✗";cl+=s.pendingYes?" yes":" no"}
+    return `<div class="${cl}"><div class="box">${esc(c)}</div><div class="idx">[${i}]</div><div class="mark">${mark}</div></div>`;
+  }).join("");
+  $("tg").textContent="'"+T+"'";
+  $("stack").innerHTML=s.frames.map(f=>{
+    const cl="fr"+(f.act?" act":"")+(f.done?" done":"")+(f.just?" justret":"");
+    const r=f.ret===null?"waiting…":"returns "+f.ret;
+    return `<div class="${cl}"><span>f(${f.n}): ${esc(f.expr)}</span><span class="r">${r}</span></div>`;
+  }).join("");
+  $("code").innerHTML=CODE.map((l,i)=>`<span class="${s.lines.includes(i)?"on":""}">${esc(l)}</span>`).join("");
+  $("msg").innerHTML=s.msg;
+  $("tally").textContent=s.tally===null?"–":s.tally;
+  $("tallyLbl").textContent=s.tally===null?"no value returned yet":s.tallyLbl;
+  $("count").textContent=`Step ${at+1} of ${steps.length}`;
+  $("back").disabled=at===0;$("next").disabled=at===steps.length-1;
+  document.querySelectorAll("#jumps button").forEach(b=>b.classList.toggle("here",+b.dataset.i===at));
+}
+function load(str,len,t){
+  S=str;L=len;T=t;steps=build(str,len,t);at=0;
+  const names={start:"Start",first:`First check f(${len})`,eq:"Equal letter (strict!)",base:"Base case f(0)",unwind:"Unwinding starts",final:"Final answer"};
+  jumps=[];steps.forEach((s,i)=>{if(s.tag&&names[s.tag]&&!jumps.some(j=>j.tag===s.tag))jumps.push({tag:s.tag,i})});
+  $("jumps").innerHTML=jumps.map(j=>`<button type="button" data-i="${j.i}">${esc(names[j.tag])}</button>`).join("");
+  render();
+}
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(b){at=+b.dataset.i;render()}});
+$("next").onclick=()=>{if(at<steps.length-1){at++;render()}};
+$("back").onclick=()=>{if(at>0){at--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("f").addEventListener("submit",e=>{
+  e.preventDefault();
+  const str=$("iS").value.trim(),t=$("iT").value.trim(),len=parseInt($("iL").value,10);
+  let err="";
+  if(!/^[a-z]{1,16}$/.test(str))err="Use 1 to 16 lowercase letters for the string.";
+  else if(!/^[a-z]$/.test(t))err="Target must be one lowercase letter.";
+  else if(!(len>=0&&len<=str.length))err=`length must be between 0 and ${str.length}.`;
+  $("err").textContent=err;
+  if(!err)load(str,len,t);
+});
+$("iS").addEventListener("input",()=>{const v=$("iS").value.trim();if(/^[a-z]+$/.test(v))$("iL").value=v.length});
+$("reset").onclick=()=>{$("iS").value="computer";$("iL").value=8;$("iT").value="p";$("err").textContent="";load("computer",8,"p")};
+load("computer",8,"p");
+}
+</script>
+</body>
+</html>

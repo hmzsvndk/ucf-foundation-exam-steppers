@@ -1,0 +1,261 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Base-27 Hash Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: character strip + variables on top, code/explanation beside the term table below; stacks on phones. */
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --fg:#1b2130; --muted:#5d6577; --line:#d9dde7;
+  --ink:#c8322b; --ink-soft:#fbe9e7; --acc:#1d7486; --acc-soft:#e3f2f5;
+  --hl:#fff4c2; --ok:#257a3e; --ok-soft:#e4f4e8;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.label{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-family:var(--mono);font-size:.78rem;padding:3px 9px;border-radius:99px}
+.chip.on{background:var(--ink-soft);border-color:var(--ink);color:var(--ink)}
+
+.chars{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ch{border:2px solid var(--line);border-radius:6px;min-width:58px;font-family:var(--mono);text-align:center;overflow:hidden}
+.ch .ix{font-size:.68rem;color:var(--muted);border-bottom:1px solid var(--line);padding:1px 4px}
+.ch .c{font-size:1.2rem;font-weight:700;padding:2px 4px}
+.ch .val{font-size:.75rem;color:var(--muted);padding:0 4px 3px}
+.ch.cur{border-color:var(--acc);background:var(--acc-soft)}
+.ch.cur .val{color:var(--acc);font-weight:600}
+.ch.done{border-color:var(--muted)}
+.vars{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.var{border:2px solid var(--fg);border-radius:6px;font-family:var(--mono);min-width:84px;overflow:hidden}
+.var .n{font-size:.72rem;background:var(--fg);color:var(--bg);padding:1px 8px}
+.var .v{font-size:1.15rem;font-weight:700;padding:3px 8px;font-variant-numeric:tabular-nums}
+.var.chg .v{background:var(--hl)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.code{font-family:var(--mono);font-size:.82rem;overflow-x:auto;margin-top:8px}
+.blk{padding:2px 8px;border-left:3px solid transparent;border-radius:4px;white-space:pre}
+.blk.cur{background:var(--hl);border-left-color:var(--ink)}
+.red{color:var(--ink)}
+.pts{color:var(--ink);font-weight:600}
+.step-title{font-weight:700;font-size:1.02rem;margin:4px 0 2px;font-family:var(--mono);word-break:break-word}
+.why{margin:0}
+.calc{font-family:var(--mono);font-size:.88rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+
+.tbl{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;font-family:var(--mono);font-size:.82rem;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right;white-space:nowrap}
+th{font-family:var(--sans);font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.cur td{background:var(--hl)}
+tr.future td{color:var(--line)}
+.ok{display:inline-block;margin-top:8px;font-family:var(--mono);font-weight:600;padding:2px 10px;border-radius:6px;background:var(--ok-soft);color:var(--ok)}
+.rule{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;padding-left:18px}
+.rule b{color:var(--ink)}
+.rule code{font-family:var(--mono);font-size:.85rem}
+form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+@media (max-width:600px){form{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+input{font:inherit;font-family:var(--mono);font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.err{color:var(--ink);font-size:.85rem;margin:6px 0 0}
+@media (prefers-reduced-motion:no-preference){.blk,.ch,.var .v{transition:background .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>f(s, m): base-27 hash, one character at a time</h1>
+    <p class="sub">Spring 2026 · Section B Q2 (DSN, 5 pts). Example run: s = "cab", m = 101.</p>
+  </header>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chips" style="margin-top:10px"><span class="label">Graded line</span><span id="cpChips" class="chips"></span></div>
+    <div class="chips" style="margin-top:6px"><span class="label">Loop pass</span><span id="iterChips" class="chips"></span></div>
+  </div>
+
+  <div class="panel">
+    <div class="label">String s</div>
+    <div class="chars" id="chars"></div>
+    <div class="vars" id="vars"></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Answer (as graded)</div>
+      <div class="code" id="code"></div>
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="step-title" id="title"></div>
+        <p class="why" id="why"></p>
+        <div class="calc" id="calc" hidden></div>
+        <span id="ok"></span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="label">Each term of the formula</div>
+      <div class="tbl"><table id="tbl"></table></div>
+      <p class="why" style="margin-top:8px;font-size:.85rem;color:var(--muted)">pow27 is always 27<sup>i</sup> mod m. Taking mod early never changes the final answer, it only keeps the numbers small.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="label">Where points get lost</div>
+    <ul class="rule">
+      <li>Any call to <code>pow</code> is an automatic 0. pow27 builds the power by multiplying by 27 each pass.</li>
+      <li><b>Order matters</b>: update res first, then pow27. Swapping them uses 27<sup>i+1</sup> for s[i].</li>
+      <li><code>s[i] - 'a' + 1</code> turns 'a' into 1, not 0. Without the +1 you lose that point.</li>
+      <li>Put <code>% m</code> on <b>both</b> lines. Missing either one costs a point and can overflow.</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <div class="label">Try your own</div>
+    <form id="own">
+      <label for="fS">s (lowercase letters, 1–12)<input id="fS" value="hash"></label>
+      <label for="fM">m (2–100000)<input id="fM" value="97" inputmode="numeric"></label>
+      <button class="primary" type="submit">Run</button>
+    </form>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<script>
+var CODE = [
+  ['sig',  'int f(char* s, int m) {'],
+  ['init', '    int res = 0;\n    int pow27 = 1;\n    int len = strlen(s);'],
+  ['for',  '    for (int i=0; i&lt;len; i++) {'],
+  ['res',  '        <span class="pts">// 3 pts: pow27 times + add to res, (s[i]-\'a\'+1), mod</span>\n        <span class="red">res = (res + pow27*(s[i]-\'a\'+1))%m;</span>'],
+  ['pow',  '        <span class="pts">// 2 pts: mult, mod</span>\n        <span class="red">pow27 = (pow27*27)%m;</span>'],
+  ['close','    }'],
+  ['ret',  '    return res;'],
+  ['end',  '}']
+];
+var S = '', M = 0, steps = [], cur = 0, iterStarts = [];
+
+function build(s, m){
+  S = s; M = m; steps = []; iterStarts = [];
+  var res = 0, p = 1, len = s.length;
+  function push(o){ o.res = res; o.pow = p; o.len = len; steps.push(o); }
+  push({hl:'init', i:null, chg:['res','pow27','len'], title:'res = 0, pow27 = 1, len = ' + len,
+    why:'pow27 starts at 1 because 27^0 = 1. That is the multiplier for s[0].'});
+  for (var i = 0; i < len; i++){
+    var c = s[i], v = c.charCodeAt(0) - 96;
+    iterStarts.push(steps.length);
+    push({hl:'for', i:i, chg:['i'], title:'i = ' + i + ': ' + i + ' < ' + len + ', enter the loop',
+      why:"s[" + i + "] is '" + c + "'. Its value is s[i] - 'a' + 1 = " + c.charCodeAt(0) + ' - 97 + 1 = ' + v + '.'});
+    var old = res, term = p * v;
+    res = (old + term) % m;
+    push({hl:'res', i:i, cp:'res', chg:['res'], title:'res = (' + old + ' + ' + p + '*' + v + ') % ' + m + ' = ' + res,
+      why:'Add this character\'s term. pow27 (' + p + ') is 27^' + i + ' under mod, so this adds value × 27^' + i + '.',
+      calc:'(' + old + ' + ' + p + ' × ' + v + ') % ' + m + '\n= ' + (old + term) + ' % ' + m + '\n= ' + res});
+    var op = p;
+    p = (op * 27) % m;
+    push({hl:'pow', i:i, cp:'pow', chg:['pow27'], title:'pow27 = (' + op + '*27) % ' + m + ' = ' + p,
+      why:'Get the multiplier ready for the next character: 27^' + (i + 1) + ' under mod.' + (op * 27 >= m ? ' The mod kicks in here, so pow27 stays small.' : ''),
+      calc:'(' + op + ' × 27) % ' + m + '\n= ' + (op * 27) + ' % ' + m + '\n= ' + p});
+  }
+  push({hl:'for', i:len, chg:['i'], title:'i = ' + len + ': ' + len + ' < ' + len + ' is false, leave the loop', why:'Every character has been added.'});
+  // check against the formula with exact big integers
+  var big = 0n; for (var k = 0; k < len; k++) big += BigInt(s.charCodeAt(k) - 96) * (27n ** BigInt(k));
+  var exact = Number(big % BigInt(m));
+  push({hl:'ret', i:len, cp:'ret', title:'return ' + res, final:true, exact:exact, big:big.toString(),
+    why:'Without any mod, the sum is ' + big.toString() + '. That mod ' + m + ' is ' + exact + ', the same as res.'});
+}
+
+function powExact(i){ return (27n ** BigInt(i)).toString(); }
+function powMod(i){ var p = 1; for (var k = 0; k < i; k++) p = (p * 27) % M; return p; }
+
+function render(){
+  var s = steps[cur];
+  document.getElementById('code').innerHTML = CODE.map(function(b){
+    return '<div class="blk' + (b[0] === s.hl ? ' cur' : '') + '">' + b[1] + '</div>';
+  }).join('');
+  document.getElementById('chars').innerHTML = S.split('').map(function(c, i){
+    var cls = 'ch' + (s.i === i ? ' cur' : (s.i !== null && i < s.i ? ' done' : ''));
+    return '<div class="' + cls + '"><div class="ix">s[' + i + ']</div><div class="c">' + c + '</div><div class="val">val ' + (c.charCodeAt(0) - 96) + '</div></div>';
+  }).join('');
+  var vars = [['i', s.i === null ? '—' : s.i], ['res', s.res], ['pow27', s.pow], ['len', s.len], ['m', M]];
+  var chg = s.chg || [s.hl === 'res' ? 'res' : '', s.hl === 'pow' ? 'pow27' : ''];
+  document.getElementById('vars').innerHTML = vars.map(function(v){
+    return '<div class="var' + (chg.indexOf(v[0]) >= 0 ? ' chg' : '') + '"><div class="n">' + v[0] + '</div><div class="v">' + v[1] + '</div></div>';
+  }).join('');
+
+  var rows = '<tr><th>i</th><th>s[i]</th><th>val</th><th>27^i</th><th>27^i mod m</th><th>term</th></tr>';
+  S.split('').forEach(function(c, i){
+    var v = c.charCodeAt(0) - 96, pm = powMod(i);
+    var added = s.i !== null && (i < s.i || (i === s.i && (s.hl === 'res' || s.hl === 'pow')));
+    var cls = s.i === i && s.hl !== 'ret' ? 'cur' : (added ? '' : 'future');
+    rows += '<tr class="' + cls + '"><td>' + i + '</td><td>' + c + '</td><td>' + v + '</td><td>' + powExact(i) + '</td><td>' + pm + '</td><td>' + v + '×' + pm + '</td></tr>';
+  });
+  document.getElementById('tbl').innerHTML = rows;
+
+  document.getElementById('cpChips').innerHTML = [['res','res line (3 pts)'],['pow','pow27 line (2 pts)'],['ret','return']].map(function(c){
+    return '<button class="chip' + (s.cp === c[0] ? ' on' : '') + '" data-cp="' + c[0] + '">' + c[1] + '</button>';
+  }).join('');
+  document.getElementById('iterChips').innerHTML = iterStarts.map(function(idx, i){
+    return '<button class="chip' + (s.i === i && s.hl !== 'ret' ? ' on' : '') + '" data-i="' + idx + '">i=' + i + " '" + S[i] + "'</button>";
+  }).join('');
+
+  document.getElementById('count').textContent = 'step ' + (cur + 1) + ' / ' + steps.length;
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('why').textContent = s.why;
+  var calc = document.getElementById('calc'); calc.hidden = !s.calc; calc.textContent = s.calc || '';
+  var ok = document.getElementById('ok');
+  ok.className = s.final && s.exact === s.res ? 'ok' : '';
+  ok.textContent = s.final && s.exact === s.res ? '✓ f("' + S + '", ' + M + ') = ' + s.res : '';
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+}
+function go(i){ cur = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+document.getElementById('back').onclick = function(){ go(cur - 1); };
+document.getElementById('next').onclick = function(){ go(cur + 1); };
+document.getElementById('reset').onclick = function(){ go(0); };
+document.getElementById('cpChips').onclick = function(e){
+  var id = e.target.getAttribute && e.target.getAttribute('data-cp'); if (!id) return;
+  for (var k = 1; k <= steps.length; k++){ var j = (cur + k) % steps.length; if (steps[j].cp === id){ go(j); return; } }
+};
+document.getElementById('iterChips').onclick = function(e){ var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i !== null && i !== undefined) go(+i); };
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+document.getElementById('own').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('err');
+  var s = document.getElementById('fS').value.trim(), m = document.getElementById('fM').value.trim();
+  var msg = '';
+  if (!/^[a-z]{1,12}$/.test(s)) msg = 'Use 1 to 12 lowercase letters for s.';
+  else if (!/^\d+$/.test(m) || +m < 2 || +m > 100000) msg = 'Use a whole number from 2 to 100000 for m.';
+  if (msg){ err.textContent = msg; err.hidden = false; return; }
+  err.hidden = true; build(s, +m); go(0);
+});
+build('cab', 101); render();
+</script>
+
+</body></html>

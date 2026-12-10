@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash Table Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, matches the other FE steppers
+   IDEA: the exam's answer column of 10 boxes, filled in one probe at a time
+   PICTURE: the indexed table with the probe trail (i = 0, 1, 2…) tagged beside each slot it tried
+   COLOUR and TYPE: grid paper, ink, amber for the slot being tried, red for taken, green for placed; Literata + JetBrains Mono
+   LAYOUT: one narrow column (680px), tabs, keys, table, explanation, controls, own-input */
+:root{color-scheme:light dark;--paper:light-dark(#eef2f7,#10151d);--sheet:light-dark(#fff,#18202b);--ink:light-dark(#1c2740,#e2e8f1);--muted:light-dark(#5f6b80,#9aa6b8);--rule:light-dark(#d3dbe6,#2c3646);--grid:light-dark(rgba(28,39,64,.05),rgba(226,232,241,.035));--amber:light-dark(#f4c542,#e0b23a);--amber-ink:light-dark(#4a3700,#1c1400);--teal:light-dark(#1f8a7e,#5fd0c2);--teal-bg:light-dark(#d9f0ec,#173a37);--ok:light-dark(#1d7a4f,#62d39b);--ok-bg:light-dark(#dff2e7,#163327);--no:light-dark(#b42318,#ff8a7a);--no-bg:light-dark(#fde8e6,#3a1d1a);--garb:light-dark(#9aa5b6,#5d6878)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px;font:16px/1.6 "Literata",Georgia,serif;overflow-x:clip}
+code,.k,.idx,.cell,.tag,.node{font-family:"JetBrains Mono",ui-monospace,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:44px}
+button.on,button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.keys{display:flex;flex-wrap:wrap;gap:6px}
+.k{padding:3px 8px;border-radius:5px;border:1.5px solid var(--rule);font-size:.92rem}
+.k.done{color:var(--garb)}
+.k.now{background:var(--amber);color:var(--amber-ink);border-color:var(--amber);font-weight:600}
+.tbl{display:flex;flex-direction:column;gap:0}
+.row{display:flex;align-items:center;gap:8px;min-height:36px}
+.idx{width:22px;text-align:right;color:var(--muted);font-size:.9rem}
+.cell{width:84px;height:36px;border:1.5px solid var(--ink);margin-top:-1.5px;display:grid;place-items:center;font-weight:600;flex:none}
+.cell.try{background:var(--amber);color:var(--amber-ink)}
+.cell.hit{background:var(--no-bg);color:var(--no)}
+.cell.put{background:var(--ok-bg);color:var(--ok)}
+.tag{font-size:.78rem;padding:1px 6px;border-radius:99px;white-space:nowrap}
+.tag.x{color:var(--no);border:1px solid var(--no)}
+.tag.v{color:var(--ok);border:1px solid var(--ok)}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.9rem}
+.node{padding:2px 7px;border:1.5px solid var(--ink);border-radius:5px;font-weight:600}
+.node.new{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.arrow{color:var(--muted)}
+.what{margin:0 0 8px}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{margin-top:8px;padding:6px 10px;border-radius:6px;font-size:.9rem;display:none}
+.badge.ok{display:block;background:var(--ok-bg);color:var(--ok)}
+.badge.bad{display:block;background:var(--no-bg);color:var(--no)}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem;min-height:36px}
+.jumps button.here{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.own input{font:16px "JetBrains Mono",monospace;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);min-height:44px}
+#ks{flex:1 1 240px}#ms{width:76px}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+.rules{font-size:.92rem;margin:0;padding-left:18px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Hash table insertions, one probe at a time</h1>
+  <p class="sub">Q4 Hash Tables (10 pts: linear 3, quadratic 4, chaining 3). H(x) = x mod 10, table size 10.</p>
+
+  <div class="tabs"><button data-m="lin" class="on">a) Linear</button><button data-m="quad">b) Quadratic</button><button data-m="chain">c) Chaining</button></div>
+
+  <section class="sheet"><p class="lbl">Keys, inserted left to right</p><div class="keys" id="keys"></div></section>
+
+  <section class="sheet"><p class="lbl" id="tl"></p><div class="tbl" id="tbl"></div></section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls"><button id="back">Back</button><button id="next" class="main">Next</button><span class="count" id="count"></span></div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The rules</p>
+    <ul class="rules">
+      <li><b>Home slot</b> h = x mod size.</li>
+      <li><b>Linear:</b> try h, h+1, h+2, … (wrap with mod size).</li>
+      <li><b>Quadratic:</b> try h + i² for i = 0, 1, 2, 3…, so h, h+1, h+4, h+9, … (mod size). Always add to the <b>home</b> slot, not to the last one tried.</li>
+      <li><b>Chaining:</b> no probing. Add to the <b>back</b> of the list at h.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <label for="ks">Try your own keys (comma or space separated) and table size</label>
+    <div class="r"><input id="ks" value="277, 522, 312, 188, 527, 437, 248, 219" autocomplete="off"><span>size</span><input id="ms" type="number" min="2" max="31" value="10"><button id="load">Load</button></div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const EXAM_KEYS=[277,522,312,188,527,437,248,219],EXAM_M=10;
+const KEY={
+  lin:[437,248,522,312,219,null,null,277,188,527],
+  quad:[219,527,522,312,null,null,437,277,188,248],
+  chain:[[],[],[522,312],[],[],[],[],[277,527,437],[188,248],[219]]
+};
+const PTS={lin:'3 pts',quad:'4 pts',chain:'3 pts'};
+let mode='lin',keys=EXAM_KEYS.slice(),M=EXAM_M,steps=[],cur=0,jumps=[],isExam=true;
+
+function build(){
+  steps=[];jumps=[['Start',0]];
+  const snap=o=>steps.push(Object.assign({t:mode==='chain'?T.map(l=>l.slice()):T.slice()},o));
+  const T=mode==='chain'?Array.from({length:M},()=>[]):Array(M).fill(null);
+  snap({ki:-1,probes:[],what:`Start with an empty table of size ${M}. Insert the keys in order.`,rule:mode==='chain'?'Each slot holds a linked list. New items go on the BACK.':mode==='lin'?'Collision → move down one slot at a time, wrapping from the last slot to 0.':'Collision → jump h+1, h+4, h+9, … from the home slot.'});
+  keys.forEach((x,ki)=>{
+    const h=x%M,first=steps.length;
+    if(mode==='chain'){
+      T[h].push(x);
+      snap({ki,chainNew:h,what:`Insert <code>${x}</code>: h = ${x} mod ${M} = <b>${h}</b>. ${T[h].length>1?`List ${h} already has ${T[h].slice(0,-1).join(' → ')}, so add ${x} to the <b>back</b>.`:`List ${h} was empty, so ${x} is the first node.`}`,rule:'Chaining never moves a key away from its home slot.'});
+    }else{
+      const probes=[];let placed=false;
+      for(let i=0;i<M;i++){
+        const idx=mode==='lin'?(h+i)%M:(h+i*i)%M;
+        const f=mode==='lin'?`${h} + ${i}`:`${h} + ${i}²`;
+        const calc=i===0?`h = ${x} mod ${M} = <b>${h}</b>. i = 0 → slot ${h}`:`i = ${i}: (${f}) mod ${M} = <b>${idx}</b>`;
+        if(T[idx]===null){
+          T[idx]=x;probes.push({idx,i,ok:true});
+          snap({ki,probes:probes.slice(),what:`Insert <code>${x}</code>: ${calc}, which is empty → <b>place ${x} in slot ${idx}</b>.`,rule:i===0?'Home slot is free, so no collision.':mode==='lin'?`It took ${i} extra step${i>1?'s':''} down from the home slot.`:`Found after ${i} jump${i>1?'s':''}. Each jump is i² away from the home slot ${h}.`});
+          placed=true;break;
+        }
+        probes.push({idx,i,ok:false});
+        snap({ki,probes:probes.slice(),what:`Insert <code>${x}</code>: ${calc}, taken by <code>${T[idx]}</code> → collision, try i = ${i+1}.`,rule:mode==='lin'?'Linear: just the next slot down (wrap after the last slot).':`Quadratic: next try is ${h} + ${(i+1)}² = ${h+(i+1)**2}, mod ${M} = ${(h+(i+1)**2)%M}.`});
+      }
+      if(!placed)snap({ki,probes,what:`<code>${x}</code> could not be placed after ${M} tries.`,rule:'Quadratic probing can miss empty slots when the table is full or nearly full.'});
+    }
+    jumps.push([String(x),mode==='chain'?first:first]);
+  });
+  snap({ki:keys.length,probes:[],fin:true,what:'All keys inserted. This is the table to write on the exam.',rule:mode==='chain'?'Write each list in insertion order: head first.':'Empty slots stay blank.'});
+  jumps.push(['Final',steps.length-1]);
+  $('jumps').innerHTML=jumps.map(([t,k])=>`<button data-k="${k}">${t}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>go(+b.dataset.k));
+  const fin=steps[steps.length-1].t;
+  const ok=JSON.stringify(fin)===JSON.stringify(KEY[mode]);
+  $('keynote').textContent=isExam?(ok?'Loaded with the exam’s keys. All three tables were checked against the answer key and match.':'Warning: this does not match the answer key.'):`Your own keys: ${keys.length} keys, size ${M}.`;
+  go(0);
+}
+
+function render(){
+  const s=steps[cur];
+  $('keys').innerHTML=keys.map((x,i)=>`<span class="k ${i<s.ki?'done':i===s.ki?'now':''}">${x}</span>`).join('');
+  $('tl').textContent=mode==='lin'?'a) Linear probing':mode==='quad'?'b) Quadratic probing':'c) Separate chaining';
+  let h='';
+  for(let r=0;r<M;r++){
+    if(mode==='chain'){
+      const l=s.t[r],isNew=s.chainNew===r;
+      const head=l.length?l[0]:'';
+      const rest=l.slice(1).map((v,k)=>`<span class="arrow">→</span><span class="node${isNew&&k===l.length-2?' new':''}">${v}</span>`).join('');
+      h+=`<div class="row"><span class="idx">${r}</span><span class="cell${isNew&&l.length===1?' put':''}">${head}</span><span class="chain">${rest}</span></div>`;
+    }else{
+      const pr=(s.probes||[]).filter(p=>p.idx===r);
+      const last=(s.probes||[]).slice(-1)[0];
+      let cls='';
+      if(last&&last.idx===r)cls=last.ok?' put':' hit';
+      const tags=pr.map(p=>`<span class="tag ${p.ok?'v':'x'}">i=${p.i}${p.ok?' ✓':' ✗'}</span>`).join(' ');
+      h+=`<div class="row"><span class="idx">${r}</span><span class="cell${cls}">${s.t[r]??''}</span>${tags}</div>`;
+    }
+  }
+  $('tbl').innerHTML=h;
+  $('what').innerHTML=s.what;$('rule').innerHTML=s.rule;
+  const b=$('badge');b.className='badge';
+  if(s.fin&&isExam){const ok=JSON.stringify(s.t)===JSON.stringify(KEY[mode]);b.className='badge '+(ok?'ok':'bad');b.textContent=ok?`Matches the answer key (${PTS[mode]}) ✓`:'Does not match the answer key';}
+  $('count').textContent=`Step ${cur+1} of ${steps.length}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  $('jumps').querySelectorAll('button').forEach(bt=>bt.classList.toggle('here',+bt.dataset.k===cur));
+}
+const go=k=>{cur=Math.max(0,Math.min(steps.length-1,k));render()};
+$('back').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));build()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+function load(){
+  const ks=$('ks').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  const m=parseInt($('ms').value,10);
+  if(!ks.length||ks.some(v=>!Number.isInteger(v)||v<0)){$('err').textContent='Use non-negative whole numbers.';return}
+  if(!(m>=2&&m<=31)){$('err').textContent='Table size must be 2 to 31.';return}
+  if(ks.length>40){$('err').textContent='Keep it to 40 keys or fewer.';return}
+  $('err').textContent='';keys=ks;M=m;isExam=m===EXAM_M&&ks.join()===EXAM_KEYS.join();build();
+}
+$('load').onclick=load;
+document.querySelectorAll('.own input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')load()}));
+build();
+}
+</script>
+</body>
+</html>

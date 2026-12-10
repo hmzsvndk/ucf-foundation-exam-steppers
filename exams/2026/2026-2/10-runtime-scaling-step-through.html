@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Runtime Scaling — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --accent:#2563eb; --accent-ink:#fff;
+    --cur:#f59e0b; --given:#2563eb; --want:#10b981; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8; --warn:#ef4444;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --given:#60a5fa; --want:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --warn:#f87171;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --given:#60a5fa; --want:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --warn:#f87171;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:640px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace; flex:0 0 auto; width:116px;}
+  .inrow input{flex:1 1 80px; min-width:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; padding:7px 9px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  .eq{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:14px 13px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.92rem; line-height:1.9; overflow-x:auto; white-space:nowrap;}
+  .eq .row{display:block; opacity:.32; transition:opacity .15s;}
+  .eq .row.shown{opacity:1;}
+  .eq .row.cur{color:#fff;}
+  .eq .g{color:var(--given);} .eq .w{color:var(--want);} .eq .c{color:var(--cur); font-weight:700;}
+  .eq sup{font-size:.72em;}
+
+  .vars{display:grid; grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); gap:7px; margin-top:12px;}
+  .vbox{background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:6px 6px; text-align:center;}
+  .vbox .vk{font-size:.62rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .vbox .vv{font-size:.98rem; font-weight:700; font-family:ui-monospace,monospace; min-height:1.3em;}
+  .vbox.hi{border-color:var(--cur); box-shadow:0 0 0 2px color-mix(in srgb,var(--cur) 25%,transparent);}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  .warnbox{background:color-mix(in srgb,var(--warn) 12%,transparent); border:1px solid var(--warn); border-radius:8px; padding:8px 10px; margin-top:8px; font-size:.83rem;}
+  .warnbox b{color:var(--warn);}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Runtime Scaling — T(n) = c·2ⁿ</h1>
+  <p class="sub">Summer 2026 · Section C · ANL. Fit the constant from one data point, then scale to the new n. The shortcut: the time multiplies by 2^(n₂−n₁).</p>
+
+  <div class="panel">
+    <h2>The two data points</h2>
+    <div class="inrow"><label>complexity 2^</label><input id="inpBase" value="n" readonly style="opacity:.6"></div>
+    <div class="inrow"><label>known n₁</label><input id="inpN1" value="22" inputmode="numeric"></div>
+    <div class="inrow"><label>known time (ms)</label><input id="inpT1" value="625" inputmode="numeric"></div>
+    <div class="inrow"><label>new n₂</label><input id="inpN2" value="26" inputmode="numeric"><button class="btn" id="load">Load</button></div>
+    <div class="presets">
+      <button class="chip" data-n1="22" data-t1="625" data-n2="26">Exam (22→26)</button>
+      <button class="chip" data-n1="20" data-t1="100" data-n2="30">20→30</button>
+      <button class="chip" data-n1="10" data-t1="8" data-n2="13">10→13</button>
+    </div>
+    <p class="hint">Complexity is fixed at O(2ⁿ) to match the exam. The analysis is the same for any 2ⁿ problem.</p>
+  </div>
+
+  <div class="panel">
+    <div class="eq" id="eq"></div>
+    <div class="vars" id="vars"></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="warn"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  function simulate(n1,t1,n2){
+    const d=n2-n1, ratio=Math.pow(2,d), t2=t1*ratio, t2s=t2/1000;
+    // equation rows: each step reveals/activates rows
+    const rows=[
+      {html:`T(n) = c · 2<sup>n</sup>`},
+      {html:`T(${n1}) = c · 2<sup>${n1}</sup> = <span class="g">${t1}</span> ms`},
+      {html:`c = ${t1} / 2<sup>${n1}</sup>`},
+      {html:`T(${n2}) = c · 2<sup>${n2}</sup>`},
+      {html:`     = (${t1} / 2<sup>${n1}</sup>) · 2<sup>${n2}</sup>`},
+      {html:`     = ${t1} · 2<sup>${n2}−${n1}</sup> = ${t1} · 2<sup>${d}</sup>`},
+      {html:`     = ${t1} · ${ratio} = <span class="w">${t2}</span> ms`},
+      {html:`     = <span class="w">${t2s}</span> seconds`}
+    ];
+    const steps=[];
+    function push(o){ steps.push(o); }
+
+    push({phase:'Set up the model', show:0, cur:0,
+      explain:`The algorithm is <code>O(2<sup>n</sup>)</code>, so write the runtime as <code>T(n) = c · 2<sup>n</sup></code> for some unknown constant <b>c</b>. Big-O hides constants; here we pin one down from real data.`,
+      vars:{c:'?', 'T('+n2+')':'?'}, badge:'1 pt — set up the equation T(n) = c·2ⁿ'});
+
+    push({phase:'Plug in the known point', show:1, cur:1,
+      explain:`You’re told <code>T(${n1}) = ${t1}</code> ms. Substitute n = ${n1}: <code>c · 2<sup>${n1}</sup> = ${t1}</code>. One equation, one unknown.`,
+      vars:{c:'?', 'T('+n2+')':'?'}, badge:'1 pt — plug in 2^n for n'});
+
+    push({phase:'Solve for c', show:2, cur:2,
+      explain:`Divide both sides by <code>2<sup>${n1}</sup></code>: <code>c = ${t1} / 2<sup>${n1}</sup></code>. Leave it as a fraction — do <b>not</b> compute the huge number. It cancels in a moment.`,
+      vars:{c:t1+'/2^'+n1, 'T('+n2+')':'?'}, badge:'1 pt — solve for c (keep it unsimplified)'});
+
+    push({phase:'Plug c into T(n₂)', show:4, cur:4, showAll:[0,1,2,3,4],
+      explain:`Now find <code>T(${n2}) = c · 2<sup>${n2}</sup></code>. Substitute the c you found: <code>(${t1} / 2<sup>${n1}</sup>) · 2<sup>${n2}</sup></code>.`,
+      vars:{c:t1+'/2^'+n1, 'T('+n2+')':'?'}, badge:'1 pt — plug in 2^n for the new n'});
+
+    push({phase:'The powers combine', show:5, cur:5, showAll:[0,1,2,3,4,5],
+      explain:`<code>2<sup>${n2}</sup> / 2<sup>${n1}</sup> = 2<sup>${n2}−${n1}</sup> = 2<sup>${d}</sup></code>. This is the shortcut: the time just multiplies by <b>2<sup>(n₂−n₁)</sup> = 2<sup>${d}</sup> = ${ratio}</b>. The messy <code>c</code> and <code>2<sup>${n1}</sup></code> both vanish.`,
+      vars:{'2^'+d:ratio, 'T('+n2+')':'?'}, hi:true, badge:null});
+
+    push({phase:'Compute the time', show:6, cur:6, showAll:[0,1,2,3,4,5,6],
+      explain:`<code>${t1} · ${ratio} = ${t1*ratio}</code> ms. ${t1===625&&d===4?'Nice form: 625·16 = 5<sup>4</sup>·2<sup>4</sup> = 10<sup>4</sup> ms.':''}`,
+      vars:{'2^'+d:ratio, 'T('+n2+')':(t1*ratio)+' ms'}, hi:true, badge:'1 pt — get the raw answer in ms'});
+
+    push({phase:'Convert to seconds', show:7, cur:7, showAll:[0,1,2,3,4,5,6,7],
+      explain:`The question wants <b>seconds</b>: divide ms by 1000 → <code>${t1*ratio} / 1000 = <b>${t2s} second${t2s===1?'':'s'}</b></code>. Watch the units — that’s the last point.`,
+      vars:{'T('+n2+')':t2s+' s'}, hi:true, badge:'1 pt — convert to seconds',
+      warn:`<b>The two traps:</b> (1) don’t simplify <code>2<sup>${n1}</sup></code> or <code>c</code> into giant numbers — keep them symbolic so they cancel. (2) The answer is in <b>ms</b> until you divide by 1000; forgetting the unit conversion loses the final point.`});
+
+    return {steps, rows, n1, t1, n2, d, ratio, t2, t2s};
+  }
+
+  let model=null, idx=0;
+  const $=id=>document.getElementById(id);
+  const $eq=$('eq'),$vars=$('vars'),$phase=$('phase'),$explain=$('explain'),$warn=$('warn'),
+        $badge=$('badge'),$counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  function renderEq(s){
+    const showSet = s.showAll ? new Set(s.showAll) : new Set(Array.from({length:s.show+1},(_,i)=>i));
+    return model.rows.map((r,i)=>{
+      let cls='row';
+      if(showSet.has(i)) cls+=' shown';
+      if(i===s.cur) cls+=' cur';
+      return '<span class="'+cls+'">'+r.html+'</span>';
+    }).join('');
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $eq.innerHTML=renderEq(s);
+    $vars.innerHTML=Object.entries(s.vars).map(([k,v])=>
+      '<div class="vbox'+(s.hi&&/T\(|2\^/.test(k)?' hi':'')+'"><div class="vk">'+k+'</div><div class="vv">'+v+'</div></div>').join('');
+    $phase.textContent=s.phase;
+    $explain.innerHTML=s.explain;
+    $warn.innerHTML=s.warn?'<div class="warnbox">'+s.warn+'</div>':'';
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    [...$cps.children].forEach(el=>el.classList.toggle('active', +el.dataset.at===idx));
+  }
+
+  function buildCps(){
+    const labels=['Set up','Known point','Solve c','Plug in n₂','Combine','To seconds'];
+    const ats=[0,1,2,3,4,model.steps.length-1];
+    $cps.innerHTML='';
+    labels.forEach((label,i)=>{ const b=document.createElement('button'); b.className='cp'; b.dataset.at=ats[i]; b.textContent=label;
+      b.onclick=()=>{ idx=ats[i]; render(); }; $cps.appendChild(b); });
+  }
+
+  function load(){
+    const n1=Math.trunc(Number($('inpN1').value))||22;
+    const t1=Number($('inpT1').value)||625;
+    const n2=Math.trunc(Number($('inpN2').value))||26;
+    model=simulate(n1,t1,n2); idx=0; buildCps(); render();
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=load;
+  ['inpN1','inpT1','inpN2'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter') load(); }));
+  document.querySelectorAll('.chip').forEach(c=>{ c.onclick=()=>{
+    $('inpN1').value=c.dataset.n1; $('inpT1').value=c.dataset.t1; $('inpN2').value=c.dataset.n2; load(); }; });
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  load();
+})();
+</script>
+</body>
+</html>

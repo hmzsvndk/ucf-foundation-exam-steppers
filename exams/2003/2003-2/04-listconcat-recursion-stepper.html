@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ListConcat Recursion Stepper</title>
+<meta name="claude:search" content="An interactive step-through for a recursive function that joins two singly linked lists using head, tail and cons operations. Press Next and Back to watch calls stack up until the base case, then unwind while new nodes are built in front of the second list. The call stack, the original lists and the returned list are drawn as node chains, and you can enter your own two lists.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one call or one return at a time
+   IDEA: an engineering datasheet of the call stack: frames as labelled cards, lists as node chains
+   PICTURE: the call stack growing down to the base case, then the result chain being built on the way back
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: code + original lists | call stack; explanation + controls; returned list; own lists */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+</style>
+<header class="strip"><div class="wrap"><h1>FE — recursive ListConcat</h1><p>Calls go down to the base case, then ListCons builds the answer on the way back up. Use Next/Back or ← →.</p></div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:18px 0}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:10px 0;font-size:13.5px;line-height:1.7;overflow-x:auto}
+.code div{padding:0 12px;white-space:pre}.code .cur{background:var(--hot);font-weight:600}
+.orig{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.orig b{font:600 14px "Space Grotesk",sans-serif;color:var(--coT);display:block;margin-bottom:4px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font:600 15px "JetBrains Mono",monospace}
+.nd{min-width:38px;height:36px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:6px;padding:0 6px;background:var(--bg)}
+.nd.new{background:var(--co);color:#fff;border-color:var(--co)}
+.nd.hot{background:var(--hot);color:var(--ink);border-color:var(--ink)}
+.nd.dim{opacity:.35}
+.ar{color:var(--mut)}.nul{color:var(--mut);font-size:13px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.stack h3{font-size:16px;color:var(--coT)}
+.fr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.fr.top{border:2px solid var(--coT);background:var(--zone)}
+.fr .hd{font:600 14px "JetBrains Mono",monospace;margin-bottom:6px;overflow-wrap:anywhere}
+.fr .st{font-size:14px;color:var(--mut);margin-top:6px}
+.fr .st.base{color:var(--ok);font-weight:600}
+.empty{color:var(--mut);font-size:14px}
+</style>
+<main class="wrap">
+<section class="grid">
+  <div><div class="code mono" id="code"></div><div class="orig" id="orig"></div></div>
+  <div class="stack"><h3>Call stack (newest on top)</h3><div id="stack" class="stack"></div></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nav{background:var(--co)!important;color:#fff!important;border-color:var(--co)!important;font-weight:600;min-width:96px}
+.nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}.why p{margin:0;max-width:70ch}
+.res{margin-top:20px}.res h3{font-size:17px;margin-bottom:8px}
+.legend{font-size:13px;color:var(--mut);margin-top:8px;display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:2px solid var(--ink)}
+.key{margin-top:8px;font-weight:600}.key.ok{color:var(--ok)}
+</style>
+<section>
+  <div class="ctl"><button class="nav" id="back">◀ Back</button><button class="nav" id="next">Next ▶</button><span class="count" id="count"></span></div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p></div>
+  <div class="res"><h3>Value being returned right now</h3><div id="res"></div>
+  <div class="legend"><span><i style="background:var(--co);border-color:var(--co)"></i>new node made by ListCons (copy of list1)</span><span><i></i>original list2 node (shared, not copied)</span></div><div class="key" id="key"></div></div>
+</section>
+
+<style>
+.own{margin:28px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own p{margin:4px 0 12px;color:var(--mut);font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+.own .ctl{margin-top:12px}#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own"><h3>Try your own lists</h3><p>Values separated by commas. Leave a box empty for an empty (NULL) list — try list1 empty, then list2 empty.</p>
+<form class="fields" id="f"><label>list1<input id="i1" value="1,2,3"></label><label>list2<input id="i2" value="4,5"></label></form>
+<div class="ctl"><button class="nav" id="run" form="f" type="submit">Run</button><button id="reset" type="button">Example</button><span id="err"></span></div></section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const CODE=['listADT ListConcat(listADT list1, listADT list2)','{','    if (list1 == NULL)','        return (list2);','    else','        return (ListCons(ListHead(list1),','                         ListConcat(ListTail(list1), list2)));','}'];
+const show=a=>'['+a.join(', ')+']';
+let A=[1,2,3],B=[4,5],L=[],M=[],k=0;
+
+function sim(a,b){
+  const steps=[],marks=[['Start',0]],fr=[];let ret=null,consN=0;
+  const push=(line,t,r,o)=>steps.push(Object.assign({line,t,r,fr:JSON.parse(JSON.stringify(fr)),ret:ret&&ret.slice()},o||{}));
+  push(-1,'Start','list1 = '+show(a)+', list2 = '+show(b)+'. Each call peels one node off list1. Nothing is built until the base case is reached.');
+  const rec=(l1,d)=>{
+    fr.push({d,l1,st:'check'});ret=null;
+    push(2,'Call #'+d+': ListConcat('+show(l1)+', list2)','Check the base case first: is list1 NULL?');
+    const f=fr.at(-1);
+    if(!l1.length){
+      f.st='base';ret=b.map(v=>({v,k:'old'}));marks.push(['Base case',steps.length]);
+      push(3,'Base case: list1 is NULL → return list2','An empty list1 joined to list2 is just list2. This is where the recursion stops and starts coming back.');
+      fr.pop();return ret;}
+    f.st='wait';f.h=l1[0];
+    push(6,'ListHead = '+l1[0]+', ListTail = '+show(l1.slice(1)),'ListCons needs both its arguments first, so the inner ListConcat on the tail runs now. This frame waits, remembering head '+l1[0]+'.');
+    const r=rec(l1.slice(1),d+1);
+    f.st='cons';ret=[{v:l1[0],k:'new',hot:1},...r.map(x=>({v:x.v,k:x.k}))];
+    fr.at(-1).st='cons';
+    if(!consN++)marks.push(['First ListCons',steps.length]);
+    push(5,'Call #'+d+': ListCons('+l1[0]+', '+show(r.map(x=>x.v))+') → '+show(ret.map(x=>x.v)),'The inner call returned '+show(r.map(x=>x.v))+'. ListCons allocates a new node holding '+l1[0]+' and points it at that list. Return it to the caller.');
+    fr.pop();return ret;};
+  const out=rec(a,1);ret=out;
+  marks.push(['Final',steps.length]);
+  push(-1,'Returned: '+show(out.map(x=>x.v)),'Calls made: '+(a.length+1)+' (one per list1 node, plus the NULL call). list1 is unchanged: its values were copied into new nodes. list2\'s nodes are reused as the tail.',{end:1});
+  return[steps,marks];
+}
+const chain=(a,cls,hot)=>a.length?'<div class="chain">'+a.map(x=>{const o=typeof x==='object'?x:{v:x};return'<span class="nd '+(o.k==='new'?'new ':'')+(o.hot?'hot ':'')+(cls||'')+'">'+esc(o.v)+'</span><span class="ar">→</span>'}).join('')+'<span class="nul">NULL</span></div>':'<div class="chain"><span class="nul">NULL (empty)</span></div>';
+
+function draw(){const st=L[k];
+  $('code').innerHTML=CODE.map((t,i)=>'<div'+(i===st.line||(st.line===5&&i===6)?' class="cur"':'')+'>'+esc(t)+'</div>').join('');
+  $('orig').innerHTML='<div><b>list1 (original — never changed)</b>'+chain(A)+'</div><div><b>list2 (original)</b>'+chain(B)+'</div>';
+  $('stack').innerHTML=st.fr.length?st.fr.slice().reverse().map((f,i)=>'<div class="fr'+(i===0?' top':'')+'"><div class="hd">#'+f.d+' ListConcat(list1 = '+show(f.l1)+', list2)</div>'+chain(f.l1)+'<div class="st'+(f.st==='base'?' base':'')+'">'+(f.st==='check'?'checking list1 == NULL…':f.st==='base'?'base case → returns list2':f.st==='wait'?'waiting · remembers head = '+esc(f.h):'building ListCons('+esc(f.h)+', …) and returning')+'</div></div>').join(''):'<div class="empty">'+(st.end?'All calls have returned.':'No calls yet.')+'</div>';
+  $('res').innerHTML=st.ret?chain(st.ret):'<div class="empty">Nothing returned yet — calls are still going down.</div>';
+  $('wt').textContent=st.t;$('wr').textContent=st.r;
+  const ok=st.end&&JSON.stringify(st.ret.map(x=>x.v))===JSON.stringify([...A,...B]);
+  $('key').className='key'+(ok?' ok':'');$('key').textContent=ok?'✓ Result = list1 followed by list2':'';
+  $('count').textContent='Step '+(k+1)+' / '+L.length;
+  $('back').disabled=k===0;$('next').disabled=k===L.length-1;
+  const cur=M.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=M.map(m=>'<button type="button" data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+m[0]+'</button>').join('');
+}
+const load=()=>{[L,M]=sim(A,B);k=0;draw()};
+$('next').onclick=()=>{if(k<L.length-1){k++;draw()}};
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+const parse=v=>v.split(',').map(s=>s.trim()).filter(Boolean);
+$('f').onsubmit=e=>{e.preventDefault();const a=parse($('i1').value),b=parse($('i2').value);
+  if(a.length>8||b.length>8){$('err').textContent='Keep each list to 8 values or fewer.';return}
+  $('err').textContent='';A=a;B=b;load();window.scrollTo({top:0,behavior:'smooth'})};
+$('reset').onclick=()=>{$('i1').value='1,2,3';$('i2').value='4,5';A=[1,2,3];B=[4,5];$('err').textContent='';load()};
+load();
+}
+</script>
+</body>
+</html>

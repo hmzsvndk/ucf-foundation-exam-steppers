@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Spring 2015 A1 – getGold Flood Fill Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --bad:#c2410c; --bad-soft:#fdeee5; --wait:#8a6d00; --wait-soft:#fff6d6;
+    --gold:#9a6b00; --gold-soft:#fff1c2; --wall:#ebe9e3;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; --wait:#e8c547; --wait-soft:#3a3214;
+      --gold:#f0c24a; --gold-soft:#3d3214; --wall:#2a2d32; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=number]{font:inherit;width:62px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  textarea{font-family:var(--mono);font-size:13px;width:150px;height:110px;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);resize:vertical}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .explain{font-size:15px;min-height:44px}
+  .explain b{font-family:var(--mono);font-weight:600}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  pre.code{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;overflow-x:auto}
+  .cl{display:flex;justify-content:space-between;padding:0 6px;border-radius:5px;white-space:pre}
+  .cl .pts{color:var(--bad);font-size:11.5px;padding-left:10px}
+  .cl.on{background:var(--accent-soft);outline:1px solid var(--accent)}
+  /* grid */
+  .gwrap{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .grid{display:grid;gap:3px}
+  .cell{width:44px;height:44px;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:16px;font-weight:600;position:relative;border:1.5px solid transparent}
+  .cell .was{font-size:9.5px;font-weight:400;color:var(--mute);line-height:1}
+  .cell .dep{position:absolute;top:1px;right:3px;font-size:9.5px;font-weight:600;color:var(--wait)}
+  .c-gold{background:var(--gold-soft);color:var(--gold);border-color:var(--gold)}
+  .c-wall{background:var(--wall);color:var(--mute)}
+  .c-taken{background:var(--good-soft);color:var(--good);border-color:var(--good)}
+  .c-ring{color:var(--mute);font-size:10px;font-weight:400;border:1px dashed var(--line)}
+  .c-corner{border:none}
+  .c-stack{box-shadow:inset 0 0 0 2px var(--wait)}
+  .c-cur{outline:3px solid var(--accent);outline-offset:1px;z-index:2}
+  .c-oob{background:var(--bad-soft);color:var(--bad);border:1.5px solid var(--bad);font-size:15px;font-weight:700}
+  .side{font-size:13px;min-width:170px;flex:1}
+  .total{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--good)}
+  .key{display:grid;grid-template-columns:18px 1fr;gap:4px 6px;align-items:center;margin-top:8px;font-size:12px;color:var(--mute)}
+  .sw{width:16px;height:16px;border-radius:4px;border:1.5px solid transparent}
+  /* stack */
+  .stack{display:flex;flex-direction:column-reverse;gap:5px}
+  .frame{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;font-family:var(--mono);font-size:13px;
+    border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+  .frame.top{border-color:var(--accent);background:var(--accent-soft)}
+  .box{border:1px solid var(--line);border-radius:5px;padding:1px 6px;text-align:center;background:var(--card)}
+  .box.empty{color:var(--mute)}
+  .note{font-size:12px;color:var(--mute);margin-top:6px}
+  .tree{max-height:360px;overflow:auto;font-family:var(--mono);font-size:13px}
+  .tn{display:flex;align-items:center;gap:6px;padding:1px 4px;border-radius:5px;white-space:nowrap}
+  .tn .edge{color:var(--mute);font-size:12px;width:16px;text-align:right;flex:none}
+  .tn.cur{background:var(--accent-soft);outline:1px solid var(--accent)}
+  .tn.wait .call{font-weight:700}
+  .tn.done .call{color:var(--mute)}
+  .badge{font-size:11.5px;padding:0 6px;border-radius:9px}
+  .b-wait{background:var(--wait-soft);color:var(--wait)}
+  .b-ok{background:var(--good-soft);color:var(--good)}
+  .b-zero{background:var(--wall);color:var(--mute)}
+  .b-oob{background:var(--bad-soft);color:var(--bad)}
+  .legend{font-size:12px;color:var(--mute);margin-top:6px}
+  .jump button{font-size:12.5px;padding:4px 8px}
+  .verify{font-size:13px;margin-top:6px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  ul.tips code{font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Spring 2015 · Part A Q1 — <code>getGold</code> flood fill</h1>
+  <div class="sub">Collect all gold reachable (up/down/left/right) without stepping on a 0. Fill every collected square with 0.
+    The exam gives no grid, so a 4×4 example is loaded — try your own below.</div>
+
+  <div class="card">
+    <div class="lbl">Input</div>
+    <div class="row" style="align-items:flex-start">
+      <textarea id="inGrid" spellcheck="false"></textarea>
+      <div>
+        <div class="row" style="margin-bottom:6px">start row <input id="inR" type="number" min="0"></div>
+        <div class="row" style="margin-bottom:6px">start col <input id="inC" type="number" min="0"></div>
+        <div class="row"><button id="load" class="primary">Load</button><button id="reset">Example</button></div>
+      </div>
+    </div>
+    <div class="note">One row per line, numbers separated by spaces. Square grid (SIZE × SIZE), SIZE ≤ 7.</div>
+    <div id="verify" class="verify"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="finish" title="Jump to where the current call returns">Finish this call ⏭</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">The map (grid as it is right now)</div>
+    <div class="gwrap">
+      <div class="grid" id="grid"></div>
+      <div class="side">
+        <div class="lbl" style="margin-bottom:0">Collected so far</div>
+        <div class="total" id="total">0</div>
+        <div class="key">
+          <span class="sw c-gold"></span><span>gold, not collected</span>
+          <span class="sw c-wall"></span><span>0 from the start (wall)</span>
+          <span class="sw c-taken"></span><span>collected → now 0</span>
+          <span class="sw" style="box-shadow:inset 0 0 0 2px var(--wait)"></span><span>on the call stack (small # = depth)</span>
+          <span class="sw" style="outline:3px solid var(--accent);outline-offset:-2px"></span><span>current call</span>
+          <span class="sw c-oob"></span><span>off the map (inbounds fails)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code (current line highlighted)</div>
+    <pre class="code" id="code"></pre>
+    <div class="note">DX[] = {-1, 0, 0, 1} is added to <b>row</b>, DY[] = {0, -1, 1, 0} to <b>col</b> → i = 0 up, 1 left, 2 right, 3 down.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Call stack — top is running, the rest are waiting</div>
+    <div class="row" style="font-size:11.5px;color:var(--mute);font-family:var(--mono);justify-content:flex-end;gap:6px;padding-right:9px">
+      <span style="width:52px;text-align:center">bars</span><span style="width:40px;text-align:center">i</span>
+    </div>
+    <div class="stack" id="stack"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Recursion tree (grows as calls happen)</div>
+    <div class="tree" id="tree"></div>
+    <div class="legend"><span class="badge b-wait">waiting</span> on the stack ·
+      <span class="badge b-ok">= n</span> returned gold ·
+      <span class="badge b-zero">0 wall</span> / <span class="badge b-zero">0 taken</span> grid was 0 ·
+      <span class="badge b-oob">0 off</span> out of bounds · arrow = direction i</div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the 10 points</summary>
+      <ul class="tips">
+        <li><code>int bars = grid[row][col]</code> — 2 pts (1 for grid, 1 for both indexes)</li>
+        <li><code>grid[row][col] = 0;</code> — 1 pt</li>
+        <li><code>bars += getGold(grid, row+DX[i], col+DY[i]);</code> — 7 pts, 1 each: <code>bars</code>, <code>+</code>, <code>=</code>, <code>getGold</code>, <code>grid</code>, <code>row+DX[i]</code>, <code>col+DY[i]</code></li>
+      </ul>
+      <div class="note">Order is everything: save the gold <b>first</b> (zero it first and bars = 0), and zero it <b>before</b> the loop — otherwise the neighbor you call sees gold here again, calls back, and the recursion never ends.</div>
+    </details>
+  </div>
+</div>
+
+<script>
+const DX = [-1, 0, 0, 1], DY = [0, -1, 1, 0];
+const ARW = ["↑", "←", "→", "↓"], NAME = ["up", "left", "right", "down"];
+const EXAM = { grid: [[3,0,2,0],[1,5,0,4],[0,2,7,0],[6,0,1,0]], r: 1, c: 1, ans: 19 };
+const CODE = [
+  ["int getGold(int grid[][SIZE], int row, int col) {", ""],
+  ["  if (!inbounds(row, col)) return 0;", ""],
+  ["  if (grid[row][col] == 0) return 0;", ""],
+  ["  int bars = grid[row][col], i;", "// 2 pts"],
+  ["  grid[row][col] = 0;", "// 1 pt"],
+  ["  for (i = 0; i < 4; i++)", ""],
+  ["    bars += getGold(grid, row+DX[i], col+DY[i]);", "// 7 pts"],
+  ["  return bars;", ""],
+  ["}", ""]
+];
+
+let N = 0, G0 = [], nodes = [], events = [], cur = 0, jumps = [];
+const call = n => `getGold(${n.r}, ${n.c})`;
+
+function build(g0, r0, c0) {
+  N = g0.length; G0 = g0; nodes = []; events = [];
+  const g = g0.map(r => r.slice());
+  const zeroedBy = {};
+  function rec(r, c, parent, edge, depth) {
+    const id = nodes.length;
+    const n = { id, r, c, parent, edge, depth };
+    nodes.push(n);
+    const p = parent === null ? null : nodes[parent];
+    events.push({ t: "enter", id, line: parent === null ? 0 : 0,
+      msg: p ? `<b>${call(p)}</b> looks ${NAME[edge]} (i = ${edge}) and calls <b>${call(n)}</b>.`
+             : `Start: <b>getGold(grid, ${r}, ${c})</b> — you're standing on square (${r}, ${c}).` });
+    if (!(r >= 0 && r < N && c >= 0 && c < N)) {
+      events.push({ t: "ret", id, line: 1, val: 0, kind: "oob",
+        msg: `(${r}, ${c}) is off the map → <b>inbounds</b> is false → return <b>0</b>.` });
+      return 0;
+    }
+    if (g[r][c] === 0) {
+      const k = zeroedBy[r + "," + c];
+      const visited = k !== undefined;
+      events.push({ t: "ret", id, line: 2, val: 0, kind: visited ? "taken" : "wall",
+        msg: visited
+          ? `grid[${r}][${c}] is 0 because <b>we already collected it</b>. Return <b>0</b> — this is what stops the recursion from bouncing back forever.`
+          : `grid[${r}][${c}] was 0 from the start — no gold, can't walk here. Return <b>0</b>.` });
+      return 0;
+    }
+    let bars = g[r][c];
+    events.push({ t: "setbars", id, line: 3, val: bars,
+      msg: `In bounds and not 0. Save the gold first: bars = grid[${r}][${c}] = <b>${bars}</b>.` });
+    g[r][c] = 0; zeroedBy[r + "," + c] = id;
+    events.push({ t: "zero", id, line: 4, r, c, orig: bars,
+      msg: `grid[${r}][${c}] = <b>0</b>. Flood-filled <b>before</b> recursing, so no neighbor can count it again.` });
+    for (let i = 0; i < 4; i++) {
+      const nr = r + DX[i], nc = c + DY[i];
+      events.push({ t: "call", id, line: 6, i,
+        msg: `i = ${i} (${ARW[i]} ${NAME[i]}): row+DX[${i}] = ${r}+(${DX[i]}) = ${nr}, col+DY[${i}] = ${c}+(${DY[i]}) = ${nc}. Call <b>getGold(${nr}, ${nc})</b> — this call waits.` });
+      const x = rec(nr, nc, id, i, depth + 1);
+      const old = bars; bars += x;
+      events.push({ t: "add", id, line: 6, i, val: bars,
+        msg: `Back in <b>${call(n)}</b>: ${NAME[i]} gave <b>${x}</b> → bars = ${old} + ${x} = <b>${bars}</b>.` });
+    }
+    events.push({ t: "ret", id, line: 7, val: bars, kind: "gold",
+      msg: `All 4 directions done. <b>${call(n)}</b> returns <b>${bars}</b>.` +
+           (parent === null ? `<br>✅ Total gold collected: <b>${bars}</b>.` : "") });
+    return bars;
+  }
+  const ans = rec(r0, c0, null, null, 0);
+
+  jumps = [];
+  const f = pred => events.findIndex(pred);
+  const iO = f(e => e.t === "ret" && e.kind === "oob");
+  const iW = f(e => e.t === "ret" && e.kind === "wall");
+  const iT = f(e => e.t === "ret" && e.kind === "taken");
+  const iZ = f(e => e.t === "zero" && e.id === 0);
+  if (iZ >= 0) jumps.push(["Start zeroed", iZ]);
+  if (iW >= 0) jumps.push(["1st wall (0)", iW]);
+  if (iO >= 0) jumps.push(["1st off-map", iO]);
+  if (iT >= 0) jumps.push(["1st already-taken", iT]);
+  jumps.push(["Answer = " + ans, events.length - 1]);
+  jumps.sort((a, b) => a[1] - b[1]);
+  return ans;
+}
+
+function stateAt(i) {
+  const g = G0.map(r => r.slice());
+  const st = nodes.map(() => ({ seen: false, bars: undefined, i: undefined, ret: undefined, kind: undefined }));
+  let total = 0;
+  for (let k = 0; k <= i; k++) {
+    const e = events[k], s = st[e.id];
+    if (e.t === "enter") s.seen = true;
+    else if (e.t === "setbars") s.bars = e.val;
+    else if (e.t === "zero") { g[e.r][e.c] = 0; total += e.orig; }
+    else if (e.t === "call") s.i = e.i;
+    else if (e.t === "add") s.bars = e.val;
+    else if (e.t === "ret") { s.ret = e.val; s.kind = e.kind; }
+  }
+  return { g, st, total };
+}
+
+const $ = id => document.getElementById(id);
+
+function retBadge(s) {
+  if (s.kind === "oob") return `<span class="badge b-oob">0 off</span>`;
+  if (s.kind === "wall") return `<span class="badge b-zero">0 wall</span>`;
+  if (s.kind === "taken") return `<span class="badge b-zero">0 taken</span>`;
+  return `<span class="badge b-ok">= ${s.ret}</span>`;
+}
+
+function render() {
+  const e = events[cur], { g, st, total } = stateAt(cur);
+  $("counter").textContent = `step ${cur + 1} / ${events.length}`;
+  $("slider").max = events.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === events.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", cur === events.length - 1);
+  $("total").textContent = total;
+
+  $("code").innerHTML = CODE.map((c, i) =>
+    `<div class="cl${i === e.line ? " on" : ""}"><span>${c[0].replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span><span class="pts">${c[1]}</span></div>`).join("");
+
+  // chain of frames on the stack
+  const chain = [];
+  for (let id = e.id; id !== null; id = nodes[id].parent) chain.push(id);
+  chain.reverse();
+  const curNode = nodes[e.id];
+  const stackDepth = {};
+  chain.forEach((id, k) => { if (id !== e.id) stackDepth[nodes[id].r + "," + nodes[id].c] = k; });
+
+  // grid with a ring of off-map cells
+  const grid = $("grid");
+  grid.style.gridTemplateColumns = `repeat(${N + 2}, 44px)`;
+  let html = "";
+  for (let r = -1; r <= N; r++) for (let c = -1; c <= N; c++) {
+    const inb = r >= 0 && r < N && c >= 0 && c < N;
+    const isCur = curNode.r === r && curNode.c === c;
+    if (!inb) {
+      const corner = (r === -1 || r === N) && (c === -1 || c === N);
+      if (isCur) { html += `<div class="cell c-oob c-cur">✕</div>`; continue; }
+      let lab = "";
+      if (r === -1 && !corner) lab = "c" + c;
+      else if (c === -1 && !corner) lab = "r" + r;
+      html += `<div class="cell ${corner ? "c-corner" : "c-ring"}">${lab}</div>`;
+      continue;
+    }
+    const o = G0[r][c], v = g[r][c];
+    let cls = o === 0 ? "c-wall" : (v === 0 ? "c-taken" : "c-gold");
+    let inner = String(v);
+    if (o !== 0 && v === 0) inner = `0<span class="was">was ${o}</span>`;
+    const d = stackDepth[r + "," + c];
+    if (d !== undefined) { cls += " c-stack"; inner += `<span class="dep">${d}</span>`; }
+    if (isCur) cls += " c-cur";
+    html += `<div class="cell ${cls}">${inner}</div>`;
+  }
+  grid.innerHTML = html;
+
+  $("stack").innerHTML = chain.map((id, k) => {
+    const n = nodes[id], s = st[id], top = k === chain.length - 1;
+    const bx = (v, w, txt) => `<span class="box${v === undefined ? " empty" : ""}" style="width:${w}px">${v === undefined ? "—" : txt}</span>`;
+    const tail = s.ret !== undefined ? " " + retBadge(s) : "";
+    const iTxt = s.i === undefined ? undefined : s.i;
+    return `<div class="frame${top ? " top" : ""}"><span>${call(n)}${tail}</span>${bx(s.bars, 52, s.bars)}${bx(iTxt, 40, iTxt === undefined ? "" : iTxt + " " + ARW[iTxt])}</div>`;
+  }).join("");
+
+  const onStack = new Set(chain);
+  let t = "";
+  for (const n of nodes) {
+    const s = st[n.id];
+    if (!s.seen) continue;
+    const badge = s.ret !== undefined ? retBadge(s) : `<span class="badge b-wait">waiting</span>`;
+    const cls = n.id === e.id ? "cur" : (s.ret !== undefined ? "done" : (onStack.has(n.id) ? "wait" : ""));
+    t += `<div class="tn ${cls}" id="tn${n.id}" style="padding-left:${4 + n.depth * 14}px">` +
+         `<span class="edge">${n.edge === null ? "" : ARW[n.edge]}</span><span class="call">${call(n)}</span>${badge}</div>`;
+  }
+  $("tree").innerHTML = t;
+  const curEl = $("tn" + e.id);
+  if (curEl) {
+    const tr = $("tree"), rr = curEl.offsetTop - tr.offsetTop;
+    if (rr < tr.scrollTop || rr > tr.scrollTop + tr.clientHeight - 24) tr.scrollTop = rr - tr.clientHeight / 2;
+  }
+}
+
+function renderJumps() {
+  $("jumps").innerHTML = jumps.map(([lab, i]) => `<button data-i="${i}">${lab}</button>`).join("");
+  $("jumps").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+}
+
+// Non-recursive check: BFS over non-zero squares
+function bfsSum(g, r0, c0) {
+  const n = g.length;
+  if (g[r0][c0] === 0) return 0;
+  const seen = g.map(r => r.map(() => false));
+  const q = [[r0, c0]]; seen[r0][c0] = true; let sum = 0;
+  while (q.length) {
+    const [r, c] = q.shift(); sum += g[r][c];
+    for (let i = 0; i < 4; i++) {
+      const nr = r + DX[i], nc = c + DY[i];
+      if (nr >= 0 && nr < n && nc >= 0 && nc < n && !seen[nr][nc] && g[nr][nc] !== 0) { seen[nr][nc] = true; q.push([nr, nc]); }
+    }
+  }
+  return sum;
+}
+
+function load(text, r, c) {
+  const v = $("verify");
+  const rows = text.trim().split(/\n+/).map(l => l.trim().split(/[\s,]+/).filter(Boolean).map(Number));
+  const n = rows.length;
+  if (n < 1 || n > 7 || rows.some(rw => rw.length !== n)) { v.innerHTML = `<span class="err">Grid must be square (same number of rows and columns), size 1–7.</span>`; return; }
+  if (rows.some(rw => rw.some(x => !Number.isInteger(x) || x < 0 || x > 999))) { v.innerHTML = `<span class="err">Use non-negative whole numbers (≤ 999).</span>`; return; }
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= n || c < 0 || c >= n) { v.innerHTML = `<span class="err">Start must be inside the grid (0 to ${n - 1}).</span>`; return; }
+  const ans = build(rows, r, c);
+  const chk = bfsSum(rows, r, c);
+  let msg = `${nodes.length} calls · answer <b>${ans}</b> · ` +
+    (ans === chk ? `<span class="ok">✓ matches a non-recursive (BFS) check</span>` : `<span class="err">✗ check says ${chk}</span>`);
+  const isExam = r === EXAM.r && c === EXAM.c && JSON.stringify(rows) === JSON.stringify(EXAM.grid);
+  if (isExam) msg += ` · <span class="ok">✓ answer-key C code run on this grid also returns ${EXAM.ans}</span>`;
+  v.innerHTML = msg;
+  cur = 0; renderJumps(); render();
+}
+
+function loadExample() {
+  $("inGrid").value = EXAM.grid.map(r => r.join(" ")).join("\n");
+  $("inR").value = EXAM.r; $("inC").value = EXAM.c;
+  load($("inGrid").value, EXAM.r, EXAM.c);
+}
+
+$("load").onclick = () => load($("inGrid").value, parseInt($("inR").value, 10), parseInt($("inC").value, 10));
+$("reset").onclick = loadExample;
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < events.length - 1) { cur++; render(); } };
+$("finish").onclick = () => {
+  const id = events[cur].id;
+  let j = events.findIndex((ev, k) => k > cur && ev.t === "ret" && ev.id === id);
+  if (j < 0 || events[cur].t === "ret") j = Math.min(cur + 1, events.length - 1);
+  cur = j; render();
+};
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+loadExample();
+</script>
+</body>
+</html>

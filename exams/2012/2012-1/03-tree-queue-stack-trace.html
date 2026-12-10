@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tree Queue Stack Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clean graded answer key, direct and exam-focused
+   IDEA: the exam's tree with the preorder walk lighting it up, beside the Q and S answer boxes
+   PICTURE: the tree itself; current node vermilion, visited nodes grey, BST violations ringed
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans, mono for C
+   LAYOUT: title, tree beside code, Q/S boxes, step note, controls */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141110,#f3ece8);--mute:light-dark(#6b6460,#a39a95);--line:light-dark(#dcd6d2,#3a302b);--card:light-dark(#faf7f5,#1b1411);--acc:#ff4a1c;--soft:light-dark(#fff0ea,#2c1710);--seen:light-dark(#e6e1de,#3a302b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(4vw,14px);max-width:1100px;margin:0 auto}
+h1{font:800 clamp(30px,5vw,46px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0;font-size:15px}
+.head{padding-bottom:14px;border-bottom:2px solid var(--ink);margin-bottom:18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font:600 13px "Instrument Sans";color:var(--mute);margin:0 0 8px}
+svg.tree{width:100%;height:auto;display:block}
+.tree line{stroke:var(--mute);stroke-width:1.5}
+.tree circle{fill:var(--bg);stroke:var(--ink);stroke-width:1.8;transition:fill .2s}
+.tree text{font:600 13px "Instrument Sans";fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.tree .seen circle{fill:var(--seen)}
+.tree .cur circle{fill:var(--acc);stroke:var(--acc)}.tree .cur text{fill:#fff}
+.tree .bad circle{stroke:var(--acc);stroke-width:3;stroke-dasharray:4 3}
+.tree .ord{font:600 10px "JetBrains Mono";fill:var(--mute)}
+.pre{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;font:12px "JetBrains Mono",monospace}
+.pre span{padding:2px 6px;border-radius:4px;border:1px solid var(--line);color:var(--mute)}
+.pre .d{color:var(--ink);background:var(--seen)}.pre .c{background:var(--acc);border-color:var(--acc);color:#fff}
+pre{margin:0;overflow-x:auto;font:12.5px/1.65 "JetBrains Mono",monospace}
+.ln{padding:0 8px;border-radius:5px;border-left:3px solid transparent;white-space:pre}
+.ln.on{background:var(--soft);border-left-color:var(--acc);font-weight:600}
+.boxes{margin-top:18px}
+.brow{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start;margin-bottom:10px}
+.brow b{font-weight:600;font-size:14px;padding-top:12px}
+.cells{display:flex;flex-wrap:wrap;gap:0}
+.cell{width:44px;height:44px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font:800 20px "Sofia Sans Condensed",sans-serif;background:var(--bg);position:relative}
+.cell.new{background:var(--acc);color:#fff}
+.cell .end{position:absolute;top:-17px;left:0;font:600 10px "Instrument Sans";color:var(--mute);white-space:nowrap}
+.gone{font-size:13px;color:var(--mute);margin-top:4px;min-height:1.4em}
+.gone s{color:var(--acc)}
+.note{margin:18px 0 0;padding:14px 16px;border-left:4px solid var(--acc);background:var(--soft);border-radius:0 8px 8px 0;font-size:17px;min-height:3.6em}
+.note .cap{display:block;font-size:13px;color:var(--mute);margin-bottom:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.jump button{border-width:1px;font-size:14px;min-height:40px}
+.jump button.here{border-color:var(--acc);color:var(--acc)}
+.lbl{font-size:13px;color:var(--mute);width:100%;margin-top:6px}
+input{min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg);flex:1 1 240px}
+.err{color:var(--acc);font-size:14px;width:100%}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:12px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);transition:width .2s}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main class="band">
+  <div class="head"><h1>P3: walking the tree into Q and S</h1>
+  <p class="sub">Spring 2012 FE, Part A, Q3 (10 pts): (a) is it a BST? (b) trace P3(root, Q, S).</p></div>
+  <div class="grid">
+    <div class="panel"><h2>Tree (small numbers = preorder visit order)</h2><svg class="tree" id="tree"></svg><div class="pre" id="pre"></div></div>
+    <div class="panel"><h2>Exam code</h2><pre id="code"></pre></div>
+  </div>
+  <div class="panel boxes"><h2>Answer boxes</h2>
+    <div class="brow"><b>Contents of Q</b><div><div class="cells" id="q"></div><div class="gone" id="qg"></div></div></div>
+    <div class="brow"><b>Contents of S</b><div><div class="cells" id="s"></div><div class="gone" id="sg"></div></div></div>
+  </div>
+  <p class="note" id="note"></p>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span id="count" style="color:var(--mute);font-size:14px"></span></div>
+  <div class="ctl jump" id="jump"></div>
+  <form class="ctl" id="form">
+    <span class="lbl">Same tree shape, your own values: 14 integers in preorder (top-down, left before right)</span>
+    <input id="inp" aria-label="Values in preorder">
+    <button class="pri" type="submit">Run</button><button type="button" id="reset">Exam values</button>
+    <span class="err" id="err"></span>
+  </form>
+</main>
+<script>
+{
+// tree shape: each node is [left, right]; null = no child, [] = leaf
+const NEST=[[[null,[[],null]],[]],[[null,[[],null]],[[null,[]],[]]]];
+const EXAM=[53,30,25,29,99,45,80,54,61,60,95,69,70,28];
+const CODE=['void P3(root, Q, S) {','  if (root != NULL) {','    if (root->data % 2 == 0) {','      enqueue(Q, root->data);','      pop(S);','    } else {','      push(S, root->data);','      dequeue(Q);','    }','    P3(root->left, Q, S);','    P3(root->right, Q, S);','  }','}'];
+const TAGS={a:'(a) BST check',start:'(b) Start',even:'First even',empty:'Remove on empty',deq:'First real dequeue',done:'Final answer'};
+const $=id=>document.getElementById(id);
+let V=EXAM,S=[],k=0,nodes=[];
+
+function shape(){ // nodes in preorder with left/right, depth, inorder x
+  const out=[];let x=0;
+  function walk(t,d){if(t===null)return -1;const id=out.length;const n={d,l:-1,r:-1,x:0};out.push(n);
+    n.l=walk(t[0]===undefined?null:t[0],d+1);n.x=x++;n.r=walk(t[1]===undefined?null:t[1],d+1);return id}
+  walk(NEST,0);return out}
+nodes=shape();
+
+function badNodes(v){const bad=new Map();
+  (function chk(i,lo,hi){if(i<0)return;const n=nodes[i];
+    if(v[i]<=lo)bad.set(i,`${v[i]} is in the right subtree of ${lo} but is smaller`);
+    else if(v[i]>=hi)bad.set(i,`${v[i]} is in the left subtree of ${hi} but is larger`);
+    chk(n.l,lo,Math.min(hi,v[i]));chk(n.r,Math.max(lo,v[i]),hi)})(0,-Infinity,Infinity);
+  return bad}
+
+function build(v){
+  const st=[],Q=[],St=[],seen={},bad=badNodes(v);
+  const add=(o,tag)=>{const s={lines:[],cur:-1,done:-1,bad:null,qNew:-1,sNew:-1,qg:'',sg:'',...o,Q:[...Q],St:[...St]};if(tag&&!seen[tag]){seen[tag]=1;s.tag=tag}st.push(s)};
+  add({bad,msg:bad.size?`Not a BST, so circle NO (one violation is enough). Ringed: ${[...bad.values()].join('; ')}.`:'Every node is larger than everything in its left subtree and smaller than everything in its right subtree, so YES, it is a BST.'},'a');
+  add({lines:[1,9,10],msg:`P3 handles the node first, then recurses left, then right: a preorder walk. Order: ${v.join(', ')}. Rule: even → enqueue + pop. Odd → push + dequeue. Removing from an empty Q or S does nothing.`},'start');
+  v.forEach((x,i)=>{let msg,tag,o={cur:i,done:i};
+    if(x%2===0){Q.push(x);const p=St.length?St.pop():null;o.lines=[2,3,4];o.qNew=Q.length-1;
+      o.sg=p===null?'pop: S was empty, no effect':`popped <s>${p}</s> from the top`;
+      msg=`${x} is even: enqueue ${x} at the back of Q, then pop S → ${p===null?'S is empty, nothing happens.':`removes ${p} (the top, last pushed).`}`;
+      tag=!seen.even?'even':p===null?'empty':''}
+    else{St.push(x);const d=Q.length?Q.shift():null;o.lines=[5,6,7];o.sNew=St.length-1;
+      o.qg=d===null?'dequeue: Q was empty, no effect':`dequeued <s>${d}</s> from the front`;
+      msg=`${x} is odd: push ${x} on top of S, then dequeue Q → ${d===null?'Q is empty, nothing happens.':`removes ${d} (the front, first enqueued).`}`;
+      tag=d===null?'empty':'deq'}
+    add({...o,msg},tag)});
+  const ok=v.join()===EXAM.join();
+  add({done:v.length-1,lines:[],msg:`Done. Q (front → back): ${Q.join(', ')||'empty'}. S (bottom → top): ${St.join(', ')||'empty'}.${ok?(Q.join()==='70,28'&&St.join()==='25,29'?' ✓ Matches the answer key: Q = 70, 28 and S = 25, 29.':' ✗ Does not match the key.'):''}`},'done');
+  return st}
+
+function load(v){V=v;S=build(v);k=0;
+  $('jump').innerHTML='<span class="lbl">Jump to checkpoint</span>'+S.map((s,i)=>s.tag?`<button data-j="${i}">${TAGS[s.tag]}</button>`:'').join('');
+  draw()}
+
+function draw(){const s=S[k],W=40,H=58,R=16,P=24;
+  const w=nodes.length*W+P,h=(Math.max(...nodes.map(n=>n.d))+1)*H+10;
+  const cx=n=>P/2+n.x*W+W/2,cy=n=>R+8+n.d*H;
+  let e='',c='';
+  nodes.forEach((n,i)=>{for(const ch of [n.l,n.r])if(ch>=0)e+=`<line x1="${cx(n)}" y1="${cy(n)}" x2="${cx(nodes[ch])}" y2="${cy(nodes[ch])}"/>`;
+    const cl=i===s.cur?'cur':i<=s.done?'seen':'';
+    c+=`<g class="${cl} ${s.bad&&s.bad.has(i)?'bad':''}"><circle cx="${cx(n)}" cy="${cy(n)}" r="${R}"/><text x="${cx(n)}" y="${cy(n)}">${V[i]}</text><text class="ord" x="${cx(n)+R+2}" y="${cy(n)-R+2}">${i+1}</text></g>`});
+  const t=$('tree');t.setAttribute('viewBox',`0 0 ${w} ${h}`);t.innerHTML=e+c;
+  $('pre').innerHTML=V.map((x,i)=>`<span class="${i===s.cur?'c':i<=s.done?'d':''}">${x}</span>`).join('');
+  $('code').innerHTML=CODE.map((l,i)=>`<div class="ln ${s.lines.includes(i)?'on':''}">${l.replace(/</g,'&lt;')}</div>`).join('');
+  const cells=(a,nw,lab0)=>Array.from({length:Math.max(10,a.length)},(_,i)=>`<div class="cell ${i===nw?'new':''}">${i===0?`<span class="end">${lab0}</span>`:''}${a[i]??''}</div>`).join('');
+  $('q').innerHTML=cells(s.Q,s.qNew,'front');$('s').innerHTML=cells(s.St,s.sNew,'bottom');
+  $('qg').innerHTML=s.qg;$('sg').innerHTML=s.sg;
+  $('note').innerHTML=`<span class="cap">Step ${k+1} of ${S.length}${s.tag?' · '+TAGS[s.tag]:''}</span>`;$('note').append(document.createTextNode(s.msg));
+  $('count').textContent=`${k+1} / ${S.length}`;$('bar').style.width=`${(k+1)/S.length*100}%`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  for(const b of $('jump').querySelectorAll('button'))b.classList.toggle('here',+b.dataset.j===k)}
+
+const go=d=>{const j=k+d;if(j>=0&&j<S.length){k=j;draw()}};
+$('back').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+$('jump').addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}});
+$('form').addEventListener('submit',e=>{e.preventDefault();const a=$('inp').value.split(/[\s,]+/).filter(Boolean);
+  if(a.length!==14||a.some(x=>!/^-?\d{1,5}$/.test(x))){$('err').textContent='Enter exactly 14 whole numbers.';return}
+  $('err').textContent='';load(a.map(Number))});
+$('reset').onclick=()=>{$('inp').value=EXAM.join(', ');$('err').textContent='';load(EXAM)};
+$('inp').value=EXAM.join(', ');
+load(EXAM);
+}
+</script>
+</body></html>

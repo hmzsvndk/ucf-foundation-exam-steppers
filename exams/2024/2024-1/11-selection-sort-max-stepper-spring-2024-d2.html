@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Selection sort (max) stepper (Spring 2024 D2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --chg:#c0392b;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --chg:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --chg:#ff8a7a;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+.cell,.ix,.tag,table.t td,table.t th{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+.arrwrap{overflow-x:auto}
+.arr{display:flex}
+.cw{display:flex;flex-direction:column;align-items:center;margin-left:-1.5px}
+.cw:first-child{margin-left:0}
+.ix{font-size:.68rem;color:var(--muted);height:15px}
+.cell{width:40px;height:34px;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:.95rem;background:var(--sheet)}
+.cell.done{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.cell.out{color:var(--garb)}
+.cell.max{background:var(--ptr-bg);color:var(--ptr);font-weight:600}
+.cell.scan{box-shadow:inset 0 0 0 2.5px var(--amber)}
+.cell.swap{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.cell.end{box-shadow:inset 0 0 0 2.5px var(--ptr)}
+.tag{font-size:.68rem;height:16px;color:var(--ptr)}
+.tag.j{color:var(--amber-ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px;border:1.5px solid var(--ink)}
+.lg-max{background:var(--ptr-bg)} .lg-scan{box-shadow:inset 0 0 0 2px var(--amber)} .lg-done{background:var(--teal-bg)} .lg-swap{background:var(--amber)}
+
+.tblwrap{overflow-x:auto}
+table.t{border-collapse:collapse;font-size:.82rem}
+table.t th,table.t td{border:1.5px solid var(--ink);min-width:34px;height:26px;text-align:center;padding:0 4px}
+table.t th{font-weight:400;color:var(--muted);font-size:.72rem}
+table.t td.it{color:var(--muted)}
+table.t td.ch{color:var(--chg);font-weight:600}
+table.t tr.cur td{background:var(--hl)}
+table.t td.ok{color:var(--ok);font-size:.75rem;border:none;text-align:left}
+table.t td.pending{color:transparent}
+
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.trap{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--no);background:var(--no-bg);border-radius:0 6px 6px 0;font-size:.92rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap}
+.own input{flex:1 1 220px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9rem;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Selection sort (max version), one compare at a time</h1>
+  <p class="sub">Spring 2024, Section D Q2 (5 pts, 1 per row). Each iteration finds the biggest value in the unsorted part and swaps it to the end of that part.</p>
+
+  <section class="sheet" aria-label="Array">
+    <p class="lbl" id="iterlbl"></p>
+    <div class="arrwrap"><div class="arr" id="arr"></div></div>
+    <div class="legend">
+      <span><i class="lg-max"></i>max so far</span>
+      <span><i class="lg-scan"></i>being compared</span>
+      <span><i class="lg-swap"></i>swapped</span>
+      <span><i class="lg-done"></i>sorted (final spot)</span>
+    </div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <p class="trap" id="trap"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <button id="nextRow">Next row</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The exam’s table (red = changed from the row above)</p>
+    <div class="tblwrap" id="tbl"></div>
+  </section>
+
+  <section class="sheet own">
+    <label for="arrIn">Try your own array (2 to 10 integers between −99 and 99)</label>
+    <div class="row">
+      <input id="arrIn" value="13 11 9 16 12 15 10 5" autocomplete="off">
+      <button id="load">Sort</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const EXAM = [13,11,9,16,12,15,10,5];
+  const KEY = [
+    [13,11,9,16,12,15,10,5],
+    [13,11,9,5,12,15,10,16],
+    [13,11,9,5,12,10,15,16],
+    [10,11,9,5,12,13,15,16],
+    [10,11,9,5,12,13,15,16],
+    [10,5,9,11,12,13,15,16],
+    [9,5,10,11,12,13,15,16],
+    [5,9,10,11,12,13,15,16]
+  ];
+  const $ = id => document.getElementById(id);
+  let S = [], cur = 0, n = 0, isExam = true, rowIdx = [];
+
+  function build(a0, exam){
+    const a = a0.slice(); n = a.length; S = []; rowIdx = [];
+    const rows = [a.slice()];
+    const snap = o => S.push(Object.assign({a: a.slice(), rows: rows.map(r => r.slice())}, o));
+    snap({it:0, end:n, msg:`Iteration 0 is the original array. There are ${n} items, so ${n-1} iterations follow.`,
+      rule:`<b>Rule:</b> max version: the biggest value goes to the <i>end</i> of the unsorted part, so the sorted part grows from the right.`});
+    rowIdx.push(0);
+
+    for (let t = 1; t < n; t++){
+      const end = n - t;
+      let m = 0;
+      snap({it:t, end, max:m, msg:`Iteration ${t}: unsorted part is index 0 to ${end}. Start with <code>max = a[0] = ${a[0]}</code>.`,
+        rule:`<b>Rule:</b> each iteration scans only the unsorted part, which shrinks by one every time.`});
+      for (let j = 1; j <= end; j++){
+        const bigger = a[j] > a[m];
+        const old = m;
+        if (bigger) m = j;
+        snap({it:t, end, max:m, scan:j, msg: bigger
+            ? `Compare <code>a[${j}] = ${a[j]}</code> with max ${a[old]}: bigger → new max at index ${j}.`
+            : `Compare <code>a[${j}] = ${a[j]}</code> with max ${a[m]}: not bigger, keep the max.`,
+          rule:`<b>Rule:</b> only remember <i>where</i> the max is; nothing moves during the scan.`});
+      }
+      if (m !== end){
+        const mv = a[m], ev = a[end];
+        [a[m], a[end]] = [a[end], a[m]];
+        rows.push(a.slice());
+        snap({it:t, end, swap:[m, end], row:t, msg:`Swap max ${mv} (index ${m}) with ${ev} (index ${end}). Write row ${t}.`,
+          rule:`<b>Rule:</b> one swap per iteration. Exactly two cells change in the row.`});
+      } else {
+        rows.push(a.slice());
+        snap({it:t, end, swap:[end], row:t, same:true, msg:`The max ${a[end]} is already at index ${end}. No swap; row ${t} is a copy of row ${t-1}.`,
+          rule:`<b>Rule:</b> the row still has to be written in full.`,
+          trap:`Leaving a row blank or skipping it because “nothing changed” loses that row’s point.`});
+      }
+      rowIdx.push(S.length-1);
+    }
+    snap({it:n-1, end:0, fin:true, msg:`Done: the last iteration sorts the final two values, so the array is fully sorted.`,
+      rule:`<b>Rule:</b> n items need n − 1 iterations; the last unsorted value is automatically in place.`});
+
+    isExam = exam;
+    if (exam) S.forEach(s => { if (s.row !== undefined) s.keyOK = s.rows[s.row].every((v,k) => v === KEY[s.row][k]); });
+    const allOK = !exam || S.every(s => s.keyOK !== false);
+    $('keynote').textContent = exam
+      ? (allOK ? 'Loaded with the exam’s array. Every row was checked against the answer key and matches.' : 'Warning: some rows do not match the answer key.')
+      : `Your array: ${n} items, ${n-1} iterations.`;
+
+    $('jumps').innerHTML = rowIdx.map((k, t) => `<button data-k="${k}">Row ${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    $('iterlbl').textContent = s.fin ? 'Sorted' : s.it === 0 ? 'Original array' : `Iteration ${s.it}: unsorted part is index 0 to ${s.end}`;
+    let h = '';
+    for (let k = 0; k < n; k++){
+      let c = 'cell', tag = '';
+      if (s.fin || k > s.end || (s.row !== undefined && k === s.end)) c += ' done';
+      if (s.swap && s.swap.includes(k)) c = 'cell swap';
+      else if (s.max === k) { c += ' max'; tag = 'max'; }
+      if (s.scan === k){ c += ' scan'; tag = tag ? 'max, j' : 'j'; }
+      h += `<span class="cw"><span class="ix">${k}</span><span class="${c}">${s.a[k]}</span><span class="tag${tag === 'j' ? ' j' : ''}">${tag}</span></span>`;
+    }
+    $('arr').innerHTML = h;
+
+    // exam-style table
+    let tb = `<table class="t"><tr><th>Iteration</th>${Array.from({length:n}, (_,k) => `<th>[${k}]</th>`).join('')}<th style="border:none"></th></tr>`;
+    for (let t = 0; t < n; t++){
+      const r = s.rows[t];
+      const isCur = s.row === t || (t === 0 && s.it === 0 && !s.fin);
+      tb += `<tr class="${isCur ? 'cur' : ''}"><td class="it">${t}</td>`;
+      for (let k = 0; k < n; k++){
+        if (!r) tb += `<td class="pending">.</td>`;
+        else { const ch = t > 0 && s.rows[t-1] && r[k] !== s.rows[t-1][k]; tb += `<td class="${ch ? 'ch' : ''}">${r[k]}</td>`; }
+      }
+      const ok = isExam && r && t > 0 && r.every((v,k) => v === KEY[t][k]);
+      tb += `<td class="ok">${ok ? '✓' : ''}</td></tr>`;
+    }
+    $('tbl').innerHTML = tb + '</table>';
+
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const tr = $('trap');
+    if (s.trap){ tr.innerHTML = `<b>Trap:</b> ${s.trap}`; tr.style.display = ''; } else tr.style.display = 'none';
+    const bd = $('badge');
+    if (isExam && s.row !== undefined && s.keyOK){ bd.textContent = `Row ${s.row} matches the answer key ✓`; bd.classList.add('on'); }
+    else if (isExam && s.fin){ bd.textContent = 'All 7 rows match the answer key ✓ (5/5)'; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('nextRow').disabled = !rowIdx.some(x => x > cur);
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  $('nextRow').onclick = () => { const nx = rowIdx.find(x => x > cur); if (nx !== undefined) go(nx); };
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  function load(){
+    const parts = $('arrIn').value.trim().split(/[\s,]+/).filter(Boolean);
+    const nums = parts.map(Number);
+    const err = $('err');
+    if (nums.length < 2 || nums.length > 10){ err.textContent = 'Use between 2 and 10 numbers.'; return; }
+    if (nums.some(x => !Number.isInteger(x) || Math.abs(x) > 99)){ err.textContent = 'Only whole numbers between −99 and 99, separated by spaces or commas.'; return; }
+    err.textContent = '';
+    build(nums, nums.length === EXAM.length && nums.every((v,k) => v === EXAM[k]));
+  }
+  $('load').onclick = load;
+  $('arrIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+
+  build(EXAM, true);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Run-time Scaling Stepper — O(n³), 500 → 1500 (Spring 2018)</title>
+<style>
+:root{--bg:#000;--card:#121212;--ink:#ececec;--mute:#9a9a9a;--line:#2c2c2c;--hl:#facc15;--ok:#22c55e;--bad:#ef4444;--blue:#60a5fa;--pink:#f472b6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:0 0 4px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;border:1px solid var(--line);background:#1e1e1e;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{background:#2a2a2a}
+button.pri{background:#ececec;color:#000;border-color:#ececec}
+button.pri:hover{background:#cfcfcf}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cps button{font-size:12px;padding:4px 9px}
+.cps button.on{background:#ececec;color:#000}
+.count{color:var(--mute);font-size:13px;margin-left:auto}
+.lbl{font:600 11px system-ui;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;margin:2px 0 8px}
+.q{font-size:14px}
+.work{display:flex;flex-direction:column;gap:6px}
+.wl{display:flex;align-items:baseline;gap:10px;padding:8px 10px;border-radius:6px;background:#161616;border-left:3px solid #333;transition:all .2s}
+.wl.cur{background:#2a2410;border-left-color:var(--hl)}
+.wl.fut{opacity:0;height:0;padding:0 10px;overflow:hidden;margin:-3px 0}
+.wl .m{flex:1;font:17px "Cambria Math","STIX Two Math",Georgia,serif}
+.wl .pt{color:var(--ok);font:600 12px system-ui;white-space:nowrap}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.9em;margin:0 2px}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.frac>span:last-child{padding:0 3px}
+.ans{color:var(--ok);font-weight:700}
+.exp h2{font-size:16px;margin:0 0 6px}
+.exp p{margin:0 0 8px}
+.rule{background:#0f1d33;border-left:3px solid #3b82f6;padding:6px 9px;border-radius:4px;font-size:14px}
+.warn{background:#2a1a08;border-left:3px solid #f59e0b;padding:6px 9px;border-radius:4px;font-size:14px;margin-top:8px}
+.blocks{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.blk{width:34px;height:24px;border-radius:4px;background:#0f1d33;border:1.5px solid var(--blue);font:10px ui-monospace,Menlo,monospace;display:flex;align-items:center;justify-content:center;color:#9cc3ff}
+.blk.first{background:#2a2410;border-color:var(--hl);color:var(--hl)}
+.vis{font-size:14px;color:var(--mute)}
+.vis b{color:var(--ink)}
+.try label{display:inline-flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+.try input,.try select{font:14px ui-monospace,Menlo,monospace;padding:6px 8px;border:1px solid var(--line);background:#1e1e1e;color:var(--ink);border-radius:6px;width:120px}
+.try select{width:auto}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.err{color:var(--bad);font-size:13px;margin-top:6px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button.on{background:#ececec;color:#000}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Spring 2018 · AA Part A · Q2 — Run-time scaling (5 pts)</h1>
+  <div class="sub" id="qline"></div>
+
+  <div class="card">
+    <div class="tabs"><button id="mC" class="on">Method 1: solve for c</button><button id="mR">Method 2: ratio (also full credit)</button></div>
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <button id="next" class="pri">Next ▶</button>
+      <button id="reset">⟲ Start</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="cps" id="cps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Your work (lines appear as you step)</div>
+    <div class="work" id="work"></div>
+  </div>
+
+  <div class="card exp" id="exp"></div>
+
+  <div class="card">
+    <div class="lbl">Why: the size grows by <span id="nr"></span>, so the time grows by <span id="tr"></span></div>
+    <div id="vis" class="vis"></div>
+  </div>
+
+  <div class="card try">
+    <div class="lbl">Try your own</div>
+    <div class="row">
+      <label>run time<select id="ic">
+        <option value="1">O(n)</option><option value="nlogn">O(n log n)</option><option value="2">O(n²)</option><option value="3" selected>O(n³)</option><option value="log">O(log n)</option>
+      </select></label>
+      <label>known size n₁<input id="in1" value="500"></label>
+      <label>known time<input id="it1" value="200"></label>
+      <label>unit<select id="iu"><option value="ms" selected>ms</option><option value="s">s</option></select></label>
+      <label>new size n₂<input id="in2" value="1500"></label>
+      <label>answer in<select id="iau"><option value="s" selected>seconds</option><option value="ms">ms</option></select></label>
+      <button class="pri" id="load">Load</button>
+      <button id="def">Exam example</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const DEF={c:'3',n1:500,t1:200,u:'ms',n2:1500,au:'s'};
+let P={...DEF}, method='c', steps=[], cur=0;
+const $=id=>document.getElementById(id);
+const F=(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+const fmt=x=>{if(Number.isInteger(x)&&Math.abs(x)<1e12)return x.toLocaleString('en-US');const a=Math.abs(x);if(a!==0&&(a<1e-3||a>=1e12)){const [m,e]=x.toExponential(4).split('e');return `${+m}×10<sup>${+e}</sup>`;}return (+x.toPrecision(6)).toLocaleString('en-US',{maximumFractionDigits:6});};
+const lg=x=>Math.log2(x);
+const big=c=>({1:'n',2:'n²',3:'n³',nlogn:'n log n',log:'log n'}[c]);
+function f(c,n){return c==='nlogn'?n*lg(n):c==='log'?lg(n):Math.pow(n,+c);}
+function fs(c,n){return c==='nlogn'?`${n} log ${n}`:c==='log'?`log ${n}`:c==='1'?`${n}`:`${n}<sup>${c}</sup>`;}
+function fsym(c,s){return c==='nlogn'?`${s} log ${s}`:c==='log'?`log ${s}`:c==='1'?s:`${s}<sup>${c}</sup>`;}
+
+function build(){
+  const {c,n1,t1,u,n2,au}=P, out=[], T2=t1*f(c,n2)/f(c,n1);
+  const conv=u===au?1:(u==='ms'&&au==='s'?1/1000:1000), final=T2*conv;
+  const L=[];
+  const push=(html,pts,o)=>{L.push({html,pts});out.push(Object.assign({lines:L.length},o));};
+  const nratio=n2/n1;
+  if(method==='c'){
+    push(`T(n) = c·${fsym(c,'n')}`,'',{cp:'Set up',title:'Write the run-time formula',text:`O(${big(c)}) means T(n) = c·${fsym(c,'n')} for some constant c. You don't know c yet.`,rule:'Big-Oh → T(n) = c × (the function inside the O).'});
+    push(`T(${n1}) = c·${fs(c,n1)} = ${fmt(t1)} ${u}`,'1 pt',{title:'Plug in the known case',text:`You know that size ${n1} takes ${t1} ${u}.`,rule:'Use the given data point to build an equation for c.'});
+    push(`c = ${F(`${fmt(t1)} ${u}`,fs(c,n1))}${c==='nlogn'||c==='log'?` = ${F(fmt(t1),fmt(f(c,n1)))}`:''}`,'1 pt',{cp:'Solve c',title:'Solve for c',text:`Divide both sides by ${fs(c,n1)}. Leave it as a fraction, because it cancels nicely in the next step.`,rule:'Don\'t multiply out a huge number like 500³. Keep the fraction.'});
+    push(`T(${n2}) = c·${fs(c,n2)} = ${F(fmt(t1),fs(c,n1))} × ${fs(c,n2)} ${u}`,'',{cp:'Find T(n₂)',title:`Plug in the new size ${n2}`,text:`Same c, new n.`});
+    const mid=(c==='nlogn'||c==='log')?`${F(fmt(f(c,n2)),fmt(f(c,n1)))} × ${fmt(t1)}`:`(${F(n2,n1)})${c==='1'?'':`<sup>${c}</sup>`} × ${fmt(t1)} = ${fmt(nratio)}${c==='1'?'':`<sup>${c}</sup>`} × ${fmt(t1)}`;
+    push(`= ${mid} = <b>${fmt(T2)} ${u}</b>`,'2 pts',{title:`T(${n2}) = ${fmt(T2).replace(/<[^>]+>/g,'')} ${u}`,text:c==='nlogn'||c==='log'?`Compute the log values (base 2; any base works because it cancels).`:`Group it as (${n2}/${n1})${c==='1'?'':`<sup>${c}</sup>`}: the size grew ×${fmt(nratio)}, so the time grows ×${fmt(nratio)}${c==='1'?'':`<sup>${c}</sup>`} = ×${fmt(f(c,n2)/f(c,n1))}.`,rule:'Answer in the original unit first. That\'s 2 points.'});
+  } else {
+    push(`${F(`T(${n2})`,`T(${n1})`)} = ${F('c·'+fs(c,n2),'c·'+fs(c,n1))}`,'1 pt',{cp:'Set up ratio',title:'Write the ratio',text:`Divide the unknown case by the known case.`,rule:'The ratio method is also worth full credit.'});
+    push(`${F(`T(${n2})`,`${fmt(t1)} ${u}`)} = ${c==='nlogn'||c==='log'?F(fs(c,n2),fs(c,n1)):`(${F(n2,n1)})${c==='1'?'':`<sup>${c}</sup>`}`}`,'1 pt',{title:'c cancels',text:`c is on the top and bottom, so it disappears, and you plug in T(${n1}) = ${t1} ${u}.`,rule:'This is why you never actually need the value of c.'});
+    push(`T(${n2}) = ${c==='nlogn'||c==='log'?F(fmt(f(c,n2)),fmt(f(c,n1))):`${fmt(nratio)}${c==='1'?'':`<sup>${c}</sup>`}`} × ${fmt(t1)} ${u}`,'',{cp:'Multiply',title:'Multiply both sides',text:`The size ratio is ${n2}/${n1} = ${fmt(nratio)}.`});
+    push(`T(${n2}) = <b>${fmt(T2)} ${u}</b>`,'2 pts',{title:`${fmt(T2).replace(/<[^>]+>/g,'')} ${u}`,text:`The time factor is ×${fmt(f(c,n2)/f(c,n1))}.`});
+  }
+  if(conv!==1){
+    push(`${fmt(T2)} ${u} ${conv<1?'÷ 1000':'× 1000'} = <span class="ans">${fmt(final)} ${au==='s'?'seconds':'ms'}</span>`,'1 pt',{cp:'Convert',title:`Convert to ${au==='s'?'seconds':'milliseconds'}`,text:`The question asks for ${au==='s'?'seconds':'ms'}. 1 s = 1000 ms.`,warn:'Don\'t skip this! Leaving it in the wrong unit costs a point.'});
+  } else {
+    out[out.length-1].cp='Answer';
+  }
+  return {out,L};
+}
+
+let LINES=[];
+function render(){
+  const s=steps[cur];
+  $('work').innerHTML=LINES.map((l,i)=>`<div class="wl ${i===s.lines-1?'cur':''} ${i>=s.lines?'fut':''}"><span class="m">${l.html}</span><span class="pt">${l.pts}</span></div>`).join('');
+  $('exp').innerHTML=`<h2>${s.title}</h2><p>${s.text}</p>${s.rule?`<div class="rule"><b>Rule:</b> ${s.rule}</div>`:''}${s.warn?`<div class="warn">⚠ ${s.warn}</div>`:''}`;
+  $('count').textContent=`Step ${cur+1} / ${steps.length}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  let last=0;steps.forEach((x,i)=>{if(x.cp&&i<=cur)last=i;});
+  $('cps').innerHTML=steps.map((x,i)=>x.cp?`<button data-i="${i}" class="${i===last?'on':''}">${x.cp}</button>`:'').join('');
+}
+
+function renderStatic(){
+  const {c,n1,t1,u,n2,au}=P, k=f(c,n2)/f(c,n1);
+  $('qline').innerHTML=`O(${big(c)}) · size ${n1} takes ${t1} ${u} · how long for size ${n2}? (answer in ${au==='s'?'seconds':'ms'})`;
+  $('nr').innerHTML=`×${fmt(n2/n1)}`; $('tr').innerHTML=`×${fmt(k)}`;
+  let h=`Each block = the known time (<b>${t1} ${u}</b>). `;
+  if(Number.isInteger(+k.toFixed(9))&&k>=1&&k<=200){
+    const K=Math.round(k);
+    h+=`You need <b>${K}</b> of them:<div class="blocks">${Array.from({length:K},(_,i)=>`<div class="blk ${i===0?'first':''}">${t1}</div>`).join('')}</div><div style="margin-top:6px">${K} × ${t1} ${u} = <b>${fmt(K*t1)} ${u}</b></div>`;
+  } else h+=`Time factor = <b>${fmt(k)}</b>, so ${fmt(k)} × ${t1} ${u} = <b>${fmt(k*t1)} ${u}</b>.`;
+  if(c==='3'&&Math.abs(n2/n1-Math.round(n2/n1))<1e-9){const m=Math.round(n2/n1);h+=`<div style="margin-top:6px">Think of a cube: if each side gets ${m}× longer, the cube holds ${m}×${m}×${m} = ${m*m*m} of the original cubes. That's n³ growth.</div>`;}
+  $('vis').innerHTML=h;
+}
+
+function rebuild(){const r=build();steps=r.out;LINES=r.L;cur=0;renderStatic();render();}
+
+$('mC').onclick=()=>{method='c';$('mC').classList.add('on');$('mR').classList.remove('on');rebuild();};
+$('mR').onclick=()=>{method='r';$('mR').classList.add('on');$('mC').classList.remove('on');rebuild();};
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render();}};
+$('back').onclick=()=>{if(cur>0){cur--;render();}};
+$('reset').onclick=()=>{cur=0;render();};
+$('cps').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){cur=+i;render();}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click();});
+$('load').onclick=()=>{
+  $('err').textContent='';
+  const n1=+$('in1').value,t1=+$('it1').value,n2=+$('in2').value,c=$('ic').value;
+  if(!(n1>0&&n2>0&&t1>0))return $('err').textContent='Sizes and time must be positive numbers.';
+  if(!Number.isInteger(n1)||!Number.isInteger(n2))return $('err').textContent='Sizes must be whole numbers.';
+  if((c==='log'||c==='nlogn')&&(n1<2||n2<2))return $('err').textContent='Use sizes ≥ 2 for log.';
+  P={c,n1,t1,u:$('iu').value,n2,au:$('iau').value}; rebuild();};
+$('def').onclick=()=>{P={...DEF};$('ic').value='3';$('in1').value=500;$('it1').value=200;$('iu').value='ms';$('in2').value=1500;$('iau').value='s';$('err').textContent='';rebuild();};
+rebuild();
+</script>
+</body>
+</html>

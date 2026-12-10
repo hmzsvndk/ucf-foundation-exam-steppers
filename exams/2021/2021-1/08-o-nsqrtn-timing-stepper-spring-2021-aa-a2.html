@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O(n√n) timing stepper (Spring 2021 AA-A2)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.rt{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+.work{font:15px/1.4 ui-monospace,Menlo,monospace;overflow-x:auto}
+.work .l{display:flex;align-items:center;gap:6px;padding:5px 6px;margin:0 -6px;border-radius:5px;white-space:nowrap}
+.work .l.new{background:var(--hlbg)}
+.work .l .tg{margin-left:auto;padding-left:12px;font:700 11px system-ui,sans-serif;color:var(--ok)}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
+.fr>span:first-child{border-bottom:1.5px solid var(--ink);padding:0 4px}
+.fr>span:last-child{padding:0 4px}
+.hi{background:var(--okbg);color:var(--ok);font-weight:700;border-radius:3px;padding:0 3px}
+.rb{display:flex;align-items:flex-start;gap:8px;padding:4px 0;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.rb:last-child{border-bottom:none}
+.rb .ic{width:18px;flex:none;text-align:center}
+.rb .p{margin-left:auto;font-weight:700;white-space:nowrap}
+.rb.got{color:var(--ink)}
+.rb.got .ic,.rb.got .p{color:var(--ok)}
+.rb.now{background:var(--okbg);border-radius:5px;padding:4px 6px;margin:0 -6px}
+.empty{font-size:13px;color:var(--mute);font-style:italic}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input,select{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Scaling run time: O(n√n)</h1>
+  <div class="sub">Spring 2021 · Algorithms &amp; Analysis Tools · Part A · Q2 (5 pts). 0.2 ms for n = 1000. How many <b>seconds</b> for n = 900,000?</div>
+
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Work <span class="rt" id="head"></span></h2>
+    <div class="work" id="work"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Grading rubric <span class="rt" id="score"></span></h2>
+    <div id="rubric"></div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">End</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Try your own numbers</h2>
+    <div class="row">
+      <label>run time<select id="inF">
+        <option value="n">O(n)</option>
+        <option value="nlogn">O(n log n)</option>
+        <option value="nrn" selected>O(n√n)</option>
+        <option value="n2">O(n²)</option>
+        <option value="n3">O(n³)</option>
+      </select></label>
+      <label>n₁<input id="inN1" value="1000" style="width:90px"></label>
+      <label>time₁<input id="inT1" value="0.2" style="width:70px"></label>
+      <label>unit<select id="inU"><option value="ms" selected>ms</option><option value="s">s</option></select></label>
+      <label>n₂<input id="inN2" value="900000" style="width:100px"></label>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const RUBRIC = [
+  {id:'r1', t:'Set up the equation for c'},
+  {id:'r2', t:'Solve for c'},
+  {id:'r3', t:'Set up the final equation'},
+  {id:'r4', t:'Solve for the answer (in the given unit)'},
+  {id:'r5', t:'Convert to the unit asked for'}
+];
+const F = {
+  n:    {lbl:'n',      f:x => x,                 show:x => `${fmt(x)}`},
+  nlogn:{lbl:'n log n',f:x => x*Math.log2(x),    show:x => `${fmt(x)}·log₂${fmt(x)}`},
+  nrn:  {lbl:'n√n',    f:x => x*Math.sqrt(x),    show:x => `${fmt(x)}√${fmt(x)}`},
+  n2:   {lbl:'n²',     f:x => x*x,               show:x => `${fmt(x)}²`},
+  n3:   {lbl:'n³',     f:x => x*x*x,             show:x => `${fmt(x)}³`}
+};
+const $ = id => document.getElementById(id);
+const fmt = x => { if (Number.isInteger(x)) return x.toLocaleString('en-US'); const r = +x.toPrecision(6); return Math.abs(r) >= 1e6 || (Math.abs(r) < 1e-4 && r) ? r.toExponential(3) : r.toLocaleString('en-US', {maximumFractionDigits:6}); };
+const fr = (a,b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+let steps = [], cur = 0, isExam = true;
+
+function build(fk, n1, t1, u, n2){
+  const Fn = F[fk], r = n2 / n1, factor = Fn.f(n2) / Fn.f(n1), ans = t1 * factor;
+  const other = u === 'ms' ? 's' : 'ms', conv = u === 'ms' ? ans / 1000 : ans * 1000;
+  steps = []; const work = [];
+  const snap = o => steps.push(Object.assign({work:[...work]}, o));
+  const line = (h, tag) => work.push(`<div class="l">${h}${tag ? `<span class="tg">${tag}</span>` : ''}</div>`);
+
+  // how the factor breaks down
+  let brk, brkTxt, brk2 = null;
+  if (fk === 'nrn'){
+    const sr = Math.sqrt(r);
+    brk = `${fmt(r)} × √${fmt(r)}`; brk2 = `${fmt(r)} × ${fmt(sr)}`;
+    brkTxt = `<p>Group the matching pieces: ${fmt(n2)}/${fmt(n1)} = <b>${fmt(r)}</b>, and √${fmt(n2)}/√${fmt(n1)} = √${fmt(r)} = <b>${fmt(sr)}</b>.</p>`;
+  } else if (fk === 'n2' || fk === 'n3'){
+    const p = fk === 'n2' ? 2 : 3;
+    brk = `${fmt(r)}${p === 2 ? '²' : '³'}`;
+    brkTxt = `<p>(${fmt(n2)}/${fmt(n1)})${p === 2 ? '²' : '³'} = ${fmt(r)}${p === 2 ? '²' : '³'}.</p>`;
+  } else if (fk === 'nlogn'){
+    brk = `${fmt(r)} × ${fmt(Math.log2(n2))}/${fmt(Math.log2(n1))}`;
+    brkTxt = `<p>n part: ${fmt(r)}. log part: log₂${fmt(n2)} / log₂${fmt(n1)} = ${fmt(Math.log2(n2)/Math.log2(n1))}. Logs don't cancel nicely, so use a calculator or a power of 2 if the exam gives one.</p>`;
+  } else { brk = `${fmt(r)}`; brkTxt = `<p>Linear: just the ratio ${fmt(r)}.</p>`; }
+
+  snap({cp:'Start', title:`T(n) = c·${Fn.lbl}`,
+    html:`<p>Big-O hides a constant c. Use the one timing you're given to find c, then plug in the new n.</p>
+    <div class="rule">Shortcut: T(n₂) = T(n₁) × <b>f(n₂)/f(n₁)</b>. Leave c as a fraction and the messy parts cancel.</div>`});
+  line(`T(n) = c·${Fn.lbl}`);
+  line(`T(${fmt(n1)}) = c·${Fn.show(n1)} = ${fmt(t1)} ${u}`, '1 pt');
+  snap({earn:'r1', newl:true, cp:'Find c', title:'Set up the equation for c',
+    html:`<p>Plug in the timing you know: n = ${fmt(n1)} took ${fmt(t1)} ${u}.</p>`});
+  line(`c = ${fr(fmt(t1), Fn.show(n1))}`, '1 pt');
+  snap({earn:'r2', newl:true, title:'Solve for c',
+    html:`<p>Divide both sides. <b>Leave it as a fraction.</b></p>` +
+      (fk === 'nrn' ? `<div class="trap">Don't compute √${fmt(n1)} ≈ ${fmt(Math.sqrt(n1))}. It cancels in the next step; rounding it now just adds error.</div>` : '')});
+  line(`T(${fmt(n2)}) = ${fr(fmt(t1), Fn.show(n1))} × ${Fn.show(n2)}`, '1 pt');
+  snap({earn:'r3', newl:true, cp:'Final equation', title:`Set up T(${fmt(n2)})`,
+    html:`<p>Same formula, c replaced by the fraction, n = ${fmt(n2)}.</p>`});
+  line(`= ${fmt(t1)} × ${brk}`);
+  snap({newl:true, title:'Cancel: divide matching pieces', html:brkTxt +
+    (fk === 'nrn' && isExam ? `<div class="rule">That's why the exam picked 900,000 = 900 × 1000: 900 is a perfect square, so √900 = 30 exactly.</div>` : '')});
+  line(`= ${fmt(t1)} × ${brk2 ? brk2 + ' = ' + fmt(t1) + ' × ' : ''}${fmt(factor)} = <span class="hi">${fmt(ans)} ${u}</span>`, '1 pt');
+  snap({earn:'r4', newl:true, cp:'Answer in ' + u, title:`${fmt(ans)} ${u}`,
+    html:`<p>${fmt(n2)} is ${fmt(r)}× bigger, but the time grows ${fmt(factor)}× because the work is ${Fn.lbl}, not linear.</p>`});
+  line(`${fmt(ans)} ${u} ${u === 'ms' ? '÷' : '×'} 1000 = <span class="hi">${fmt(conv)} ${other}</span>`, '1 pt');
+  snap({earn:'r5', newl:true, cp:'Convert', title:`Answer: ${fmt(u === 'ms' ? conv : ans)} seconds`,
+    html:(u === 'ms' ? `<div class="trap">The question asks for <b>seconds</b>. Stopping at ${fmt(ans)} ms loses the last point.</div>` : `<p>Already in seconds; ms shown for reference. Always answer in the unit the question asks for.</p>`) +
+      (isExam ? `<div class="ok">✓ Matches the answer key: 5400 ms = <b>5.4 seconds</b>. 5/5</div>` : '')});
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur];
+  $('work').innerHTML = s.work.length ? s.work.map((h,k) => s.newl && k === s.work.length-1 ? h.replace('class="l"', 'class="l new"') : h).join('') : '<span class="empty">builds up as you step</span>';
+  const got = new Set(steps.slice(0, cur+1).map(x => x.earn).filter(Boolean));
+  $('rubric').innerHTML = RUBRIC.map(r => `<div class="rb${got.has(r.id) ? ' got' : ''}${s.earn === r.id ? ' now' : ''}"><span class="ic">${got.has(r.id) ? '✓' : '○'}</span><span>${r.t}</span><span class="p">1 pt</span></div>`).join('');
+  $('score').textContent = `${got.size} / 5`;
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (['INPUT','SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+$('run').onclick = () => {
+  const fk = $('inF').value, n1 = +$('inN1').value.replace(/,/g,''), t1 = +$('inT1').value, n2 = +$('inN2').value.replace(/,/g,''), u = $('inU').value;
+  if (![n1,n2].every(x => Number.isFinite(x) && x >= 2) || !(t1 > 0)){ $('err').textContent = 'n values must be ≥ 2 and the time must be positive.'; return; }
+  $('err').textContent = '';
+  isExam = fk === 'nrn' && n1 === 1000 && t1 === 0.2 && u === 'ms' && n2 === 900000;
+  $('head').textContent = `O(${F[fk].lbl})`;
+  build(fk, n1, t1, u, n2);
+};
+['inN1','inT1','inN2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('run').click(); }));
+
+$('run').click();
+</script>
+</body>
+</html>

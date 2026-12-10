@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive SumArray stepper</title>
+<meta name="claude:search" content="A step-through view of a recursive array sum, SumArray(n) = X[n] + SumArray(n − 1). Next and Back walk each call down to the base case and each return back up, with the call stack drawn as stacked frames, the active array cell highlighted and the pseudocode line marked. Visitors can enter their own array.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-desk study aid, precise, no fuss
+   IDEA: the call stack as a pile of paper slips, each waiting on the one above it
+   PICTURE: array answer boxes on top, the stack of frames beside the live pseudocode
+   COLOUR and TYPE: white paper, black ink, highlighter yellow for what just changed; Plex Sans + Plex Mono
+   LAYOUT: one column on phones; array, then stack + code, rule below, controls sticky */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#111418,#eceff3);--mute:light-dark(#5b6470,#9aa3ad);--line:light-dark(#1d2228,#c9d0d8);--soft:light-dark(#f2f4f6,#1f2328);--hi:light-dark(#ffe45c,#7a6a12);--hiInk:light-dark(#111418,#fff8cc);--ok:light-dark(#0f7a3d,#6ee09a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:20px max(4vw,14px) 110px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button[disabled]{opacity:.35;cursor:default}
+code{font:600 14px "IBM Plex Mono",monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1 id="h">Watch SumArray recurse</h1>
+<p class="sub">Calls go <b>down</b> to the base case, then the answers add up on the way <b>back</b>.</p>
+
+<style>
+.sheet{border:2px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.cap{font-weight:700;font-size:14px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cap span{font-weight:400;color:var(--mute)}
+.arr{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border:1.5px solid var(--line)}
+.arr div{text-align:center;border-left:1.5px solid var(--line);font:600 clamp(17px,4vw,24px)/1 "IBM Plex Mono",monospace;padding:12px 0;transition:background .3s}
+.arr div:first-child{border-left:0}
+.arr .out{color:var(--mute);background:var(--soft)}
+.arr .now{background:var(--hi);color:var(--hiInk)}
+.pos{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));text-align:center;font-size:13px;color:var(--mute);padding-top:3px}
+</style>
+<section class="sheet">
+  <div class="cap">Array X <span id="rng"></span></div>
+  <div class="arr" id="arr"></div><div class="pos" id="pos"></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}}
+.stack{border:2px solid var(--line);border-radius:10px;padding:12px}
+.frames{display:flex;flex-direction:column-reverse;gap:5px}
+.fr{border:1.5px solid var(--line);border-radius:6px;padding:7px 10px;font:600 15px "IBM Plex Mono",monospace;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fr span{font-weight:400;color:var(--mute)}
+.fr.top{background:var(--hi);color:var(--hiInk)}.fr.top span{color:inherit}
+.ret{margin-top:8px;font-size:14px;color:var(--mute);min-height:22px}
+pre{margin:0;background:var(--soft);border-radius:10px;padding:10px 0;font:14px/1.6 "IBM Plex Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 12px;border-left:4px solid transparent;white-space:pre}
+pre .on{background:var(--hi);color:var(--hiInk);border-left-color:var(--line)}
+</style>
+<div class="two">
+  <div class="stack"><div class="cap">Call stack <span>top = running now</span></div><div class="frames" id="frames"></div><div class="ret" id="ret"></div></div>
+  <pre id="code"></pre>
+</div>
+
+<style>
+.why{border:2px solid var(--line);border-radius:10px;padding:14px;margin-top:14px}
+.why h2{font-size:18px;margin:0 0 8px;line-height:1.2}
+.why ul{margin:0;padding-left:18px}.why li{margin:3px 0}
+.key{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft);font-size:15px}
+.key.ok b{color:var(--ok)}.key.bad b{color:var(--bad)}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 6px}
+.jumps button{min-height:40px;padding:0 12px;font-size:14px}
+.jumps .cur{background:var(--ink);color:var(--bg)}
+.lbl{font-size:13px;color:var(--mute);margin-top:12px}
+.own{border-top:1.5px solid var(--line);margin-top:22px;padding-top:16px}
+.own h2{font-size:18px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.row input{min-height:44px;border:1.5px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);width:min(100%,280px)}
+#err{color:var(--bad);font-size:14px;min-height:20px;margin-top:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding:10px max(4vw,14px)}
+.bar .in{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar .n{flex:1;text-align:center;font-size:14px;color:var(--mute)}
+#next{background:var(--ink);color:var(--bg);font-weight:600}
+</style>
+<div class="why"><h2 id="t"></h2><ul id="txt"></ul><div id="key"></div></div>
+<div class="lbl">Jump to</div>
+<div class="jumps" id="jumps"></div>
+
+<div class="own">
+  <h2>Try your own array</h2>
+  <div class="row">
+    <label>Array X (space separated)<input id="inX" value="4 5 2 6 3" inputmode="numeric"></label>
+    <button id="run">Step it</button><button id="reset">Sample array</button>
+  </div>
+  <div id="err"></div>
+  <p class="lbl">Sample: the array from question 1 of this exam.</p>
+</div>
+</div>
+
+<div class="bar"><div class="in">
+  <button id="back">← Back</button><div class="n" id="cnt"></div><button id="next">Next →</button>
+</div></div>
+
+<script>
+{
+const CODE=["procedure SumArray(n : integer) : integer","    if (n <= 0) then","        return 0;","    else","        return X[n] + SumArray(n - 1);","    endif","endprocedure"];
+const SAMPLE=[4,5,2,6,3,5,3,1];
+const $=id=>document.getElementById(id);
+let steps=[],cur=0,X=[];
+
+function trace(A){
+  const N=A.length,S=[];let fr=[];
+  const snap=o=>S.push({fr:fr.map(f=>({...f})),...o});
+  for(let n=N;n>=1;n--){
+    fr.push({n,txt:`${A[n-1]} + SumArray(${n-1})`,w:"waiting"});
+    snap({t:`Call SumArray(${n})`,hl:[1,3,4],a:n,L:[`n = ${n} is not ≤ 0, so take the else branch.`,`It needs <code>X[${n}] + SumArray(${n-1})</code> = <code>${A[n-1]} + ?</code>`,`It can't add yet: it pauses and calls SumArray(${n-1}).`],cp:n===N?"First call":null});
+  }
+  fr.push({n:0,txt:"returns 0",w:"base"});
+  snap({t:"Call SumArray(0): base case",hl:[1,2],a:0,L:["n = 0 ≤ 0, so <b>return 0</b>. No more calls.",`The stack is ${N+1} frames deep: one per element plus the base case.`],ret:"returns 0",cp:"Base case"});
+  fr.pop();let r=0;
+  for(let n=1;n<=N;n++){
+    const v=A[n-1]+r,f=fr[fr.length-1];f.txt=`${A[n-1]} + ${r} = ${v}`;f.w="adding";
+    snap({t:`SumArray(${n}) returns ${v}`,hl:[4],a:n,L:[`The call below handed back <code>${r}</code>.`,`Now finish the line: <code>X[${n}] + ${r} = ${A[n-1]} + ${r} = ${v}</code>.`,n<N?`Return ${v} to SumArray(${n+1}) and pop this frame.`:"This was the first call, so its value is the answer."],ret:`returns ${v}`,cp:n===1?"First return":null});
+    fr.pop();r=v;
+  }
+  snap({t:`Answer: ${r}`,hl:[],a:-1,L:[`<code>answer ← SumArray(${N})</code> = <b>${r}</b>`,"Each element was added exactly once, on the way back up.",`${N+1} calls in total → O(n) time and O(n) stack space.`],ret:`answer = ${r}`,cp:"Answer"});
+  return S;
+}
+function render(){
+  const s=steps[cur],n=X.length,top=s.fr.length?s.fr[s.fr.length-1].n:-1;
+  document.documentElement.style.setProperty("--n",n);
+  $("arr").innerHTML=X.map((v,i)=>`<div class="${i+1===s.a?"now":s.a>=0&&i+1>Math.max(s.a,top)?"out":""}">${v}</div>`).join("");
+  $("pos").innerHTML=X.map((_,i)=>`<span>${i+1}</span>`).join("");
+  $("rng").textContent=s.a>0?`this call sums X[1..${s.a}]`:s.a===0?"X[1..0] is empty":"";
+  $("frames").innerHTML=s.fr.length?s.fr.map((f,i)=>`<div class="fr${i===s.fr.length-1?" top":""}">SumArray(${f.n}) <span>${f.txt}</span></div>`).join(""):`<div class="fr"><span>empty: back in the caller</span></div>`;
+  $("ret").textContent=s.ret||"";
+  $("code").innerHTML=CODE.map((l,i)=>`<span class="${s.hl.includes(i)?"on":""}">${l.replace(/</g,"&lt;")}</span>`).join("");
+  $("t").textContent=s.t;$("txt").innerHTML=s.L.map(l=>`<li>${l}</li>`).join("");
+  const last=cur===steps.length-1;let k="";
+  if(last){const want=X.reduce((a,b)=>a+b,0),got=+steps[steps.length-1].t.split(": ")[1];k=`<div class="key ${got===want?"ok":"bad"}"><b>${got===want?"✓ Matches a plain loop sum":"✗ Mismatch"}</b> (${X.join(" + ")} = ${want})</div>`}
+  $("key").innerHTML=k;
+  $("cnt").textContent=`Step ${cur+1} of ${steps.length}`;
+  $("back").disabled=cur===0;$("next").disabled=last;
+  document.querySelectorAll("#jumps button").forEach(b=>b.classList.toggle("cur",+b.dataset.i===cur));
+}
+function load(A){X=A;steps=trace(A);cur=0;$("h").textContent=`Watch SumArray(${A.length}) recurse`;
+  $("jumps").innerHTML=steps.map((s,i)=>s.cp?`<button data-i="${i}">${s.cp}</button>`:"").join("");render()}
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cur=+b.dataset.i;render()}});
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("run").onclick=()=>{const A=$("inX").value.trim().split(/[\s,]+/).filter(Boolean).map(Number);$("err").textContent="";
+  if(!A.length||A.some(v=>!Number.isFinite(v)))return $("err").textContent="Use numbers separated by spaces.";
+  if(A.length>10)return $("err").textContent="Keep it to 10 numbers so the stack stays readable.";load(A)};
+$("reset").onclick=()=>{$("inX").value=SAMPLE.join(" ");$("err").textContent="";load(SAMPLE)};
+load(SAMPLE);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked-List Stack Stepper (Spring 2014 B4)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: the stack's memory changing one line of C at a time
+     PICTURE: myStack.front → node chain, plus newNode/freeNode pointers and the heap
+     COLOUR/TYPE: warm paper, amber = changed this line, violet = newNode, red = freed/lost, green = output
+     LAYOUT: one narrow column: ops, controls, memory, why, code, try, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --tmp:#7c3aed; --tmp-bg:#efe7fd; --bad:#b91c1c; --bad-bg:#fde8e8;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --tmp:#c4a5ff; --tmp-bg:#2c2144; --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --tmp:#c4a5ff; --tmp-bg:#2c2144; --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.55 var(--mono);overflow-x:auto}
+  .ln{display:flex;justify-content:space-between;gap:10px;padding:0 6px;border-left:3px solid transparent;white-space:pre;min-height:1.45em;width:max-content;min-width:100%}
+  .ln .pt{color:var(--accent);font-size:11px}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .ln.dim{opacity:.45}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  .ops{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .op{font:12px var(--mono);padding:3px 7px;border-radius:5px;border:1px solid var(--line);background:var(--stack)}
+  .op.cur{border-color:var(--accent);background:var(--amber);color:var(--amber-ink);font-weight:700}
+  .op.done{opacity:.5}
+  .chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px}
+  .var{font:12px var(--mono);border:1.5px solid var(--ink);border-radius:6px;padding:4px 7px}
+  .var b{display:block;font-size:10px;color:var(--muted);font-weight:400}
+  .var.chg{background:var(--amber);border-color:var(--accent);color:var(--amber-ink)}
+  .var.chg b{color:var(--amber-ink)}
+  .arw{font:16px var(--mono);color:var(--muted);padding:0 2px}
+  .arw.s{font-size:12px}
+  .nd{display:flex;flex-direction:column;align-items:center}
+  .nb{display:grid;grid-template-columns:auto auto;border:1.5px solid var(--muted);border-radius:6px;overflow:hidden;font:13px var(--mono);background:var(--card)}
+  .nb span{padding:5px 7px}
+  .nb span+span{border-left:1px solid var(--line);color:var(--muted);font-size:11px;align-self:center}
+  .nb span.chg{background:var(--amber);color:var(--amber-ink);font-weight:700}
+  .nd small{font:10px var(--mono);color:var(--muted)}
+  .nd .tag{font:600 11px var(--mono);margin-top:2px}
+  .nd.newn .nb{border-color:var(--tmp);background:var(--tmp-bg);border-width:2.5px}
+  .nd.newn .tag{color:var(--tmp)}
+  .nd.freen .nb{border-color:var(--bad);border-width:2.5px}
+  .nd.freen .tag{color:var(--bad)}
+  .nd.freed .nb{border-color:var(--bad);border-style:dashed;opacity:.55}
+  .nd.freed .tag,.nd.lost .tag{color:var(--bad)}
+  .nd.lost .nb{border-color:var(--bad);border-style:dashed;opacity:.6}
+  .heap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  .heap:empty{display:none}
+  .locals{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .out{font:13px var(--mono);margin-top:10px;color:var(--ok);overflow-wrap:anywhere}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .why.bug{border-color:var(--bad)}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .pts{display:inline-block;font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:0 8px;margin-left:6px;vertical-align:2px}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap}
+  .try input{flex:1 1 240px;font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Linked-list stack: empty() and push() (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part B · Q4 · ALG (Stacks and Queues) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Key idea</div>
+    The top of the stack is <code>myStack->front</code>. Push adds a node <b>at the front</b>: build it, point it at the old front, then make it the new front. Empty means <code>front == NULL</code>.
+    <div class="row" id="modes">
+      <button class="on" data-m="ok">Correct push</button>
+      <button data-m="bug">Bug: last two lines swapped</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="ops" id="ops"></div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Memory (addresses are made up)</div>
+    <div class="chain" id="chain"></div>
+    <div class="heap" id="heap"></div>
+    <div class="locals" id="locals"></div>
+    <div class="out" id="out"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <div class="label">Code (red parts are what you write)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card try">
+    <label for="seq">Try your own sequence (push N, pop, top, empty; separated by commas)</label>
+    <div class="in"><input id="seq" value="push 5, push 9, empty, top, pop, push 2, pop, pop, pop, empty" autocomplete="off" spellcheck="false"><button id="go" class="primary">Run</button></div>
+    <div class="warn" id="warn"></div>
+    <div class="note">Values must be positive: 0 is EMPTY, the "nothing to pop" signal. Max 14 operations.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">int empty(stack* myStack) {
+    return myStack->front == NULL;              // 2
+}
+
+void push(stack* myStack, int value) {
+    node* newNode = malloc(sizeof(node));       // 2
+    newNode->data = value;                      // 2
+    newNode->next = myStack->front;             // 2
+    myStack->front = newNode;                   // 2
+}</pre>
+    <ul class="traps">
+      <li><b>Order matters:</b> set <code>newNode->next</code> <b>before</b> you change <code>myStack->front</code>. If you swap them, the node points to itself and the rest of the stack is lost (try the bug button).</li>
+      <li>Stick to their convention: use <code>myStack->front</code> (arrow, since myStack is a pointer), and push at the front, because pop and top read from <code>front</code>.</li>
+      <li><code>malloc(sizeof(node))</code>, not <code>sizeof(stack)</code> or <code>sizeof(node*)</code>.</li>
+      <li>empty() returns <b>1 or 0</b>. The comparison <code>front == NULL</code> already gives that, so you don't need an if/else.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const CODE=[
+ ["void init(stack* myStack) {","",""],
+ ["    myStack->front = NULL;","",""],
+ ["}","",""],
+ ["int empty(stack* myStack) {","",""],
+ ["    return myStack->front == NULL;","2 pts","E"],
+ ["}","",""],
+ ["void push(stack* myStack, int value) {","",""],
+ ["    node* newNode = malloc(sizeof(node));","2 pts","P1"],
+ ["    newNode->data = value;","2 pts","P2"],
+ ["    newNode->next = myStack->front;","2 pts","P3"],
+ ["    myStack->front = newNode;","2 pts","P4"],
+ ["}","",""],
+ ["int pop(stack* myStack) {","",""],
+ ["    if (empty(myStack)) return EMPTY;","","O1"],
+ ["    int retval = myStack->front->data;","","O2"],
+ ["    node* freeNode = myStack->front;","","O3"],
+ ["    myStack->front = myStack->front->next;","","O4"],
+ ["    free(freeNode);","","O5"],
+ ["    return retval;","","O6"],
+ ["}","",""],
+ ["int top(stack* myStack) {","",""],
+ ["    if (empty(myStack)) return EMPTY;","","T1"],
+ ["    return myStack->front->data;","","T2"],
+ ["}","",""]];
+const LINE=Object.fromEntries(CODE.map((c,i)=>[c[2]||("_"+i),i]));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const hex=a=>a===null?"NULL":a==="?"?"?":"0x"+a.toString(16).toUpperCase();
+let mode="ok", OPS=[], steps=[], k=0;
+
+function parse(t){
+  const parts=t.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if(!parts.length||parts.length>14) return "Enter 1 to 14 operations.";
+  const ops=[];
+  for(const p of parts){
+    let m;
+    if((m=p.match(/^push\s+(-?\d+)$/))){const v=+m[1];if(v<=0)return `push ${v}: values must be positive (0 means EMPTY).`;ops.push({op:"push",v});}
+    else if(/^(pop|top|empty)$/.test(p)) ops.push({op:p});
+    else return `Don't understand "${p}". Use push N, pop, top or empty.`;
+  }
+  return ops;
+}
+
+function trace(){
+  const mem={}; let front=null, addr=0x200;
+  const S=[], out=[];
+  let loc={}, freed=[], lost=[];
+  const snap=(oi,o)=>S.push(Object.assign({oi,mem:JSON.parse(JSON.stringify(mem)),front,loc:{...loc},out:[...out],freed:[...freed],lost:[...lost]},o));
+  snap(-1,{lines:[1],t:"init: front = NULL",rule:"myStack->front = NULL;",why:"An empty stack: nothing is on top.",jump:"init",chg:["front"]});
+  let pushDone=false, emptyDone=false;
+  let dangling=false;
+  OPS.forEach((o,oi)=>{
+    loc={}; freed=[];
+    if(dangling){out.push(`${o.op} → undefined behaviour`);snap(oi,{lines:[],bug:true,t:`${o.op}: front points at freed memory`,rule:"use after free",why:"The stack is broken for good. Anything you do now reads or writes memory that was already freed.",});return;}
+    if(o.op==="push"){
+      const a=addr; addr+=0x20; mem[a]={data:"?",next:"?"}; loc.newNode=a;
+      snap(oi,{lines:[LINE.P1],pts:pushDone?"":"2 pts",t:`push(${o.v}): malloc a node`,rule:`newNode = ${hex(a)}   (sizeof(node) bytes)`,
+        why:"A fresh node in the heap. Its data and next are garbage until we set them.",jump:pushDone?null:"push: malloc",chg:["newNode"]});
+      mem[a].data=o.v;
+      snap(oi,{lines:[LINE.P2],pts:pushDone?"":"2 pts",t:`newNode->data = ${o.v}`,rule:`${hex(a)}.data = ${o.v}`,why:"Store the value.",chgN:[a,"data"]});
+      if(mode==="ok"){
+        mem[a].next=front;
+        snap(oi,{lines:[LINE.P3],pts:pushDone?"":"2 pts",t:`newNode->next = myStack->front (${hex(front)})`,rule:`${hex(a)}.next = ${hex(front)}`,
+          why:front===null?"The stack was empty, so the new node points at NULL: it will be the only node.":`The new node now points at the old top (${mem[front].data}). Nothing is lost: front still holds it too.`,chgN:[a,"next"],jump:pushDone?null:"push: link"});
+        front=a;
+        snap(oi,{lines:[LINE.P4],pts:pushDone?"":"2 pts",t:"myStack->front = newNode",rule:`front = ${hex(a)}`,
+          why:`${o.v} is the new top. The order mattered: newNode->next copied the old front BEFORE we overwrote it.`,chg:["front"],jump:pushDone?null:"push: new top"});
+      }else{
+        const oldFront=front;
+        front=a;
+        if(oldFront!==null){ const sn=new Set(); for(let p=oldFront;p!==null&&!sn.has(p);p=mem[p].next){sn.add(p);lost.push(p);} }
+        snap(oi,{lines:[LINE.P4],bug:true,t:"BUG: myStack->front = newNode first",rule:`front = ${hex(a)}`,
+          why:oldFront===null?"front was NULL, so nothing gets lost yet, but the next line still breaks things.":`front was the only pointer to the old top (${mem[oldFront].data}). It's gone now.`,chg:["front"],jump:pushDone?null:"bug: front first"});
+        mem[a].next=front;
+        snap(oi,{lines:[LINE.P3],bug:true,t:"BUG: newNode->next = myStack->front",rule:`${hex(a)}.next = ${hex(a)}  (itself!)`,
+          why:`front already IS newNode, so newNode points to itself. ${oldFront!==null?"The old nodes are unreachable (leaked), and the stack now looks infinite.":"Popping now would loop on this one node forever."}`,chgN:[a,"next"],jump:pushDone?null:"bug: self-loop"});
+      }
+      pushDone=true;
+    }else if(o.op==="empty"){
+      const r=front===null?1:0; out.push(`empty → ${r}`);
+      snap(oi,{lines:[LINE.E],pts:emptyDone?"":"2 pts",t:`empty() → ${r}`,rule:`front == NULL  →  ${hex(front)} == NULL  →  ${r}`,
+        why:"A comparison in C is already 1 (true) or 0 (false), so you can return it directly.",jump:emptyDone?null:"empty()"});
+      emptyDone=true;
+    }else if(o.op==="top"){
+      if(front===null){out.push("top → EMPTY (0)");snap(oi,{lines:[LINE.T1],t:"top(): stack is empty → return EMPTY",rule:"EMPTY = 0",why:"That's why only positive values are allowed: 0 is used to signal \"nothing here\"."});}
+      else{out.push(`top → ${mem[front].data}`);snap(oi,{lines:[LINE.T1,LINE.T2],t:`top() → ${mem[front].data}`,rule:"return myStack->front->data;",why:"Read the top value without removing it."});}
+    }else{
+      if(front===null){out.push("pop → EMPTY (0)");snap(oi,{lines:[LINE.O1],t:"pop(): stack is empty → return EMPTY",rule:"empty(myStack) is 1",why:"Nothing to remove. Returns 0, the EMPTY signal."});return;}
+      if(mem[front].next===front){const v=mem[front].data;mem[front].freed=true;dangling=true;out.push(`pop → ${v} (front now dangles)`);snap(oi,{lines:[LINE.O4,LINE.O5,LINE.O6],bug:true,t:"pop() on the self-looped node",rule:`front = front->next = ${hex(front)} (same node!), then free it`,why:`It returns ${v}, but front never moves off the node, and free() releases it while front still points at it. The node underneath was lost when push ran. This is what the swapped lines cost you.`,jump:"bug: dangling"});return;}
+      const v=mem[front].data; loc.retval=v; loc.freeNode=front;
+      snap(oi,{lines:[LINE.O1,LINE.O2,LINE.O3],t:`pop(): save ${v}, freeNode = front`,rule:`retval = ${v};  freeNode = ${hex(front)}`,why:"Keep a pointer to the top node so it can be freed after front moves on.",chg:["freeNode","retval"]});
+      const fn=front; front=mem[front].next;
+      snap(oi,{lines:[LINE.O4],t:"front = front->next",rule:`front = ${hex(front)}`,why:"The node below becomes the top. freeNode still points at the old top.",chg:["front"]});
+      delete mem[fn]; freed=[fn]; out.push(`pop → ${v}`);
+      snap(oi,{lines:[LINE.O5,LINE.O6],t:`free(freeNode); return ${v}`,rule:`${hex(fn)} handed back to the heap`,why:"No leak: every popped node gets freed.",freedData:v});
+    }
+  });
+  snap(OPS.length,{lines:[],t:"Done",rule:front===null?"stack is empty":"stack top → "+(()=>{const r=[];const seen=new Set();for(let p=front;p!==null&&!seen.has(p);p=mem[p].next){seen.add(p);r.push(mem[p].data);}return r.join(" → ");})(),why:mode==="ok"?"Every node pushed was either popped and freed or is still on the stack.":"With the swapped lines, the stack loses everything under the newest node.",jump:"Done",final:true});
+  return S;
+}
+
+function nodeBox(s,a,cls,tag){
+  const m=s.mem[a]; const ch=s.chgN&&s.chgN[0]===a?s.chgN[1]:null;
+  return `<div class="nd ${cls||""}"><small>${hex(a)}</small><div class="nb"><span class="${ch==="data"?"chg":""}">${m?m.data:"?"}</span><span class="${ch==="next"?"chg":""}">${m?hex(m.next):"–"}</span></div>${tag?`<span class="tag">${tag}</span>`:""}</div>`;
+}
+function render(){
+  const s=steps[k], chg=new Set(s.chg||[]);
+  let h=`<div class="var${chg.has("front")?" chg":""}"><b>myStack->front</b>${hex(s.front)}</div><span class="arw">→</span>`;
+  const seen=new Set();
+  for(let p=s.front;p!==null;p=s.mem[p].next){
+    if(seen.has(p)){h+=`<span class="arw s" style="color:var(--bad)">↺ back to ${hex(p)}</span>`;break;}
+    seen.add(p);
+    const cls=s.mem[p].freed?"freed":p===s.loc.newNode?"newn":p===s.loc.freeNode?"freen":"";
+    h+=nodeBox(s,p,cls,s.mem[p].freed?"freed!":p===s.loc.newNode?"newNode":p===s.loc.freeNode?"freeNode":"")+`<span class="arw">→</span>`;
+    if(s.mem[p].next===null){h+=`<span class="arw s">NULL</span>`;}
+    if(s.mem[p].next==="?"){h+=`<span class="arw s">? (garbage)</span>`;break;}
+  }
+  if(s.front===null) h+=`<span class="arw s">NULL</span>`;
+  $("chain").innerHTML=h;
+  let hp="";
+  const nn=s.loc.newNode; if(nn!==undefined&&!seen.has(nn)&&s.mem[nn]) hp+=nodeBox(s,nn,"newn","newNode (not linked yet)");
+  const fn=s.loc.freeNode; if(fn!==undefined&&!seen.has(fn)) hp+=s.mem[fn]?nodeBox(s,fn,"freen","freeNode"):`<div class="nd freed"><small>${hex(fn)}</small><div class="nb"><span>${s.freedData}</span><span>–</span></div><span class="tag">freed</span></div>`;
+  for(const p of s.lost) if(!seen.has(p)&&s.mem[p]) hp+=nodeBox(s,p,"lost","lost (leaked)");
+  $("heap").innerHTML=hp;
+  const L=[];
+  if(s.loc.newNode!==undefined) L.push(`<div class="var${chg.has("newNode")?" chg":""}"><b>newNode</b>${hex(s.loc.newNode)}</div>`);
+  if(s.loc.freeNode!==undefined) L.push(`<div class="var${chg.has("freeNode")?" chg":""}"><b>freeNode</b>${hex(s.loc.freeNode)}</div>`);
+  if(s.loc.retval!==undefined) L.push(`<div class="var${chg.has("retval")?" chg":""}"><b>retval</b>${s.loc.retval}</div>`);
+  $("locals").innerHTML=L.join("");
+  $("out").textContent=s.out.length?"output: "+s.out.join(" · "):"";
+  $("ops").innerHTML=OPS.map((o,i)=>`<span class="op${i===s.oi?" cur":i<s.oi?" done":""}">${o.op}${o.op==="push"?" "+o.v:""}</span>`).join("");
+  $("why").className="card why"+(s.bug?" bug":"");
+  $("why").innerHTML=`<h2>${esc(s.t)}${s.pts?`<span class="pts">${s.pts}</span>`:""}</h2><div class="rule">${esc(s.rule)}</div><p>${esc(s.why)}</p>`;
+  const HL=new Set(s.lines);
+  $("code").innerHTML=CODE.map((c,i)=>`<div class="ln${HL.has(i)?" hl":""}"><span${c[1]?' style="color:var(--bad);font-weight:600"':""}>${esc(mode==="bug"&&i===LINE.P3?CODE[LINE.P4][0]:mode==="bug"&&i===LINE.P4?CODE[LINE.P3][0]:c[0])}</span><span class="pt">${c[1]?"// "+c[1]:""}</span></div>`).join("");
+  // in bug mode, lines P3/P4 are displayed swapped; map highlights accordingly
+  if(mode==="bug"){const lns=$("code").children;const a=HL.has(LINE.P3),b=HL.has(LINE.P4);lns[LINE.P3].classList.toggle("hl",b);lns[LINE.P4].classList.toggle("hl",a);}
+  $("stepno").textContent=`Step ${k+1} / ${steps.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===steps.length-1;
+  const ji=steps.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);
+  [...$("jumps").children].forEach((b,j)=>b.classList.toggle("on",ji[j]===k));
+}
+function run(){
+  const r=parse($("seq").value);
+  if(typeof r==="string"){$("warn").textContent=r;return;}
+  $("warn").textContent=""; OPS=r; steps=trace(); k=0;
+  $("jumps").innerHTML=steps.filter(s=>s.jump).map(s=>`<button>${esc(s.jump)}</button>`).join("");
+  render();
+}
+$("modes").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.m;[...$("modes").children].forEach(x=>x.classList.toggle("on",x===b));
+  if(mode==="bug") $("seq").value="push 5, push 9, top, pop, pop";
+  run();});
+$("go").addEventListener("click",run);
+$("seq").addEventListener("keydown",e=>{if(e.key==="Enter")run();});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ji=steps.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);k=ji[[...$("jumps").children].indexOf(b)];render();});
+$("next").addEventListener("click",()=>{if(k<steps.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<steps.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+run();
+}
+</script>
+</body>
+</html>

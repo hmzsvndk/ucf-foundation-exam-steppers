@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>averageValue Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool, like a marked exam page
+   IDEA: each subtree hands its parent two numbers (average, size); the parent turns them back into a sum
+   PICTURE: tree with numNodes tags, live call stack with sum / totalNodes per frame, code line lit
+   COLOUR and TYPE: aluminium, black ink, one orange pointer; Geist + Geist Mono
+   LAYOUT: tree + stack on top, step card + code below; one column under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#62666d,#9aa0a8);--line:light-dark(#cfd2d6,#2e3136);--or:#ff4f00;--orT:light-dark(rgba(255,79,0,.10),rgba(255,79,0,.16));--done:light-dark(#d9dbde,#3a3d42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.fig{position:relative;height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.msg{font-size:17px;font-weight:500;min-height:4.6em;margin:0}.msg b{color:var(--or)}
+pre{margin:0;font:13.5px/1.55 'Geist Mono',ui-monospace,monospace;overflow-x:auto}
+pre span{display:block;padding:0 8px;border-radius:4px;white-space:pre}
+pre span.hl{background:var(--orT);box-shadow:inset 3px 0 var(--or)}
+pre span.pt{color:var(--mut)}
+.stack{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.fr{border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px 12px;font:13px 'Geist Mono',monospace}
+.fr.top{border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+.fr .nm{font-weight:600;flex:1 1 100%}.fr i{font-style:normal;color:var(--mut)}.fr .ret{color:var(--or);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.j{min-height:36px;font-size:13px;padding:0 10px}
+button.j.on{border-color:var(--or);color:var(--or)}
+button:disabled{opacity:.4;cursor:default}
+.c{font:14px 'Geist Mono',monospace;color:var(--mut);margin-left:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chk{font-size:14px;color:var(--mut);margin:8px 0 0}.chk b{color:var(--ink)}
+input[type=text]{font:16px 'Geist Mono',monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);flex:1 1 260px}
+.err{color:var(--or);font-size:14px;min-height:1.4em;margin:6px 0 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.stack{max-height:none}}
+</style></head><body>
+<div class="band">
+<h1>averageValue: turn averages back into sums</h1>
+<p class="sub">Fall 2013 Part B, Q2. Each child call returns an <b>average</b>. Multiply it by that child's <b>numNodes</b> to get back its sum, add everything up, divide by the total count.</p>
+<div class="grid">
+ <div class="card"><h2>Tree (small n = numNodes of that subtree)</h2><div class="fig" id="fig"><svg id="svg"></svg></div><div class="chk" id="chk"></div></div>
+ <div class="card"><h2>Call stack (top = running now)</h2><ul class="stack" id="stack"></ul></div>
+ <div class="card"><h2>What happens this step</h2><p class="msg" id="msg"></p>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span class="c" id="cnt"></span></div>
+  <h2 style="margin-top:14px">Jump to checkpoint</h2><div class="row" id="jumps"></div></div>
+ <div class="card"><h2>Code (answer key, points in grey)</h2><pre id="code"></pre></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Try your own tree (level order, null for a missing child)</h2>
+ <div class="row"><input type="text" id="inp" value="10,4,20,2,6,null,30" aria-label="Tree in level order"><button id="load" class="pri">Load</button></div>
+ <div class="row" style="margin-top:8px"><button class="j" data-p="10,4,20,2,6,null,30">Sample tree</button><button class="j" data-p="7">One node</button><button class="j" data-p="1,2,null,3,null,4">Left chain</button><button class="j" data-p="5,1,9,null,null,8,100">Lopsided</button></div>
+ <p class="err" id="err"></p></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=[["double averageValue(struct treeNode* root) {",""],["    if (root->left == NULL && root->right == NULL)","// 2 pts"],["        return root->data;",""],["    double sum = root->data;","// 1 pt set up"],["    int totalNodes = 1;",""],["    if (root->left != NULL) {","// 3 pts left"],["        int size = root->left->numNodes;",""],["        totalNodes += size;",""],["        sum += (averageValue(root->left)*size);",""],["    }",""],["    if (root->right != NULL) {","// 3 pts right"],["        int size = root->right->numNodes;",""],["        totalNodes += size;",""],["        sum += (averageValue(root->right)*size);",""],["    }",""],["    return sum/totalNodes;","// 1 pt return"],["}",""]];
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const f=x=>x===null?"?":Number.isInteger(x)?String(x):(Math.round(x*1000)/1000).toString();
+let root=null,steps=[],cur=0,jumps=[],all=[];
+function parse(s){
+ const t=s.split(/[\s,]+/).filter(Boolean).map(x=>/^(null|x|-)$/i.test(x)?null:x);
+ for(const x of t)if(x!==null&&!/^-?\d+$/.test(x))throw new Error('"'+x+'" is not an integer or null');
+ const v=t.map(x=>x===null?null:+x);if(!v.length||v[0]===null)throw new Error("The tree can't be empty (the question guarantees a non-empty tree)");
+ if(v.filter(x=>x!==null).length>20)throw new Error("Keep it to 20 nodes or fewer");
+ let id=0;const mk=x=>({v:x,id:id++,l:null,r:null}),r=mk(v[0]),q=[r];let i=1;
+ while(q.length&&i<v.length){const n=q.shift();if(v[i]!==null){n.l=mk(v[i]);q.push(n.l)}i++;if(i<v.length){if(v[i]!==null){n.r=mk(v[i]);q.push(n.r)}i++}}
+ const cnt=n=>n?(n.nn=1+cnt(n.l)+cnt(n.r)):0;cnt(r);return r}
+function layout(){all=[];let s=0;const w=(n,d)=>{if(!n)return;n.d=d;w(n.l,d+1);n.x=s++;all.push(n);w(n.r,d+1)};w(root,0)}
+function sim(){
+ steps=[];jumps=[];const st=[],done=new Set();
+ const snap=o=>steps.push({...o,stack:st.map(x=>({...x})),done:new Set(done)});
+ function av(n){
+  const fr={nm:`averageValue(${n.v})`,sum:null,tot:null,ret:null};st.push(fr);
+  if(!n.l&&!n.r){fr.ret=n.v;done.add(n.id);snap({lines:[1,2,3],cur:n.id,msg:`<b>${n.v}</b> is a leaf (no children), so return root->data = <b>${n.v}</b>. A leaf's average is just its value.`});
+   if(n.d<=1&&!jumps.length)jumps.push({i:steps.length-1,t:`First leaf → ${n.v}`});st.pop();return n.v}
+  snap({lines:[1,2],cur:n.id,msg:`Call averageValue(${n.v}). It has a child, so it's not the base case.`});
+  fr.sum=n.v;fr.tot=1;snap({lines:[4,5],cur:n.id,msg:`Set up: sum = ${n.v} (this node's own value), totalNodes = 1 (this node).`});
+  for(const[c,side,L]of[[n.l,"left",[6,7,8,9]],[n.r,"right",[11,12,13,14]]]){
+   if(!c){snap({lines:[side==="left"?6:11],cur:n.id,msg:`root->${side} is NULL, skip it.`});continue}
+   fr.tot+=c.nn;snap({lines:L.slice(0,3),cur:n.id,msg:`${side[0].toUpperCase()+side.slice(1)} child ${c.v}: size = root->${side}->numNodes = <b>${c.nn}</b>, so totalNodes = ${fr.tot}. Now recurse to get its average.`});
+   const a=av(c);fr.sum+=a*c.nn;
+   snap({lines:[L[3]],cur:n.id,msg:`${side[0].toUpperCase()+side.slice(1)} returned average <b>${f(a)}</b>. Multiply by size: ${f(a)} × ${c.nn} = ${f(a*c.nn)} (that's the ${side} subtree's sum). sum = <b>${f(fr.sum)}</b>.`})}
+  fr.ret=fr.sum/fr.tot;done.add(n.id);
+  snap({lines:[16],cur:n.id,ret:true,msg:`Return sum / totalNodes = ${f(fr.sum)} / ${fr.tot} = <b>${f(fr.ret)}</b>.`});
+  if(n.d<=1)jumps.push({i:steps.length-1,t:`averageValue(${n.v}) → ${f(fr.ret)}`});
+  st.pop();return fr.ret}
+ const ans=av(root);if(!jumps.length||jumps[jumps.length-1].i!==steps.length-1)jumps.push({i:steps.length-1,t:`Answer = ${f(ans)}`});
+ let S=0,N=0;const w=n=>{if(!n)return;S+=n.v;N++;w(n.l);w(n.r)};w(root);
+ const wr=n=>{if(!n)return null;const k=[n.v],a=wr(n.l),b=wr(n.r);if(a!==null)k.push(a);if(b!==null)k.push(b);return k.reduce((x,y)=>x+y,0)/k.length};
+ const trap=wr(root);
+ $("chk").innerHTML=`Check: all values add to ${S} over ${N} node${N>1?"s":""} = <b>${f(S/N)}</b> ${Math.abs(S/N-ans)<1e-9?"✓ same as the recursion":"✗"}. `+(Math.abs(trap-ans)>1e-9?`Averaging the averages, (data + avgL + avgR) / 3, gives ${f(trap)} ✗, which is why you need numNodes.`:"");
+ $("jumps").innerHTML=jumps.map(j=>`<button class="j">${j.t}</button>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.onclick=()=>{cur=jumps[i].i;render()});
+}
+function draw(){
+ const s=$("svg"),fig=$("fig"),st=steps[cur],rows=Math.max(...all.map(n=>n.d))+1;fig.style.height=(rows*66+24)+"px";
+ const W=s.clientWidth,H=s.clientHeight,gx=(W-20)/all.length,gy=(H-20)/rows,X=n=>10+gx*(n.x+.5),Y=n=>10+gy*(n.d+.5),R=Math.max(13,Math.min(19,gx*.38));
+ const ins=new Set(st.stack.map(x=>x.nm));let o="";
+ for(const n of all)for(const c of[n.l,n.r])if(c)o+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" stroke="var(--line)" stroke-width="1.5"/>`;
+ for(const n of all){const isC=st.cur===n.id,dn=st.done.has(n.id),inS=ins.has(`averageValue(${n.v})`);
+  o+=`<circle cx="${X(n)}" cy="${Y(n)}" r="${R}" fill="${isC?"var(--or)":dn?"var(--done)":"var(--card)"}" stroke="${isC||inS?"var(--or)":"var(--ink)"}" stroke-width="1.5"/><text x="${X(n)}" y="${Y(n)+5}" text-anchor="middle" font-size="13" font-weight="600" fill="${isC?"#fff":"var(--ink)"}">${n.v}</text><text x="${X(n)}" y="${Y(n)+R+13}" text-anchor="middle" font-size="11" fill="var(--mut)">n=${n.nn}</text>`}
+ s.innerHTML=o}
+function render(){
+ const st=steps[cur];$("msg").innerHTML=st.msg;$("cnt").textContent="Step "+(cur+1)+" / "+steps.length;
+ $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+ $("code").innerHTML=CODE.map(([l,p],i)=>`<span class="${st.lines.includes(i+1)?"hl":""}">${esc(l)}${p?`  <span class="pt" style="display:inline;padding:0">${p}</span>`:""}</span>`).join("");
+ $("stack").innerHTML=st.stack.slice().reverse().map((x,i)=>`<li class="fr${i===0?" top":""}"><span class="nm">${x.nm}</span>${x.sum!==null?`<span><i>sum</i> ${f(x.sum)}</span><span><i>totalNodes</i> ${x.tot}</span>`:""}<span class="ret"><i>ret</i> ${f(x.ret)}</span></li>`).join("")||'<li class="fr"><span class="nm">done</span></li>';
+ [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",jumps[i].i===cur));
+ draw()}
+function load(s){try{root=parse(s)}catch(e){$("err").textContent=e.message;return}$("err").textContent="";layout();sim();cur=0;render()}
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("load").onclick=()=>load($("inp").value);$("inp").addEventListener("keydown",e=>{if(e.key==="Enter")load($("inp").value)});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{$("inp").value=b.dataset.p;load(b.dataset.p)});
+new ResizeObserver(()=>{if(steps.length)draw()}).observe($("fig"));
+load($("inp").value);
+}
+</script>
+</body></html>

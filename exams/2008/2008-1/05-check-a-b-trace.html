@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>check(A, B) Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: two trees laid on the same grid like tracing paper, compared spot by spot
+   PICTURE: tree A and tree B side by side, the pair being compared lit, results 0/1 stamped on
+   COLOUR and TYPE: white paper, blue-black ink, red pen for "different" and points; Atkinson UI, mono code
+   LAYOUT: one narrow column: trees, stack + code, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--ok:light-dark(#137a3f,#4fd18a);--hi:light-dark(#fff4d6,#2c2716);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri,button.on{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.presets button{font-size:14px;min-height:38px;padding:0 12px}
+.paper{background:var(--paper);border-radius:14px;padding:10px;box-shadow:0 8px 24px -16px #0004}
+.trees{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.trees h4{margin:2px 6px;font:600 18px "STIX Two Text",serif}
+.fig{position:relative;height:230px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.split{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:12px;margin-top:12px}
+.box{background:var(--paper);border-radius:12px;padding:10px 12px}
+.box h3{margin:0 0 6px;font-size:13px;color:var(--mute)}
+.stack div{font:14px/1.5 "JetBrains Mono",monospace;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow-x:auto}
+.stack div:last-child{background:var(--hi);font-weight:600}
+pre{margin:0;font:12.5px/1.55 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 4px;border-radius:4px;opacity:.5}
+pre span.on{opacity:1;background:var(--hi);font-weight:600}
+pre i{font-style:normal;color:var(--red)}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}.g{color:var(--ok);font-weight:700}
+.pt{display:inline-block;color:var(--red);font-size:14px;font-weight:700}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red);background:transparent}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px;margin:10px 0}
+input{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.err{color:var(--red);font-size:14px}
+@media(max-width:600px){.split{grid-template-columns:minmax(0,1fr)}.fig{height:190px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>check(A, B): are two trees different?</h1>
+  <p class="sub">FE Summer 2008 · Part A · Q5 (8 pts). Returns 1 if different, 0 if the same. Pick an example:</p>
+  <div class="presets" id="presets"></div>
+
+  <div class="paper">
+    <div class="trees">
+      <div><h4>Tree A</h4><div class="fig"><svg id="svgA" role="img" aria-label="tree A"></svg></div></div>
+      <div><h4>Tree B</h4><div class="fig"><svg id="svgB" role="img" aria-label="tree B"></svg></div></div>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="box"><h3>Call stack (top = running now)</h3><div class="stack" id="stack"></div></div>
+    <div class="box"><h3>The answer: line that fires is lit</h3><pre id="code"></pre></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>Typo in the answer key</summary>
+    <p>The key writes <span class="mono">a-&gt;data != b-&gt;data</span> in lowercase. C is case-sensitive, so it must be <span class="mono">A-&gt;data != B-&gt;data</span>. The code above uses the corrected version.</p>
+  </details>
+
+  <details>
+    <summary>Try your own trees</summary>
+    <p class="sub" style="margin:6px 0 0">Values are inserted into a BST in this order. Same values in a different order give a different shape.</p>
+    <label>Tree A<input id="inA" type="text"></label>
+    <label>Tree B<input id="inB" type="text"></label>
+    <p class="err" id="err"></p>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PRE=[
+ ['Shapes differ','50 30 70 20 40 80','50 30 70 20 40 60'],
+ ['Data differs','50 30 70 20','50 30 75 20'],
+ ['Identical','40 20 60 10 30','40 20 60 10 30'],
+ ['One empty','8 4','']];
+const CODE=[
+ ['','int check(struct treeNode *A, struct treeNode *B) {'],
+ ['b1','  if (A == NULL && B == NULL)         <i>// 1 pt</i>'],
+ ['b1','    return 0;'],
+ ['b2','  else if (A == NULL || B == NULL)    <i>// 1 pt</i>'],
+ ['b2','    return 1;'],
+ ['b3','  else if (A->data != B->data)        <i>// 1 pt</i>'],
+ ['b3','    return 1;'],
+ ['rec','  if (check(A->left, B->left) ||'],
+ ['rec','      check(A->right, B->right))'],
+ ['r1','    return 1;                         <i>// 3 pts</i>'],
+ ['r0','  else'],['r0','    return 0;                         <i>// 2 pts</i>'],['','}']];
+const LIT={b1:['b1'],b2:['b1','b2'],b3:['b1','b2','b3'],enter:['b1','b2','b3','rec'],r1:['rec','r1'],r0:['rec','r0']};
+const GR={b1:['Both NULL → same','1 pt'],b2:['One NULL → different','1 pt'],b3:['Data differs → different','1 pt'],r1:['Either side differs → different','3 pts'],r0:['Both sides same → same','2 pts']};
+let A,B,lay,steps=[],cur=0,preIdx=0;
+
+const parse=s=>s.trim()?s.trim().split(/[\s,]+/).map(Number):[];
+function build(list){const m=new Map();for(const v of list){let p='';while(m.has(p))p+=v<m.get(p)?'L':'R';m.set(p,v)}return m}
+function layout(){const u=new Set([...A.keys(),...B.keys()]),pos=new Map();let i=0;
+  const io=p=>{if(!u.has(p))return;io(p+'L');pos.set(p,i++);io(p+'R')};io('');
+  return {pos,n:i,D:Math.max(1,...[...u].map(p=>p.length))}}
+
+function trace(){
+  const S=[],stack=[],res=new Map();
+  const nm=v=>v===undefined?'NULL':v;
+  const rec=p=>{const a=A.get(p),b=B.get(p);stack.push(`check(${nm(a)}, ${nm(b)})`);
+    const snap=()=>({stack:[...stack],res:new Map(res),p});
+    const fin=(kind,ret,title,body)=>{res.set(p,ret);S.push({...snap(),kind,ret,title,body});stack.pop();return ret};
+    if(a===undefined&&b===undefined)return fin('b1',0,'Both NULL → return 0',`<p>Two empty trees are the same. This is where every "same" answer bottoms out.</p>`);
+    if(a===undefined||b===undefined)return fin('b2',1,'One NULL, the other not → return 1',`<p>${a===undefined?'A':'B'} is empty here but ${a===undefined?'B':'A'} has ${nm(a===undefined?b:a)}: the shapes differ.</p><p>Order matters: this test only works because the both-NULL case was already handled above it.</p>`);
+    if(a!==b)return fin('b3',1,`${a} ≠ ${b} → return 1`,`<p>Both nodes exist, but their data differs. No need to look at children.</p>`);
+    S.push({...snap(),kind:'enter',title:`${a} = ${b}: recurse`,body:`<p>Both exist and match, so the answer depends on the children. Check the <b>left</b> subtrees first.</p>`});
+    const l=rec(p+'L');
+    if(l)return fin('r1',1,`Left gave 1 → return 1`,`<p>check(left) returned <span class="r">1</span>. The <span class="mono">||</span> short-circuits: <b>the right side is never called</b>.</p>`);
+    S.push({...snap(),kind:'enter',title:`Left of ${a} is the same → check right`,body:`<p>check(left) returned <span class="g">0</span>, so <span class="mono">||</span> must evaluate the right side.</p>`});
+    const r=rec(p+'R');
+    return r?fin('r1',1,'Right gave 1 → return 1',`<p>Left was 0, right was <span class="r">1</span> → 0 || 1 = 1. Different.</p>`)
+            :fin('r0',0,`Both sides same → return 0`,`<p>Left 0 and right 0 → 0 || 0 = 0. The trees rooted here are identical.</p>`);};
+  const ans=rec('');
+  S.push({stack:[],res:S[S.length-1].res,p:null,kind:'done',title:`check returns ${ans}: the trees are ${ans?'different':'the same'}`,body:`<p>${ans?'Stopped at the first difference; anything after it was never checked.':'Every pair matched, so every call returned 0.'}</p>`});
+  return S;}
+
+function draw(svg,M,s){
+  const W=svg.clientWidth||300,H=svg.clientHeight||230,R=Math.max(12,Math.min(18,W/(lay.n*2.6)));
+  const X=p=>R+8+(lay.pos.get(p)+.5)*(W-2*R-16)/lay.n,Y=p=>R+6+p.length*((H-2*R-14)/lay.D);
+  let e='',c='';
+  for(const p of M.keys())for(const q of[p+'L',p+'R'])if(M.has(q))e+=`<line x1="${X(p)}" y1="${Y(p)}" x2="${X(q)}" y2="${Y(q)}" stroke="var(--ink)" stroke-width="1.4"/>`;
+  const curP=s.p;
+  if(curP!==null&&lay.pos.has(curP)&&!M.has(curP)){const x=X(curP),y=Y(curP);
+    c+=`<circle cx="${x}" cy="${y}" r="${R}" fill="var(--hi)" stroke="var(--red)" stroke-width="2" stroke-dasharray="4 3"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="10" fill="var(--red)" font-family="JetBrains Mono">NULL</text>`;}
+  for(const[p,v]of M){const x=X(p),y=Y(p),on=p===curP,r=s.res.get(p);
+    c+=`<circle cx="${x}" cy="${y}" r="${R}" fill="${on?'var(--hi)':'var(--paper)'}" stroke="${on||r===1?'var(--red)':'var(--ink)'}" stroke-width="${on?3:1.5}"/>`;
+    c+=`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="${R*.8}" font-weight="700" fill="var(--ink)" font-family="Atkinson Hyperlegible">${v}</text>`;
+    if(r!==undefined)c+=`<text x="${x+R+2}" y="${y-R+5}" font-size="12" font-weight="700" fill="${r?'var(--red)':'var(--ok)'}" font-family="JetBrains Mono">${r}</text>`;}
+  if(!M.size)c+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="var(--mute)" font-family="JetBrains Mono">NULL (empty)</text>`;
+  svg.innerHTML=e+c;}
+
+function render(){
+  const s=steps[cur];
+  draw($('svgA'),A,s);draw($('svgB'),B,s);
+  $('stack').innerHTML=s.stack.length?s.stack.map(f=>`<div>${f}</div>`).join(''):'<div>(returned to caller)</div>';
+  const lit=LIT[s.kind]||[];
+  $('code').innerHTML=CODE.map(([t,l])=>`<span class="${t&&lit.includes(t)?'on':''}">${l.replace(/&&/g,'&amp;&amp;').replace(/->/g,'-&gt;')}</span>`).join('');
+  const g=GR[s.kind];
+  $('rule').innerHTML=`<h2>${s.title}</h2>${s.body}${g?`<span class="pt">Grading line: ${g[0]} (${g[1]})</span>`:''}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  $('cnt').textContent=`Step ${cur+1} of ${steps.length}`;
+  const seen=new Set();
+  $('jumps').innerHTML=steps.map((x,i)=>{if(!GR[x.kind]||seen.has(x.kind))return '';seen.add(x.kind);return `<button data-i="${i}" class="${steps[cur].kind===x.kind?'on':''}">${GR[x.kind][0]} (${GR[x.kind][1]})</button>`}).join('');
+  $('presets').innerHTML=PRE.map((p,i)=>`<button data-i="${i}" class="${i===preIdx?'on':''}">${p[0]}</button>`).join('');}
+
+function setup(){
+  const a=parse($('inA').value),b=parse($('inB').value);
+  if([...a,...b].some(x=>!Number.isInteger(x))||a.length>12||b.length>12){$('err').textContent='Up to 12 whole numbers per tree.';return}
+  if(new Set(a).size!==a.length||new Set(b).size!==b.length){$('err').textContent='Use distinct values within each tree.';return}
+  $('err').textContent='';A=build(a);B=build(b);lay=layout();steps=trace();cur=0;
+  preIdx=PRE.findIndex(p=>p[1]===$('inA').value.trim()&&p[2]===$('inB').value.trim());render();}
+const load=i=>{$('inA').value=PRE[i][1];$('inB').value=PRE[i][2];setup()};
+
+const go=d=>{cur=Math.max(0,Math.min(steps.length-1,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+$('presets').onclick=e=>{const b=e.target.closest('button');if(b)load(+b.dataset.i)};
+$('inA').addEventListener('input',setup);$('inB').addEventListener('input',setup);
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+const ro=new ResizeObserver(()=>{if(steps.length)render()});ro.observe($('svgA'));
+load(0);
+}
+</script>
+</body>
+</html>

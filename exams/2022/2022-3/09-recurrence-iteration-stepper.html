@@ -1,0 +1,352 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recurrence Iteration Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --pop:#C2561A; --pop-soft:#FBE6D6;
+  --hl:#FFE9A8; --bad:#9A2F2F; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --pop:#F2A365; --pop-soft:#3A2617;
+    --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --pop:#F2A365; --pop-soft:#3A2617;
+  --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+
+.given{margin-top:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;text-align:center;font:italic 1.15rem "IBM Plex Serif",Georgia,serif}
+.given small{display:block;font:400 .82rem "IBM Plex Sans",system-ui,sans-serif;color:var(--muted);margin-top:2px}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:6px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:120px;text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.chunk .pips{display:flex;gap:3px;margin-top:4px}
+.chunk .pip{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk[aria-current="step"]{border-color:var(--ink)}
+.chunk:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"explain" "work" "boxes"}
+@media (min-width:880px){
+  .grid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-areas:"explain work" "boxes work";align-items:start}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel > h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.explain{grid-area:explain}.work{grid-area:work}.boxes{grid-area:boxes}
+.explain h2{font-size:1.05rem}
+.explain .what{margin:0 0 10px}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+.trap{border-left:4px solid var(--pop);background:var(--pop-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.92rem;margin-top:8px}
+.gain{display:inline-block;margin-top:10px;font-weight:600;color:var(--heap);font-size:.9rem}
+
+.lines{display:flex;flex-direction:column;gap:4px}
+.ml{padding:6px 10px;border-radius:6px;font:italic 1.08rem/1.5 "IBM Plex Serif",Georgia,serif;overflow-x:auto;white-space:nowrap}
+.ml .tag{font:400 .72rem "IBM Plex Sans",system-ui,sans-serif;color:var(--muted);margin-right:8px;font-style:normal;display:inline-block;min-width:5.5em}
+.ml.now{background:var(--hl)}
+.ml.old{opacity:.6}
+.ml.done{border-left:3px solid var(--heap)}
+.ml.side{font-size:.98rem;color:var(--muted)}
+.ml sup{font-size:.7em}
+.tT{color:var(--stack);font-weight:600}
+.t2{color:var(--heap);font-weight:600}
+.t1{color:var(--pop);font-weight:600}
+.t0{font-weight:600}
+.sep{border:none;border-top:1px dashed var(--line);margin:6px 0}
+.legend{font-size:.8rem;color:var(--muted);margin:8px 0 0}
+.legend .tT,.legend .t2,.legend .t1,.legend .t0{font-family:"IBM Plex Serif",Georgia,serif;font-style:italic}
+
+.ansrow{margin:0 0 12px}
+.ansrow h3{font-size:.85rem;margin:0 0 6px;font-weight:600}
+.ansrow .form{font:italic .95rem "IBM Plex Serif",Georgia,serif;color:var(--muted);margin:0 0 6px}
+.bx{display:flex;gap:8px;flex-wrap:wrap}
+.b{display:flex;align-items:center;gap:4px;font-family:"JetBrains Mono",ui-monospace,monospace}
+.b span{font-style:italic;font-family:"IBM Plex Serif",Georgia,serif}
+.b b{min-width:44px;text-align:center;border:1.5px solid var(--ink);border-radius:4px;padding:3px 6px;color:var(--bad)}
+.b b.wait{color:transparent;border-style:dashed;border-color:var(--line)}
+.b b.fresh{background:var(--hl)}
+.check{display:block;margin-top:6px;font-size:.88rem;color:var(--heap);font-weight:600}
+.note{font-size:.84rem;color:var(--muted);margin:6px 0 0}
+
+.own{margin-top:16px}
+.own .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.own label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:4px}
+.own input{font:14px "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;width:5.5em}
+.own .eq{font:italic 1rem "IBM Plex Serif",Georgia,serif;align-self:center;padding-bottom:6px}
+.err{color:var(--bad);font-weight:600;margin:8px 0 0;min-height:1.2em}
+.ok{color:var(--heap);font-weight:600;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Iterating a recurrence relation</h1>
+    <p>Foundation Exam, ANL question 3 (5 pts). Use Next/Back or the arrow keys. Tap a rubric block to jump to the end of that iteration.</p>
+  </header>
+
+  <div class="given" id="given"></div>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel explain" aria-live="polite">
+      <h2 id="title"></h2>
+      <p class="what" id="what"></p>
+      <div class="rule" id="rule"></div>
+      <div id="trapBox"></div>
+      <div class="gain" id="gain"></div>
+    </section>
+
+    <section class="panel work">
+      <h2>Your exam work so far</h2>
+      <div class="lines" id="lines"></div>
+      <p class="legend">Colors follow each kind of term: <span class="tT">T(…)</span>, <span class="t2">n²</span>, <span class="t1">n</span>, <span class="t0">constant</span>.</p>
+    </section>
+
+    <section class="panel boxes">
+      <h2>Your answer sheet</h2>
+      <div id="ans"></div>
+    </section>
+  </div>
+
+  <section class="panel own">
+    <h2>Try your own recurrence</h2>
+    <div class="row">
+      <span class="eq">T(n) =</span>
+      <label>multiplier<input id="A" inputmode="numeric"></label>
+      <span class="eq">T(n−1) +</span>
+      <label>n² coef<input id="p" inputmode="numeric"></label>
+      <label>n coef<input id="q" inputmode="numeric"></label>
+      <label>constant<input id="r" inputmode="numeric"></label>
+      <label>iterations<input id="it" inputmode="numeric"></label>
+      <button class="btn" id="loadBtn">Load</button>
+      <button class="btn ghost" id="resetBtn">Back to exam question</button>
+    </div>
+    <p class="err" id="msg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const SAMPLE = {A:3, p:1, q:0, r:0, it:2};
+const KEY = [[9,4,-6,3],[27,13,-42,39]];
+let Q = null, steps = [], cur = 0, isSample = true;
+
+const arg = k => k===0 ? "n" : "n − "+k;
+const sp = (cls, s) => '<span class="'+cls+'">'+s+'</span>';
+// build a signed sum from [{c, body, cls, isConst}]
+function sum(terms){
+  let out = "", first = true;
+  terms.forEach(t => {
+    if(t.raw){ out += (first?"":" + ")+t.raw; first = false; return; }
+    if(t.c === 0) return;
+    const neg = t.c < 0, a = Math.abs(t.c);
+    const coef = t.isConst ? String(a) : (a===1 ? "" : String(a));
+    const body = sp(t.cls, coef + (t.body||""));
+    out += first ? (neg ? "−"+body : body) : (neg ? " − " : " + ")+body;
+    first = false;
+  });
+  return out || "0";
+}
+const polyTerms = P => [{c:P[0], body:"n<sup>2</sup>", cls:"t2"},{c:P[1], body:"n", cls:"t1"},{c:P[2], cls:"t0", isConst:true}];
+// f evaluated symbolically at n−k, unexpanded
+function fTerms(k, mult){
+  const {p,q,r} = Q;
+  return [{c:mult*p, body:(k?"("+arg(k)+")":"n")+"<sup>2</sup>", cls:"t2"},{c:mult*q, body:(k?"("+arg(k)+")":"n"), cls:"t1"},{c:mult*r, cls:"t0", isConst:true}];
+}
+const fCoef = k => [Q.p, -2*Q.p*k + Q.q, Q.p*k*k - Q.q*k + Q.r];
+const letters = j => j===1 ? ["a","b","c","d"] : j===2 ? ["e","f","g","h"] : ["a"+j,"b"+j,"c"+j,"d"+j];
+
+function build(){
+  const out = [], lines = [];
+  const push = o => out.push(Object.assign({}, o, {lines: lines.map(l => Object.assign({}, l))}));
+  let a = Q.A, P = fCoef(0);
+  const results = [];
+  push({title:"Start: the recurrence", results:[], earned:[],
+    what:"Iterating means: replace the T(n−1) on the right with what the recurrence says it equals, then simplify. Each iteration pushes T one step further down: T(n−1) → T(n−2) → T(n−3).",
+    rule:"To get T(n−1), take the original line and replace <em>every</em> n with n−1."});
+  lines.push({tag:"given", html:"T(n) = "+sum([{c:Q.A, body:"T(n − 1)", cls:"tT"}].concat(fTerms(0,1)))});
+  for(let j=1;j<=Q.it;j++){
+    const L = letters(j);
+    // 1. write T(n-j)
+    lines.push({sep:true});
+    lines.push({tag:"side", side:true, html:"T("+arg(j)+") = "+sum([{c:Q.A, body:"T("+arg(j+1)+")", cls:"tT"}].concat(fTerms(j,1)))});
+    push({iter:j, title:"Iteration "+j+": write T("+arg(j)+")", results:results.slice(), earned:results.map((_,i)=>"i"+(i+1)),
+      what:"Take the original recurrence and replace every n with "+arg(j)+". The n² becomes ("+arg(j)+")², and the T(n−1) becomes T("+arg(j+1)+").",
+      rule:"Replace n everywhere, including inside the T and the n² term.",
+      trap:"Writing T("+arg(j)+") = "+Q.A+"T("+arg(j+1)+") + n² (forgetting to shift the n²) is the most common mistake."});
+    // 2. substitute
+    lines.push({tag:"substitute", html:"T(n) = "+(a===1?"":a)+"[ "+sum([{c:Q.A, body:"T("+arg(j+1)+")", cls:"tT"}].concat(fTerms(j,1)))+" ]"+(sum(polyTerms(P)).startsWith("−")?" ":" + ")+sum(polyTerms(P))});
+    push({iter:j, title:"Plug it in for T("+arg(j)+")", results:results.slice(), earned:results.map((_,i)=>"i"+(i+1)),
+      what:"In the current line, T("+arg(j)+") has coefficient "+a+". Replace it with the bracket you just wrote. Everything else stays as is.",
+      rule:"Keep the bracket: the "+a+" multiplies <em>all</em> of it, not just the T term."});
+    // 3. distribute a over T and f, keep squares unexpanded
+    lines.push({tag:"distribute", html:"T(n) = "+sum([{c:a*Q.A, body:"T("+arg(j+1)+")", cls:"tT"}].concat(fTerms(j,a), polyTerms(P)))});
+    push({iter:j, title:"Distribute the "+a, results:results.slice(), earned:results.map((_,i)=>"i"+(i+1)),
+      what:a+" × "+Q.A+" = "+(a*Q.A)+", so the new T coefficient is "+(a*Q.A)+". The "+a+" also lands on the ("+arg(j)+")² term.",
+      rule:"The T coefficient multiplies each iteration: "+Q.A+", "+(Q.A**2)+", "+(Q.A**3)+"… (powers of "+Q.A+").",
+      trap: Q.p!==0 ? "Stopping here costs 1 pt: the form asks for plain n², n and constant terms, so the square must be expanded." : "Stopping here costs 1 pt: the ( ) still has to be multiplied out."});
+    // 4. expand square
+    if(Q.p !== 0){
+      const inner = sum([{c:1, body:"n<sup>2</sup>", cls:"t2"},{c:-2*j, body:"n", cls:"t1"},{c:j*j, cls:"t0", isConst:true}]);
+      const parts = [{c:a*Q.A, body:"T("+arg(j+1)+")", cls:"tT"},
+        {raw: (a*Q.p===1?"":(a*Q.p<0?"−":"")+(Math.abs(a*Q.p)===1?"":Math.abs(a*Q.p)))+"("+inner+")"}];
+      lines.push({tag:"expand ( )²", html:"T(n) = "+sum(parts.concat([{c:a*Q.q, body:"("+arg(j)+")", cls:"t1"},{c:a*Q.r, cls:"t0", isConst:true}], polyTerms(P))).replace(" + −"," − ")});
+      push({iter:j, title:"Expand ("+arg(j)+")²", results:results.slice(), earned:results.map((_,i)=>"i"+(i+1)),
+        what:"("+arg(j)+")² = n² − "+(2*j)+"n + "+(j*j)+". The middle term is 2·"+j+"·n, and the last is "+j+"².",
+        rule:"(n − k)² = n² − 2kn + k². Don’t write n² − k².",
+        trap:"(n − "+j+")² ≠ n² − "+(j*j)+". Missing the −"+(2*j)+"n middle term throws off two answer boxes."});
+    }
+    // 5. distribute fully
+    const fc = fCoef(j);
+    const spread = [{c:a*Q.A, body:"T("+arg(j+1)+")", cls:"tT"}, {c:a*fc[0], body:"n<sup>2</sup>", cls:"t2"}, {c:a*fc[1], body:"n", cls:"t1"}, {c:a*fc[2], cls:"t0", isConst:true}].concat(polyTerms(P));
+    lines.push({tag:"multiply out", html:"T(n) = "+sum(spread)});
+    push({iter:j, title:"Multiply out the "+a, results:results.slice(), earned:results.map((_,i)=>"i"+(i+1)),
+      what:a+" × each term"+(Q.p!==0?" of the expansion":"")+": "+(a*fc[0])+"n², "+(a*fc[1])+"n, "+(a*fc[2])+". Now every term is one of: T, n², n, or a constant.",
+      rule:"Watch the signs: a negative times a positive stays negative."});
+    // 6. collect
+    P = [P[0]+a*fc[0], P[1]+a*fc[1], P[2]+a*fc[2]];
+    a = a*Q.A;
+    results.push({j, vals:[a, P[0], P[1], P[2]], L, k:j+1});
+    lines.push({tag:"collect", done:true, html:"T(n) = "+sum([{c:a, body:"T("+arg(j+1)+")", cls:"tT"}].concat(polyTerms(P)))});
+    const pts = j===1 ? 2 : j===2 ? 3 : 0;
+    push({iter:j, cp:"i"+j, gain: pts ? "+"+pts+" pts" : "", title:"Collect like terms: iteration "+j+" done", results:results.slice(), fresh:j, earned:results.map((_,i)=>"i"+(i+1)),
+      what:"Add the n² terms, the n terms and the constants separately. Reading off the form "+formHTML(j)+": "+L.map((l,i)=>l+" = "+(i===2?Math.abs(results[j-1].vals[i]):results[j-1].vals[i])).join(", ")+".",
+      rule:"The form already has the minus in “− "+L[2]+"n”, so "+L[2]+" is the positive number: "+L[2]+" = "+Math.abs(P[1])+", not "+P[1]+".",
+      trap: isSample && j===2 ? "The key’s write-up says “d = 39” for the second iteration; it means h = 39 (and g = 42 positive, matching the form)." : null});
+  }
+  return out;
+}
+function formHTML(j){
+  const L = letters(j);
+  return "T(n) = "+L[0]+"T("+arg(j+1)+") + "+L[1]+"n² − "+L[2]+"n + "+L[3];
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("what").innerHTML = s.what;
+  document.getElementById("rule").innerHTML = "<strong>Rule:</strong> "+s.rule;
+  document.getElementById("trapBox").innerHTML = s.trap ? '<div class="trap"><strong>Trap:</strong> '+s.trap+'</div>' : "";
+  document.getElementById("gain").textContent = s.gain || "";
+  const prevLen = cur>0 ? steps[cur-1].lines.length : 0;
+  document.getElementById("lines").innerHTML = s.lines.map((l,i) => l.sep ? '<hr class="sep">' :
+    '<div class="ml '+(i>=prevLen?'now':'old')+(l.done?' done':'')+(l.side?' side':'')+'"><span class="tag">'+l.tag+'</span>'+l.html+'</div>').join("");
+
+  let h = "";
+  for(let j=1;j<=Q.it;j++){
+    const L = letters(j), res = s.results.find(r => r.j===j);
+    h += '<div class="ansrow"><h3>Iteration '+j+'</h3><p class="form">'+formHTML(j)+'</p><div class="bx">';
+    L.forEach((l,i) => {
+      const v = res ? (i===2 ? -res.vals[2] : res.vals[i]) : "";
+      h += '<span class="b"><span>'+l+' =</span><b class="'+(res?'':'wait')+(res && s.fresh===j?' fresh':'')+'">'+(res?v:'?')+'</b></span>';
+    });
+    h += '</div>';
+    if(res && isSample && j<=2){
+      const k = KEY[j-1];
+      const ok = res.vals.every((v,i)=>v===k[i]);
+      h += '<span class="check">'+(ok?"Matches the answer key.":"Doesn’t match the key.")+'</span>';
+    }
+    if(res && (res.vals[1]<0 || res.vals[2]>0 || res.vals[3]<0)) h += '<p class="note">Some signs don’t fit this form; the box shows the value that makes the form true.</p>';
+    h += '</div>';
+  }
+  document.getElementById("ans").innerHTML = h;
+
+  const CH = [];
+  for(let j=1;j<=Q.it;j++) CH.push({id:"i"+j, label:"Iteration "+j, pts: j===1?2: j===2?3:1});
+  const r = document.getElementById("rubric");
+  r.innerHTML = CH.map(c => '<button class="chunk'+(s.earned.includes(c.id)?' earned':'')+'" data-cp="'+c.id+'"'+(s.cp===c.id?' aria-current="step"':'')+
+    ' aria-label="Jump to '+c.label+'">'+c.label+'<span class="pips">'+Array.from({length:c.pts},()=>'<span class="pip"></span>').join("")+'</span></button>').join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => { const i = steps.findIndex(x => x.cp===b.dataset.cp); if(i>=0){cur=i; render();} });
+  const total = CH.reduce((a,c)=>a+c.pts,0), pts = CH.filter(c => s.earned.includes(c.id)).reduce((a,c)=>a+c.pts,0);
+  document.getElementById("score").textContent = pts+" / "+total+" pts";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+steps.length;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===steps.length-1;
+}
+
+function load(q){
+  Q = q; isSample = JSON.stringify(q)===JSON.stringify(SAMPLE);
+  document.getElementById("given").innerHTML = "T(n) = "+sum([{c:q.A, body:"T(n − 1)", cls:"tT"}].concat(fTerms(0,1)))+", T(0) = 1"+
+    '<small>Find the next '+q.it+' iteration'+(q.it>1?'s':'')+' by substitution.</small>';
+  steps = build(); cur = 0; render();
+}
+function fill(q){ ["A","p","q","r","it"].forEach(k => document.getElementById(k).value = q[k]); }
+document.getElementById("loadBtn").onclick = () => {
+  const msg = document.getElementById("msg"), v = id => document.getElementById(id).value.trim();
+  const int = s => /^-?\d+$/.test(s);
+  if(![v("A"),v("p"),v("q"),v("r"),v("it")].every(int)){ msg.className="err"; msg.textContent="All fields must be whole numbers."; return; }
+  const q = {A:+v("A"), p:+v("p"), q:+v("q"), r:+v("r"), it:+v("it")};
+  if(q.A < 1 || q.A > 9){ msg.className="err"; msg.textContent="Use a multiplier from 1 to 9."; return; }
+  if([q.p,q.q,q.r].some(x => Math.abs(x) > 9)){ msg.className="err"; msg.textContent="Keep the n², n and constant coefficients between −9 and 9."; return; }
+  if(q.p===0 && q.q===0 && q.r===0){ msg.className="err"; msg.textContent="Give the recurrence at least one non-T term."; return; }
+  if(q.it < 1 || q.it > 4){ msg.className="err"; msg.textContent="Choose 1 to 4 iterations."; return; }
+  msg.className="ok"; msg.textContent="Loaded. Stepping through your recurrence from the start.";
+  load(q);
+};
+document.getElementById("resetBtn").onclick = () => { fill(SAMPLE); document.getElementById("msg").textContent=""; load(Object.assign({},SAMPLE)); };
+document.getElementById("nextBtn").onclick = () => {if(cur<steps.length-1){cur++; render();}};
+document.getElementById("backBtn").onclick = () => {if(cur>0){cur--; render();}};
+document.getElementById("startBtn").onclick = () => {cur=0; render();};
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight") document.getElementById("nextBtn").click();
+  if(e.key==="ArrowLeft") document.getElementById("backBtn").click();
+});
+fill(SAMPLE);
+load(Object.assign({},SAMPLE));
+</script>
+</body>
+</html>
+
+</body></html>

@@ -1,0 +1,491 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tile Permutation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --pop:#C2561A; --pop-soft:#FBE6D6;
+  --hl:#FFE9A8; --bad:#9A2F2F; --bad-soft:#F6DCDC; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --pop:#F2A365; --pop-soft:#3A2617;
+    --hl:#3D3616; --bad:#FF8A8A; --bad-soft:#3A1C1C; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --pop:#F2A365; --pop-soft:#3A2617;
+  --hl:#3D3616; --bad:#FF8A8A; --bad-soft:#3A1C1C; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+code{background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+.note{margin-top:10px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:.9rem}
+.note b{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:6px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:104px;text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.chunk .pips{display:flex;gap:3px;margin-top:4px}
+.chunk .pip{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk[aria-current="step"]{border-color:var(--ink)}
+.chunk:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 14px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"explain" "state" "code" "tree"}
+@media (min-width:880px){
+  .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"explain state" "code state" "tree tree";align-items:start}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel > h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.explain{grid-area:explain}.state{grid-area:state}.code{grid-area:code}.tree{grid-area:tree}
+.explain h2{font-size:1.05rem}
+.explain .what{margin:0 0 10px}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+.trap{border-left:4px solid var(--pop);background:var(--pop-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.92rem;margin-top:8px}
+.gain{display:inline-block;margin-top:10px;font-weight:600;color:var(--heap);font-size:.9rem}
+
+.scroll{overflow-x:auto}
+.src{margin:0;font-size:12.5px;line-height:1.7}
+.src .ln{display:block;padding:0 8px 0 0;white-space:pre;border-radius:4px}
+.src .ln.on{background:var(--hl)}
+.src .ln.key{font-weight:600}
+.src .no{display:inline-block;width:2.2em;color:var(--na);user-select:none}
+
+.arrs h3{font-size:.85rem;margin:10px 0 4px;font-weight:600}
+.arrs h3:first-child{margin-top:0}
+.row{display:flex;overflow-x:auto}
+.cell{display:flex;flex-direction:column;align-items:center;min-width:52px}
+.cell b{display:block;width:100%;text-align:center;border:1.5px solid var(--ink);border-left-width:0;padding:4px 2px;font:600 .9rem "JetBrains Mono",ui-monospace,monospace;min-height:2.1em}
+.cell:first-child b{border-left-width:1.5px}
+.cell small{color:var(--na);font-size:.72rem}
+.cell.on b{background:var(--stack-soft);color:var(--stack)}
+.cell.cur b{background:var(--hl)}
+.cell.empty b{color:transparent}
+.cell.loopi small{color:var(--pop);font-weight:600}
+.tmprow .cell{min-width:30px}
+.tmprow .cell.t0 b{background:var(--stack-soft);color:var(--stack)}
+.tmprow .cell.t1 b{background:var(--heap-soft);color:var(--heap)}
+.tmprow .cell.t2 b{background:var(--pop-soft);color:var(--pop)}
+.tmprow .cell.t3 b{background:var(--bg);color:var(--ink)}
+.tmprow .cell.fresh b{outline:2.5px solid var(--ink);outline-offset:-3px}
+.tmprow .cell.match b{background:var(--hl);color:var(--ink);outline:2.5px solid var(--heap);outline-offset:-3px}
+.tmprow .cell.miss b{background:var(--bad-soft);color:var(--bad);outline:2.5px solid var(--bad);outline-offset:-3px}
+.tmprow .cell.allok b{background:var(--heap-soft);color:var(--heap)}
+.src .ln.sub{color:var(--muted);font-style:italic;margin-top:8px;border-top:1px dashed var(--line);padding-top:4px}
+.word{margin-top:8px;font:600 1.05rem "JetBrains Mono",ui-monospace,monospace;display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+.word .tile{padding:2px 6px;border-radius:5px;background:var(--stack-soft);color:var(--stack)}
+.word .pal{margin-left:8px;font:600 .85rem "IBM Plex Sans",system-ui,sans-serif;padding:2px 8px;border-radius:999px}
+.word .pal.y{background:var(--heap-soft);color:var(--heap)}
+.word .pal.n{background:var(--bad-soft);color:var(--bad)}
+.frames{display:flex;flex-direction:column-reverse;gap:4px;margin-top:4px}
+.fr{border:1.5px solid var(--stack);border-radius:6px;padding:3px 8px;font:.82rem "JetBrains Mono",ui-monospace,monospace;display:flex;gap:12px;flex-wrap:wrap}
+.fr.top{background:var(--stack-soft);border-width:2px}
+.fr .nm{font-weight:600;color:var(--stack)}
+.total{margin-top:10px;font-size:.92rem}
+.total b{font-family:"JetBrains Mono",ui-monospace,monospace;color:var(--heap)}
+
+svg.t{display:block;height:auto;min-width:100%}
+svg text{font-family:"JetBrains Mono",ui-monospace,monospace}
+.e{stroke:var(--line);stroke-width:1.5}
+.e.on{stroke:var(--stack);stroke-width:3}
+.n circle{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.n.seen circle{stroke:var(--ink)}
+.n.on circle{stroke:var(--stack);fill:var(--stack-soft);stroke-width:2}
+.n.cur circle{stroke:var(--pop);fill:var(--pop-soft);stroke-width:3}
+.n.yes circle{fill:var(--heap-soft);stroke:var(--heap);stroke-width:2}
+.n.no circle{fill:var(--bad-soft);stroke:var(--bad)}
+.n text{font-size:10px;text-anchor:middle;dominant-baseline:central;fill:var(--muted)}
+.n.seen text,.n.on text,.n.cur text,.n.yes text,.n.no text{fill:var(--ink)}
+.leaf{font-size:9.5px;text-anchor:middle;fill:var(--muted)}
+.leaf.yes{fill:var(--heap);font-weight:600}
+.key{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+
+.own{margin-top:16px}
+.own .r2{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.own label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:4px;flex:1 1 240px}
+.own input{font:14px "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.err{color:var(--bad);font-weight:600;margin:8px 0 0;min-height:1.2em}
+.ok{color:var(--heap);font-weight:600;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>go(): counting tile orderings that form a palindrome</h1>
+    <p>Foundation Exam, DSN recursive coding (10 pts). The exam’s 10 tiles make 10! = 3,628,800 orderings, so this steps through the same code on a few tiles. Use Next/Back or the arrow keys.</p>
+  </header>
+  <div class="note">On the real <code>MYTILES</code> (at, ta, g, cc, ccac, ca, cc, gag, cga, gc) this code makes <b>9,864,101</b> calls and prints <b>32</b>. Same code, same logic, just a bigger tree. Each full ordering steps into <code>eval</code> (page 2 of the question); use “Finish eval” to skip it.</div>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <button class="btn ghost" id="leafBtn">Next full ordering</button>
+      <button class="btn ghost" id="evalBtn">Finish eval</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel explain" aria-live="polite">
+      <h2 id="title"></h2>
+      <p class="what" id="what"></p>
+      <div class="rule" id="rule"></div>
+      <div id="trapBox"></div>
+      <div class="gain" id="gain"></div>
+    </section>
+
+    <section class="panel code">
+      <h2>Answer-key code</h2>
+      <div class="scroll"><pre class="src" id="src"></pre></div>
+    </section>
+
+    <section class="panel state">
+      <h2>Arrays and call stack</h2>
+      <div class="arrs" id="arrs"></div>
+    </section>
+
+    <section class="panel tree">
+      <h2>Recursion tree</h2>
+      <div class="scroll" id="draw"></div>
+      <p class="key">Each level k picks the tile for perm[k]. Orange: current call. Purple: calls still on the stack. Leaves (k == N) show the string: green if it’s a palindrome.</p>
+    </section>
+  </div>
+
+  <section class="panel own">
+    <h2>Try your own tiles</h2>
+    <div class="r2">
+      <label>Tiles (1 to 4, lowercase, 1–4 letters each)<input id="tiles" spellcheck="false"></label>
+      <button class="btn" id="loadBtn">Load tiles</button>
+      <button class="btn ghost" id="resetBtn">Back to the demo</button>
+    </div>
+    <p class="err" id="msg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const DEMO = ["at","ta","g"];
+const CODE = [
+  "int go(int perm[], int used[], int k, char tiles[N][MAXLEN]) {",
+  "    if (k == N)",
+  "        return eval(perm, tiles);",
+  "    int res = 0;",
+  "    for (int i=0; i<N; i++) {",
+  "        if (used[i]) continue;",
+  "        used[i] = 1;",
+  "        perm[k] = i;",
+  "        res += go(perm, used, k+1, tiles);",
+  "        used[i] = 0;",
+  "    }",
+  "    return res;",
+  "}"
+];
+const EVAL = [
+  "int eval(int perm[], char tiles[N][MAXLEN]) {",
+  "    char tmp[N*MAXLEN];",
+  "    int idx = 0;",
+  "    for (int i=0; i<N; i++) {",
+  "        int len = strlen(tiles[perm[i]]);",
+  "        for (int j=0; j<len; j++)",
+  "            tmp[idx++] = tiles[perm[i]][j];",
+  "    }",
+  "    tmp[idx] = '\\0';",
+  "    for (int i=0; i<idx/2; i++)",
+  "        if (tmp[i] != tmp[idx-1-i])",
+  "            return 0;",
+  "    return 1;",
+  "}"
+];
+const KEYLINES = [2,6,7,8,9];
+const CHUNKS = [
+  {id:"base", label:"return eval(...)", pts:3, line:2},
+  {id:"use",  label:"used[i] = 1", pts:1, line:6},
+  {id:"perm", label:"perm[k] = i", pts:1, line:7},
+  {id:"rec",  label:"res += go(..k+1..)", pts:4, line:8},
+  {id:"undo", label:"used[i] = 0", pts:1, line:9}
+];
+
+let T = [], steps = [], cur = 0, tree = [];
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const isPal = s => s === [...s].reverse().join("");
+
+function build(){
+  const N = T.length, used = Array(N).fill(0), perm = Array(N).fill(null);
+  const out = [], stack = [], seen = new Set();
+  const results = {};
+  tree = [];
+  let firsts = {};
+  const snap = (o) => {
+    out.push(Object.assign({}, o, {used:used.slice(), perm:perm.slice(), stack:stack.map(f => Object.assign({}, f)), seen:new Set(seen), results:Object.assign({}, results)}));
+    const ch = CHUNKS.find(c => c.line===o.line); if(ch && firsts[ch.id]===undefined) firsts[ch.id] = out.length-1;
+  };
+  function go(k, nodeId){
+    const f = {k, i:null, res:0, node:nodeId}; stack.push(f); seen.add(nodeId);
+    if(k === N){
+      const s = perm.map(i => T[i]).join("");
+      snap({line:1, node:nodeId, leafStart:true, title:"go(k = "+k+"): k == N, a full ordering",
+        what:"All "+N+" slots of perm are filled: "+perm.map(i=>"“"+T[i]+"”").join(", ")+". Now call eval to score it.",
+        rule:"Base case: when k == N, every tile has been placed. Don’t loop; just score this one ordering."});
+      // ---- step into eval ----
+      const tmp = [], owner = [];
+      const ev = o => snap(Object.assign({line:null, node:nodeId, inEval:true}, o, {ev:Object.assign({tmp:tmp.slice(), owner:owner.slice(), idx:tmp.length}, o.ev||{})}));
+      ev({eline:2, title:"eval: start with an empty tmp, idx = 0",
+        what:"eval builds one string out of the tiles in perm order, then checks it. <code>idx</code> is the next free spot in tmp.",
+        rule:"tmp is big enough for every tile at full length: N*MAXLEN chars."});
+      for(let t=0;t<N;t++){
+        const tile = T[perm[t]], from = tmp.length;
+        for(const ch of tile){ tmp.push(ch); owner.push(t); }
+        ev({eline:6, ev:{copied:[from, tmp.length]}, title:"Copy tile perm["+t+"] = "+perm[t]+": “"+tile+"”",
+          what:"strlen(“"+tile+"”) = "+tile.length+", so the inner loop copies "+tile.length+" char"+(tile.length===1?"":"s")+" into tmp["+from+(tile.length>1?".."+(tmp.length-1):"")+"]. idx goes from "+from+" to "+tmp.length+".",
+          rule:"<code>tmp[idx++]</code> writes at idx, then moves idx forward one."});
+      }
+      ev({eline:8, ev:{nul:true}, title:"tmp[idx] = '\\0': tmp is “"+esc(s)+"”",
+        what:"All tiles are copied. idx = "+tmp.length+" is the string’s length, and the null terminator goes there.",
+        rule:"idx ends up equal to the total length of the joined string."});
+      const L = tmp.length;
+      let p = 1;
+      for(let i=0;i<Math.floor(L/2);i++){
+        const eq = tmp[i]===tmp[L-1-i];
+        ev({eline:10, ev:{cmp:[i, L-1-i, eq], nul:true}, title:"i = "+i+": tmp["+i+"] vs tmp["+(L-1-i)+"]: '"+tmp[i]+"' "+(eq?"==":"!=")+" '"+tmp[L-1-i]+"'",
+          what: eq ? "Mirror chars match. Move both ends inward." : "Mirror chars differ, so it can’t be a palindrome.",
+          rule:"Compare from both ends: position i pairs with idx−1−i."+(L%2 && i===Math.floor(L/2)-1 && eq ? " The middle char (odd length) pairs with itself, so the loop stops at idx/2 without checking it." : "")});
+        if(!eq){
+          p = 0;
+          ev({eline:11, ev:{cmp:[i, L-1-i, false], nul:true}, title:"eval returns 0",
+            what:"One mismatch is enough. eval stops right away and returns 0.",
+            rule:"Return 0 at the first mismatch; no need to check the rest."});
+          break;
+        }
+      }
+      if(p){
+        ev({eline:12, ev:{nul:true, all:true}, title:"eval returns 1",
+          what:"Every mirror pair matched"+(L%2?" (the middle char needs no partner)":"")+", so “"+esc(s)+"” is a palindrome.",
+          rule:"Only after the whole loop finishes with no mismatch does eval return 1."});
+      }
+      results[nodeId] = p;
+      snap({line:2, node:nodeId, leaf:{s,p}, title:"return eval(...) → "+p+(p?": palindrome!":": not a palindrome"),
+        what:"Back in go: return eval’s answer for this ordering. “"+esc(s)+"” "+(p?"reads the same backwards, so this ordering counts: return 1.":"isn’t a palindrome, so return 0."),
+        rule:"Return what eval returns (1 or 0); the caller adds it to its res. Don’t return 1 unconditionally.",
+        trap:"Writing <code>if (eval(...)) return 1;</code> with no else falls off the end. Just <code>return eval(perm, tiles);</code>"});
+      stack.pop();
+      return p;
+    }
+    snap({line:3, node:nodeId, title:"go(k = "+k+"): choose the tile for slot "+k,
+      what:k===0 ? "Top call from main. Nothing is placed yet; res starts at 0 and will collect the count from every branch below." :
+        "Slots 0–"+(k-1)+" are filled. This call tries every unused tile in slot "+k+".",
+      rule:"Each call fills exactly one slot, perm[k], then hands the rest to go(k+1)."});
+    for(let i=0;i<N;i++){
+      f.i = i;
+      if(used[i]){
+        snap({line:5, node:nodeId, loopI:i, title:"i = "+i+": tile “"+T[i]+"” is already used, skip",
+          what:"used["+i+"] is 1: “"+T[i]+"” is already in an earlier slot, so it can’t go in slot "+k+" too.",
+          rule:"The used array stops a tile from appearing twice in one ordering."});
+        continue;
+      }
+      used[i] = 1;
+      snap({line:6, node:nodeId, loopI:i, title:"i = "+i+": mark “"+T[i]+"” used",
+        what:"Claim tile "+i+" so deeper calls skip it.", rule:"Mark before recursing, so the recursive call sees it as taken."});
+      perm[k] = i;
+      snap({line:7, node:nodeId, loopI:i, title:"perm["+k+"] = "+i+": put “"+T[i]+"” in slot "+k,
+        what:"Record <em>which tile</em> is in slot "+k+". perm stores tile indexes, not the strings.",
+        rule:"perm[k] = i (the index), so eval can look up tiles[perm[j]].",
+        trap:"perm[i] = k is backwards: the slot is k, the tile is i."});
+      const child = tree.length; tree.push({id:child, parent:nodeId, k:k+1, tile:i});
+      snap({line:8, node:nodeId, loopI:i, call:true, title:"Call go(k = "+(k+1)+")",
+        what:"Recurse to fill the remaining "+(N-k-1)+" slot"+(N-k-1===1?"":"s")+". This call returns how many palindromes start with "+perm.slice(0,k+1).map(j=>"“"+T[j]+"”").join(" + ")+".",
+        rule:"Pass k+1, not k++ or ++k: k must stay the same in this call for the next loop iteration.",
+        trap:"Forgetting <code>res +=</code> (just calling go) throws away every count."});
+      const got = go(k+1, child);
+      f.res += got;
+      snap({line:8, node:nodeId, loopI:i, title:"Back in go(k = "+k+"): res += "+got+" → res = "+f.res,
+        what:"The call for “"+T[i]+"” in slot "+k+" found "+got+" palindrome ordering"+(got===1?"":"s")+". Add it to this call’s total.",
+        rule:"res accumulates the counts from every choice in this slot."});
+      used[i] = 0;
+      perm[k] = null;
+      snap({line:9, node:nodeId, loopI:i, title:"used["+i+"] = 0: give “"+T[i]+"” back",
+        what:"Undo the choice so the next value of i (and other branches) can use tile "+i+" again.",
+        rule:"Backtracking: undo exactly what you did before the recursive call.",
+        trap:"Without this line, every tile stays used after its first branch and you only ever count one ordering."});
+    }
+    f.i = null;
+    snap({line:11, node:nodeId, title:"go(k = "+k+") returns "+f.res,
+      what:k===0 ? "Every branch has been explored. main prints "+f.res+"." : "All tiles were tried in slot "+k+". Hand the total ("+f.res+") back to the caller.",
+      rule:"The loop tries every unused tile; return the sum."});
+    stack.pop();
+    return f.res;
+  }
+  tree.push({id:0, parent:null, k:0, tile:null});
+  const total = go(0, 0);
+  return {out, firsts, total};
+}
+
+function treeSVG(s){
+  const N = T.length;
+  // layout leaves
+  const kids = {}; tree.forEach(n => { if(n.parent!==null) (kids[n.parent] = kids[n.parent] || []).push(n.id); });
+  let leaf = 0; const pos = {};
+  const DX = N>=4 ? 34 : 64, DY = 58, PAD = 26;
+  const place = id => {
+    const c = kids[id] || [];
+    if(!c.length){ pos[id] = {x: PAD + leaf*DX, y: PAD + tree[id].k*DY}; leaf++; return; }
+    c.forEach(place);
+    pos[id] = {x:(pos[c[0]].x + pos[c[c.length-1]].x)/2, y: PAD + tree[id].k*DY};
+  };
+  place(0);
+  const W = Math.max(PAD*2 + (leaf-1)*DX, 300), H = PAD*2 + N*DY + 30;
+  const onStack = new Set(s.stack.map(f => f.node));
+  let h = '<svg class="t" width="'+W+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Recursion tree">';
+  tree.forEach(n => { if(n.parent===null) return;
+    const p = pos[n.parent], c = pos[n.id];
+    h += '<line class="e'+(onStack.has(n.id)?' on':'')+'" x1="'+p.x+'" y1="'+p.y+'" x2="'+c.x+'" y2="'+c.y+'"/>';
+  });
+  tree.forEach(n => {
+    const p = pos[n.id];
+    let cls = "";
+    if(s.seen.has(n.id)) cls = "seen";
+    if(n.k===N && s.results[n.id]!==undefined) cls = s.results[n.id] ? "yes" : "no";
+    if(onStack.has(n.id)) cls += " on";
+    if(n.id===s.node) cls += " cur";
+    const label = n.tile===null ? "go" : T[n.tile];
+    const r = N>=4 ? 13 : 16;
+    h += '<g class="n '+cls+'"><circle cx="'+p.x+'" cy="'+p.y+'" r="'+r+'"/><text x="'+p.x+'" y="'+p.y+'">'+esc(label)+'</text></g>';
+    if(n.k===N && s.results[n.id]!==undefined){
+      let str = "", m = n; const path = []; while(m.parent!==null){ path.unshift(T[m.tile]); m = tree[m.parent]; }
+      str = path.join("");
+      h += '<text class="leaf'+(s.results[n.id]?' yes':'')+'" x="'+p.x+'" y="'+(p.y+r+12)+'">'+esc(str)+'</text>';
+    }
+  });
+  return h+'</svg>';
+}
+
+let firsts = {}, total = 0;
+function render(){
+  const s = steps[cur], N = T.length;
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("what").innerHTML = s.what;
+  document.getElementById("rule").innerHTML = "<strong>Rule:</strong> "+s.rule;
+  document.getElementById("trapBox").innerHTML = s.trap ? '<div class="trap"><strong>Trap:</strong> '+s.trap+'</div>' : "";
+  const ch = CHUNKS.find(c => firsts[c.id]===cur);
+  document.getElementById("gain").textContent = ch ? "+"+ch.pts+(ch.pts===1?" pt":" pts")+" for this line" : "";
+  const evOn = (i) => s.inEval && (i===s.eline || (s.eline===6 && (i===3||i===4||i===5)) || (s.eline===10 && i===9));
+  document.getElementById("src").innerHTML = CODE.map((l,i) =>
+    '<span class="ln'+(i===s.line?' on':'')+(KEYLINES.includes(i)?' key':'')+'"><span class="no">'+(i+1)+'</span>'+esc(l)+'</span>').join("") +
+    '<span class="ln sub">  given on the next page</span>' +
+    EVAL.map((l,i) => '<span class="ln'+(evOn(i)?' on':'')+'"><span class="no">'+(i+1)+'</span>'+esc(l)+'</span>').join("");
+
+  let a = '<h3>tiles</h3><div class="row">'+T.map((t,i) => '<div class="cell'+(s.loopI===i?' loopi cur':'')+'"><b>'+esc(t)+'</b><small>'+(s.loopI===i?'i = '+i:i)+'</small></div>').join("")+'</div>';
+  a += '<h3>used</h3><div class="row">'+s.used.map((u,i) => '<div class="cell'+(u?' on':'')+'"><b>'+u+'</b><small>'+i+'</small></div>').join("")+'</div>';
+  const top = s.stack.length ? s.stack[s.stack.length-1].k : 0;
+  a += '<h3>perm</h3><div class="row">'+s.perm.map((p,k) => '<div class="cell'+(p===null?' empty':' on')+(k===top && top<N?' cur':'')+'"><b>'+(p===null?'·':p)+'</b><small>k='+k+'</small></div>').join("")+'</div>';
+  const filled = s.perm.filter(p => p!==null);
+  a += '<div class="word">'+(filled.length ? filled.map(p => '<span class="tile">'+esc(T[p])+'</span>').join("") : '<span style="color:var(--muted);font:400 .9rem IBM Plex Sans,sans-serif">no tiles placed</span>')+
+    (s.leaf ? '<span class="pal '+(s.leaf.p?'y':'n')+'">'+(s.leaf.p?'palindrome → 1':'not a palindrome → 0')+'</span>' : '')+'</div>';
+  if(s.ev){
+    const e = s.ev, cells = Math.max(e.tmp.length + 1, 1);
+    a += '<h3>eval: tmp <span style="font-weight:400;color:var(--muted)">(idx = '+e.idx+(e.cmp?', comparing i = '+e.cmp[0]+' with idx−1−i = '+e.cmp[1]:'')+')</span></h3><div class="row tmprow">';
+    for(let c=0;c<cells;c++){
+      const has = c < e.tmp.length, isNul = c===e.tmp.length;
+      let cls = has ? ' t'+(e.owner[c]%4) : ' empty';
+      if(e.copied && c>=e.copied[0] && c<e.copied[1]) cls += ' fresh';
+      if(e.cmp && (c===e.cmp[0] || c===e.cmp[1])) cls += e.cmp[2] ? ' match' : ' miss';
+      if(e.all && has) cls += ' allok';
+      a += '<div class="cell'+cls+'"><b>'+(has?esc(e.tmp[c]):(isNul && e.nul?'\\0':'·'))+'</b><small>'+(isNul?'idx':c)+'</small></div>';
+    }
+    a += '</div>';
+  }
+  a += '<h3>call stack (top = current)</h3><div class="frames">'+s.stack.map((f,ix) =>
+    '<div class="fr'+(ix===s.stack.length-1 && !s.inEval?' top':'')+'"><span class="nm">go(k='+f.k+')</span>'+(f.k<N?'<span>i = '+(f.i===null?'–':f.i)+'</span><span>res = '+f.res+'</span>':'<span>base case</span>')+'</div>').join("")+
+    (s.inEval?'<div class="fr top"><span class="nm">eval(perm, tiles)</span><span>idx = '+s.ev.idx+'</span></div>':'')+'</div>';
+  const found = Object.values(s.results).reduce((x,y)=>x+y,0), done = Object.keys(s.results).length;
+  a += '<p class="total">Orderings scored: <b>'+done+'</b> of '+fact(N)+' · palindromes so far: <b>'+found+'</b>'+(cur===steps.length-1?' · final answer <b>'+total+'</b>':'')+'</p>';
+  document.getElementById("arrs").innerHTML = a;
+  document.getElementById("draw").innerHTML = treeSVG(s);
+
+  const r = document.getElementById("rubric");
+  r.innerHTML = CHUNKS.map(c => {
+    const earned = firsts[c.id]!==undefined && cur >= firsts[c.id];
+    return '<button class="chunk'+(earned?' earned':'')+'" data-id="'+c.id+'"'+(s.line===c.line?' aria-current="step"':'')+
+      ' aria-label="Jump to first time line '+esc(c.label)+' runs">'+esc(c.label)+'<span class="pips">'+Array.from({length:c.pts},()=>'<span class="pip"></span>').join("")+'</span></button>';
+  }).join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => { const i = firsts[b.dataset.id]; if(i!==undefined){cur=i; render();} });
+  const pts = CHUNKS.filter(c => firsts[c.id]!==undefined && cur >= firsts[c.id]).reduce((x,c)=>x+c.pts,0);
+  document.getElementById("score").textContent = pts+" / 10 pts";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+steps.length;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===steps.length-1;
+  document.getElementById("leafBtn").disabled = !steps.slice(cur+1).some(x => x.leafStart);
+  document.getElementById("evalBtn").hidden = !s.inEval && !s.leafStart;
+}
+const fact = n => n<=1 ? 1 : n*fact(n-1);
+
+function load(t){
+  T = t; const b = build(); steps = b.out; firsts = b.firsts; total = b.total; cur = 0; render();
+}
+document.getElementById("nextBtn").onclick = () => {if(cur<steps.length-1){cur++; render();}};
+document.getElementById("backBtn").onclick = () => {if(cur>0){cur--; render();}};
+document.getElementById("startBtn").onclick = () => {cur=0; render();};
+document.getElementById("leafBtn").onclick = () => { const i = steps.findIndex((x,ix) => ix>cur && x.leafStart); if(i>=0){cur=i; render();} };
+document.getElementById("evalBtn").onclick = () => { const i = steps.findIndex((x,ix) => ix>cur && x.leaf); if(i>=0){cur=i; render();} };
+document.getElementById("loadBtn").onclick = () => {
+  const msg = document.getElementById("msg");
+  const t = document.getElementById("tiles").value.trim().split(/[\s,]+/).filter(Boolean);
+  if(t.length < 1 || t.length > 4){ msg.className="err"; msg.textContent="Use 1 to 4 tiles (4 tiles = 24 orderings, 65 calls)."; return; }
+  if(!t.every(x => /^[a-z]{1,4}$/.test(x))){ msg.className="err"; msg.textContent="Each tile must be 1–4 lowercase letters, like the exam’s."; return; }
+  msg.className="ok"; msg.textContent="Loaded. Stepping through your tiles from the start.";
+  load(t);
+};
+document.getElementById("tiles").addEventListener("keydown", e => { if(e.key==="Enter") document.getElementById("loadBtn").click(); });
+document.getElementById("resetBtn").onclick = () => { document.getElementById("tiles").value = DEMO.join(" "); document.getElementById("msg").textContent=""; load(DEMO.slice()); };
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight") document.getElementById("nextBtn").click();
+  if(e.key==="ArrowLeft") document.getElementById("backBtn").click();
+});
+document.getElementById("tiles").value = DEMO.join(" ");
+load(DEMO.slice());
+</script>
+</body>
+</html>
+
+</body></html>

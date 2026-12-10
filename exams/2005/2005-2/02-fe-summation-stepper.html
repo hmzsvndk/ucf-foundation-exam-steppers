@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Summation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&family=STIX+Two+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: the graded FE answer sheet; loops drawn as a grid of iterations
+   PICTURE: grid (row = i, cell = one inner pass) beside work lines that grow per step
+   COLOUR and TYPE: white paper, black ink, answer-key blue, red-pen deductions; STIX math + Public Sans
+   LAYOUT: one narrow column: parts, question + box, grid, work, rule, nav; loop builder below */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#d8dbe1,#2f333d);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#e6ecff,#1d2747);--red:light-dark(#c42b1f,#ff7f73);--redBg:light-dark(#fde9e7,#3a1d1b);--ok:light-dark(#11804a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:780px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 18px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.jumps button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start}
+.qt{margin:0}.qt b{margin-right:6px}
+pre.code{font:15px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border-radius:8px;padding:10px 12px;margin:8px 0 0;overflow-x:auto}
+.ans{border:2px solid var(--ink);min-width:170px;max-width:230px;min-height:76px;padding:8px 12px;display:grid;place-items:center;text-align:center;font-family:"STIX Two Text",serif;font-size:21px;line-height:1.25;color:var(--blue)}
+.ans.empty{color:var(--mute);font-size:16px;font-family:"Public Sans",sans-serif}
+.ans.fill{animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.94);background:var(--blueBg)}}
+.ded{margin:10px 0 0;font-size:14px;color:var(--red)}
+.gridbox{margin-top:18px;border-top:1px dashed var(--line);padding-top:12px}
+.gh{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.gh .nctl{display:flex;align-items:center;gap:6px;margin-left:auto}
+.gh .nctl button{min-width:44px;padding:0}
+.gh .nctl b{font-size:17px;color:var(--ink);min-width:3.2em;text-align:center}
+.grid{margin-top:8px;max-height:360px;overflow:auto;display:grid;gap:3px}
+.gr{display:grid;grid-template-columns:4.6em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:13px;transition:opacity .2s}
+.gr.dim{opacity:.3}
+.gl{color:var(--mute);text-align:right;white-space:nowrap}
+.gt{font-weight:600;text-align:right}
+.cells{display:flex;flex-wrap:nowrap;gap:3px;overflow-x:auto}
+.c{flex:none;width:28px;height:24px;border-radius:4px;display:grid;place-items:center;font-size:12px;border:1.5px solid var(--line);color:var(--mute)}
+.c.in{background:var(--blueBg);border-color:var(--blue);color:var(--ink);font-weight:600}
+.c.fail{background:var(--redBg);border-color:var(--red);color:var(--red)}
+.chk{margin:8px 0 0;font-size:14px}
+.chk .y{color:var(--ok);font-weight:700}.chk .x{color:var(--red);font-weight:700}
+.work{margin:16px 0 0}
+.ln{font-family:"STIX Two Text",serif;font-size:clamp(17px,4.2vw,21px);padding:10px 12px;border-left:3px solid transparent;overflow-x:auto;white-space:nowrap;color:var(--mute)}
+.ln.on{border-color:var(--blue);background:var(--blueBg);color:var(--ink)}
+.ln small{font-family:"Public Sans",sans-serif;font-size:13px;display:block;color:var(--mute)}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .12em}
+.fr>span{padding:0 .25em}.fr>span:first-child{border-bottom:1.5px solid currentColor}
+.sig{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sig small{font-size:11px}.sig i{font-style:normal;font-size:1.5em;line-height:1}
+.rule{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+.own{margin-top:34px}.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+input{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);font-family:ui-monospace,Menlo,Consolas,monospace}
+.wide{grid-column:1/-1}
+form button{align-self:end}
+.err{grid-column:1/-1;color:var(--red);margin:0;min-height:1em}
+.mine{margin-top:26px}
+.mine form{grid-template-columns:minmax(0,1fr) auto}
+table{border-collapse:collapse;margin-top:10px;font-size:14px}
+td,th{border:1px solid var(--line);padding:4px 10px;text-align:right}
+.scroll{overflow-x:auto}
+@media(max-width:560px){.q{grid-template-columns:1fr}.ans{max-width:none}}
+@media(prefers-reduced-motion:reduce){.ans.fill{animation:none}}
+</style></head><body>
+<div class="wrap">
+<h1>Loop sums and closed forms, step by step</h1>
+<p class="sub">Q2 (a)–(c) from your exam. All three key answers check out against the loops run directly. Use Next/Back or the arrow keys.</p>
+<div class="jumps" id="jumps"></div>
+<div class="sheet">
+  <div class="q"><div><p class="qt" id="qt"></p><pre class="code" id="code"></pre></div><div class="ans empty" id="ans">answer box</div></div>
+  <p class="ded" id="ded"></p>
+  <div class="gridbox">
+    <div class="gh"><span id="gcap"></span><span class="nctl"><button id="nm" aria-label="smaller n">−</button><b id="nv"></b><button id="np" aria-label="bigger n">+</button></span></div>
+    <div class="grid" id="grid"></div>
+    <p class="chk" id="chk"></p>
+  </div>
+  <div class="work" id="work"></div>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><span class="count" id="count"></span></div>
+</div>
+<section class="own">
+  <h2>Try your own loops</h2>
+  <p class="sub">Bounds and body can use n and i (and j in the body and condition). It runs the loops, finds the closed form, and loads it into the stepper.</p>
+  <form id="own">
+    <label>i from<input id="a1" value="1"></label><label>i to<input id="b1" value="n"></label>
+    <label>j from<input id="a2" value="i"></label><label>j to<input id="b2" value="n"></label>
+    <label>if (optional)<input id="cd" value="" placeholder="e.g. j < i"></label><label>x = x + …<input id="bd" value="1"></label>
+    <button type="submit" class="wide">Step through it</button>
+    <p class="err" id="err"></p>
+  </form>
+  <div class="mine">
+    <h2>Check your closed form</h2>
+    <p class="sub">Type your answer for the part on screen, like (3n^2 - n)/2. It is compared with the loops for n = 1 to 8.</p>
+    <form id="mf"><label>Your formula in n<input id="mine" placeholder="(2n^3 - 5n^2 + n + 2)/2"></label><button type="submit">Check</button></form>
+    <p class="err" id="merr"></p>
+    <div class="scroll" id="mres"></div>
+  </div>
+</section>
+</div>
+<script>
+{
+/*ENGINE*/
+const sup=d=>({2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶'})[d]||'';
+const fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const S=(lo,hi)=>`<span class="sig"><small>${hi}</small><i>Σ</i><small>${lo}</small></span>`;
+function comp(src,vars){
+ let s=String(src).replace(/\s+/g,'').replace(/\^/g,'**');
+ if(!s)return null;
+ if(!/^[0-9nij+\-*\/()<>=!&|%.]*$/.test(s))throw new Error(`Only numbers, n, i, j and + − * / ^ ( ) < > = ! are allowed: "${src}"`);
+ s=s.replace(/(\d)([nij(])/g,'$1*$2').replace(/([nij)])(?=[nij(\d])/g,'$1*').replace(/([^<>!=])=(?!=)/g,'$1==');
+ for(const v of 'nij')if(!vars.includes(v)&&s.includes(v))throw new Error(`"${src}" can't use ${v} here.`);
+ try{return new Function('n','i','j',`return (${s});`)}catch(e){throw new Error(`Can't read "${src}".`)}
+}
+function makeSpec(t){return{...t,A:comp(t.a1,'n'),B:comp(t.b1,'n'),C:comp(t.a2,'ni'),D:comp(t.b2,'ni'),K:t.cd?comp(t.cd,'nij'):null,V:comp(t.bd,'nij')}}
+function sim(sp,n,keep){
+ let x=0,it=0;const rows=[];
+ for(let i=sp.A(n,0,0);i<=sp.B(n,0,0);i++){
+  const row={i,cells:[],tot:0};
+  for(let j=sp.C(n,i,0);j<=sp.D(n,i,0);j++){
+   if(++it>2e6)throw new Error('Too many iterations; use smaller bounds.');
+   const on=sp.K?!!sp.K(n,i,j):true,v=sp.V(n,i,j);
+   if(on){x+=v;row.tot+=v}
+   if(keep&&row.cells.length<26)row.cells.push({j,v,on});
+  }
+  if(keep&&rows.length<30)rows.push(row);
+ }
+ return{x,rows};
+}
+const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b)[a,b]=[b,a%b];return a||1};
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q);return{p:p/g,q:q/g}};
+const qa=(x,y)=>Q(x.p*y.q+y.p*x.q,x.q*y.q),qm=(x,y)=>Q(x.p*y.p,x.q*y.q);
+function fit(sp){
+ const n0=8,K=11,vals=[];for(let k=0;k<K;k++)vals.push(sim(sp,n0+k).x);
+ if(!vals.every(Number.isInteger))return null;
+ let row=vals,d=[];
+ for(let k=0;k<K;k++){d.push(row[0]);if(row.every(v=>v===0)){d.pop();break}row=row.slice(1).map((v,i)=>v-row[i])}
+ if(d.length>K-3)return null;
+ let P=[Q(0)];
+ d.forEach((dk,k)=>{let T=[Q(1)];let kf=1;
+  for(let m=0;m<k;m++){const N=[];T.forEach((c,p)=>{N[p+1]=qa(N[p+1]||Q(0),c);N[p]=qa(N[p]||Q(0),qm(c,Q(-(n0+m))))});T=N;kf*=m+1}
+  T.forEach((c,p)=>{P[p]=qa(P[p]||Q(0),qm(c,Q(dk,kf)))})});
+ const L=P.reduce((l,c)=>l*c.q/gcd(l,c.q),1),co=P.map(c=>c.p*L/c.q);
+ const f=n=>co.reduce((s,c,p)=>s+c*n**p,0)/L;
+ let from=n0;while(from>1&&f(from-1)===sim(sp,from-1).x)from--;
+ const terms=[];for(let p=co.length-1;p>=0;p--){const c=co[p];if(!c)continue;const a=Math.abs(c),body=p===0?`${a}`:`${a===1?'':a}n${sup(p)}`;terms.push((c<0?(terms.length?' − ':'−'):(terms.length?' + ':''))+body)}
+ const num=terms.join('')||'0';
+ return{f,from,html:L===1?num:fr(num,L),text:L===1?num:`(${num}) / ${L}`};
+}
+/*END*/
+const exam=[
+ {id:'a',label:'(a)',q:'Value of x when the for loops end, in terms of n.',code:'x = 0;\nfor i = n to 3*n do\n   for j = 1 to n-2 do\n      x = x + j;',spec:{a1:'n',b1:'3n',a2:'1',b2:'n-2',cd:'',bd:'j'},key:'(2n^3-5n^2+n+2)/2',
+  cap:'Row = one i, cell = one inner pass, number = j added.',
+  steps:[
+  {t:'Turn each loop into a Σ',line:`x = ${S('i=n','3n')}${S('j=1','n−2')} j`,rule:'Same bounds as the for loops. The body adds j, so j is what you sum.',hl:'all'},
+  {t:'Do the inner sum first',line:`= ${S('i=n','3n')} ${fr('(n−2)(n−1)','2')}`,rule:'Σ<sub>k=1</sub><sup>m</sup> k = m(m+1)/2 with m = n − 2, so m + 1 = n − 1. That is one row of the grid.',hl:'row'},
+  {t:'Count the outer passes',line:`= (2n + 1) · ${fr('(n−2)(n−1)','2')}`,rule:'The inner result has no i in it, so the outer Σ just repeats it once per i. i = n … 3n is 3n − n + 1 = 2n + 1 values. The key does the same as Σ<sub>i=1</sub><sup>3n</sup> − Σ<sub>i=1</sub><sup>n−1</sup>. Trap: writing 2n (off by one).',hl:'all'},
+  {t:'Expand',line:`= ${fr('(2n + 1)(n² − 3n + 2)','2')} = ${fr('2n³ − 6n² + 4n + n² − 3n + 2','2')}`,rule:'(n − 2)(n − 1) = n² − 3n + 2, then distribute 2n and 1. Each slip here costs 1 point.',hl:'all'},
+  {t:'Combine like terms',line:`= ${fr('2n³ − 5n² + n + 2','2')}`,rule:'−6n² + n² = −5n² and 4n − 3n = n. Use the ± button above to see it match the loops for any n.',hl:'all',box:fr('2n³ − 5n² + n + 2','2')}]},
+ {id:'b',label:'(b)',q:'Value of x when the for loops end, in terms of n.',code:'x = 0;\nfor i = 1 to 2*n do\n   for j = 1 to n do\n      if (j < i) then\n         x = x + 1;',spec:{a1:'1',b1:'2n',a2:'1',b2:'n',cd:'j<i',bd:'1'},key:'(3n^2-n)/2',
+  cap:'Row = one i, cell = one j. Blue = j < i, so it adds 1.',
+  steps:[
+  {t:'Turn the loops into a count',line:`x = ${S('i=1','2n')}${S('j=1','n')} [ j &lt; i ]`,rule:'The body adds 1, so x is just the number of (i, j) pairs where the if is true: the blue cells.',hl:'plain'},
+  {t:'Count all pairs',line:`${S('i=1','2n')}${S('j=1','n')} 1 = 2n · n = 2n²`,rule:'Easier to count everything and subtract the failures than to sum the shaded staircase directly.',hl:'all'},
+  {t:'Count the failures (j ≥ i)',line:`n + (n − 1) + … + 1 = ${S('k=1','n')} k = ${fr('n(n + 1)','2')}`,rule:'Only rows i ≤ n can fail. Row i fails for j = i … n, which is n − i + 1 cells. Rows i &gt; n never fail.',hl:'fail'},
+  {t:'Subtract',line:`x = 2n² − ${fr('n(n + 1)','2')} = ${fr('4n² − n² − n','2')}`,rule:'Put 2n² over 2 as 4n²/2 so you can combine into one fraction.',hl:'plain'},
+  {t:'Simplify',line:`= ${fr('3n² − n','2')}`,rule:'4n² − n² = 3n². Same answer as summing directly: Σ<sub>i=1</sub><sup>n</sup>(i − 1) + n·n.',hl:'plain',box:fr('3n² − n','2')}]},
+ {id:'c',label:'(c)',q:'Closed form for S = 2 + 4 + 6 + 8 + … + 2(n−2) + 2(n−1).',code:'S = 2 + 4 + 6 + … + 2(n-2) + 2(n-1)',spec:{a1:'1',b1:'n-1',a2:'1',b2:'i',cd:'',bd:'2'},key:'n^2-n',
+  cap:'Row = the term 2i, drawn as i blocks of 2.',
+  steps:[
+  {t:'Factor out the 2',line:'S = 2(1 + 2 + 3 + … + (n − 1))',rule:'The last term 2(n − 1) tells you the top of the sum is n − 1, not n. That is the usual trap.',hl:'all'},
+  {t:'Use the Σi formula',line:`= 2${S('i=1','n−1')} i = 2 · ${fr('(n − 1)n','2')}`,rule:'Σ<sub>i=1</sub><sup>m</sup> i = m(m + 1)/2 with m = n − 1, so m + 1 = n.',hl:'all'},
+  {t:'Simplify',line:'= (n − 1)n = n² − n',rule:'The 2s cancel. Check: n = 4 gives 2 + 4 + 6 = 12 = 16 − 4.',hl:'all',box:'n² − n'}]}
+];
+const parts=exam.map(p=>({...p,sp:makeSpec(p.spec),f:comp(p.key,'n')}));
+const ded={a:'−1 per math slip · −3 to −5 for wrong technique or wrong closed form',own:'Exam grading: −1 per slip, −3 to −5 for wrong technique or closed form.'};
+let flat=[],idx=0,N=4,lastBox=null;
+const $=id=>document.getElementById(id);
+const rebuild=()=>{flat=parts.flatMap(p=>p.steps.map((s,i)=>({...s,p,i})));
+ $('jumps').innerHTML=parts.map(p=>`<button data-j="${p.id}">${p.label}</button><button data-j="${p.id}-ans">${p.label} answer</button>`).join('')};
+function drawGrid(p,hl){
+ let r;try{r=sim(p.sp,N,true)}catch(e){$('grid').textContent=e.message;return}
+ $('grid').innerHTML=r.rows.length?r.rows.map((row,k)=>`<div class="gr${hl==='row'&&k>0?' dim':''}"><span class="gl">i = ${row.i}</span><div class="cells">${row.cells.map(c=>{const st=hl==='all'||c.on?'in':hl==='fail'?'fail':'';return `<span class="c ${st}">${hl==='all'&&!c.on?'':String(c.v)}</span>`}).join('')}</div><span class="gt">${hl==='all'&&p.sp.K?row.cells.length:row.tot}</span></div>`).join(''):'<p class="chk">No iterations at this n (a loop range is empty).</p>';
+ const fx=p.f(N,0,0),ok=Math.abs(fx-r.x)<1e-9;
+ $('chk').innerHTML=`n = ${N}: loops give x = <b>${r.x}</b> · answer formula gives <b>${+fx.toFixed(6)}</b> <span class="${ok?'y':'x'}">${ok?'✓ match':'✗ differs (formula valid for n ≥ '+(p.from||1)+')'}</span>`;
+}
+function render(){
+ const s=flat[idx],p=s.p;
+ $('qt').innerHTML=`<b>${p.label}</b>`;$('qt').append(p.q);$('code').textContent=p.code;
+ $('ded').textContent=ded[p.id==='own'?'own':'a'];
+ $('gcap').textContent=p.cap;$('nv').textContent=`n = ${N}`;
+ drawGrid(p,s.hl);
+ $('work').innerHTML=p.steps.slice(0,s.i+1).map((x,j)=>`<div class="ln${j===s.i?' on':''}"><small>${j+1}. ${x.t}</small>${x.line}</div>`).join('');
+ $('rt').textContent=`Step ${s.i+1}: ${s.t}`;$('rp').innerHTML=s.rule;
+ const a=$('ans');if(s.box){a.innerHTML=s.box;a.className='ans'+(s.box!==lastBox?' fill':'')}else{a.textContent='answer box';a.className='ans empty'}
+ lastBox=s.box||null;
+ $('back').disabled=idx===0;$('next').disabled=idx===flat.length-1;$('count').textContent=`${idx+1} / ${flat.length}`;
+ for(const b of $('jumps').children){const[id,ans]=b.dataset.j.split('-');b.classList.toggle('on',id===p.id&&!!ans===!!s.box)}
+}
+const go=i=>{idx=Math.max(0,Math.min(flat.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('nm').onclick=()=>{N=Math.max(1,N-1);render()};$('np').onclick=()=>{N=Math.min(12,N+1);render()};
+$('jumps').onclick=e=>{const j=e.target.dataset.j;if(!j)return;const[id,ans]=j.split('-');const l=flat.map((s,i)=>[s,i]).filter(([s])=>s.p.id===id);go(ans?l[l.length-1][1]:l[0][1])};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+$('own').onsubmit=e=>{e.preventDefault();$('err').textContent='';
+ const t={a1:$('a1').value,b1:$('b1').value,a2:$('a2').value,b2:$('b2').value,cd:$('cd').value.trim(),bd:$('bd').value};
+ let sp,ft;
+ try{for(const k of['a1','b1','a2','b2','bd'])if(!t[k].trim())throw new Error('Fill in all bounds and the body.');sp=makeSpec(t);sim(sp,4);ft=fit(sp)}catch(er){$('err').textContent=er.message;return}
+ const esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+ const tbl=[1,2,3,4,5,6].map(n=>`n=${n}: ${sim(sp,n).x}`).join(' · ');
+ const steps=[
+  {t:'Turn each loop into a Σ',line:`x = ${S('i='+esc(t.a1),esc(t.b1))}${S('j='+esc(t.a2),esc(t.b2))} ${t.cd?`[ ${esc(t.cd)} ] · `:''}(${esc(t.bd)})`,rule:'Each for loop becomes a Σ with the same bounds; an if just filters which cells count. Do the inner Σ first, then the outer.',hl:'plain'},
+  {t:'Run it for small n',line:tbl,rule:'Use these values to check your algebra: plug n = 3 or 4 into your closed form and compare.',hl:'plain'},
+  {t:'Closed form',line:ft?`x = ${ft.html}`:'No polynomial closed form found',rule:ft?`Found by fitting the loop counts; it matches for n ≥ ${ft.from}. On the exam you still need the Σ work for technique points.`:'The values are not a polynomial in n (or not whole numbers), so the stepper can only show the table.',hl:'plain',box:ft?ft.html:'no closed form'}];
+ const own={id:'own',label:'Yours',q:'Value of x when the loops end, in terms of n.',code:`x = 0;\nfor i = ${t.a1} to ${t.b1} do\n   for j = ${t.a2} to ${t.b2} do\n${t.cd?`      if (${t.cd}) then\n   `:''}      x = x + ${t.bd};`,sp,f:ft?ft.f:(()=>NaN),from:ft?ft.from:1,cap:'Row = one i, cell = one j. Blue cells add their number to x.',steps};
+ const i=parts.findIndex(p=>p.id==='own');i<0?parts.push(own):parts[i]=own;
+ rebuild();go(flat.findIndex(s=>s.p.id==='own'));$('qt').scrollIntoView({behavior:'smooth',block:'center'})};
+$('mf').onsubmit=e=>{e.preventDefault();$('merr').textContent='';$('mres').innerHTML='';
+ const p=flat[idx].p;let f;try{f=comp($('mine').value,'n');if(!f)throw new Error('Type a formula first.')}catch(er){$('merr').textContent=er.message;return}
+ const ns=[1,2,3,4,5,6,7,8],lo=p.from||1,rows=ns.map(n=>{const x=sim(p.sp,n).x,y=f(n,0,0);return{n,x,y,ok:Math.abs(x-y)<1e-9}});
+ const bad=rows.filter(r=>!r.ok&&r.n>=lo);
+ $('mres').innerHTML=`<p class="chk">${bad.length?`<span class="x">✗ Off at n = ${bad.map(r=>r.n).join(', ')}</span>`:'<span class="y">✓ Matches the loops</span>'} for part ${p.label}</p><table><tr><th>n</th>${rows.map(r=>`<td>${r.n}</td>`).join('')}</tr><tr><th>loops</th>${rows.map(r=>`<td>${r.x}</td>`).join('')}</tr><tr><th>yours</th>${rows.map(r=>`<td>${isFinite(r.y)?+r.y.toFixed(4):'—'}</td>`).join('')}</tr></table>`};
+rebuild();render();
+}
+</script>
+</body></html>

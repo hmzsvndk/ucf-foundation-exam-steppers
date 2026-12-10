@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maxNode Recursion Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, like a graded exam page next to a whiteboard trace.
+   IDEA: the exam sheet itself; the grader's red pen marks the points, the trace runs beside it.
+   PICTURE: the linked list drawn as [data|next] boxes with head (blue) and max (red) pointers, plus the live call stack.
+   COLOUR and TYPE: paper white and ink, blue for head, red pen for max and points; IBM Plex Sans + Plex Mono.
+   LAYOUT: list band on top, code left and stack/explanation right, controls between; stacks on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf8,#15171b);--paper:light-dark(#ffffff,#1d2026);--ink:light-dark(#1b1b1b,#e9e7e2);
+--mute:light-dark(#62605b,#a3a09a);--line:light-dark(#d9d6cf,#363a42);
+--head:light-dark(#1f5fbf,#7fb0ff);--headbg:light-dark(#e6efff,#1d2f4f);
+--max:light-dark(#c8102e,#ff7b8c);--maxbg:light-dark(#fde8eb,#4a1d25);
+--hl:light-dark(#fff4c2,#3d3518)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+code,pre,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+.listband{padding:22px 16px 18px}
+.list{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;row-gap:34px;padding:22px 0}
+.cell{position:relative;display:flex;align-items:center}
+.node{display:grid;grid-template-columns:auto auto;border:2px solid var(--ink);border-radius:6px;font-family:"IBM Plex Mono",monospace;background:var(--paper);transition:background .2s}
+.node .d{padding:8px 12px;font-size:20px;font-weight:600;border-right:2px solid var(--ink);text-align:center;min-width:46px}
+.node .n{padding:8px 8px;font-size:13px;color:var(--mute);display:grid;place-items:center}
+.nm{position:absolute;left:0;right:30px;text-align:center;font-size:13px;color:var(--mute);top:-20px}
+.arrow{width:30px;text-align:center;font-size:20px;color:var(--mute)}
+.null{border:2px dashed var(--mute);border-radius:6px;padding:8px 10px;font-family:"IBM Plex Mono",monospace;color:var(--mute)}
+.cell.isHead .node,.cell.isHead .null{background:var(--headbg);border-color:var(--head)}
+.cell.isMax .node{background:var(--maxbg);border-color:var(--max)}
+.cell.isHead.isMax .node{background:linear-gradient(135deg,var(--headbg) 50%,var(--maxbg) 50%)}
+.tag{position:absolute;left:0;right:30px;text-align:center;font:600 13px "IBM Plex Mono",monospace;white-space:nowrap}
+.tag.h{top:-22px;color:var(--head)}.tag.m{bottom:-24px;color:var(--max)}
+.cell.last .tag,.cell.last .nm{right:0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute)}
+.legend b{font-family:"IBM Plex Mono",monospace}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--head);outline-offset:2px}
+.count{font-size:14px;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.jumps button{font-weight:400;font-size:14px;border-color:var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.code{font-size:14px;line-height:1.5;margin:0;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:3px 8px;border-radius:5px;white-space:pre}
+.ln.on{background:var(--hl);outline:1.5px solid light-dark(#e0c24a,#8a7426)}
+.pts{color:var(--max);font-weight:600;font-size:13px;font-family:"IBM Plex Sans",sans-serif}
+.explain{font-size:17px;margin:0 0 14px;min-height:3.2em}
+.explain b{font-family:"IBM Plex Mono",monospace}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.stack{display:flex;flex-direction:column;gap:6px}
+.frame{border:1.5px solid var(--line);border-radius:7px;padding:7px 10px;font:14px "IBM Plex Mono",monospace;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;opacity:.6}
+.frame.top{opacity:1;border-color:var(--ink)}
+.frame .h{color:var(--head)}.frame .m{color:var(--max)}
+.empty{color:var(--mute);font-size:14px}
+.result{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--maxbg);font-weight:600;display:none}
+.try{margin-top:22px}
+.try form{display:flex;flex-wrap:wrap;gap:10px}
+.try input{flex:1 1 220px;font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.key{font-size:15px;margin-top:10px}
+.ok{color:light-dark(#1d6b3a,#7fd69c);font-weight:600}.bad{color:var(--max);font-weight:600}
+@media(prefers-reduced-motion:reduce){.node{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fall 2012 Q1: recursive maxNode</h1>
+  <p class="sub">Find the node with the highest value. Called as <code>maxNode(head, NULL)</code>. Each call checks one node, then hands <code>max</code> to the next call.</p>
+
+  <section class="card listband" aria-label="Linked list">
+    <div class="legend"><span><b style="color:var(--head)">head</b> = node this call is looking at</span><span><b style="color:var(--max)">max</b> = best node so far (this call's local)</span></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <div class="controls">
+    <button id="back" aria-label="Previous step">Back</button>
+    <button id="next" class="primary" aria-label="Next step">Next</button>
+    <button id="reset">Restart</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Answer key code (11 pts)</h2>
+      <pre class="code" id="code"></pre>
+    </section>
+    <section class="card">
+      <h2>What happens now</h2>
+      <p class="explain" id="explain"></p>
+      <h2>Call stack (top = running now)</h2>
+      <div class="stack" id="stack"></div>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
+
+  <section class="card try">
+    <h2>Try your own list</h2>
+    <form id="form">
+      <input id="inp" value="5 8 3 8 1" aria-label="List values separated by spaces" inputmode="numeric">
+      <button class="primary" type="submit">Load</button>
+      <button type="button" id="empty">Empty list</button>
+    </form>
+    <p class="note">Up to 10 integers, separated by spaces or commas. The default list has a tie (8 twice) on purpose.</p>
+    <div class="key" id="key"></div>
+  </section>
+</div>
+
+<script>
+{
+const CODE=[
+ ["struct node * maxNode(struct node * head,","" ],
+ ["                      struct node * max) {",""],
+ ["    if (head == NULL)","2 pts"],
+ ["        return max;",""],
+ ["    if (max == NULL)","2 pts"],
+ ["        max = head;",""],
+ ["    if (head->data > max->data)","2 pts"],
+ ["        max = head;","1 pt"],
+ ["    max = maxNode(head->next, max);","3 pts"],
+ ["    return max;","1 pt"],
+ ["}",""]];
+// map logical line ids to code rows
+const ROW={call:[0,1],L1:[2],L2:[3],L3:[4],L4:[5],L5:[6],L6:[7],L7:[8],L8:[9],end:[]};
+const JUMPS=[["first","First call"],["init","max == NULL → max = head"],["newmax","New max found"],["base","Hit NULL (base case)"],["unwind","Unwinding returns"],["final","Final answer"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let vals=[],steps=[],cur=0,result=null;
+
+const nm=i=>i===null?"NULL":String.fromCharCode(65+i);
+const nd=i=>i===null?"NULL":nm(i)+" ("+vals[i]+")";
+
+function build(v){
+  vals=v;steps=[];const frames=[];
+  const snap=(line,text,tag)=>steps.push({line,text,tag,frames:frames.map(f=>({...f}))});
+  function call(h,m,depth){
+    const f={head:h,max:m,depth};frames.push(f);
+    snap("call",depth===0?`First call: <b>maxNode(${nm(h)}, NULL)</b>. The caller passes NULL for max because nothing has been seen yet.`:`New call ${depth}: <b>maxNode(${nm(h)}, ${nm(m)})</b>. The previous call is paused, waiting for this one.`,depth===0?"first":"call");
+    if(h===null){
+      snap("L1",`<b>head == NULL</b> is TRUE. We walked past the last node. This is the base case.`,"base");
+      snap("L2",`<b>return max</b> → returns ${nd(f.max)}. This call ends without looking at anything.`,"base");
+      frames.pop();return f.max;
+    }
+    snap("L1",`<b>head == NULL</b>? No, head is ${nd(h)}. Keep going.`,"");
+    if(f.max===null){
+      snap("L3",`<b>max == NULL</b>? YES. No node seen yet, so there's nothing to compare against.`,"");
+      f.max=h;snap("L4",`<b>max = head</b>. max now points to ${nd(h)}. Without this, <b>max->data</b> on the next line would crash (NULL pointer).`,"init");
+    } else snap("L3",`<b>max == NULL</b>? No, max is ${nd(f.max)}. Skip.`,"");
+    const gt=vals[h]>vals[f.max];
+    let why=h===f.max?" Same node, so it can't be greater.":(!gt&&vals[h]===vals[f.max]?" Equal is NOT greater, so we keep the earlier node.":"");
+    snap("L5",`<b>head->data &gt; max->data</b>: ${vals[h]} &gt; ${vals[f.max]}? <b>${gt?"YES":"NO"}</b>.${why}`,"");
+    if(gt){f.max=h;snap("L6",`<b>max = head</b>. New best: max now points to ${nd(h)}.`,"newmax");}
+    const nx=h+1<vals.length?h+1:null;
+    snap("L7",`Recursive call on the rest of the list: <b>maxNode(head->next, max)</b> = maxNode(${nm(nx)}, ${nm(f.max)}).`,"recurse");
+    const r=call(nx,f.max,depth+1);
+    f.max=r;
+    snap("L7",`The call returned ${nd(r)}. Store it: <b>max = </b>${nm(r)}.`,"unwind");
+    snap("L8",`<b>return max</b> → hands ${nd(r)} back to ${depth===0?"the original caller":"call "+(depth-1)}.`,depth===0?"final":"unwind");
+    frames.pop();return r;
+  }
+  result=call(v.length?0:null,null,0);
+  snap("end",v.length?`Done. maxNode returns a pointer to node ${nd(result)}.`:`Done. Empty list: the first call hits the base case and returns NULL.`,"final");
+  cur=0;
+  // answer key check: first index of the largest value (strict >)
+  let exp=null;v.forEach((x,i)=>{if(exp===null||x>v[exp])exp=i});
+  $("key").innerHTML=`Expected (first largest value): <b>${esc(nd(exp))}</b>. Trace result: <b>${esc(nd(result))}</b>. `+(exp===result?`<span class="ok">Matches.</span>`:`<span class="bad">Mismatch.</span>`);
+  render();
+}
+
+function render(){
+  const s=steps[cur],top=s.frames[s.frames.length-1];
+  const hd=top?top.head:undefined,mx=top?top.max:(cur===steps.length-1?result:undefined);
+  let html=vals.map((x,i)=>`<div class="cell${hd===i?" isHead":""}${mx===i?" isMax":""}">`+
+    (hd===i?`<span class="tag h">head</span>`:`<span class="nm">${nm(i)}</span>`)+
+    `<div class="node"><span class="d">${esc(x)}</span><span class="n">${i<vals.length-1?"•":"/"}</span></div>`+
+    (mx===i?`<span class="tag m">${top?"max":"returned"}</span>`:"")+`<span class="arrow" aria-hidden="true">→</span></div>`).join("");
+  html+=`<div class="cell last${top&&hd===null?" isHead":""}">${top&&hd===null?`<span class="tag h">head</span>`:""}<span class="null">NULL</span></div>`;
+  $("list").innerHTML=html;
+  const on=ROW[s.line];
+  $("code").innerHTML=CODE.map((r,i)=>`<div class="ln${on.includes(i)?" on":""}"><span>${esc(r[0])}</span><span class="pts">${r[1]}</span></div>`).join("");
+  $("explain").innerHTML=s.text;
+  $("stack").innerHTML=s.frames.length?s.frames.slice().reverse().map((f,i)=>`<div class="frame${i===0?" top":""}"><span>call ${f.depth}</span><span class="h">head=${nm(f.head)}</span><span class="m">max=${nm(f.max)}</span></div>`).join(""):`<div class="empty">Stack is empty. All calls have returned.</div>`;
+  const r=$("result");
+  if(cur===steps.length-1){r.style.display="block";r.textContent="Answer: pointer to node "+nd(result);}else r.style.display="none";
+  $("count").textContent=`Step ${cur+1} of ${steps.length}`;
+  $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+  $("jumps").innerHTML=JUMPS.map(([t,l])=>`<button data-t="${t}"${steps.some(x=>x.tag===t)?"":" disabled"}>${l}</button>`).join("");
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+$("next").onclick=()=>go(cur+1);
+$("back").onclick=()=>go(cur-1);
+$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.t;
+  let i=steps.findIndex((x,k)=>k>cur&&x.tag===t);if(i<0)i=steps.findIndex(x=>x.tag===t);if(i>=0)go(i);};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1);});
+$("form").onsubmit=e=>{e.preventDefault();
+  const v=$("inp").value.split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isInteger).slice(0,10);
+  build(v);};
+$("empty").onclick=()=>{$("inp").value="";build([]);};
+build([5,8,3,8,1]);
+}
+</script>
+</body>
+</html>

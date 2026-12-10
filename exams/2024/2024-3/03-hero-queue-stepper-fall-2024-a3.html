@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero queue stepper (Fall 2024 A3)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+pre.code{margin:0;font:12.5px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;max-height:340px;overflow-y:auto;}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent;}
+.ln.past{color:var(--muted);}
+.ln.on{background:var(--hl);border-left-color:var(--ink);color:var(--ink);}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+.stage{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;}
+.col{display:grid;grid-template-columns:auto 170px;column-gap:8px;align-items:center;}
+.side{font-size:.8rem;color:var(--muted);text-align:right;min-width:40px;}
+.box{border:1.5px solid var(--ink);border-top-width:0;height:40px;display:flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.85rem;background:var(--panel);text-align:center;padding:0 4px;}
+.box.first{border-top-width:1.5px;}
+.box.new{background:var(--ok-bg);}
+.box.gone{border-style:dashed;border-color:var(--trap);color:var(--trap);text-decoration:line-through;border-top-width:1.5px;margin-bottom:6px;background:var(--trap-bg);}
+.box.empty{color:var(--muted);border-style:dashed;border-top-width:1.5px;}
+.meta{font-size:.85rem;display:grid;gap:4px;min-width:140px;}
+.meta .k{color:var(--muted);}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;}
+.ll{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;margin-top:10px;color:var(--muted);overflow-x:auto;white-space:nowrap;}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.88rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+.keys{display:flex;gap:14px;flex-wrap:wrap;}
+.key{font-size:.8rem;}
+.key b{display:block;font-weight:600;margin-bottom:2px;}
+.key .kb{border:1px solid var(--line);border-top:none;padding:2px 6px;font-family:"IBM Plex Mono",ui-monospace,monospace;width:130px;}
+.key .kb:first-of-type{border-top:1px solid var(--line);}
+.key.reached .kb{border-color:var(--ink);}
+.key .score{margin-top:3px;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+.key .score.bad{color:var(--trap);}
+textarea{width:100%;min-height:160px;font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;}
+.load{margin-top:8px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+@media (prefers-reduced-motion: no-preference){ .ln,.box{transition:background-color .15s;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hero queue: trace to A, B, C</h1>
+  <p class="sub">Fall 2024, Section A Q3 (5 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="q">Queue (correct)</button>
+    <button class="chip trap" data-mode="s">Trap: treated as a stack</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="dsname">Queue</h2>
+    <div class="stage">
+      <div class="col" id="col"></div>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="ll" id="ll"></div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Code</h2>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Answer key</h2>
+    <div class="keys" id="keys"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own sequence</h2>
+    <p class="hint">One call per line. Put //A, //B … after a call to mark a checkpoint.</p>
+    <textarea id="input" spellcheck="false" aria-label="Your sequence"></textarea>
+    <button class="load" id="loadBtn">Load my sequence</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const EXAM = `enqueue(heroqueue, "Hawkeye");
+enqueue(heroqueue, "Thor");
+enqueue(heroqueue, "Spider-Man");
+dequeue(heroqueue);
+enqueue(heroqueue, "Wanda");
+enqueue(heroqueue, "Vision"); //A
+enqueue(heroqueue, "Ms. Marvel");
+enqueue(heroqueue, "Dr. Strange");
+dequeue(heroqueue);
+dequeue(heroqueue);
+enqueue(heroqueue, "Loki");
+enqueue(heroqueue, "Captain Marvel");
+dequeue(heroqueue);
+dequeue(heroqueue); //B
+enqueue(heroqueue, "Iron Man");
+dequeue(heroqueue); //C`;
+  const PTS = {A:2, B:2, C:1};
+  let ops = [], mode = "q", steps = [], key = {}, cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function parse(text){
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+    const out = [];
+    for (let j = 0; j < lines.length; j++) {
+      const l = lines[j];
+      const cp = (l.match(/\/\/\s*([A-Za-z0-9]+)\s*$/) || [])[1] || null;
+      const body = l.replace(/\/\/.*$/, "").trim();
+      if (/dequeue/i.test(body)) out.push({op:"deq", cp, src:l});
+      else if (/enqueue/i.test(body)) {
+        const m = body.match(/["“”']([^"“”']+)["“”']/);
+        if (!m) return {err:`Line ${j+1}: put the name in quotes, like enqueue(q, "Thor");`};
+        out.push({op:"enq", name:m[1].trim(), cp, src:l});
+      } else return {err:`Line ${j+1}: use enqueue(q, "Name"); or dequeue(q);`};
+    }
+    if (!out.length) return {err:"Add at least one call."};
+    if (out.length > 40) return {err:"Use 40 calls or fewer."};
+    return {ops:out};
+  }
+
+  function simulate(m){
+    let q = [];
+    const out = [{i:-1, q:[], removed:null, added:null, empty:false}];
+    ops.forEach((o, i) => {
+      let removed = null, added = null, empty = false;
+      if (o.op === "enq") { q = m === "q" ? q.concat([o.name]) : [o.name].concat(q); added = o.name; }
+      else if (!q.length) empty = true;
+      else { removed = q[0]; q = q.slice(1); }
+      out.push({i, q:q.slice(), removed, added, empty, cp:o.cp});
+    });
+    return out;
+  }
+
+  function build(){
+    const correct = simulate("q");
+    key = {};
+    correct.forEach(s => { if (s.cp) key[s.cp] = s.q; });
+    const sim = simulate(mode);
+    let firstEnq = true, firstDeq = true;
+    steps = sim.map((s, k) => {
+      if (s.i < 0) return {...s, title:"Start: empty queue",
+        what: mode === "q" ? "front = back = NULL, size = 0. Every enqueue adds at the back; every dequeue removes from the front." : "Same calls, but treated as a stack: push and pop both happen at the top.",
+        rule: mode === "q" ? "Queue = FIFO: first in, first out. Draw it with the front at the top box." : "Wrong data structure. A queue is FIFO, a stack is LIFO.", bad: mode === "s"};
+      const o = ops[s.i];
+      let title, what, rule, bad = mode === "s";
+      if (o.op === "enq") {
+        title = `enqueue("${o.name}")`;
+        what = mode === "q"
+          ? (s.q.length === 1 ? `Queue was empty, so ${o.name} is both front and back.` : `${o.name} joins at the back. The front doesn’t change.`)
+          : `${o.name} goes on top, ahead of everyone. That is a stack push, not an enqueue.`;
+        rule = mode === "q" ? (firstEnq ? "enqueue: new node at the back, back->next = new node, back = new node. size++." : "Add at the back.") : "enqueue never goes in front of earlier items.";
+        firstEnq = false;
+      } else if (s.empty) {
+        title = "dequeue() on an empty queue";
+        what = "Nothing to remove. The function would return NULL.";
+        rule = "Check size == 0 (or front == NULL) before removing.";
+      } else {
+        title = `dequeue() → "${s.removed}"`;
+        what = mode === "q" ? `${s.removed} was at the front, so it leaves first.` : `${s.removed} was on top (the newest), so it leaves. A queue would remove the oldest instead.`;
+        rule = mode === "q" ? (firstDeq ? "dequeue: front = front->next. size--. If the queue becomes empty, back = NULL too." : "Remove from the front.") : "dequeue never removes the newest item unless it is the only one.";
+        firstDeq = false;
+      }
+      if (s.cp) {
+        const exp = key[s.cp];
+        const ok = exp.length === s.q.length && exp.every((v, j) => v === s.q[j]);
+        what += ` Checkpoint ${s.cp}: ${s.q.length} box${s.q.length === 1 ? "" : "es"}.`;
+        if (!ok) bad = true;
+        s.check = {cp:s.cp, ok, exp};
+      }
+      return {...s, title, what, rule, bad};
+    });
+  }
+
+  function render(){
+    const s = steps[cur], isQ = mode === "q";
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = s.title;
+    $("what").textContent = s.what;
+    const r = $("rule"); r.textContent = s.rule; r.className = "rule" + (s.bad ? " bad" : "");
+    $("dsname").textContent = isQ ? "Queue (front on top)" : "Stack (top on top)";
+
+    let h = "";
+    if (s.removed !== null) h += `<span class="side">out</span><div class="box gone">${esc(s.removed)}</div>`;
+    if (!s.q.length) h += `<span class="side"></span><div class="box empty">empty</div>`;
+    s.q.forEach((name, j) => {
+      const last = j === s.q.length - 1;
+      const side = isQ ? (j === 0 && last ? "Front / Rear" : j === 0 ? "Front" : last ? "Rear" : "") : (j === 0 ? "Top" : "");
+      const isNew = s.added !== null && (isQ ? last : j === 0);
+      h += `<span class="side">${side}</span><div class="box${j === 0 ? " first" : ""}${isNew ? " new" : ""}">${esc(name)}</div>`;
+    });
+    $("col").innerHTML = h;
+
+    const f = s.q.length ? s.q[0] : "NULL", b = s.q.length ? s.q[s.q.length - 1] : "NULL";
+    $("meta").innerHTML = isQ
+      ? `<div><span class="k">size</span> <span class="mono">= ${s.q.length}</span></div><div><span class="k">front →</span> <span class="mono">${esc(f)}</span></div><div><span class="k">back →</span> <span class="mono">${esc(b)}</span></div>` +
+        (s.removed !== null ? `<div><span class="k">returned</span> <span class="mono">"${esc(s.removed)}"</span></div>` : "")
+      : `<div><span class="k">size</span> <span class="mono">= ${s.q.length}</span></div>` + (s.removed !== null ? `<div><span class="k">popped</span> <span class="mono">"${esc(s.removed)}"</span></div>` : "");
+    $("ll").textContent = isQ ? "Linked list: front → " + (s.q.length ? s.q.join(" → ") + " → NULL ← back" : "NULL") : "";
+
+    const c = $("check");
+    if (s.check) {
+      c.className = "check " + (s.check.ok ? "ok" : "bad");
+      c.textContent = s.check.ok ? `✓ Checkpoint ${s.check.cp} matches the answer key.` : `✗ Checkpoint ${s.check.cp} should be: ${s.check.exp.join(", ") || "empty"} (front to rear).`;
+    } else { c.className = ""; c.textContent = ""; }
+
+    $("code").innerHTML = ops.map((o, i) => `<span class="ln${i === s.i ? " on" : i < s.i ? " past" : ""}">${esc(o.src)}</span>`).join("");
+    const on = $("code").querySelector(".on");
+    if (on) { const pre = $("code"); const t = on.offsetTop - pre.clientHeight/2; pre.scrollTop = Math.max(0, t); }
+
+    const reached = {};
+    steps.slice(0, cur + 1).forEach(x => { if (x.check) reached[x.check.cp] = x; });
+    $("keys").innerHTML = Object.keys(key).map(cp => {
+      const r = reached[cp];
+      const pts = PTS[cp];
+      const score = r ? (r.check.ok ? `✓ ${pts !== undefined ? pts + "/" + pts + " pts" : "matches"}` : `✗ ${pts !== undefined ? "partial at most" : "wrong"}`) : "not reached";
+      return `<div class="key${r ? " reached" : ""}"><b>${esc(cp)}</b>${key[cp].length ? key[cp].map(n => `<div class="kb">${esc(n)}</div>`).join("") : `<div class="kb">empty</div>`}<div class="score${r && !r.check.ok ? " bad" : ""}">${score}</div></div>`;
+    }).join("") || `<div class="hint">No checkpoints marked. Add //A after a line.</div>`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = label;
+      b.addEventListener("click", () => { cur = idx; render(); });
+      wrap.appendChild(b);
+    };
+    add("Start", 0);
+    steps.forEach((s, k) => { if (s.check) add(`Checkpoint ${s.check.cp}`, k); });
+  }
+
+  function rebuild(keep){
+    build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    buildJumps();
+    render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "TEXTAREA") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+
+  $("input").value = EXAM;
+  $("loadBtn").addEventListener("click", () => {
+    const r = parse($("input").value);
+    $("err").textContent = r.err || "";
+    if (r.err) return;
+    ops = r.ops; rebuild(false);
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  ops = parse(EXAM).ops;
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

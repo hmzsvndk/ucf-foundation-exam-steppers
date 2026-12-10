@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BST Traversals Stepper (Spring 2014 A3)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: the answer key worked live: sequence boxes on top, the tree they build below
+     PICTURE: traversal strips with root/left/right colouring + the tree growing
+     COLOUR/TYPE: warm paper, orange accent, blue = left side, violet = right side, green = done
+     LAYOUT: one narrow column: jumps, strips, tree, why, try boxes, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --L:#2b4c9b; --L-bg:#e2e9f8; --R:#7c3aed; --R-bg:#efe7fd; --stack:#f5f3ee;
+    --amber:#f4c542; --amber-ink:#4a3700; --bad:#b91c1c; --bad-bg:#fde8e8;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --L:#8fb0ff; --L-bg:#1d2a44; --R:#c4a5ff; --R-bg:#2c2144; --stack:#2a2a2d;
+      --amber:#e0b23a; --amber-ink:#1c1400; --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --L:#8fb0ff; --L-bg:#1d2a44; --R:#c4a5ff; --R-bg:#2c2144; --stack:#2a2a2d;
+      --amber:#e0b23a; --amber-ink:#1c1400; --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button,select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  .strip{margin-bottom:8px}
+  .strip .nm{font-size:12px;color:var(--muted);margin-bottom:3px}
+  .strip .nm b{color:var(--ink)}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .c{font:13px var(--mono);min-width:34px;text-align:center;padding:5px 4px;border:1.5px solid var(--line);border-radius:6px;background:var(--stack)}
+  .c.cur{background:var(--amber);border-color:var(--accent);color:var(--amber-ink);font-weight:700}
+  .c.L{background:var(--L-bg);border-color:var(--L)}
+  .c.R{background:var(--R-bg);border-color:var(--R)}
+  .c.done{background:var(--ok-bg);border-color:var(--ok)}
+  .c.bad{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);font-weight:700}
+  .c.dim{opacity:.35}
+  svg{display:block;width:100%;height:auto;max-height:380px}
+  .edge{stroke:var(--muted);stroke-width:1.5}
+  .edge.bad{stroke:var(--bad);stroke-width:3}
+  .nd circle{fill:var(--card);stroke:var(--muted);stroke-width:1.5}
+  .nd text{font:13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .nd.done circle{fill:var(--ok-bg);stroke:var(--ok);stroke-width:2}
+  .nd.cur circle{fill:var(--amber);stroke:var(--accent);stroke-width:3}
+  .nd.cur text{fill:var(--amber-ink);font-weight:700}
+  .nd.bad circle{fill:var(--bad-bg);stroke:var(--bad);stroke-width:3}
+  .nd.bad text{fill:var(--bad);font-weight:700}
+  .nd.ghost{opacity:0}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:2px solid}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .big{font:700 20px var(--mono);color:var(--ok)}
+  .big.n{color:var(--bad)}
+  .part{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);margin-bottom:4px}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+  .try input{flex:1 1 220px;font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .try hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+  .note{font-size:12px;color:var(--muted);margin-top:4px}
+  .warn{color:var(--bad);font-size:13px;min-height:1em}
+  .guess{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;align-items:center;margin:8px 0}
+  .guess span{font:12.5px var(--mono);overflow-wrap:anywhere}
+  .res{font-size:13px;min-height:1em}
+  .res.ok{color:var(--ok)} .res.no{color:var(--bad)}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BST traversals + "is it a BST / heap?" (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part A · Q3 · ALG (Binary Search Trees) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div id="strips"></div>
+    <svg id="tree" role="img" aria-label="Binary tree"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card try">
+    <label for="pa">(a) Your own post-order → rebuild the BST</label>
+    <div class="in"><input id="pa" value="3 19 24 36 18" autocomplete="off" spellcheck="false"><button id="goa" class="primary">Build</button></div>
+    <div class="warn" id="wa"></div>
+    <hr>
+    <label for="pb">(b) Practice: values inserted into a BST → three traversals in random order</label>
+    <div class="in"><input id="pb" value="6 3 2 -7 4 10 25 23 11 18" autocomplete="off" spellcheck="false"><button id="gob" class="primary">Shuffle</button></div>
+    <div class="warn" id="wb"></div>
+    <div class="guess" id="guess"></div>
+    <div class="controls"><button id="chk">Check my guess</button><span class="res" id="gres"></span></div>
+    <hr>
+    <label for="pc">(c) Your own tree as a level-order array (use - for an empty spot)</label>
+    <div class="in"><input id="pc" value="17 12 22 5 10 18" autocomplete="off" spellcheck="false"><button id="goc" class="primary">Check</button></div>
+    <div class="warn" id="wc"></div>
+    <div class="note">Array slots like a heap: children of index i are 2i+1 and 2i+2. Example min-heap: 2 5 3 9 7 8</div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">(a)        18          (4 pts; 2 if only root right)
+          /  \
+         3    36
+             /
+           24
+           /
+         19
+
+(b) 6 3 2 -7 4 10 25 23 11 18   pre-order
+    -7 2 4 3 18 11 23 25 10 6   post-order
+    -7 2 3 4 6 10 11 18 23 25   in-order
+
+(c) binary tree? yes   BST? no   min-heap? no</pre>
+    <ul class="traps">
+      <li><b>Post-order:</b> the root is the <b>last</b> value. Everything smaller goes into the left subtree and everything bigger into the right. Then repeat on each part.</li>
+      <li><b>Pre-order:</b> the root is the <b>first</b> value. <b>In-order</b> of a BST is always sorted.</li>
+      <li><b>(c) BST:</b> 10 is the right child of 12, but 10 &lt; 12, so it's not a BST. Check the whole subtree against the ancestors, not just the parent.</li>
+      <li><b>(c) min-heap:</b> 17 is above 12, so the parent is bigger than its child and it's not a min-heap. The shape is complete; the order is what fails.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const nums=t=>t.trim()===""?[]:t.trim().split(/[\s,]+/);
+const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+
+// ---------- tree helpers ----------
+let uid=0;
+const mk=v=>({id:uid++,v,l:null,r:null});
+function insertAll(vals){let root=null;for(const v of vals){if(!root){root=mk(v);continue;}let c=root;for(;;){if(v===c.v)break;if(v<c.v){if(!c.l){c.l=mk(v);break;}c=c.l;}else{if(!c.r){c.r=mk(v);break;}c=c.r;}}}return root;}
+const pre=n=>n?[n.v,...pre(n.l),...pre(n.r)]:[];
+const post=n=>n?[...post(n.l),...post(n.r),n.v]:[];
+const ino=n=>n?[...ino(n.l),n.v,...ino(n.r)]:[];
+function layout(root){const L=[];let i=0;const go=(n,d)=>{if(!n)return;go(n.l,d+1);n.x=i++;n.d=d;L.push(n);go(n.r,d+1);};go(root,0);return L;}
+
+// ---------- part (a) ----------
+let A=[3,19,24,36,18];
+function stepsA(){
+  const S=[], placed=new Set(), byIdx={};
+  // build + validate
+  function build(lo,hi){
+    if(lo>hi)return null;
+    const r=A[hi]; let i=lo; while(i<hi&&A[i]<r)i++;
+    for(let j=i;j<hi;j++) if(A[j]<=r) throw `Not a valid BST post-order: ${A[j]} sits in ${r}'s right part but isn't bigger than ${r}.`;
+    const n=mk(r); n.idx=hi; byIdx[hi]=n; n.lo=lo; n.split=i;
+    n.l=build(lo,i-1); n.r=build(i,hi-1); return n;
+  }
+  const root=build(0,A.length-1);
+  const lay=layout(root);
+  const strip=(cur)=>[{nm:"Post-order",cells:A.map((v,i)=>{let c="";if(placed.has(i))c="done";if(cur){if(i===cur.idx)c="cur";else if(i>=cur.lo&&i<cur.split)c="L";else if(i>=cur.split&&i<cur.idx)c="R";else if(!placed.has(i))c="dim";}return {v,c};})}];
+  S.push({part:"a",jump:"(a) start",t:"Post-order = left, right, ROOT",rule:"root = LAST value",
+    why:"So the last number is the root of the whole tree. Everything smaller than it is the left subtree, everything bigger is the right subtree. Repeat on each piece.",
+    strips:strip(null),tree:{root,lay,show:new Set(),st:{}}});
+  function walk(n,parent,side){
+    if(!n)return;
+    placed.add(n.idx);
+    const Lv=A.slice(n.lo,n.split), Rv=A.slice(n.split,n.idx), seg=A.slice(n.lo,n.idx+1);
+    const st={}; for(const x of lay) if(placed.has(x.idx)) st[x.id]="done"; st[n.id]="cur";
+    S.push({part:"a",jump:parent?null:"(a) root",
+      t:parent?`[${seg.join(" ")}] → root ${n.v}, ${side} child of ${parent.v}`:`Last value ${n.v} is the root`,
+      rule:`left (smaller): ${Lv.length?Lv.join(" "):"none"}   right (bigger): ${Rv.length?Rv.join(" "):"none"}`,
+      why:`In this piece the last number is ${n.v}, so it's the root here. `+
+        (Lv.length?`${Lv.join(", ")} ${Lv.length>1?"are":"is"} smaller → left subtree. `:"Nothing smaller → no left child. ")+
+        (Rv.length?`${Rv.join(", ")} ${Rv.length>1?"are":"is"} bigger → right subtree.`:"Nothing bigger → no right child."),
+      strips:strip(n),tree:{root,lay,show:new Set(placed),st}});
+    walk(n.l,n,"left"); walk(n.r,n,"right");
+  }
+  walk(root,null,null);
+  const st={}; for(const x of lay) st[x.id]="done";
+  S.push({part:"a",jump:"(a) tree",t:"Finished tree",rule:`check: post-order of this tree = ${post(root).join(" ")}`,
+    why:"Read it back in post-order (left, right, root) and you get the original sequence. Draw this for full 4 pts.",
+    strips:strip(null),tree:{root,lay,show:new Set(lay.map(x=>x.idx)),st},big:"✓ matches"});
+  return S;
+}
+
+// ---------- part (b) ----------
+let B={rows:[[6,3,2,-7,4,10,25,23,11,18],[-7,2,4,3,18,11,23,25,10,6],[-7,2,3,4,6,10,11,18,23,25]]};
+function solveB(rows){
+  const perms=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]], ok=[];
+  for(const [p,q,r] of perms){const t=insertAll(rows[p]);if(same(pre(t),rows[p])&&same(post(t),rows[q])&&same(ino(t),rows[r]))ok.push({pre:p,post:q,in:r,t});}
+  return ok;
+}
+function stepsB(){
+  const R=B.rows, sol=solveB(R)[0], S=[];
+  const names=["Row 1","Row 2","Row 3"];
+  const strips=(f)=>R.map((row,i)=>({nm:names[i]+(f.lab&&f.lab[i]?` → <b>${f.lab[i]}</b>`:""),cells:row.map((v,j)=>({v,c:f.cls?f.cls(i,j,v):""}))}));
+  const lab=["","",""]; lab[sol.in]="in-order";
+  S.push({part:"b",jump:"(b) in-order",t:"Which one is sorted?",rule:"in-order of a BST = sorted",
+    why:`${names[sol.in]} goes smallest to largest, so it's the in-order. The other two are pre- and post-order.`,
+    strips:strips({lab,cls:(i)=>i===sol.in?"done":"dim"}),tree:null});
+  const rootV=R[sol.pre][0], lab2=[...lab]; lab2[sol.pre]="pre-order"; lab2[sol.post]="post-order";
+  S.push({part:"b",jump:"(b) root",t:`${rootV} is first in one row and last in the other`,
+    rule:"pre-order: root FIRST    post-order: root LAST",
+    why:`The root has to be first in pre-order and last in post-order. ${names[sol.pre]} starts with ${rootV} and ${names[sol.post]} ends with ${rootV}, so ${rootV} is the root. That makes ${names[sol.pre]} the pre-order and ${names[sol.post]} the post-order.`,
+    strips:strips({lab:lab2,cls:(i,j)=>i===sol.in?"dim":((i===sol.pre&&j===0)||(i===sol.post&&j===R[i].length-1))?"cur":(j===0||j===R[i].length-1)?"":"dim"}),tree:null});
+  const lay=layout(sol.t), st={}; for(const x of lay) st[x.id]="done";
+  S.push({part:"b",jump:"(b) verify",t:"Check: build the tree from the pre-order",
+    rule:`post-order of this tree = ${post(sol.t).join(" ")}  ✓`,
+    why:"Inserting the pre-order values into a BST one by one gives back the same tree. Its post-order and in-order match the other two rows, so the labels are right. 1 pt each.",
+    strips:strips({lab:lab2,cls:()=>"done"}),tree:{root:sol.t,lay,show:null,st}});
+  return S;
+}
+
+// ---------- part (c) ----------
+let C=["17","12","22","5","10","18"];
+function stepsC(){
+  const nodes=C.map(x=>x==="-"?null:mk(+x));
+  nodes.forEach((n,i)=>{if(n){n.l=nodes[2*i+1]||null;n.r=nodes[2*i+2]||null;n.i=i;}});
+  const root=nodes[0], lay=layout(root), S=[];
+  const strip=(bad)=>[{nm:"Level-order array",cells:C.map((v,i)=>({v,c:bad&&bad.has(i)?"bad":(v==="-"?"dim":"")}))}];
+  const T=(st,badE)=>({root,lay,show:null,st,badE});
+  S.push({part:"c",jump:"(c) binary?",t:"Is it a binary tree?",rule:"every node has ≤ 2 children",
+    why:"Every node has at most a left and a right child, so yes.",strips:strip(null),tree:T({}),big:"yes"});
+  // BST via bounds
+  let viol=null;
+  (function chk(n,lo,hi,loN,hiN){if(!n||viol)return;
+    if((lo!==null&&n.v<=lo)||(hi!==null&&n.v>=hi)){viol={n,anc:(lo!==null&&n.v<=lo)?loN:hiN,side:(lo!==null&&n.v<=lo)?"bigger":"smaller"};return;}
+    chk(n.l,lo,n.v,loN,n); chk(n.r,n.v,hi,n,hiN);})(root,null,null,null,null);
+  if(viol){
+    const st={}; st[viol.n.id]="bad"; st[viol.anc.id]="bad";
+    S.push({part:"c",jump:"(c) BST?",t:"Is it a binary search tree?",rule:"left subtree < node < right subtree (for EVERY ancestor)",
+      why:`${viol.n.v} is in ${viol.anc.v}'s ${viol.side==="bigger"?"right":"left"} subtree, so it must be ${viol.side} than ${viol.anc.v}, and it isn't. Not a BST.`,
+      strips:strip(new Set([viol.n.i,viol.anc.i])),tree:T(st),big:"no",n:true});
+  }else{
+    const st={}; lay.forEach(x=>st[x.id]="done");
+    S.push({part:"c",jump:"(c) BST?",t:"Is it a binary search tree?",rule:"left subtree < node < right subtree",
+      why:"Every node is bigger than everything on its left and smaller than everything on its right. In-order: "+ino(root).join(" ")+" (sorted).",
+      strips:strip(null),tree:T(st),big:"yes"});
+  }
+  // min-heap
+  const last=C.reduce((m,v,i)=>v!=="-"?i:m,-1);
+  const hole=C.findIndex((v,i)=>v==="-"&&i<last);
+  let hv=null; for(let i=0;i<C.length&&!hv;i++){const n=nodes[i];if(!n)continue;for(const c of [n.l,n.r]) if(c&&c.v<n.v){hv={p:n,c};break;}}
+  if(hole>=0||hv){
+    const st={}, bad=new Set(); let why;
+    if(hv){st[hv.p.id]="bad";st[hv.c.id]="bad";bad.add(hv.p.i);bad.add(hv.c.i);
+      why=`${hv.p.v} is the parent of ${hv.c.v}, but ${hv.p.v} > ${hv.c.v}. In a min-heap every parent is ≤ its children. `;}
+    else why="";
+    if(hole>=0){bad.add(hole);why+=`Slot ${hole} is empty before the last value, so the tree isn't complete. A heap must fill each level left to right.`;}
+    else why+="(The shape is complete, so only the order fails.)";
+    S.push({part:"c",jump:"(c) min-heap?",t:"Is it a min-heap?",rule:"complete shape  AND  parent ≤ children",why,strips:strip(bad),tree:T(st),big:"no",n:true});
+  }else{
+    const st={}; lay.forEach(x=>st[x.id]="done");
+    S.push({part:"c",jump:"(c) min-heap?",t:"Is it a min-heap?",rule:"complete shape  AND  parent ≤ children",
+      why:"No empty slots before the last value, and every parent is ≤ its children. Yes.",strips:strip(null),tree:T(st),big:"yes"});
+  }
+  return S;
+}
+
+// ---------- engine ----------
+let ST=[], k=0;
+function draw(t){
+  const svg=$("tree");
+  if(!t){svg.style.display="none";return;} svg.style.display="block";
+  const {lay}=t, n=lay.length, gx=48, gy=56, top=24, maxD=Math.max(0,...lay.map(x=>x.d));
+  const W=Math.max(300,(n+1)*gx), H=top*2+maxD*gy+4, off=(W-(n-1)*gx)/2;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const X=x=>off+x.x*gx, Y=x=>top+x.d*gy, vis=x=>!t.show||t.show.has(x.idx);
+  let h="";
+  for(const p of lay) for(const c of [p.l,p.r]) if(c&&vis(p)&&vis(c)){
+    const bad=t.st[p.id]==="bad"&&t.st[c.id]==="bad";
+    h+=`<line class="edge${bad?" bad":""}" x1="${X(p)}" y1="${Y(p)}" x2="${X(c)}" y2="${Y(c)}"/>`;}
+  for(const x of lay) h+=`<g class="nd ${vis(x)?(t.st[x.id]||""):"ghost"}"><circle cx="${X(x)}" cy="${Y(x)}" r="17"/><text x="${X(x)}" y="${Y(x)}">${x.v}</text></g>`;
+  svg.innerHTML=h;
+}
+function render(){
+  const s=ST[k];
+  $("strips").innerHTML=s.strips.map(r=>`<div class="strip"><div class="nm">${r.nm}</div><div class="cells">${r.cells.map(c=>`<span class="c ${c.c}">${esc(c.v)}</span>`).join("")}</div></div>`).join("");
+  draw(s.tree);
+  $("legend").innerHTML=s.part==="a"
+    ?`<span><span class="dot" style="background:var(--amber);border-color:var(--accent)"></span>root now</span><span><span class="dot" style="background:var(--L-bg);border-color:var(--L)"></span>goes left</span><span><span class="dot" style="background:var(--R-bg);border-color:var(--R)"></span>goes right</span><span><span class="dot" style="background:var(--ok-bg);border-color:var(--ok)"></span>placed</span>`
+    :s.part==="c"?`<span><span class="dot" style="background:var(--bad-bg);border-color:var(--bad)"></span>breaks the rule</span>`:"";
+  let w=`<div class="part">Part (${s.part})</div><h2>${esc(s.t)}</h2><div class="rule">${esc(s.rule)}</div><p>${esc(s.why)}</p>`;
+  if(s.big) w+=`<div class="big${s.n?" n":""}">${s.big}</div>`;
+  $("why").innerHTML=w;
+  $("stepno").textContent=`Step ${k+1} / ${ST.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===ST.length-1;
+  const ji=ST.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);
+  [...$("jumps").children].forEach((b,j)=>b.classList.toggle("on",ji[j]===k));
+}
+function rebuild(goPart){
+  uid=0;
+  ST=[...stepsA(),...stepsB(),...stepsC()];
+  $("jumps").innerHTML=ST.filter(s=>s.jump).map(s=>`<button>${s.jump}</button>`).join("");
+  k=goPart?ST.findIndex(s=>s.part===goPart):0;
+  render();
+}
+function guessUI(){
+  $("guess").innerHTML=B.rows.map((r,i)=>`<select id="g${i}" aria-label="Row ${i+1}"><option value="">Row ${i+1}…</option><option>pre-order</option><option>post-order</option><option>in-order</option></select><span>${r.join(" ")}</span>`).join("");
+  $("gres").textContent=""; $("gres").className="res";
+}
+
+// inputs
+$("goa").addEventListener("click",()=>{
+  const v=nums($("pa").value).map(Number);
+  if(!v.length||v.some(x=>!Number.isInteger(x))){$("wa").textContent="Enter whole numbers separated by spaces.";return;}
+  if(new Set(v).size!==v.length||v.length>15){$("wa").textContent="Up to 15 distinct values.";return;}
+  const old=A; A=v;
+  try{rebuild("a");$("wa").textContent="";}catch(e){A=old;$("wa").textContent=e;rebuild("a");}
+});
+$("gob").addEventListener("click",()=>{
+  const v=nums($("pb").value).map(Number);
+  if(v.length<3||v.some(x=>!Number.isInteger(x))||new Set(v).size!==v.length||v.length>15){$("wb").textContent="Enter 3 to 15 distinct whole numbers.";return;}
+  $("wb").textContent="";
+  const t=insertAll(v); let rows=[pre(t),post(t),ino(t)];
+  for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rows[i],rows[j]]=[rows[j],rows[i]];}
+  if(solveB(rows).length>1) $("wb").textContent="Heads up: with this tree two rows are identical or more than one labeling works. Try a bushier tree.";
+  B.rows=rows; guessUI(); rebuild("b");
+});
+$("chk").addEventListener("click",()=>{
+  const g=[0,1,2].map(i=>$("g"+i).value);
+  if(g.some(x=>!x)){$("gres").textContent="Pick a label for every row.";$("gres").className="res no";return;}
+  const okAll=solveB(B.rows).some(s=>{const want=[];want[s.pre]="pre-order";want[s.post]="post-order";want[s.in]="in-order";return same(want,g);});
+  $("gres").textContent=okAll?"Correct ✓":"Not quite. Step through part (b) to see why.";
+  $("gres").className="res "+(okAll?"ok":"no");
+});
+$("goc").addEventListener("click",()=>{
+  const v=nums($("pc").value);
+  if(!v.length||v[0]==="-"||v.some(x=>x!=="-"&&!/^-?\d+$/.test(x))||v.length>15){$("wc").textContent="Whole numbers or -, root first, up to 15 slots.";return;}
+  const orphan=v.findIndex((x,i)=>i>0&&x!=="-"&&v[Math.floor((i-1)/2)]==="-");
+  if(orphan>=0){$("wc").textContent=`Slot ${orphan} has a value but its parent slot is empty.`;return;}
+  $("wc").textContent=""; C=v; rebuild("c");
+});
+for(const [i,b] of [["pa","goa"],["pb","gob"],["pc","goc"]]) $(i).addEventListener("keydown",e=>{if(e.key==="Enter")$(b).click();});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ji=ST.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);k=ji[[...$("jumps").children].indexOf(b)];render();});
+$("next").addEventListener("click",()=>{if(k<ST.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
+  if(e.key==="ArrowRight"&&k<ST.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+guessUI(); rebuild();
+}
+</script>
+</body>
+</html>

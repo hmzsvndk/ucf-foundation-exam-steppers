@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golf Scores Run-Time Stepper (Spring 2014 B1)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: count the actual steps each option does on a real scorecard
+     PICTURE: the score array (runs during merge sort, scan marks) + step-count bars racing
+     COLOUR/TYPE: warm paper, orange accent, blue = being looked at, green = winner/printed
+     LAYOUT: one narrow column: controls, array, step bars, why, try box, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --bad:#b91c1c;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  .arr{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
+  .cell{display:flex;flex-direction:column;align-items:center}
+  .cell b{font:14px var(--mono);font-weight:400;min-width:38px;text-align:center;padding:6px 3px;border:1.5px solid var(--line);border-radius:6px;background:var(--stack)}
+  .cell small{font:10px var(--mono);color:var(--muted)}
+  .cell.empty b{border-style:dashed;color:transparent;background:none}
+  .cell.look b{background:var(--stk-bg);border-color:var(--stk)}
+  .cell.min b{background:var(--amber);border-color:var(--accent);color:var(--amber-ink);font-weight:700}
+  .cell.done b{background:var(--ok-bg);border-color:var(--ok)}
+  .cell.dim b{opacity:.35}
+  .gap{width:10px}
+  .out{font:13px var(--mono);margin-top:8px;color:var(--ok);min-height:1.2em}
+  .bars{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr);gap:6px 8px;align-items:center;margin-top:4px}
+  .bars .nm{font-size:13px}
+  .track{background:var(--stack);border-radius:5px;height:24px;position:relative;overflow:hidden}
+  .fill{height:100%;background:var(--stk);border-radius:5px;transition:width .3s}
+  .fill.win{background:var(--ok)}
+  .fill.lose{background:var(--accent)}
+  .track span{position:absolute;left:8px;top:2px;font:12.5px var(--mono);color:var(--ink);paint-order:stroke;stroke:var(--stack);stroke-width:3px}
+  @media (prefers-reduced-motion:reduce){.fill{transition:none}}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .part{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);margin-bottom:4px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto;white-space:pre-wrap}
+  .pts{display:inline-block;font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:0 8px;margin-left:6px;vertical-align:2px}
+  .big{font:700 20px var(--mono);color:var(--ok)}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;font-family:var(--mono)}
+  th:first-child,td:first-child{text-align:left;font-family:inherit}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  .scroll{overflow-x:auto}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap}
+  .try input{flex:1 1 220px;font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Golf scores: unsorted vs Merge Sort (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part B · Q1 · ANL (Algorithm Analysis) · ← / → keys step · sample scorecard of 8 players</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="label" id="arrlabel">Scores array</div>
+    <div class="arr" id="arr"></div>
+    <div class="out" id="out"></div>
+    <div class="label" style="margin-top:12px">Steps so far (each look, read, move or print = 1)</div>
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card try">
+    <label for="sc">Try your own scores (2 to 16 whole numbers)</label>
+    <div class="in"><input id="sc" value="72 68 75 70 81 69 74 71" autocomplete="off" spellcheck="false"><button id="go" class="primary">Run</button></div>
+    <div class="warn" id="warn"></div>
+    <div class="note">The last step also shows how the gap grows for n = 1,000 and 1,000,000.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">(a) Θ(n): read n values, O(1) each.                   1 pt
+
+(b) Θ(n log n): reading is O(n), Merge Sort is
+    O(n log n), and O(n) + O(n log n) = O(n log n).     1 + 2
+
+(c) Unsorted + linear search.
+    O(n) read + O(n) scan = O(n).
+    Sorting costs O(n log n) even though the min is
+    then arr[0] in O(1). n < n log n.                   1 + 2
+
+(d) Sort (part b) and output it.
+    O(n log n) sort + O(n) print = O(n log n).
+    n linear searches = n · O(n) = O(n²).               1 + 2</pre>
+    <ul class="traps">
+      <li>Adding run times: the <b>bigger</b> term wins. O(n) + O(n log n) = O(n log n).</li>
+      <li>(c) After sorting you don't even need binary search: the winner is at <b>arr[0]</b>. Sorting is still the slow part.</li>
+      <li>(d) The key's answer line says "Binary Search", but the option it explains is <b>sort + output</b>. Name the option and give both run times.</li>
+      <li>Each part is "answer + why" (1 + 2 pts). Always write the totals for <b>both</b> options and compare them.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let SC=[72,68,75,70,81,69,74,71];
+const lg=n=>Math.max(1,Math.ceil(Math.log2(n)));
+const fmt=x=>x>=1e12?(x/1e12).toFixed(1)+" trillion":x>=1e9?(x/1e9).toFixed(1)+" billion":x>=1e6?(x/1e6).toFixed(x>=1e7?0:1)+"M":x>=1e4?Math.round(x/1e3)+"k":String(x);
+
+function build(){
+  const n=SC.length, S=[];
+  const snap=o=>S.push(o);
+  // (a)
+  snap({part:"a",jump:"(a)",t:"Start: n scores to store",arr:SC.map(()=>null),cls:{},
+    rule:`n = ${n}`,why:"We have to read every score into the array. Nothing else happens yet.",bars:[["Read",0]]});
+  snap({part:"a",t:"Read all n scores: unsorted array",arr:[...SC],cls:Object.fromEntries(SC.map((_,i)=>[i,"look"])),
+    rule:`${n} reads × O(1) each = Θ(n)`,pts:"1 pt",why:"One step per value, constant time each. The array is in whatever order the scores arrived.",bars:[["Read",n]],big:"Θ(n)"});
+  // (b) bottom-up merge sort
+  const a=[...SC]; let w=1, ops=n, pass=0;
+  snap({part:"b",jump:"(b)",t:"Merge Sort: start from runs of 1",arr:[...a],runs:1,cls:{},
+    rule:"each pass merges neighbouring runs: n moves per pass",why:`Think of the ${n} scores as ${n} sorted runs of size 1. Each pass merges pairs of runs, which doubles their size.`,bars:[["Read",n],["Sort",0]]});
+  while(w<n){
+    const b=[];
+    for(let i=0;i<n;i+=2*w){const L=a.slice(i,i+w),R=a.slice(i+w,i+2*w);let p=0,q=0;while(p<L.length||q<R.length){if(q>=R.length||(p<L.length&&L[p]<=R[q]))b.push(L[p++]);else b.push(R[q++]);}}
+    for(let i=0;i<n;i++)a[i]=b[i];
+    w*=2; pass++; ops+=n;
+    snap({part:"b",t:`Pass ${pass}: runs of ${Math.min(w,n)}`,arr:[...a],runs:w,cls:w>=n?Object.fromEntries(a.map((_,i)=>[i,"done"])):{},
+      rule:`pass ${pass} of ⌈log₂ ${n}⌉ = ${lg(n)}   (${n} moves)`,
+      why:w>=n?`Sorted. There were log₂ n passes and each one did n work, so n·log n. Add the O(n) read: Θ(n log n).`:`Every value gets moved once per pass. The runs double each time, so there are only about log₂ n passes.`,
+      bars:[["Read",n],["Sort",ops-n]],pts:w>=n?"3 pts":"",big:w>=n?"Θ(n log n)":null});
+  }
+  const sorted=[...a], minI=SC.indexOf(Math.min(...SC));
+  // (c)
+  const tA=n+n, tB=n+n*lg(n)+1;
+  snap({part:"c",jump:"(c)",t:"Option 1: unsorted array, linear search for the min",arr:[...SC],cls:Object.fromEntries(SC.map((_,i)=>[i,i===minI?"min":"look"])),
+    rule:`look at all ${n} scores once, keep the smallest`,why:`Every score has to be checked once, since the min could be anywhere. The winner is ${SC[minI]}. Total: read n + scan n = Θ(n).`,
+    out:`winner: ${SC[minI]}`,bars:[["Option 1",tA],["Option 2",0]]});
+  snap({part:"c",t:"Option 2: sorted array, min is arr[0]",arr:[...sorted],cls:{0:"min"},
+    rule:`read n + Merge Sort n log n + arr[0] O(1)`,why:"Once the array is sorted, the winner is at index 0 in O(1). You don't even need a binary search. But the sort already cost n log n.",
+    out:`winner: ${sorted[0]}`,bars:[["Option 1",tA],["Option 2",tB]]});
+  snap({part:"c",t:"Winner: Option 1 (linear search)",arr:[...SC],cls:{[minI]:"min"},
+    rule:"Θ(n)  <  Θ(n log n)",why:"Both options find the same winner, but Option 1 never pays for sorting. Write both totals and compare them.",
+    pts:"1 + 2 pts",bars:[["Option 1",tA,"win"],["Option 2",tB,"lose"]],big:"Linear search: Θ(n)"});
+  // (d) n linear searches
+  snap({part:"d",jump:"(d)",t:"Option 1: n linear searches",arr:[...SC],cls:{},
+    rule:"repeat n times: scan the array for the smallest score not printed yet",why:"To print in ascending order without sorting, you have to find the next lowest score again and again. Each search is a full O(n) scan.",out:"printed: ",bars:[["Option 1",n],["Option 2",0]]});
+  const printed=new Set(); let cnt=n; const order=[];
+  for(let r=0;r<n;r++){
+    let best=-1; for(let i=0;i<n;i++) if(!printed.has(i)&&(best<0||SC[i]<SC[best])) best=i;
+    cnt+=n+1; printed.add(best); order.push(SC[best]);
+    const cls={}; for(let i=0;i<n;i++) cls[i]=printed.has(i)?(i===best?"min":"done"):"look";
+    snap({part:"d",t:`Search ${r+1} of ${n}: next lowest is ${SC[best]}`,arr:[...SC],cls,
+      rule:`scan ${n} + print 1  →  running total ${cnt}`,why:r===0?"The first search scans everything and finds the lowest.":r===n-1?`That's n searches × n looks each = n². Plus the read: Θ(n²).`:"Same full scan again. The printed scores are skipped, but they still get looked at.",
+      out:"printed: "+order.join(" "),bars:[["Option 1",cnt],["Option 2",0]],pts:r===n-1?"":"" ,big:r===n-1?"Θ(n²)":null});
+  }
+  const tD2=n+n*lg(n)+n;
+  snap({part:"d",t:"Option 2: Merge Sort once, then print",arr:[...sorted],cls:Object.fromEntries(sorted.map((_,i)=>[i,"done"])),
+    rule:"read n + sort n log n + print n",why:"Sort once, then walk the array left to right printing each score: O(n). Total Θ(n log n).",
+    out:"printed: "+sorted.join(" "),bars:[["Option 1",cnt],["Option 2",tD2]]});
+  snap({part:"d",t:"Winner: Option 2 (sort + output)",arr:[...sorted],cls:Object.fromEntries(sorted.map((_,i)=>[i,"done"])),
+    rule:"Θ(n log n)  <  Θ(n²)",why:"Now you need ALL the scores in order, so sorting pays off. n separate searches repeat the same work n times.",
+    pts:"1 + 2 pts",out:"printed: "+sorted.join(" "),bars:[["Option 1",cnt,"lose"],["Option 2",tD2,"win"]],big:"Sort + output: Θ(n log n)"});
+  // growth
+  const G=[n,1000,1e6].map(m=>({m,c1:2*m,c2:m+m*Math.log2(m)+1,d1:m+m*(m+1),d2:2*m+m*Math.log2(m)}));
+  snap({part:"all",jump:"Big n",t:"Why it matters for big n",arr:[...sorted],cls:{},
+    rule:"(c) n vs n log n      (d) n² vs n log n",why:"With a handful of scores everything is fast. With a million, n² is about 50,000× more work than n log n.",
+    table:G,bars:[]});
+  return S;
+}
+
+let ST=[], k=0;
+function render(){
+  const s=ST[k];
+  const runs=s.runs&&s.runs<SC.length?s.runs:0;
+  $("arr").innerHTML=s.arr.map((v,i)=>(runs&&i>0&&i%runs===0?'<span class="gap"></span>':"")+`<div class="cell ${v===null?"empty":(s.cls[i]||"")}"><b>${v===null?"·":v}</b><small>${i}</small></div>`).join("");
+  $("arrlabel").textContent=s.runs?`Scores array — sorted runs of ${Math.min(s.runs,SC.length)}`:"Scores array";
+  $("out").textContent=s.out||"";
+  const mx=Math.max(1,...ST.filter(x=>x.part===s.part).flatMap(x=>x.bars.map(b=>b[1])));
+  $("bars").innerHTML=s.bars.map(b=>`<div class="nm">${b[0]}</div><div class="track"><div class="fill ${b[2]||""}" style="width:${b[1]/mx*100}%"></div><span>${b[1]}</span></div>`).join("");
+  let w=`<div class="part">${s.part==="all"?"Big picture":"Part ("+s.part+")"}</div><h2>${esc(s.t)}${s.pts?`<span class="pts">${s.pts}</span>`:""}</h2><div class="rule">${esc(s.rule)}</div><p>${esc(s.why)}</p>`;
+  if(s.table) w+=`<div class="scroll"><table><tr><th>n</th><th>(c) opt 1</th><th>(c) opt 2</th><th>(d) opt 1</th><th>(d) opt 2</th></tr>${s.table.map(r=>`<tr><td>${r.m.toLocaleString()}</td><td>${fmt(Math.round(r.c1))}</td><td>${fmt(Math.round(r.c2))}</td><td>${fmt(Math.round(r.d1))}</td><td>${fmt(Math.round(r.d2))}</td></tr>`).join("")}</table></div>`;
+  if(s.big) w+=`<div class="big">${s.big}</div>`;
+  $("why").innerHTML=w;
+  $("stepno").textContent=`Step ${k+1} / ${ST.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===ST.length-1;
+  const ji=ST.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);
+  [...$("jumps").children].forEach((b,j)=>b.classList.toggle("on",ji[j]===k));
+}
+function load(){
+  const t=$("sc").value.trim(), v=t?t.split(/[\s,]+/).map(Number):[];
+  if(v.length<2||v.length>16||v.some(x=>!Number.isInteger(x))){$("warn").textContent="Enter 2 to 16 whole numbers.";return;}
+  $("warn").textContent=""; SC=v; ST=build(); k=0;
+  $("jumps").innerHTML=ST.filter(s=>s.jump).map(s=>`<button>${s.jump}</button>`).join("");
+  render();
+}
+$("go").addEventListener("click",load);
+$("sc").addEventListener("keydown",e=>{if(e.key==="Enter")load();});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ji=ST.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);k=ji[[...$("jumps").children].indexOf(b)];render();});
+$("next").addEventListener("click",()=>{if(k<ST.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<ST.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+load();
+}
+</script>
+</body>
+</html>

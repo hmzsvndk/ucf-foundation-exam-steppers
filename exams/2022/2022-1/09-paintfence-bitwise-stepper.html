@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>paintFence() — Bitwise Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#d9d9d4;--acc:#2f5bd3;--accbg:#e9effc;--hl:#fff1b8;--hlb:#d9a900;--bad:#c62828;--ok:#1f8a4c;--okbg:#e7f6ee;--red:#e2202b;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1d1d20;--ink:#ececef;--mute:#9a9aa2;--line:#3a3a40;--acc:#7da2ff;--accbg:#1f2a44;--hl:#4a3d0a;--hlb:#d6a800;--bad:#ff6b6b;--ok:#4cc27f;--okbg:#173225;--red:#ff4d55}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;font-weight:600}
+code{font-family:var(--mono);font-size:.92em}
+.key{border-left:3px solid var(--acc);padding-left:10px;font-size:14px}
+.code{font:12.5px/1.7 var(--mono);overflow-x:auto}
+.ln{display:flex;padding:0 6px;border-radius:5px;white-space:pre;min-width:max-content;border:1px solid transparent}
+.ln.on{background:var(--accbg);border-color:var(--acc)}
+.pts{color:var(--mute);margin-left:auto;padding-left:18px}
+.ln.on .pts{color:var(--acc);font-weight:700}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.count{color:var(--mute);font-size:13px;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{font-size:12.5px;padding:3px 9px}
+.btns button.cur{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.exp h2{font-size:16px;margin:0 0 4px}
+.exp p{margin:0}
+.scroll{overflow-x:auto}
+.fence{display:grid;grid-template-columns:repeat(20,24px);gap:3px;min-width:max-content}
+.pk{height:56px;border:1.5px solid var(--ink);background:#fff;position:relative}
+.pk.on{background:var(--red)}
+.pk.stamp{outline:3px solid var(--hlb);outline-offset:1px}
+.pk.new{box-shadow:inset 0 0 0 3px var(--hlb)}
+.fidx{display:grid;grid-template-columns:repeat(20,24px);gap:3px;font:10px var(--mono);color:var(--mute);text-align:center;margin-top:2px;min-width:max-content}
+.bits{font:13px var(--mono);border-collapse:collapse;margin-top:4px}
+.bits td{width:22px;height:24px;text-align:center;border:1px solid var(--line)}
+.bits td.lbl{width:auto;border:none;text-align:right;padding-right:8px;color:var(--mute);white-space:nowrap}
+.bits td.dec{width:auto;border:none;text-align:left;padding-left:10px;white-space:nowrap}
+.bits tr.hdr td{border:none;font-size:10px;color:var(--mute);height:16px}
+.bits td.one{background:var(--accbg);font-weight:700;color:var(--acc)}
+.bits tr.res td.one{background:var(--okbg);color:var(--ok)}
+.bits tr.dim td{opacity:.35}
+.bits tr.sep td{border:none;height:6px}
+.bits tr.res td:not(.lbl):not(.dec){border-top:2px solid var(--ink)}
+.note{font-size:12.5px;color:var(--mute);margin-top:8px}
+.result{margin-top:10px;font-weight:700;padding:7px 10px;border-radius:7px;background:var(--okbg);color:var(--ok)}
+.warnplus{font-size:13px;color:var(--bad);margin-top:6px}
+.pat{display:flex;gap:4px;margin:4px 0 8px}
+.pat .pk{width:24px;height:44px;cursor:pointer}
+.try input{font:13px var(--mono);width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);margin:2px 0 6px}
+.try label{font-size:12.5px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>paintFence() — step through the bits</h1>
+  <div class="sub">FE Spring 2022 · Section D Q3 (DSN Bitwise Operators, 10 pts) · code &amp; points = official answer key · ← / → keys work</div>
+
+  <div class="card key"><b>The idea:</b> <code>pattern &lt;&lt; loc</code> slides the stamp so its left end sits on picket <code>loc</code>. <code>res | …</code> adds those painted pickets to the fence. <b>Watch the direction:</b> on the fence, picket 0 is on the <b>left</b>; in binary, bit 0 is on the <b>right</b>.</div>
+
+  <div class="card">
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <span class="count" id="count"></span>
+      <button id="next" class="pri">Next ▶</button>
+    </div>
+    <div class="btns" id="jumps"></div>
+  </div>
+
+  <div class="card exp" id="exp"></div>
+
+  <div class="card">
+    <div class="label">Fence (picket k painted ⇔ bit k of res is 1)</div>
+    <div class="scroll">
+      <div class="fence" id="fence"></div>
+      <div class="fidx" id="fidx"></div>
+    </div>
+    <div class="label" style="margin-top:14px">Binary (bit 0 on the right)</div>
+    <div class="scroll"><table class="bits" id="bits"></table></div>
+    <div id="plus"></div>
+    <div id="result"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Code (answer key)</div>
+    <div class="code" id="code"></div>
+  </div>
+
+  <div class="card try">
+    <div class="label">Try your own</div>
+    <label>Pattern — click pickets to paint (left = bit 0): <b id="patVal"></b></label>
+    <div class="pat" id="patEdit"></div>
+    <label>paintLoc (distinct numbers 0–15, comma-separated)</label>
+    <input id="iLoc" value="1, 4">
+    <button id="load" class="pri">Load</button>
+    <button id="reset">Exam example</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  ["int paintFence(int pattern, int paintLoc[], int paintLen) {", ""],
+  ["    int res = 0;", "1 pt"],
+  ["    for (int i = 0; i < paintLen; i++)", "2 pts"],
+  ["        res = res | (pattern << paintLoc[i]);", "6 pts"],
+  ["    return res;", "1 pt"],
+  ["}", ""]
+];
+const W = 20;
+const EX = {pattern: 11, locs: [1, 4]};
+let pattern = 11, locs = [1, 4], steps = [], cur = 0, editPat = 11;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const bitsOf = v => Array.from({length: W}, (_, k) => (v >> k) & 1);
+
+function build(){
+  const S = []; let res = 0, plusSum = 0;
+  const snap = o => S.push(Object.assign({res, rows: [], stamp: null, newBits: 0, tag: null, plus: null, ret: null}, o));
+  snap({line: 1, title: "res = 0", text: `Start with an all-white fence: every bit is 0.`, tag: "Start"});
+  locs.forEach((loc, i) => {
+    const sh = pattern << loc;
+    snap({line: 3, stamp: loc, rows: [{lbl: `pattern`, v: pattern, dim: true}, {lbl: `pattern << ${loc}`, v: sh}],
+      tag: `loc=${loc}`,
+      title: `i = ${i}: pattern << ${loc} = ${sh}`,
+      text: `Shift left by ${loc}: every painted bit moves up ${loc} places → the stamp's left end lands on picket ${loc}. ${pattern} × 2<sup>${loc}</sup> = ${sh}.`});
+    const before = res;
+    res = res | sh;
+    plusSum += sh;
+    const overlap = before & sh;
+    snap({line: 3, stamp: loc, newBits: res & ~before, rows: [{lbl: "res (before)", v: before}, {lbl: `| pattern << ${loc}`, v: sh}, {sep: true}, {lbl: "res", v: res, res: true}],
+      title: `res = ${before} | ${sh} = ${res}`,
+      text: `OR keeps every 1 from either row.${overlap ? ` Picket${(overlap & (overlap - 1)) ? "s" : ""} ${bitsOf(overlap).map((b, k) => b ? k : null).filter(x => x !== null).join(", ")} were already painted — OR leaves them at 1.` : ""}`,
+      plus: plusSum !== res ? plusSum : null});
+  });
+  snap({line: 4, title: `return ${res}`, text: `Painted pickets: ${bitsOf(res).map((b, k) => b ? k : null).filter(x => x !== null).join(", ") || "none"} → ${bitsOf(res).map((b, k) => b ? `2<sup>${k}</sup>` : null).filter(Boolean).join(" + ") || "0"} = <b>${res}</b>.`, tag: "return", ret: res, rows: [{lbl: "res", v: res, res: true}], plus: plusSum !== res ? plusSum : null});
+  return S;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length - 1;
+  document.getElementById("exp").innerHTML = `<h2>${s.title}</h2><p>${s.text}</p>`;
+  document.getElementById("code").innerHTML = CODE.map(([c, p], k) =>
+    `<div class="ln${k === s.line ? " on" : ""}"><span>${esc(c)}</span><span class="pts">${p}</span></div>`).join("");
+
+  const rb = bitsOf(s.res), nb = bitsOf(s.newBits);
+  document.getElementById("fence").innerHTML = rb.map((b, k) => {
+    const inStamp = s.stamp !== null && k >= s.stamp && k < s.stamp + 5;
+    return `<div class="pk${b ? " on" : ""}${inStamp ? " stamp" : ""}${nb[k] ? " new" : ""}"></div>`;
+  }).join("");
+  document.getElementById("fidx").innerHTML = rb.map((_, k) => `<div>${k}</div>`).join("");
+
+  let t = `<tr class="hdr"><td class="lbl"></td>${Array.from({length: W}, (_, i) => `<td>${W - 1 - i}</td>`).join("")}<td class="dec"></td></tr>`;
+  const rows = s.rows.length ? s.rows : [{lbl: "res", v: s.res, res: true}];
+  rows.forEach(r => {
+    if (r.sep){ t += `<tr class="sep"><td></td></tr>`; return; }
+    const b = bitsOf(r.v).reverse();
+    t += `<tr class="${r.res ? "res" : ""}${r.dim ? " dim" : ""}"><td class="lbl">${esc(r.lbl)}</td>${b.map(x => `<td class="${x ? "one" : ""}">${x}</td>`).join("")}<td class="dec">= ${r.v}</td></tr>`;
+  });
+  document.getElementById("bits").innerHTML = t;
+  document.getElementById("plus").innerHTML = s.plus !== null ? `<div class="warnplus">With + instead of |, you'd get ${s.plus} ✗ — overlapping pickets get counted twice and carry into the wrong bit.</div>` : "";
+  document.getElementById("result").innerHTML = s.ret !== null ? `<div class="result">paintFence returns ${s.ret}</div>` : "";
+
+  let tagIdx = 0;
+  steps.forEach((x, k) => { if (x.tag && k <= cur) tagIdx = k; });
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("cur", +b.dataset.k === tagIdx));
+}
+
+function load(){
+  steps = build(); cur = 0;
+  document.getElementById("jumps").innerHTML = steps.map((s, k) => s.tag ? `<button data-k="${k}">${s.tag}</button>` : "").join("");
+  document.querySelectorAll("#jumps button").forEach(b => b.onclick = () => { cur = +b.dataset.k; render(); });
+  render();
+}
+
+function drawPat(){
+  document.getElementById("patEdit").innerHTML = Array.from({length: 5}, (_, k) =>
+    `<div class="pk${(editPat >> k) & 1 ? " on" : ""}" data-k="${k}" title="bit ${k}"></div>`).join("");
+  document.getElementById("patVal").textContent = `${editPat} (binary ${editPat.toString(2).padStart(5, "0")})`;
+  document.querySelectorAll("#patEdit .pk").forEach(p => p.onclick = () => { editPat ^= (1 << +p.dataset.k); drawPat(); });
+}
+
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+document.getElementById("load").onclick = () => {
+  const err = document.getElementById("err");
+  const raw = document.getElementById("iLoc").value.split(",").map(x => x.trim()).filter(Boolean);
+  const ls = raw.map(Number);
+  if (!ls.length) return err.textContent = "Add at least one location.";
+  if (ls.some(x => !Number.isInteger(x) || x < 0 || x > 15)) return err.textContent = "Locations must be whole numbers 0–15.";
+  if (new Set(ls).size !== ls.length) return err.textContent = "Locations must be distinct.";
+  if (ls.length > 8) return err.textContent = "Max 8 locations.";
+  err.textContent = ""; pattern = editPat; locs = ls; load();
+  window.scrollTo({top:0, behavior:"smooth"});
+};
+document.getElementById("reset").onclick = () => {
+  editPat = EX.pattern; pattern = EX.pattern; locs = EX.locs.slice();
+  document.getElementById("iLoc").value = locs.join(", "); document.getElementById("err").textContent = "";
+  drawPat(); load();
+};
+drawPat();
+load();
+</script>
+</body>
+</html>

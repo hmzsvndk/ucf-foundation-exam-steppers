@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>str2lst Stepper (Spring 2013 B3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool for one linked-list function
+   IDEA: the string's char array above, the heap's nodes below, pointers as tags under the nodes
+   PICTURE: str[] cells with the i marker; the list growing node by node with dummy/curr_ptr/tmp/ans tags
+   COLOUR and TYPE: sky band, white/night ground, orange = what just changed; Outfit + Inter, mono for code
+   LAYOUT: band title, solution tabs, memory card, code | pointers, step text, controls, own string */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#566a80,#9db0c6);--card:light-dark(#f1f6fb,#122339);--line:light-dark(#d3e0ec,#26405c);--sky:#4fb3e8;--or:#ff7a1a;--stk:light-dark(#d9effb,#173f5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--sky);color:#10223a}
+h1{font:600 clamp(28px,4vw,40px)/1.05 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:62ch}
+h2{font:600 17px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.wrap{max-width:1100px;margin:0 auto}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{border:1px solid var(--line);border-radius:10px;padding:14px}
+.lbl{font-size:13px;color:var(--mut);margin:0 0 6px}
+.arr{display:flex;flex-wrap:wrap;gap:0;margin-bottom:16px}
+.cell{display:flex;flex-direction:column;align-items:center;width:44px}
+.cell .mk{height:18px;font:600 12px Inter;color:var(--or)}
+.cell .bx{width:44px;height:40px;border:2px solid var(--line);margin-left:-2px;display:grid;place-items:center;font:600 17px 'JetBrains Mono',monospace;background:var(--card)}
+.cell.cur .bx{border-color:var(--or);background:color-mix(in srgb,var(--or) 18%,var(--bg))}
+.cell .ix{font:12px 'JetBrains Mono',monospace;color:var(--mut)}
+.mem{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;min-height:90px}
+.chain{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 0}
+.nw{display:flex;flex-direction:column;align-items:center}
+.nd{display:grid;grid-template-columns:40px 30px;border:2px solid var(--line);border-radius:6px;background:var(--card);font:600 17px 'JetBrains Mono',monospace}
+.nd span{padding:7px 0;text-align:center}.nd span+span{border-left:2px solid var(--line);font-size:13px;color:var(--mut);align-self:center}
+.nd.dummy{border-style:dashed;grid-template-columns:62px 30px}.nd.dummy span:first-child{font:500 13px Inter;color:var(--mut)}
+.nd.hot{border-color:var(--or);box-shadow:0 0 0 3px color-mix(in srgb,var(--or) 25%,transparent)}
+.tags{display:flex;flex-direction:column;align-items:center;margin-top:4px;gap:2px}
+.tag{font:600 12px 'JetBrains Mono',monospace;background:var(--stk);border-radius:4px;padding:0 6px}
+.ar{align-self:flex-start;padding:7px 4px;color:var(--mut);font:16px 'JetBrains Mono',monospace}
+.ar.hot{color:var(--or);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:14px}
+pre{margin:0;font:13px/1.65 'JetBrains Mono',monospace;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:0 6px;border-radius:4px;white-space:pre}
+.ln.on{background:color-mix(in srgb,var(--or) 22%,transparent)}
+.pt{font:600 12px Inter;color:var(--mut);align-self:center}
+.ln.on .pt{color:var(--or)}
+.vars{display:grid;gap:6px;font:14px 'JetBrains Mono',monospace}
+.vars div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.vars div.hot{color:var(--or);font-weight:600}
+.say{margin-top:16px;border-left:4px solid var(--or);padding:10px 14px;background:var(--card);border-radius:0 8px 8px 0}
+.say .m{font:600 17px/1.4 Inter;margin:0 0 4px}.say .r{margin:0;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input{font:500 16px Inter;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.jmp{font-size:14px;min-height:38px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#cnt{color:var(--mut);font-size:14px;margin-left:auto}
+.try{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+#sIn{flex:1 1 200px;font-family:'JetBrains Mono',monospace}
+#warn{color:var(--or);font-size:14px;margin:6px 0 0;min-height:1em}
+.keys{margin:14px 0 0;padding-left:20px;color:var(--mut);font-size:15px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}#cnt{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>str2lst: one node per character, in order</h1>
+<p>Spring 2013 FE, Part B Q3 (10 pts: 4 new node · 3 attaching · 3 ordering). Two full-credit solutions: build forward with a tail pointer, or count first and build backward.</p>
+</div></header>
+<main class="band"><div class="wrap">
+<div class="tabs" id="tabs"><button data-s="A">Solution 1: dummy head + tail pointer</button><button data-s="B">Solution 2: count, then build backward</button></div>
+<section class="panel">
+<p class="lbl">char *str (the array in memory)</p>
+<div class="arr" id="arr"></div>
+<p class="lbl">Nodes (each box: data | next)</p>
+<div class="mem" id="mem"></div>
+</section>
+<div class="grid">
+<section class="panel"><h2>Answer code + points</h2><pre id="code"></pre></section>
+<section class="panel"><h2>Variables</h2><div class="vars" id="vars"></div></section>
+</div>
+<div class="say"><p class="m" id="msg"></p><p class="r" id="rule"></p></div>
+<div class="ctl">
+<button id="back">← Back</button><button id="next" class="pri">Next →</button>
+<span id="cnt"></span>
+</div>
+<div class="ctl" id="jumps"></div>
+<div class="try">
+<h2>Try your own string</h2>
+<div class="ctl" style="margin-top:0"><input id="sIn" maxlength="8" aria-label="String" value="CODE"><button id="run" class="pri">Run</button></div>
+<p id="warn"></p>
+<ul class="keys">
+<li>No string.h, so no strlen: walk until '\0' yourself.</li>
+<li>Prepending is easy but reverses the order. Either keep a tail pointer (solution 1) or walk the string from the back (solution 2).</li>
+<li>Set every field of a malloc'd node: data and next. malloc does not set next to NULL.</li>
+<li>Solution 1: dummy_head is a local struct, but returning dummy_head.next is fine because that points to heap memory.</li>
+</ul>
+</div>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CODE={
+A:[['a1','struct node dummy_head;',''],['a2','struct node *curr_ptr = &dummy_head;',''],['a3','dummy_head.next = NULL;',''],['a4','int i = 0;',''],
+['a5',"while (str[i] != '\\0') {",''],['a6','  struct node *tmp =','4 new'],['a6','      malloc(sizeof(struct node));',''],['a7','  tmp->next = NULL;',''],['a8','  tmp->data = str[i];',''],
+['a9','  curr_ptr->next = tmp;','3 attach'],['a10','  curr_ptr = tmp;','3 order'],['a11','  i++;',''],['','}',''],['a13','return dummy_head.next;','']],
+B:[['b1','int i = 0;',''],['b2',"while (str[i] != '\\0') i++;",''],['b3','i--;','3 order'],['b4','struct node* ans = NULL;',''],
+['b5','while (i >= 0) {',''],['b6','  struct node* temp =','4 new'],['b6','      malloc(sizeof(struct node));',''],['b7','  temp->next = ans;','3 attach'],['b8','  temp->data = str[i];',''],
+['b9','  i--;',''],['b10','  ans = temp;',''],['','}',''],['b12','return ans;','']]};
+let sol='A',str='CODE',steps=[],k=0;
+
+function build(){
+  steps=[];const N=[],P={};let i=null,hotN=-1,hotA=-1,hotV='';
+  const snap=(line,msg,rule,kind)=>{steps.push({line,msg,rule,kind,N:N.map(n=>({...n})),P:{...P},i,hotN,hotA,hotV});hotN=-1;hotA=-1;hotV=''};
+  const lab=id=>id===null?'NULL':id===undefined?'?':N[id].dummy?'&dummy_head':`node '${N[id].ch}'`;
+  if(sol==='A'){
+    N.push({ch:'',next:undefined,dummy:true});hotN=0;
+    snap('a1','Make a struct node called dummy_head on the stack.','It is a placeholder in front of the real list, so the first node needs no special case.','setup');
+    P.curr_ptr=0;hotV='curr_ptr';snap('a2','curr_ptr points at dummy_head.','curr_ptr always points at the LAST node, so new nodes go on the end.');
+    N[0].next=null;hotN=0;snap('a3','dummy_head.next = NULL: the list is empty so far.','');
+    i=0;hotV='i';snap('a4','i = 0: start at the first character.','');
+    for(const c of str){
+      snap('a5',`str[${i}] = '${c}', not '\\0', so enter the loop.`,'Loop runs once per character.','c'+i);
+      N.push({ch:'?',next:undefined});P.tmp=N.length-1;hotN=P.tmp;hotV='tmp';
+      snap('a6',`malloc a new node; tmp points to it.`,'Its fields hold garbage until you set them.','new'+i);
+      N[P.tmp].next=null;hotN=P.tmp;snap('a7','tmp->next = NULL.','It will be the last node, so nothing comes after it yet.');
+      N[P.tmp].ch=c;hotN=P.tmp;snap('a8',`tmp->data = '${c}'.`,'New node is filled (4 pts).');
+      const prev=P.curr_ptr;N[prev].next=P.tmp;hotA=prev;
+      snap('a9',`curr_ptr->next = tmp: hook '${c}' after ${lab(prev)}.`,'Attaching (3 pts): link the old last node to the new one.','att'+i);
+      P.curr_ptr=P.tmp;hotV='curr_ptr';snap('a10',`curr_ptr = tmp: '${c}' is now the last node.`,'Moving the tail keeps the characters left to right (3 pts ordering).');
+      i++;hotV='i';snap('a11',`i++ → i = ${i}.`,'');
+    }
+    snap('a5',`str[${i}] = '\\0', so the loop ends.`,'The terminator itself never becomes a node.');
+    delete P.tmp;
+    snap('a13','return dummy_head.next: the first real node.','Skip the dummy. The nodes are on the heap, so they outlive this function.','ret');
+  } else {
+    i=0;hotV='i';snap('b1','i = 0.','First count the characters: no strlen allowed.','setup');
+    while(i<str.length){snap('b2',`str[${i}] = '${str[i]}' ≠ '\\0' → i++.`,'Just counting, no nodes yet.');i++;hotV='i'}
+    snap('b2',`str[${i}] = '\\0' → stop. i = ${i} = length.`,'');
+    i--;hotV='i';snap('b3',`i-- → i = ${i}, the index of the LAST character.`,'Build from the back: prepending in reverse gives the right order (3 pts ordering).');
+    P.ans=null;hotV='ans';snap('b4','ans = NULL: empty list.','');
+    while(i>=0){
+      const c=str[i];
+      snap('b5',`i = ${i} ≥ 0, enter the loop for str[${i}] = '${c}'.`,'','c'+(str.length-1-i));
+      N.push({ch:'?',next:undefined});P.temp=N.length-1;hotN=P.temp;hotV='temp';
+      snap('b6','malloc a new node; temp points to it.','Fields are garbage until set.','new'+(str.length-1-i));
+      N[P.temp].next=P.ans;hotA=P.temp;
+      snap('b7',`temp->next = ans: put the new node in FRONT of ${P.ans===null?'the empty list':`'${N[P.ans].ch}'`}.`,'Attaching (3 pts).','att'+(str.length-1-i));
+      N[P.temp].ch=c;hotN=P.temp;snap('b8',`temp->data = '${c}'.`,'New node filled (4 pts).');
+      i--;hotV='i';snap('b9',`i-- → i = ${i}.`,'');
+      P.ans=P.temp;hotV='ans';snap('b10',`ans = temp: the list now starts at '${c}'.`,'');
+    }
+    snap('b5',`i = ${i} < 0, so the loop ends.`,'');
+    delete P.temp;
+    snap('b12','return ans: the front of the list.','First node is str[0], last is the char before \'\\0\'. Order matches the string.','ret');
+  }
+  // verify
+  const s=steps[steps.length-1];let h=sol==='A'?s.N[0].next:s.P.ans,out='';
+  while(h!==null&&h!==undefined){out+=s.N[h].ch;h=s.N[h].next}
+  s.rule+=` List: ${out.split('').join(' → ')}${out?' → ':''}NULL. ${out===str?'Matches the string ✓':'Mismatch ✗'}`;
+}
+
+function memHTML(s){
+  const refd=new Set(s.N.map(n=>n.next).filter(x=>x!==null&&x!==undefined));
+  let roots=s.N.map((_,i)=>i).filter(i=>!refd.has(i));
+  if(sol==='B')roots.reverse();
+  const tagsOf=id=>Object.entries(s.P).filter(([,v])=>v===id).map(([n])=>`<span class="tag">${n}</span>`).join('');
+  const chains=roots.map(r=>{let h=r,out='';const seen=new Set();
+    while(h!==null&&h!==undefined&&!seen.has(h)){seen.add(h);const n=s.N[h];
+      out+=`<div class="nw"><div class="nd${n.dummy?' dummy':''}${h===s.hotN?' hot':''}"><span>${n.dummy?'dummy_head':esc(n.ch)}</span><span>${n.next===undefined?'?':n.next===null?'/':'•'}</span></div><div class="tags">${tagsOf(h)}</div></div>`;
+      if(n.next!==undefined)out+=`<span class="ar${h===s.hotA?' hot':''}">→</span>`;
+      h=n.next;}
+    if(h===null)out+=`<span class="ar">NULL</span>`;
+    return `<div class="chain">${out}</div>`}).join('');
+  return chains||'<span class="lbl">No nodes yet.</span>';
+}
+function render(){
+  const s=steps[k];
+  $('#tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.s===sol));
+  $('#arr').innerHTML=[...str,'\\0'].map((c,ix)=>`<div class="cell${ix===s.i?' cur':''}"><span class="mk">${ix===s.i?'i ↓':''}</span><span class="bx">${esc(c)}</span><span class="ix">${ix}</span></div>`).join('');
+  $('#mem').innerHTML=memHTML(s);
+  $('#code').innerHTML=CODE[sol].map(([id,t,p])=>`<div class="ln${id&&id===s.line?' on':''}"><span>${esc(t)}</span><span class="pt">${p}</span></div>`).join('');
+  const lab=id=>id===null?'NULL':id===undefined?'?':s.N[id].dummy?'&dummy_head':`node '${esc(s.N[id].ch)}'`;
+  const v=[['i',s.i===null?'—':s.i]];Object.entries(s.P).forEach(([n,id])=>v.push([n,lab(id)]));
+  $('#vars').innerHTML=v.map(([n,x])=>`<div class="${n===s.hotV?'hot':''}"><span>${n}</span><span>${x}</span></div>`).join('');
+  $('#msg').textContent=s.msg;$('#rule').textContent=s.rule;
+  $('#cnt').textContent=`Step ${k+1} of ${steps.length}`;
+  $('#back').disabled=k===0;$('#next').disabled=k===steps.length-1;
+}
+function jumps(){
+  const J=[['setup','Setup']];
+  for(let j=0;j<str.length;j++)J.push(['new'+j,`Node ${j+1}`],['att'+j,`Attach ${j+1}`]);
+  J.push(['ret','Return']);
+  $('#jumps').innerHTML=J.map(([kd,t])=>{const i=steps.findIndex(s=>s.kind===kd);return i<0?'':`<button class="jmp" data-j="${i}">${t}</button>`}).join('');
+}
+function load(){build();k=0;jumps();render()}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){sol=b.dataset.s;load()}});
+$('#jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render()}});
+$('#next').addEventListener('click',()=>{if(k<steps.length-1){k++;render()}});
+$('#back').addEventListener('click',()=>{if(k>0){k--;render()}});
+const go=()=>{const v=$('#sIn').value;if(!v.length||v.length>8){$('#warn').textContent='Use 1 to 8 characters.';return}$('#warn').textContent='';str=v;load()};
+$('#run').addEventListener('click',go);
+$('#sIn').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click()});
+load();
+}
+</script>
+</body>
+</html>

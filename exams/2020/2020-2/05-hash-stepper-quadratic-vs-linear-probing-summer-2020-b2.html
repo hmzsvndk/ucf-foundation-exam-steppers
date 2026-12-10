@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash Stepper — quadratic vs linear probing (Summer 2020 B2)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#cfcdc6;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --bad:#b91c1c; --bad-bg:#fdecec; --soft:#f5f3ee; --occ:#eef4ff;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#4a4a4e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --bad:#f87171; --bad-bg:#3a1a1a; --soft:#2a2a2d; --occ:#1d2738;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .row .tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+  .row button{font-size:12px;padding:4px 9px}
+  .row button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  /* hash table */
+  .tbl{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:0;border:2px solid var(--ink);border-radius:2px}
+  .cell{position:relative;border-right:1px solid var(--ink);height:46px;display:flex;align-items:center;justify-content:center;font:12px var(--mono);cursor:pointer;background:var(--card);overflow:hidden;text-overflow:ellipsis;padding:0 1px}
+  .cell:last-child{border-right:none}
+  .cell.occ{background:var(--occ)}
+  .cell.hit{background:var(--bad-bg);color:var(--bad);font-weight:700}
+  .cell.land{background:var(--ok-bg);color:var(--ok);font-weight:700;box-shadow:inset 0 0 0 2px var(--ok)}
+  .cell.start{box-shadow:inset 0 0 0 2px var(--accent)}
+  .cell.mark{background:var(--accent-bg)}
+  .pb{position:absolute;top:1px;left:2px;font:700 9px var(--mono);color:var(--muted)}
+  .cell.hit .pb{color:var(--bad)} .cell.land .pb{color:var(--ok)}
+  .idx{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));font:12px var(--mono);text-align:center;color:var(--muted);margin-top:3px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+  .map{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:2px;margin-top:10px;font:12px var(--mono);text-align:center}
+  .map div{padding:3px 0;border-radius:3px;line-height:1.35}
+  .map .on{background:var(--accent-bg);color:var(--accent);font-weight:700}
+
+  .cond{font:13px var(--mono);background:var(--soft);border-radius:6px;padding:6px 8px;margin:6px 0;white-space:pre-wrap;overflow-x:auto}
+  .X{color:var(--bad);font-weight:700} .O{color:var(--ok);font-weight:700}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .ans{font-weight:700;padding:6px 10px;border-radius:6px;margin:6px 0;background:var(--ok-bg);color:var(--ok)}
+  table.sum{border-collapse:collapse;font:13px var(--mono);margin:6px 0}
+  table.sum td,table.sum th{border:1px solid var(--line);padding:3px 8px;text-align:center}
+  table.sum th{font:600 12px system-ui,sans-serif;color:var(--muted)}
+  table.sum .mx{background:var(--accent-bg);color:var(--accent);font-weight:700}
+  code{font-family:var(--mono);font-size:.92em}
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:6px 0}
+
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:160px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hash table: min / max collisions (10 pts)</h1>
+  <div class="sub">Summer 2020 · Part B · Q2 · ALG (Hash Tables) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Hash table (size 11)</div>
+    <div class="tbl" id="tbl"></div>
+    <div class="idx" id="idx"></div>
+    <div class="hint">Click a cell to make it full or empty and try a different table. <button id="reset" style="font-size:12px;padding:2px 8px">Reset to exam</button></div>
+    <div class="label" style="margin-top:12px">hash = (first letter − 'a') % 11 → which letters start where</div>
+    <div class="map" id="map"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"><span class="tag">Jump</span></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <details open>
+      <summary>Answer key</summary>
+      <div class="trap"><b>a)</b> 0 collisions: any string starting with <code>e h i k p s t v</code> (cells 4, 7, 8, 10)</div>
+      <div class="trap"><b>b)</b> Max with quadratic (4 collisions): any string starting with <code>c f n q y</code> (cells 2, 5)</div>
+      <div class="trap"><b>c)</b> <code>c, f, n, q, y</code> (1 pt each)</div>
+      <div class="trap"><b>d)</b> Max with linear (4 collisions): any string starting with <code>a l w</code> (cell 0)</div>
+      <div class="trap" style="color:var(--muted)">Only the first letter matters, so "cat" works for (b). a–z → 0–25, then % 11. So a, l, w → 0; b, m, x → 1; and so on (each cell gets every 11th letter).</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own string</div>
+    <div class="try">
+      <label>string (letters only)<input id="inS" value="cat"></label>
+      <button id="probe">Probe it</button>
+    </div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const N=11;
+const EXAM=["llama","xenon","want","yurt","","mop","nook","","","uvula",""];
+let TABLE=EXAM.slice(), STEPS=[], step=0, CUSTOM=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const L=c=>String.fromCharCode(97+c);
+const lettersFor=cell=>{const r=[];for(let c=0;c<26;c++) if(c%N===cell) r.push(L(c)); return r;};
+const occ=k=>!!TABLE[k];
+
+function probe(start, kind){
+  // returns [{cell, i, full}] until empty, or null-terminated if cycle (11 tries)
+  const seq=[];
+  for(let i=0;i<N*2;i++){
+    const cell = kind==="q" ? (start+i*i)%N : (start+i)%N;
+    seq.push({cell,i,full:occ(cell)});
+    if(!occ(cell)) return {seq, coll:i, found:true};
+    if(kind==="l" && i>=N-1) break;
+  }
+  return {seq, coll:seq.length, found:false};
+}
+function seqText(start,p,kind){
+  return p.seq.map(x=>`${kind==="q"?`${start} + ${x.i}² = ${start+x.i*x.i}`:`${start} + ${x.i} = ${start+x.i}`}${(kind==="q"?start+x.i*x.i:start+x.i)>=N?` % 11 = ${x.cell}`:""} → ${x.full?`<span class="X">full (${esc(TABLE[x.cell])})</span>`:`<span class="O">empty ✓</span>`}`).join("\n")
+    + (p.found?`\n<b>${p.coll} collision${p.coll===1?"":"s"}</b>`:`\n<span class="X">never finds a spot</span>`);
+}
+
+function build(){
+  const st=[];
+  const empties=[...Array(N).keys()].filter(k=>!occ(k));
+  const fulls=[...Array(N).keys()].filter(k=>occ(k));
+  st.push({tags:["Hash"], marks:[], probes:null, mapOn:[],
+    title:"How strings land",
+    body:`<p>Only the <b>first letter</b> is used: a→0 … z→25, then % 11. The grid under the table shows which letters go to each cell.</p>
+          <div class="rule">"Collision" = probing a cell that's already full. Count those before you find an empty cell.</div>`});
+
+  // (a)
+  st.push({tags:["(a) min"], marks:empties, probes:null, mapOn:empties,
+    title:"(a) Minimum collisions = 0",
+    body:`<p>Land straight in an empty cell → zero collisions. Empty cells: <b>${empties.join(", ")||"none"}</b>.</p>
+      <div class="ans">Any string starting with: ${empties.flatMap(lettersFor).join(", ")||"—"}</div>`});
+
+  // (b) quadratic per start
+  const qres={};
+  fulls.forEach((s,k)=>{
+    const p=probe(s,"q"); qres[s]=p;
+    st.push({tags:k===0?["(b) quadratic"]:[], marks:[], probes:{start:s,p}, mapOn:[s],
+      title:`Quadratic from cell ${s}`,
+      cond:seqText(s,p,"q"),
+      body:k===0?`<div class="rule">Quadratic: try h + 0², h + 1², h + 2², h + 3², … (mod 11). The jumps are 0, 1, 4, 9, 16, …</div>`:""});
+  });
+  const qmax=Math.max(...fulls.map(s=>qres[s].found?qres[s].coll:-1),0);
+  const qcells=fulls.filter(s=>qres[s].found&&qres[s].coll===qmax);
+  st.push({tags:["(b) answer"], marks:qcells, probes:null, mapOn:qcells,
+    title:`(b) Maximum with quadratic = ${qmax} collisions`,
+    body:`<table class="sum"><tr><th>start</th>${fulls.map(s=>`<td${qcells.includes(s)?' class="mx"':""}>${s}</td>`).join("")}</tr>
+      <tr><th>collisions</th>${fulls.map(s=>`<td${qcells.includes(s)?' class="mx"':""}>${qres[s].found?qres[s].coll:"∞"}</td>`).join("")}</tr></table>
+      <p>Empty start cells give 0, so only the full cells need checking.</p>
+      <div class="ans">Any string starting with: ${qcells.flatMap(lettersFor).join(", ")}</div>`});
+  st.push({tags:["(c)"], marks:qcells, probes:null, mapOn:qcells,
+    title:"(c) Every starting letter for (b)",
+    body:`<p>Cells ${qcells.join(" and ")} → every letter that hashes there:</p>
+      <div class="ans">${qcells.flatMap(lettersFor).join(", ")}</div>
+      <div class="rule">1 pt per letter. Uppercase isn't needed (tolower makes them the same).</div>`});
+
+  // (d) linear
+  const lres={};
+  fulls.forEach((s,k)=>{
+    const p=probe(s,"l"); lres[s]=p;
+    st.push({tags:k===0?["(d) linear"]:[], marks:[], probes:{start:s,p}, mapOn:[s],
+      title:`Linear from cell ${s}`,
+      cond:seqText(s,p,"l"),
+      body:k===0?`<div class="rule">Linear: try h, h+1, h+2, … The longest run of full cells wins.</div>`:""});
+  });
+  const lmax=Math.max(...fulls.map(s=>lres[s].found?lres[s].coll:-1),0);
+  const lcells=fulls.filter(s=>lres[s].found&&lres[s].coll===lmax);
+  st.push({tags:["(d) answer"], marks:lcells, probes:null, mapOn:lcells,
+    title:`(d) Maximum with linear = ${lmax} collisions`,
+    body:`<table class="sum"><tr><th>start</th>${fulls.map(s=>`<td${lcells.includes(s)?' class="mx"':""}>${s}</td>`).join("")}</tr>
+      <tr><th>collisions</th>${fulls.map(s=>`<td${lcells.includes(s)?' class="mx"':""}>${lres[s].found?lres[s].coll:"∞"}</td>`).join("")}</tr></table>
+      <p>Shortcut: find the longest block of full cells and start at its <b>first</b> cell.</p>
+      <div class="ans">Any string starting with: ${lcells.flatMap(lettersFor).join(", ")}</div>`});
+
+  if(CUSTOM){
+    const h=(CUSTOM.toLowerCase().charCodeAt(0)-97)%N;
+    const q=probe(h,"q"), l=probe(h,"l");
+    st.push({tags:["Your string"], marks:[], probes:{start:h,p:q}, mapOn:[h],
+      title:`"${esc(CUSTOM)}" with quadratic`,
+      cond:`hash = ('${CUSTOM[0].toLowerCase()}' − 'a') % 11 = ${CUSTOM.toLowerCase().charCodeAt(0)-97} % 11 = ${h}\n`+seqText(h,q,"q")});
+    st.push({tags:[], marks:[], probes:{start:h,p:l}, mapOn:[h],
+      title:`"${esc(CUSTOM)}" with linear`, cond:seqText(h,l,"l")});
+  }
+  return st;
+}
+
+function renderTable(s){
+  const info={};
+  if(s.probes){ s.probes.p.seq.forEach((x,k)=>{ (info[x.cell]=info[x.cell]||[]).push(k); }); }
+  $("tbl").innerHTML=TABLE.map((v,k)=>{
+    let cls="cell"+(v?" occ":"");
+    let badge="";
+    if(s.probes && info[k]){
+      const last=s.probes.p.seq[s.probes.p.seq.length-1];
+      const landed=s.probes.p.found && last.cell===k;
+      cls+= landed?" land":" hit";
+      badge=`<span class="pb">#${info[k].map(x=>x+1).join(",")}</span>`;
+      if(k===s.probes.start) cls+=" start";
+    } else if(s.marks.includes(k)) cls+=" mark";
+    return `<div class="${cls}" data-k="${k}" title="${esc(v)}">${badge}${esc(v)}</div>`;
+  }).join("");
+  $("idx").innerHTML=[...Array(N).keys()].map(k=>`<div>${k}</div>`).join("");
+  $("map").innerHTML=[...Array(N).keys()].map(k=>`<div class="${s.mapOn.includes(k)?"on":""}">${lettersFor(k).join("<br>")}</div>`).join("");
+}
+
+function render(){
+  const s=STEPS[step];
+  renderTable(s);
+  $("why").innerHTML=`<h2>${s.title}</h2>${s.cond?`<div class="cond">${s.cond}</div>`:""}${s.body||""}`;
+  $("stepno").textContent=`Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled=step===0; $("next").disabled=step===STEPS.length-1;
+  let act=0; STEPS.forEach((x,k)=>{ if(x.tags.length&&k<=step) act=k; });
+  $("jumps").querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.i===act));
+}
+function load(keep){
+  const oldTitle = STEPS[step] && STEPS[step].tags[0];
+  STEPS=build();
+  if(!keep) step=0; else step=Math.min(step,STEPS.length-1);
+  $("jumps").innerHTML=`<span class="tag">Jump</span>`+STEPS.map((s,k)=>s.tags.map(t=>`<button data-i="${k}">${t}</button>`).join("")).join("");
+  render();
+}
+$("jumps").addEventListener("click",e=>{const k=e.target.dataset.i; if(k!==undefined){step=+k;render();}});
+$("next").onclick=()=>{if(step<STEPS.length-1){step++;render();}};
+$("back").onclick=()=>{if(step>0){step--;render();}};
+document.addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")$("next").click(); if(e.key==="ArrowLeft")$("back").click(); });
+$("tbl").addEventListener("click",e=>{
+  const c=e.target.closest(".cell"); if(!c) return;
+  const k=+c.dataset.k;
+  if(TABLE[k]) TABLE[k]=""; else TABLE[k]="★";
+  if(TABLE.every(Boolean)){ TABLE[k]=""; $("warn").textContent="Keep at least one empty cell."; return; }
+  $("warn").textContent=""; load(false);
+});
+$("reset").onclick=()=>{ TABLE=EXAM.slice(); $("warn").textContent=""; load(false); };
+$("probe").onclick=()=>{
+  const v=$("inS").value.trim();
+  if(!/^[A-Za-z]+$/.test(v)){ $("warn").textContent="Letters only (the table stores alphabetic strings)."; return; }
+  $("warn").textContent=""; CUSTOM=v; load(false);
+  step=STEPS.findIndex(s=>s.tags.includes("Your string")); render();
+};
+load(false);
+</script>
+</body>
+</html>

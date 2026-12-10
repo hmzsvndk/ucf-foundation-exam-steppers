@@ -1,0 +1,337 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
+<title>Spring 2026 Infix Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* Layout: one exam-sheet column. Token strip on top, then the stack drawn like the exam's boxes beside the rule being applied, then the answer tape. */
+:root {
+  --paper: #f7f8fa;
+  --sheet: #ffffff;
+  --ink: #16202e;
+  --muted: #5b6676;
+  --line: #d3d9e2;
+  --accent: #1d5fd6;
+  --accent-soft: #e5edfc;
+  --pop: #c2410c;
+  --pop-soft: #fdebdd;
+  --mark: #7c3aed;
+  --mark-soft: #efe7fd;
+  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #10141b; --sheet: #171d26; --ink: #e7ecf3; --muted: #9aa6b6; --line: #2c3542;
+    --accent: #79a6ff; --accent-soft: #1c2a45; --pop: #fb923c; --pop-soft: #3a2416;
+    --mark: #b794ff; --mark-soft: #2a2140; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #10141b; --sheet: #171d26; --ink: #e7ecf3; --muted: #9aa6b6; --line: #2c3542;
+  --accent: #79a6ff; --accent-soft: #1c2a45; --pop: #fb923c; --pop-soft: #3a2416;
+  --mark: #b794ff; --mark-soft: #2a2140; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
+h1 { font-size: 1.55rem; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 2px 0 0; }
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 14px; min-width: 0; }
+label.lbl { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.inrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.inrow input { flex: 1 1 260px; min-width: 0; font-family: var(--font-mono); font-size: .95rem; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--ink); }
+.hint { font-size: .82rem; color: var(--muted); margin: 0; }
+.err { color: var(--pop); font-size: .9rem; margin: 0; }
+button { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); border-radius: 7px; padding: 8px 14px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: var(--accent); color: var(--sheet); border-color: var(--accent); }
+button.ck { color: var(--mark); border-color: var(--mark); background: var(--mark-soft); }
+
+/* token strip */
+.strip { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 3px; font-family: var(--font-mono); font-size: 1.05rem; }
+.tok { min-width: 26px; text-align: center; padding: 3px 4px; border-radius: 5px; border: 1px solid transparent; color: var(--muted); }
+.tok.done { color: var(--ink); }
+.tok.cur { background: var(--accent); color: var(--sheet); font-weight: 700; }
+.ckm { display: flex; flex-direction: column; align-items: center; color: var(--mark); font-weight: 700; font-size: .8rem; line-height: 1; padding: 0 1px; }
+.ckm span:last-child { width: 2px; height: 22px; background: var(--mark); border-radius: 1px; margin-top: 2px; }
+.ckm.hit span:first-child { background: var(--mark); color: var(--sheet); border-radius: 4px; padding: 1px 4px; }
+
+/* controls */
+.ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ctrl input[type=range] { flex: 1 1 160px; accent-color: var(--accent); min-width: 0; }
+.stepno { font-family: var(--font-mono); font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* stage */
+.stage { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: start; }
+@media (max-width: 520px) { .stage { grid-template-columns: 110px 1fr; gap: 12px; } }
+.stackcol { display: grid; justify-items: center; gap: 6px; }
+.stack { display: flex; flex-direction: column; width: 100%; border: 2px solid var(--ink); border-top: none; border-radius: 0 0 6px 6px; }
+.slot { height: 34px; border-top: 1px solid var(--line); display: grid; place-items: center; font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700; }
+.slot.top { background: var(--accent-soft); color: var(--accent); }
+.slot.new { box-shadow: inset 0 0 0 2px var(--accent); }
+.toplbl { font-size: .72rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
+.ckbadge { font-size: .8rem; font-weight: 700; color: var(--mark); background: var(--mark-soft); border-radius: 5px; padding: 3px 8px; text-align: center; }
+
+.explain { display: grid; gap: 10px; min-width: 0; }
+.now { font-size: 1.05rem; }
+.now b.t { font-family: var(--font-mono); background: var(--accent-soft); color: var(--accent); padding: 1px 7px; border-radius: 5px; }
+.rule { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 8px 12px; border-radius: 0 7px 7px 0; font-size: .95rem; }
+.ops { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.ops li.pop { color: var(--pop); }
+.ops code, .rule code, .hint code { font-family: var(--font-mono); font-weight: 700; }
+
+/* output tape */
+.tapebox { overflow-x: auto; }
+.tape { display: flex; flex-wrap: wrap; gap: 0; border-left: 1px solid var(--ink); }
+.cell { width: 32px; height: 34px; border: 1px solid var(--ink); border-left: none; display: grid; place-items: center; font-family: var(--font-mono); font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+.cell.op { color: var(--ink); }
+.cell.fresh { background: var(--pop-soft); color: var(--pop); }
+.final { font-family: var(--font-mono); font-size: 1rem; word-break: break-word; }
+
+/* precedence card */
+.prec { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: .92rem; }
+.prec dt { font-family: var(--font-mono); font-weight: 700; }
+.prec dd { margin: 0; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .slot, .cell, .tok { transition: background-color .15s, color .15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Spring 2026 Q3: Infix to Postfix</h1>
+    <p class="sub">Step through the stack algorithm one token at a time. Loaded with Spring 2026, Section A, Question 3 (10 pts). Stacks A, B, C are the exam's snapshot points.</p>
+  </header>
+
+  <section class="sheet" aria-label="Expression">
+    <label class="lbl" for="expr">Infix expression</label>
+    <div class="inrow">
+      <input id="expr" spellcheck="false" autocomplete="off">
+      <button id="load" type="button">Load</button>
+      <button id="reset" type="button">Spring 2026 question</button>
+    </div>
+    <p class="hint">Numbers or letters, <code>+ - * /</code> and parentheses. Put <code>[A]</code>, <code>[B]</code>, … where the exam asks for a stack snapshot.</p>
+    <p class="err" id="err" hidden></p>
+  </section>
+
+  <section class="sheet" aria-label="Trace">
+    <div class="strip" id="strip" aria-label="Tokens"></div>
+    <div class="ctrl">
+      <button id="first" type="button" aria-label="First step">⏮</button>
+      <button id="prev" type="button">← Back</button>
+      <button id="next" type="button" class="primary">Next →</button>
+      <button id="last" type="button" aria-label="Last step">⏭</button>
+      <input type="range" id="slider" min="0" value="0" aria-label="Step">
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="ctrl" id="ckbtns"></div>
+
+    <div class="stage">
+      <div class="stackcol">
+        <span class="toplbl">top</span>
+        <div class="stack" id="stack" aria-label="Stack, top first"></div>
+        <span class="toplbl">bottom</span>
+        <div class="ckbadge" id="ckbadge" hidden></div>
+      </div>
+      <div class="explain">
+        <div class="now" id="now"></div>
+        <ul class="ops" id="ops"></ul>
+        <div class="rule" id="rule"></div>
+      </div>
+    </div>
+
+    <div>
+      <label class="lbl">Postfix output</label>
+      <div class="tapebox"><div class="tape" id="tape"></div></div>
+      <p class="final" id="final" hidden></p>
+    </div>
+  </section>
+
+  <section class="sheet" aria-label="Rules">
+    <label class="lbl">The rules</label>
+    <dl class="prec">
+      <dt>1 7 x</dt><dd>Operand: write it to the output.</dd>
+      <dt>(</dt><dd>Always push.</dd>
+      <dt>)</dt><dd>Pop to the output until <code>(</code>. Throw both parentheses away.</dd>
+      <dt>+ - * /</dt><dd>While the top is an operator with <b>greater or equal</b> precedence, pop it. Then push. Never pop past <code>(</code>.</dd>
+      <dt>end</dt><dd>Pop everything that is left.</dd>
+      <dt>* /</dt><dd>High precedence. <code>+ -</code> are low.</dd>
+    </dl>
+  </section>
+</div>
+
+<script>
+const DEFAULT = "7 * (3 + 9) - [A] 4 / 6 + (8 * 2 - (5 [B] + 7)) / 3 - 9 * 4 [C] + 6";
+const KEY = "7 3 9 + * 4 6 / - 8 2 * 5 7 + - 3 / + 9 4 * - 6 +";
+const PREC = { '+': 1, '-': 1, '*': 2, '/': 2 };
+const $ = id => document.getElementById(id);
+
+function tokenize(src) {
+  const toks = [], marks = {};  // marks: label -> number of tokens before it
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (ch === '[') {
+      const j = src.indexOf(']', i);
+      if (j < 0) throw new Error('A checkpoint is missing its closing ]. Write it like [A].');
+      const name = src.slice(i + 1, j).trim();
+      if (!name) throw new Error('A checkpoint needs a name, like [A].');
+      marks[name] = toks.length; i = j + 1; continue;
+    }
+    if (/[0-9]/.test(ch)) { let j = i; while (j < src.length && /[0-9]/.test(src[j])) j++; toks.push(src.slice(i, j)); i = j; continue; }
+    if (/[A-Za-z]/.test(ch)) { toks.push(ch); i++; continue; }
+    if ('+-*/()'.includes(ch)) { toks.push(ch); i++; continue; }
+    throw new Error('"' + ch + '" is not supported. Use numbers or letters, + - * / and parentheses.');
+  }
+  if (!toks.length) throw new Error('Type an expression first.');
+  return { toks, marks };
+}
+
+function simulate(toks) {
+  const steps = [{ stack: [], out: [], ops: [], tok: null, rule: 'Start: the stack and the output are empty. Press Next.' }];
+  const stack = [], out = [];
+  let depth = 0;
+  toks.forEach((t, idx) => {
+    const ops = []; let rule = '';
+    if (t === '(') {
+      stack.push(t); depth++; ops.push({ txt: 'Push (' });
+      rule = 'A left parenthesis is always pushed. It acts like a floor: nothing below it can be popped until its ) arrives.';
+    } else if (t === ')') {
+      if (depth === 0) throw new Error('There is a ) without a matching (.');
+      while (stack[stack.length - 1] !== '(') { const p = stack.pop(); out.push(p); ops.push({ txt: 'Pop ' + p + ' → output', pop: true }); }
+      stack.pop(); depth--; ops.push({ txt: 'Pop ( and discard both parentheses' });
+      rule = 'A right parenthesis pops everything down to its matching (. Parentheses never appear in the output.';
+    } else if (t in PREC) {
+      const popped = [];
+      while (stack.length && stack[stack.length - 1] !== '(' && PREC[stack[stack.length - 1]] >= PREC[t]) {
+        const p = stack.pop(); out.push(p); popped.push(p);
+        ops.push({ txt: 'Pop ' + p + ' → output (' + p + ' ≥ ' + t + ')', pop: true });
+      }
+      stack.push(t); ops.push({ txt: 'Push ' + t });
+      const top = stack.length > 1 ? stack[stack.length - 2] : null;
+      if (popped.length) rule = 'Before pushing ' + t + ', pop every operator on top with greater or equal precedence. Equal precedence pops too: that keeps left-to-right order.';
+      else if (top === '(') rule = 'The top is (, so nothing can be popped. Push ' + t + '.';
+      else if (top) rule = top + ' has lower precedence than ' + t + ', so it stays. Push ' + t + ' on top of it.';
+      else rule = 'The stack is empty. Push ' + t + '.';
+    } else {
+      out.push(t); ops.push({ txt: 'Write ' + t + ' to the output' });
+      rule = 'Operands go straight to the output, in their original order.';
+    }
+    steps.push({ stack: stack.slice(), out: out.slice(), ops, tok: idx, rule });
+  });
+  if (depth !== 0) throw new Error('There is a ( without a matching ).');
+  const ops = [];
+  while (stack.length) { const p = stack.pop(); out.push(p); ops.push({ txt: 'Pop ' + p + ' → output', pop: true }); }
+  steps.push({ stack: [], out: out.slice(), ops, tok: 'end', rule: ops.length ? 'End of the expression: pop everything that is left, top first.' : 'End of the expression: the stack is already empty.' });
+  return steps;
+}
+
+let S = null, step = 0;
+
+function load(src) {
+  try {
+    const { toks, marks } = tokenize(src);
+    const steps = simulate(toks);
+    S = { toks, marks, steps, total: toks.length + 1 };
+    $('err').hidden = true;
+    step = 0;
+    $('slider').max = steps.length - 1;
+    const ck = $('ckbtns'); ck.innerHTML = '';
+    Object.keys(marks).forEach(name => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ck'; b.textContent = 'Jump to ' + name;
+      b.onclick = () => go(marks[name]);
+      ck.appendChild(b);
+    });
+    ck.hidden = !Object.keys(marks).length;
+    render();
+  } catch (e) {
+    $('err').textContent = e.message; $('err').hidden = false;
+  }
+}
+
+function go(n) { step = Math.max(0, Math.min(S.steps.length - 1, n)); render(); }
+
+function render() {
+  const st = S.steps[step], prev = step > 0 ? S.steps[step - 1] : null;
+  // token strip with checkpoint markers
+  const strip = $('strip'); strip.innerHTML = '';
+  const markAt = {}; Object.entries(S.marks).forEach(([k, v]) => (markAt[v] = markAt[v] || []).push(k));
+  const addMarks = pos => (markAt[pos] || []).forEach(name => {
+    const m = document.createElement('span'); m.className = 'ckm' + (step === pos ? ' hit' : '');
+    m.innerHTML = '<span></span><span></span>'; m.firstChild.textContent = name; strip.appendChild(m);
+  });
+  S.toks.forEach((t, i) => {
+    addMarks(i);
+    const s = document.createElement('span'); s.textContent = t;
+    s.className = 'tok' + (st.tok === i ? ' cur' : (i < step ? ' done' : ''));
+    strip.appendChild(s);
+  });
+  addMarks(S.toks.length);
+
+  // stack, drawn like the exam: top slot at the top
+  const slots = Math.max(6, st.stack.length + 1);
+  const stack = $('stack'); stack.innerHTML = '';
+  const prevLen = prev ? prev.stack.length : 0;
+  for (let r = slots - 1; r >= 0; r--) {
+    const d = document.createElement('div'); d.className = 'slot';
+    if (r < st.stack.length) {
+      d.textContent = st.stack[r];
+      if (r === st.stack.length - 1) d.classList.add('top');
+      if (prev && (r >= prevLen || prev.stack[r] !== st.stack[r])) d.classList.add('new');
+    }
+    stack.appendChild(d);
+  }
+  const hit = Object.entries(S.marks).filter(([, v]) => v === step).map(([k]) => k);
+  $('ckbadge').hidden = !hit.length;
+  if (hit.length) $('ckbadge').textContent = 'This is stack ' + hit.join(', ');
+
+  // explanation
+  const now = $('now');
+  if (st.tok === null) now.textContent = 'Ready.';
+  else if (st.tok === 'end') now.innerHTML = '<b>End of input.</b>';
+  else { now.innerHTML = 'Token: <b class="t"></b>'; now.querySelector('b').textContent = S.toks[st.tok]; }
+  const ops = $('ops'); ops.innerHTML = '';
+  st.ops.forEach(o => { const li = document.createElement('li'); li.textContent = o.txt; if (o.pop) li.className = 'pop'; ops.appendChild(li); });
+  $('rule').textContent = st.rule;
+
+  // output tape: one box per operand/operator, like the exam
+  const final = S.steps[S.steps.length - 1].out;
+  const tape = $('tape'); tape.innerHTML = '';
+  const before = prev ? prev.out.length : 0;
+  final.forEach((_, i) => {
+    const c = document.createElement('div'); c.className = 'cell';
+    if (i < st.out.length) { c.textContent = st.out[i]; if (i >= before) c.classList.add('fresh'); }
+    tape.appendChild(c);
+  });
+  $('final').hidden = st.tok !== 'end';
+  $('final').textContent = 'Answer: ' + final.join(' ') + (final.join(' ') === KEY ? '  ✓ matches the answer key' : '');
+
+  $('slider').value = step;
+  $('stepno').textContent = 'Step ' + step + ' / ' + (S.steps.length - 1);
+  $('prev').disabled = $('first').disabled = step === 0;
+  $('next').disabled = $('last').disabled = step === S.steps.length - 1;
+}
+
+$('next').onclick = () => go(step + 1);
+$('prev').onclick = () => go(step - 1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(S.steps.length - 1);
+$('slider').oninput = e => go(+e.target.value);
+$('load').onclick = () => load($('expr').value);
+$('reset').onclick = () => { $('expr').value = DEFAULT; load(DEFAULT); };
+$('expr').addEventListener('keydown', e => { if (e.key === 'Enter') load($('expr').value); });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  if (e.key === 'ArrowRight') { go(step + 1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { go(step - 1); e.preventDefault(); }
+});
+$('expr').value = DEFAULT;
+load(DEFAULT);
+</script>
+
+
+</body></html>

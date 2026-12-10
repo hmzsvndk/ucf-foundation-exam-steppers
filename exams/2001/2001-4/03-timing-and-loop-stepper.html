@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Timing and Loop Stepper</title>
+<meta name="claude:search" content="An interactive step-through page for a Foundation Exam algorithm analysis question: solve run-time proportion problems for O(lg n) and O(sqrt n) one line of work at a time, find where an n squared algorithm runs four times as fast as an n cubed one, and trace a C nested loop to see its order and the final value of x. Each part has inputs to try your own numbers. Looks like an exam answer sheet with blue-ink work.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study aid, exam-sheet precise
+   IDEA: the exam's answer sheet, its worked lines written in blue ink one at a time
+   PICTURE: the work panel revealing each line; the loop tracer with lit C code and variable boxes
+   COLOUR and TYPE: paper white, ink black, exam blue, highlighter yellow, red for "no"; Hanken Grotesk + IBM Plex Mono
+   LAYOUT: one narrow column (max 760px) so nothing gets cut off */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14161b);--ink:light-dark(#16181d,#e9eaee);--mute:light-dark(#6b7080,#8b91a0);--line:light-dark(#16181d,#c9ccd4);--blue:light-dark(#1d3fd0,#8aa6ff);--hl:light-dark(#fff1a6,#5a4d12);--red:light-dark(#c8262b,#ff7a7e);--soft:light-dark(#f3f4f7,#1e2128);--ok:light-dark(#127a3c,#5fd48d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,14px)}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:21px;margin:34px 0 8px;padding-top:18px;border-top:2px solid var(--line)}
+button,input,select{font:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}.ans{color:var(--blue);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.sub{color:var(--mute);margin:0 0 6px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px;align-items:center}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.jumps button{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
+.jumps button.on{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.why{background:var(--soft);border-left:4px solid var(--blue);padding:12px 14px;border-radius:0 8px 8px 0;min-height:70px}
+.why .t{font-weight:700;margin-bottom:2px}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--red);font-weight:700}
+.work{border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;font:17px/1.5 "IBM Plex Mono",monospace;min-height:150px}
+.work div{padding:3px 6px;border-radius:4px;color:var(--blue)}
+.work div.cur{background:var(--hl)}
+.work div.ghost{visibility:hidden}
+.work .res{font-weight:600;font-size:19px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:14px}
+.row label{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
+.row input,.row select{min-height:44px;font-size:16px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row input{width:96px;font-family:"IBM Plex Mono",monospace}
+.err{color:var(--red);font-size:14px;margin-top:6px;min-height:1.2em}
+.rule{margin:12px 0 0;padding:12px 14px;border:1.5px dashed var(--red);border-radius:8px}
+</style>
+<h1>Question 3: timing and loops</h1>
+<p class="sub">Section I‑A. Each part steps one line of work at a time. ← → keys drive the part you last clicked.</p>
+
+<h2>a, b) Run-time proportions</h2>
+<div class="jumps" id="pre"><button data-p="a">Part a: O(lg n)</button><button data-p="b">Part b: O(√n)</button></div>
+<div class="work" id="w1"></div>
+<div id="s1"></div>
+<div class="rule"><b>One rule does both:</b> time ÷ f(n) is the same for every instance. Find the ms per unit of f(n) from the given run, then scale.</div>
+<div class="row">
+  <label>Order<select id="fSel"></select></label>
+  <label>n₁<input id="n1"></label>
+  <label>t₁ (ms)<input id="t1"></label>
+  <label>Find<select id="mode"><option value="t">time for n₂</option><option value="n">n for time t₂</option></select></label>
+  <label id="vLab">n₂<input id="v2"></label>
+  <button id="go1" class="primary">Load</button>
+</div>
+<div class="err" id="e1"></div>
+
+<h2>c) When is A four times as fast as B?</h2>
+<div class="work" id="w2"></div>
+<div id="s2"></div>
+<div class="rule"><b>"A is 4× as fast"</b> means A takes a quarter of the time: B(n) = 4·A(n). Not A(n) = 4·B(n).</div>
+<div class="row">
+  <label>A is O(nᵖ), p<select id="pSel"><option>1</option><option selected>2</option><option>3</option></select></label>
+  <label>B is O(nᑫ), q<select id="qSel"><option>2</option><option selected>3</option><option>4</option></select></label>
+  <label>Equal at n<input id="n0" value="10"></label>
+  <label>Times as fast<input id="kk" value="4"></label>
+  <button id="go2" class="primary">Load</button>
+</div>
+<div class="err" id="e2"></div>
+
+<style>
+.code{margin:6px 0 0;border:1.5px solid var(--line);border-radius:8px;padding:8px 0;overflow-x:auto;font:15px/1.7 "IBM Plex Mono",monospace}
+.code div{padding:0 12px;white-space:pre}
+.code .hl{background:var(--hl)}
+.code .nx{background:var(--hl);text-decoration:line-through;text-decoration-color:var(--red)}
+.vars{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.v{display:flex;border:2px solid var(--line)}
+.v b{padding:6px 10px;border-right:2px solid var(--line)}
+.v i{font:600 18px "IBM Plex Mono",monospace;color:var(--blue);padding:6px 12px;min-width:52px;text-align:center;font-style:normal}
+.v.ch i{background:var(--hl)}
+.v.k i{color:var(--ink)}
+.runs{margin-top:10px;font-size:15px;color:var(--mute)}
+.runs b{color:var(--ink);font-family:"IBM Plex Mono",monospace}
+</style>
+<h2>d, e) Trace the C code</h2>
+<div class="code" id="code"></div>
+<div class="vars" id="vars"></div>
+<div class="runs" id="runs"></div>
+<div id="s3"></div>
+<div class="row">
+  <label>n (1–8)<input id="n3" value="3" inputmode="numeric"></label>
+  <button id="go3" class="primary">Load</button>
+</div>
+<div class="err" id="e3"></div>
+
+<style>
+.key ol{padding-left:22px;margin:0}.key li{margin-bottom:10px}
+</style>
+<section class="key">
+  <h2>What to write (checked against the key)</h2>
+  <ol type="a">
+    <li><span class="ans mono">21 ms</span>: 15 / lg 32 = 15 / 5 = 3 ms per unit, × lg 128 = 7.</li>
+    <li><span class="ans mono">n = 9</span>: 70 / √25 = 14 per unit; 42 / 14 = 3 = √n.</li>
+    <li><span class="ans mono">n = 40</span>: a·10² = b·10³ gives a/b = 10; bn³ = 4an² gives n = 4·a/b.</li>
+    <li><span class="ans mono">O(n)</span>: the inner loop runs only once (i = 1, x = 0). After it x = 2n² + n ≥ i, so x &lt; i is never true again.</li>
+    <li><span class="ans mono">x = 2n² + n</span> = 1 + 2 + … + 2n = 2n(2n + 1)/2.</li>
+  </ol>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=x=>String(+(+x).toFixed(4));
+let active=null;
+
+/* generic stepper: steps = [{t,msg,...}], draw(step,k,steps) */
+function makeStepper(id,draw,jumps){
+  const box=$(id);
+  box.innerHTML='<div class="ctrl"><button class="bk">← Back</button><button class="nx primary">Next →</button><span class="count"></span></div><div class="jumps jj"></div><div class="why" aria-live="polite"></div>';
+  const S={steps:[],k:0};
+  const q=c=>box.querySelector(c);
+  S.render=()=>{const s=S.steps[S.k];draw(s,S.k,S.steps);
+    q('.why').innerHTML=`<div class="t">${s.t}</div>${s.msg}`;
+    q('.count').textContent=`Step ${S.k} / ${S.steps.length-1}`;
+    q('.bk').disabled=S.k===0;q('.nx').disabled=S.k===S.steps.length-1;
+    const J=jumps(S.steps);let cur=0;J.forEach((j,i)=>{if(j[1]<=S.k)cur=i});
+    q('.jj').innerHTML=J.map((j,i)=>`<button data-k="${j[1]}" class="${i===cur?'on':''}">${j[0]}</button>`).join('');};
+  S.go=n=>{S.k=Math.max(0,Math.min(S.steps.length-1,n));active=S;S.render()};
+  S.load=st=>{S.steps=st;S.k=0;S.render()};
+  q('.bk').onclick=()=>S.go(S.k-1);q('.nx').onclick=()=>S.go(S.k+1);
+  q('.jj').onclick=e=>{const b=e.target.closest('button');if(b)S.go(+b.dataset.k)};
+  return S;
+}
+function drawWork(el){return(s,k,steps)=>{el.innerHTML=steps.map((x,i)=>`<div class="${i===k?'cur':''} ${i>k?'ghost':''} ${x.res?'res':''}">${x.line}</div>`).join('')}}
+document.addEventListener('keydown',e=>{if(!active||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')active.go(active.k+1);if(e.key==='ArrowLeft')active.go(active.k-1)});
+
+/* ---------- a, b ---------- */
+const lg=Math.log2;
+const bis=(f,y)=>{let lo=1,hi=1e12;for(let i=0;i<200;i++){const m=(lo+hi)/2;f(m)<y?lo=m:hi=m}return lo};
+const F={
+  lg:{name:'O(lg n)',f:lg,inv:y=>2**y,s:n=>`lg ${n}`},
+  sq:{name:'O(√n)',f:Math.sqrt,inv:y=>y*y,s:n=>`√${n}`},
+  n:{name:'O(n)',f:n=>n,inv:y=>y,s:n=>`${n}`},
+  nl:{name:'O(n lg n)',f:n=>n*lg(n),inv:y=>bis(n=>n*lg(n),y),s:n=>`${n}·lg ${n}`},
+  n2:{name:'O(n²)',f:n=>n*n,inv:Math.sqrt,s:n=>`${n}²`},
+  n3:{name:'O(n³)',f:n=>n**3,inv:Math.cbrt,s:n=>`${n}³`},
+  e2:{name:'O(2ⁿ)',f:n=>2**n,inv:lg,s:n=>`2<sup>${n}</sup>`}
+};
+$('fSel').innerHTML=Object.entries(F).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+function stepsAB(fk,n1,t1,mode,v){
+  const D=F[fk],f1=D.f(n1);if(!(f1>0))throw 'f(n₁) must be above 0 (lg 1 = 0, so pick n₁ > 1).';
+  const c=t1/f1,S=[];
+  S.push({t:'Set up the proportion',line:`${t1} / ${D.s(n1)} = ${mode==='t'?'t':v} / ${D.s(mode==='t'?v:'n')}`,msg:`Time ÷ f(n) is constant for an ${D.name} algorithm, so the two runs give equal ratios.`});
+  S.push({t:'Evaluate f(n₁)',line:`${D.s(n1)} = ${fmt(f1)}`,msg:fk==='lg'?`lg ${n1} asks: 2 to what power is ${n1}? → ${fmt(f1)}.`:`Plug n₁ = ${n1} into f.`});
+  S.push({t:'Time per unit',line:`${t1} / ${fmt(f1)} = ${fmt(c)} ms per unit`,msg:'Divide the known time by f(n₁). This is the constant.'});
+  if(mode==='t'){const f2=D.f(v),t=c*f2;
+    S.push({t:'Evaluate f(n₂)',line:`${D.s(v)} = ${fmt(f2)}`,msg:`Plug the new size n₂ = ${v} into f.`});
+    S.push({t:'Answer',res:1,line:`t = ${fmt(c)} × ${fmt(f2)} = ${fmt(t)} ms`,msg:`Multiply the per-unit time by f(n₂).`+(fk==='lg'&&n1===32&&t1===15&&v===128?' <span class="ok">✓ Matches the key: 21.</span>':'')});
+  }else{const y=v/c,n=D.inv(y);
+    S.push({t:'Solve for f(n)',line:`${D.s('n')} = ${v} / ${fmt(c)} = ${fmt(y)}`,msg:`Divide the new time by the per-unit time.`});
+    S.push({t:'Answer',res:1,line:`n = ${fmt(n)}`,msg:`Undo f: ${fk==='sq'?'square both sides':fk==='lg'?'n = 2 to that power':fk==='n2'?'take the square root':fk==='n3'?'take the cube root':fk==='e2'?'take lg of both sides':'solve numerically'}.`+(fk==='sq'&&n1===25&&t1===70&&v===42?' <span class="ok">✓ Matches the key: n = 9.</span>':'')});
+  }
+  return S;
+}
+const S1=makeStepper('s1',drawWork($('w1')),st=>st.map((s,i)=>[i===0?'Start':i===st.length-1?'Answer':'Line '+(i+1),i]).filter((j,i,a)=>i===0||i===a.length-1));
+function setAB(fk,n1,t1,mode,v){$('fSel').value=fk;$('n1').value=n1;$('t1').value=t1;$('mode').value=mode;$('v2').value=v;labV();S1.load(stepsAB(fk,n1,t1,mode,v));$('e1').textContent=''}
+function labV(){$('vLab').firstChild.textContent=$('mode').value==='t'?'n₂':'t₂ (ms)'}
+$('mode').onchange=labV;
+$('pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.p==='a'?setAB('lg',32,15,'t',128):setAB('sq',25,70,'n',42)};
+$('go1').onclick=()=>{const n1=+$('n1').value,t1=+$('t1').value,v=+$('v2').value;
+  if(!(n1>0&&t1>0&&v>0)){$('e1').textContent='All values must be positive numbers.';return}
+  try{S1.load(stepsAB($('fSel').value,n1,t1,$('mode').value,v));$('e1').textContent=''}catch(x){$('e1').textContent=x}};
+
+/* ---------- c ---------- */
+const sup=e=>`<sup>${e}</sup>`;
+function stepsC(p,q,n0,k){
+  const d=q-p,r=n0**d,n=n0*k**(1/d),S=[];
+  S.push({t:'Write the run times',line:`A(n) = a·n${sup(p)} &nbsp; B(n) = b·n${sup(q)}`,msg:'Each run time is a constant times its order.'});
+  S.push({t:'Use the equal point',line:`a·${n0}${sup(p)} = b·${n0}${sup(q)} → a/b = ${n0}${d>1?sup(d):''} = ${fmt(r)}`,msg:`They take the same time at n = ${n0}. Divide both sides by b·${n0}${sup(p)}.`});
+  S.push({t:'Translate "4× as fast"',line:`b·n${sup(q)} = ${k}·a·n${sup(p)}`,msg:`A is ${k}× as fast means B takes ${k}× as long: B(n) = ${k}·A(n).`});
+  S.push({t:'Answer',res:1,line:`n${d>1?sup(d):''} = ${k}·(a/b) = ${k}·${fmt(r)} → n = ${fmt(n)}`,msg:`Divide both sides by b·n${sup(p)} and plug in a/b.`+(p===2&&q===3&&n0===10&&k===4?' <span class="ok">✓ Matches the key: n = 40.</span>':'')});
+  return S;
+}
+const S2=makeStepper('s2',drawWork($('w2')),st=>[['Start',0],['Answer',st.length-1]]);
+$('go2').onclick=()=>{const p=+$('pSel').value,q=+$('qSel').value,n0=+$('n0').value,k=+$('kk').value;
+  if(q<=p){$('e2').textContent='B must have the higher power (q > p).';return}
+  if(!(n0>0&&k>0)){$('e2').textContent='n and the speed factor must be positive.';return}
+  $('e2').textContent='';S2.load(stepsC(p,q,n0,k))};
+
+/* ---------- d, e ---------- */
+const CODE=['x = 0;','for( i = 1; i <= n; i++ ) {','    if ( x < i ) {','        for( j = 1; j <= 2*n; j++ )  x = x + j;','    }','}'];
+let N3=3;
+function stepsD(n){
+  let x=0,runs=0,adds=0;const S=[];
+  const add=(o)=>S.push(Object.assign({x,runs,adds,i:'–',j:'–'},o));
+  add({line:0,t:'Start',msg:`x = 0. n = ${n}, so the inner loop would go j = 1 … ${2*n}.`});
+  for(let i=1;i<=n;i++){
+    if(x<i){runs++;add({line:2,i,t:`i = ${i}`,msg:`x = ${x} &lt; i = ${i}? <span class="ok">Yes</span> → run the inner loop.`});
+      for(let j=1;j<=2*n;j++){const b=x;x+=j;adds++;add({line:3,i,j,t:`i = ${i}, j = ${j}`,msg:`x = ${b} + ${j} = <b>${x}</b>.`,tag:j===2*n?'done':''})}}
+    else add({line:2,no:1,i,t:`i = ${i}`,msg:`x = ${x} &lt; i = ${i}? <span class="no">No</span> → skip the inner loop.`+(i===2?` x is already ${x}, far bigger than any i ≤ ${n}, so every later i is skipped too.`:''),tag:i===2?'i2':''});
+  }
+  add({line:-1,t:'Done',fin:1,msg:`x = <b>${x}</b> = 2n² + n = 2·${n}² + ${n} = ${2*n*n+n}. Inner loop ran <b>once</b> (${2*n} additions) + outer loop ${n} checks → about 3n steps → <b>O(n)</b>. <span class="ok">✓ Matches the key.</span>`});
+  return S;
+}
+const S3=makeStepper('s3',(s,k,st)=>{
+  $('code').innerHTML=CODE.map((l,q)=>`<div class="${q===s.line?(s.no?'nx':'hl'):''}">${l.replace(/</g,'&lt;')}</div>`).join('');
+  const p=st[k-1],ch=key=>p&&p[key]!==s[key]?' ch':'';
+  $('vars').innerHTML=`<div class="v k"><b>n</b><i>${N3}</i></div><div class="v${ch('i')}"><b>i</b><i>${s.i}</i></div><div class="v${ch('j')}"><b>j</b><i>${s.j}</i></div><div class="v${ch('x')}"><b>x</b><i>${s.x}</i></div>`;
+  $('runs').innerHTML=`Inner loop runs: <b>${s.runs}</b> · x = x + j executed: <b>${s.adds}</b>`;
+},st=>{const J=[['Start',0]];const d=st.findIndex(s=>s.tag==='done'),i2=st.findIndex(s=>s.tag==='i2');if(d>0)J.push(['Inner loop done',d]);if(i2>0)J.push(['i = 2 skipped',i2]);J.push(['Final',st.length-1]);return J});
+$('go3').onclick=()=>{const v=+$('n3').value;if(!Number.isInteger(v)||v<1||v>8){$('e3').textContent='n must be a whole number from 1 to 8.';return}$('e3').textContent='';N3=v;S3.load(stepsD(v))};
+
+setAB('lg',32,15,'t',128);S2.load(stepsC(2,3,10,4));S3.load(stepsD(3));active=S1;
+}
+</script>
+</body>
+</html>

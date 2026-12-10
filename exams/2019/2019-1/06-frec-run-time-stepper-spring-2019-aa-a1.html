@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>frec run time stepper (Spring 2019 AA-A1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f1f4; --panel:#ffffff; --ink:#1c1f2a; --muted:#5e6374; --line:#cdd1db;
+  --code:#f5f6f9; --hl:#ffe88a; --hl-ink:#3a2e00;
+  --mem:#2f62c0; --mem-bg:#e2eafa; --node:#9a4c16; --node-bg:#fbe9db; --cap:#1e7a4c; --cap-bg:#dff2e7;
+  --bad:#b5382b; --bad-bg:#fbe5e2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12141b; --panel:#1a1d27; --ink:#e3e5ed; --muted:#9a9fb2; --line:#2f3342;
+    --code:#161922; --hl:#57490f; --hl-ink:#fff1c0;
+    --mem:#93b4f4; --mem-bg:#1e2a44; --node:#f3ad7d; --node-bg:#3b2618; --cap:#69d39d; --cap-bg:#163327;
+    --bad:#ff8b7d; --bad-bg:#3b1f1c;
+    color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Sora",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.codebox{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.4rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:72ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--mem);border-color:var(--mem);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mem);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.85rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;font-size:.9rem}
+.opts input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel);width:6em}
+.msg{color:var(--bad);font-size:.85rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.12rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:72ch}
+.rule{border-left:4px solid var(--mem);background:var(--mem-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.win .rule{border-color:var(--cap);background:var(--cap-bg)}
+.pts{font-size:.78rem;font-weight:600;background:var(--cap-bg);color:var(--cap);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+code{font-family:"IBM Plex Mono",monospace;font-size:.9em;background:var(--code);padding:0 4px;border-radius:4px}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:.76rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.ln .tag{font-weight:600;color:var(--mem)}
+.ln.cur .tag{color:var(--hl-ink)}
+.lv{display:grid;grid-template-columns:4.2em 1fr 4.6em;gap:8px;align-items:center;margin-bottom:6px;font-family:"IBM Plex Mono",monospace;font-size:.78rem}
+.lv.hide{opacity:.15}
+.lv .nm{color:var(--muted)}
+.boxes{display:flex;gap:2px;min-width:0}
+.bx{flex:1 1 0;min-width:0;height:24px;border-radius:3px;background:var(--mem-bg);border:1px solid var(--mem);color:var(--mem);display:flex;align-items:center;justify-content:center;font-size:.68rem;overflow:hidden}
+.bx.leaf{background:var(--node-bg);border-color:var(--node);color:var(--node)}
+.lv .w{text-align:right}
+.lv .w b{color:var(--cap)}
+.tot{font-family:"IBM Plex Mono",monospace;font-size:.88rem;margin-top:10px;line-height:1.6}
+.tot b{color:var(--cap)}
+.cmp{width:100%;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:.82rem;margin-top:10px}
+.cmp td,.cmp th{border:1px solid var(--line);padding:3px 6px;text-align:right}
+.cmp th{color:var(--muted);font-weight:600;font-family:"Sora",sans-serif}
+.sheet .line{font-family:"IBM Plex Mono",monospace;padding:6px 10px;border-left:3px solid transparent;font-size:.9rem;overflow-x:auto;white-space:nowrap}
+.sheet .line.new{border-left-color:var(--hl);background:var(--hl);color:var(--hl-ink)}
+.sheet .line.hidden{color:transparent;border-bottom:1px dashed var(--line);user-select:none}
+.sheet .line .p{color:var(--cap);font-weight:600;font-size:.76rem;margin-left:10px;font-family:"Sora",sans-serif}
+.sheet .line.new .p{color:var(--hl-ink)}
+sup,sub{font-size:.72em}
+</style>
+</head>
+<body>
+<header>
+  <h1>frec: two half-size calls + a loop of n → T(n) = 2T(n/2) + O(n) = O(n log n)</h1>
+  <p>Spring 2019, Algorithms &amp; Analysis Tools, Part A, Q1 (10 pts, ANL). Same recurrence as Merge Sort.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>n <input id="nIn" value="16" aria-label="Value of n"></label>
+    <button id="apply">Load n</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code (cost of each part)</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Recursion levels for n = <span id="nLbl"></span> (box = one call, number = its size)</h2>
+    <div id="levels"></div>
+    <div class="tot" id="tot"></div>
+  </section>
+  <section class="panel full sheet">
+    <h2>Your answer sheet</h2>
+    <div id="sheet"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CODE=[
+ {id:'s',t:'int frec(int array[], int lo, int hi) {'},
+ {id:'base',t:'    if (lo == hi) return array[lo];',m:'O(1)'},
+ {id:'L',t:'    int left = frec(array, lo, (lo+hi)/2);',m:'T(n/2)'},
+ {id:'R',t:'    int right = frec(array, (lo+hi)/2+1, hi);',m:'T(n/2)'},
+ {id:'v',t:'    int i, lCnt = 0, rCnt = 0;',m:'O(1)'},
+ {id:'for',t:'    for (i=lo; i<=hi; i++) {',m:'n times'},
+ {id:'b1',t:'        if (abs(array[i]-left) < abs(array[i]-right))',m:'O(1)'},
+ {id:'b2',t:'            lCnt++;'},
+ {id:'b3',t:'        else'},
+ {id:'b4',t:'            rCnt++;'},
+ {id:'b5',t:'    }'},
+ {id:'ret',t:'    if (lCnt > rCnt) return lCnt;',m:'O(1)'},
+ {id:'ret2',t:'    return rCnt;'},
+ {id:'e',t:'}'}];
+const SHEET=[
+ {id:'def',h:'Let T(n) = run time of frec on n = hi − lo + 1 values'},
+ {id:'r',h:'T(n) = 2T(n/2) + O(n),&nbsp;&nbsp;T(1) = O(1)',p:'2 + 2 + 2 + 2 pts: recurrence, two calls, n/2, O(n)'},
+ {id:'i1',h:'T(n) = 2[2T(n/4) + n/2] + n = 4T(n/4) + 2n'},
+ {id:'i2',h:'T(n) = 8T(n/8) + 3n'},
+ {id:'ik',h:'T(n) = 2<sup>k</sup>T(n/2<sup>k</sup>) + kn'},
+ {id:'s',h:'k = log₂n: &nbsp;T(n) = n·T(1) + n log₂n'},
+ {id:'a',h:'T(n) = O(n log n)',p:'2 pts: final answer'}];
+
+let N=16,S=[],k=0,LV=[],LOOPS=0,CALLS=0;
+function analyze(n){
+  // real split exactly like the code
+  LV=[]; let cur=[[0,n-1]]; LOOPS=0; CALLS=0;
+  while(cur.length){
+    LV.push(cur.map(([lo,hi])=>hi-lo+1));
+    const nx=[];
+    cur.forEach(([lo,hi])=>{CALLS++; if(lo===hi)return; LOOPS+=hi-lo+1; const m=Math.floor((lo+hi)/2); nx.push([lo,m],[m+1,hi]);});
+    cur=nx;
+  }
+}
+function build(){
+  const out=[]; const L=LV.length;
+  const push=o=>out.push(Object.assign({cp:null,win:false,pts:'',hl:[],show:0,lines:[],newLine:null},o));
+  push({cp:'start',hl:['s'],lines:['def'],newLine:'def',show:1,title:'Let T(n) be the run time of frec on n values',
+    text:'f just calls frec once on the whole array, so f has the same run time as frec with n = hi − lo + 1.',
+    rule:'Name the size first: n = hi − lo + 1.'});
+  push({hl:['base'],lines:['def'],show:1,title:'Base case: one value → O(1)',
+    text:'When lo == hi, it returns right away. So T(1) = O(1).',rule:'Always write the base case next to the recurrence.'});
+  push({cp:'calls',hl:['L','R'],lines:['def'],show:Math.min(2,L),pts:'2 pts',title:'Two recursive calls',
+    text:'Each call to frec makes <b>two</b> more calls: one on the left half and one on the right half. That gives the "2" in 2T(…).',
+    rule:'Count the recursive calls: that\'s the number in front of T.'});
+  push({hl:['L','R'],lines:['def'],show:Math.min(2,L),pts:'2 pts',title:'Each call is on half the array: n/2',
+    text:`lo…(lo+hi)/2 and (lo+hi)/2+1…hi split the range down the middle. For n = ${N}, that's ${LV[1]?LV[1].join(' and '):'(no split, n = 1)'}.`,
+    rule:'Split in half → T(n/2). (Split off one element → T(n−1). Very different!)'});
+  push({cp:'loop',hl:['for','b1','v','ret'],lines:['def'],show:Math.min(2,L),pts:'2 pts',title:'Plus the loop: lo to hi = n iterations of O(1) → O(n)',
+    text:'Each iteration does one abs comparison and one ++. Everything else outside the calls is O(1). So each call does O(n) extra work beyond its two recursive calls.',
+    rule:'Extra work = everything except the recursive calls.'});
+  push({cp:'rec',hl:['L','R','for'],lines:['def','r'],newLine:'r',show:Math.min(2,L),pts:'2 pts',title:'Recurrence: T(n) = 2T(n/2) + O(n)',
+    text:'Put the three pieces together. That\'s the Merge Sort recurrence.',rule:'2 calls · size n/2 · plus O(n).'});
+  push({hl:[],lines:['def','r','i1'],newLine:'i1',show:Math.min(3,L),title:'Iterate once: replace T(n/2) with 2T(n/4) + n/2',
+    text:'Write the n/2 problem using the same rule. The 2 in front doubles the n/2, so the level adds another n.',rule:'Each level of the recursion adds n in total.'});
+  push({cp:'iter',hl:[],lines:['def','r','i1','i2'],newLine:'i2',show:Math.min(4,L),title:'Again: 8T(n/8) + 3n',
+    text:'You can see the pattern in the boxes: each level has twice as many calls, each half as big, so every level does n work in total.',rule:'Do two iterations so the pattern is clear.'});
+  push({hl:[],lines:['def','r','i1','i2','ik'],newLine:'ik',show:L,title:'After k iterations: 2^k T(n/2^k) + kn',
+    text:'k levels have each added n.',rule:'Write the general k-th line.'});
+  push({hl:[],lines:['def','r','i1','i2','ik','s'],newLine:'s',show:L,full:true,title:'Stop when n/2^k = 1, so k = log₂ n',
+    text:`2^k = n, so the leftover term is n·T(1) = O(n), and the levels add up to n·log₂n. For n = ${N} ${L-1} levels run the loop, each doing about n, so about ${N} × ${L-1}.`,
+    rule:'The height of a halving recursion is log₂ n.'});
+  push({cp:'done',win:true,hl:[],lines:['def','r','i1','i2','ik','s','a'],newLine:'a',show:L,full:true,pts:'2 pts',title:'T(n) = O(n log n)',
+    text:'n log n dominates the extra n. Shortcuts you can cite instead of iterating: "this is the Merge Sort recurrence", or the Master Theorem with a = 2, b = 2, d = 1: a = b<sup>d</sup> → O(n<sup>d</sup> log n) = O(n log n).',
+    rule:'2T(n/2) + O(n) → O(n log n). Memorize this one.'});
+  return out;
+}
+function boxes(sizes){
+  if(sizes.length<=16) return sizes.map(s=>`<div class="bx${s===1?' leaf':''}">${s}</div>`).join('');
+  const allLeaf=sizes.every(s=>s===1);
+  return `<div class="bx${allLeaf?' leaf':''}" style="flex:1">${sizes.length} calls of size ~${sizes[0]}</div>`;
+}
+function render(){
+  const s=S[k];
+  $('explain').className='panel explain full'+(s.win?' win':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=CODE.map(l=>`<div class="ln${s.hl.includes(l.id)?' cur':''}">${l.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}${l.m?`  <span class="tag">// ${l.m}</span>`:''}</div>`).join('');
+  $('nLbl').textContent=N;
+  $('levels').innerHTML=LV.map((sz,i)=>{
+    const work=sz.filter(x=>x>1).reduce((a,b)=>a+b,0);
+    return `<div class="lv${i>=s.show?' hide':''}"><span class="nm">level ${i}</span><div class="boxes">${boxes(sz)}</div><span class="w">${work?`loop <b>${work}</b>`:'base O(1)'}</span></div>`;}).join('');
+  const lg=Math.log2(N);
+  $('tot').innerHTML = s.full
+    ? `Real count for n = ${N}: <b>${LOOPS}</b> loop iterations in ${CALLS} calls.<br>n·log₂n = ${N} × ${lg.toFixed(2)} = <b>${Math.round(N*lg)}</b>${Number.isInteger(lg)?' (exactly equal for a power of 2)':''}.`
+    : 'Each level\'s loop total (right column) is n. That\'s the whole trick.';
+  $('sheet').innerHTML=SHEET.map(l=>{const on=s.lines.includes(l.id);return `<div class="line${on?(s.newLine===l.id?' new':''):' hidden'}">${on?l.h:'&nbsp;'}${on&&l.p?`<span class="p">${l.p}</span>`:''}</div>`;}).join('');
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0; $('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',s.cp===JUMPS[+b.dataset.i].cp));
+}
+const JUMPS=[{label:'Define T(n)',cp:'start'},{label:'Two calls',cp:'calls'},{label:'O(n) loop',cp:'loop'},{label:'Recurrence',cp:'rec'},{label:'Iterate',cp:'iter'},{label:'Answer',cp:'done'}];
+function renderJumps(){
+  $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-i="${i}">${j.label}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=S.findIndex(s=>s.cp===JUMPS[+b.dataset.i].cp);render();});
+}
+function load(){
+  const v=Number($('nIn').value);
+  if(!Number.isInteger(v)||v<2||v>4096){$('msg').textContent='Use a whole number from 2 to 4096.';return;}
+  $('msg').textContent=''; N=v; analyze(N); S=build(); k=0; render();
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click();});
+$('apply').onclick=load;
+$('nIn').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+renderJumps(); load();
+</script>
+</body>
+</html>

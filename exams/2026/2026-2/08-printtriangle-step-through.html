@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>printTriangle — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#fff;
+    --cur:#f59e0b; --pt:#2563eb; --ps:#10b981; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8; --out:#10b981;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --pt:#60a5fa; --ps:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --out:#34d399;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --pt:#60a5fa; --ps:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --out:#34d399;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:660px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input[type=text]{flex:0 0 90px; width:90px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.72rem; line-height:1.5;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--cur);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;} .tok-s{color:#a5d6ff;}
+
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media (max-width:520px){ .cols{grid-template-columns:1fr;} }
+
+  .stack{display:flex; flex-direction:column-reverse; gap:5px; min-height:40px;}
+  .frame{display:flex; align-items:center; gap:7px; border:1px solid var(--cell-line); border-radius:8px; padding:5px 9px; font-size:.8rem; font-family:ui-monospace,monospace;}
+  .frame.pt{background:color-mix(in srgb,var(--pt) 12%,var(--cell)); border-color:color-mix(in srgb,var(--pt) 45%,var(--cell-line));}
+  .frame.ps{background:color-mix(in srgb,var(--ps) 12%,var(--cell)); border-color:color-mix(in srgb,var(--ps) 45%,var(--cell-line));}
+  .frame.top{box-shadow:0 0 0 2px color-mix(in srgb,var(--cur) 32%,transparent); border-color:var(--cur);}
+  .stack-empty{color:var(--muted); font-size:.8rem; font-style:italic;}
+
+  pre.out{background:var(--code-bg); color:var(--code-ink); border-radius:8px; padding:10px 11px; margin:0; min-height:90px; white-space:pre; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.9rem; line-height:1.45; overflow-x:auto;}
+  pre.out .cursor{background:var(--out); color:#06281c; border-radius:2px; padding:0 1px;}
+  .lastprint{margin-top:8px; font-size:.78rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .lastprint b{color:var(--out);}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .phasetag.print{color:var(--out);} .phasetag.base{color:var(--pt);}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>printSeq &amp; printTriangle — Step-Through</h1>
+  <p class="sub">Summer 2026 · Section D · Recursive Coding. Both functions <b>recurse first, print after</b> — so everything prints while the stack unwinds, in forward order.</p>
+
+  <div class="panel">
+    <h2>Triangle size</h2>
+    <div class="inrow">
+      <label>n =</label>
+      <input id="inp" type="text" value="4" inputmode="numeric" autocomplete="off" spellcheck="false">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <div class="presets">
+      <button class="chip" data-v="3">n = 3</button>
+      <button class="chip" data-v="4">n = 4</button>
+      <button class="chip" data-v="5">n = 5</button>
+    </div>
+    <p class="hint">Watch the call stack grow all the way down, then print on the way back up.</p>
+  </div>
+
+  <div class="panel"><pre class="code" id="code"></pre></div>
+
+  <div class="cols">
+    <div class="panel">
+      <h2>Call stack</h2>
+      <div class="stack" id="stack"></div>
+    </div>
+    <div class="panel">
+      <h2>Output</h2>
+      <pre class="out" id="out"></pre>
+      <div class="lastprint" id="lastprint"></div>
+    </div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const CODE=[
+    [[], '<span class="tok-t">void</span> <span class="tok-f">printSeq</span>(<span class="tok-t">int</span> n) {'],
+    [['PSbase'], '    <span class="tok-k">if</span> (n == <span class="tok-n">1</span>) { <span class="tok-f">printf</span>(<span class="tok-s">"1"</span>); <span class="tok-k">return</span>; }'],
+    [['PSrec'], '    <span class="tok-f">printSeq</span>(n-1);'],
+    [['PSprint'], '    <span class="tok-f">printf</span>(<span class="tok-s">" %d"</span>, n);'],
+    [[], '}'],
+    [[], ''],
+    [[], '<span class="tok-t">void</span> <span class="tok-f">printTriangle</span>(<span class="tok-t">int</span> n) {'],
+    [['PTbase'], '    <span class="tok-k">if</span> (n == <span class="tok-n">0</span>) <span class="tok-k">return</span>;'],
+    [['PTrec'], '    <span class="tok-f">printTriangle</span>(n-1);'],
+    [['PTseq'], '    <span class="tok-f">printSeq</span>(n);'],
+    [['PTnl'], '    <span class="tok-f">printf</span>(<span class="tok-s">"\\n"</span>);'],
+    [[], '}']
+  ];
+  function renderCode(key){
+    return CODE.map(([keys,html])=>{
+      const on=keys.includes(key)?' on':'';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  function simulate(N){
+    const steps=[]; const stack=[]; let out='';
+    function snap(added){ return {stack:stack.map(f=>({fn:f.fn,n:f.n})), out, added:added||''}; }
+    function emit(o){ steps.push(Object.assign(snap(o.added), o)); }
+
+    function PS(n){
+      stack.push({fn:'PS',n});
+      if(n===1){
+        out+='1';
+        emit({key:'PSbase', phase:'printSeq — base', added:'1',
+          explain:`<code>printSeq(1)</code>: <code>n == 1</code> → <code>printf("1")</code>. The base case prints <b>"1" with no leading space</b> — that’s why the row never starts with a stray space. Then return.`,
+          badge:'3 pts — base case prints "1" and handles the spacing'});
+        stack.pop(); return;
+      }
+      emit({key:'PSrec', phase:'printSeq — recurse', 
+        explain:`<code>printSeq(${n})</code>: n ≠ 1, so <b>recurse first</b> → <code>printSeq(${n-1})</code>. Nothing is printed yet; ${n} waits until the smaller numbers are done.`,
+        badge:'1 pt — recursive call printSeq(n-1)'});
+      PS(n-1);
+      out+=' '+n;
+      emit({key:'PSprint', phase:'printSeq — print', added:' '+n,
+        explain:`Back in <code>printSeq(${n})</code>: <code>printf(" %d", ${n})</code> appends <b>" ${n}"</b> (space <i>before</i> the number). This runs <b>after</b> the recursion, so ${n} lands to the right of ${n-1}.`,
+        badge:'1 pt — printf(" %d", n) after the recursion'});
+      stack.pop();
+    }
+
+    function PT(n){
+      stack.push({fn:'PT',n});
+      if(n===0){
+        emit({key:'PTbase', phase:'printTriangle — base',
+          explain:`<code>printTriangle(0)</code>: <code>n == 0</code> → return. The base is <b>0</b>, not 1 — the descent stops just above row 1, and rows print as we climb back out.`,
+          badge:'1 pt — base case n == 0'});
+        stack.pop(); return;
+      }
+      emit({key:'PTrec', phase:'printTriangle — recurse',
+        explain:`<code>printTriangle(${n})</code>: n ≠ 0, so <b>recurse first</b> → <code>printTriangle(${n-1})</code>. Every row above (1…${n-1}) prints before row ${n}, so the triangle builds <b>top-to-bottom</b>.`,
+        badge:'2 pts — recursive call printTriangle(n-1)'});
+      PT(n-1);
+      emit({key:'PTseq', phase:'printTriangle — call printSeq',
+        explain:`Back in <code>printTriangle(${n})</code>: call <code>printSeq(${n})</code> to print row ${n} = "1 2 … ${n}".`,
+        badge:'1 pt — call printSeq(n) for this row'});
+      PS(n);
+      out+='\n';
+      emit({key:'PTnl', phase:'printTriangle — newline', added:'\\n',
+        explain:`<code>printf("\\n")</code> ends row ${n}. Each <code>printTriangle</code> level prints exactly one row plus a newline.`,
+        badge:'1 pt — printf("\\n") to end the row'});
+      stack.pop();
+    }
+
+    emit({key:'PTrec', phase:'Start',
+      explain:`Call <code>printTriangle(${N})</code>. The stack will dive all the way to <code>printTriangle(0)</code> before a single character is printed — then printing happens on the way back up.`,
+      badge:null});
+    PT(N);
+    emit({key:null, phase:'Done',
+      explain:`Done. Output came out in forward order because every call <b>recurses before it prints</b>. Flip that — print <i>before</i> recursing — and you’d get the rows reversed (n…1) and each row backwards. The order of those two statements is the whole question.`,
+      badge:null});
+    return {steps, N};
+  }
+
+  let model=null, idx=0;
+  const $=id=>document.getElementById(id);
+  const $code=$('code'),$stack=$('stack'),$out=$('out'),$last=$('lastprint'),$phase=$('phase'),
+        $explain=$('explain'),$badge=$('badge'),$counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  function renderStack(s){
+    if(s.stack.length===0) return '<div class="stack-empty">— not in a call —</div>';
+    return s.stack.map((f,i)=>{
+      const top = i===s.stack.length-1;
+      const name = f.fn==='PT'?'printTriangle':'printSeq';
+      return '<div class="frame '+(f.fn==='PT'?'pt':'ps')+(top?' top':'')+'">'+name+'('+f.n+')</div>';
+    }).join('');
+  }
+
+  function renderOut(s){
+    const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    let html=esc(s.out);
+    // highlight the just-added token at the end
+    if(s.added){
+      const addLen = s.added==='\\n' ? 1 : s.added.length;
+      const shown = esc(s.out.slice(0, s.out.length-addLen));
+      const tail = esc(s.out.slice(s.out.length-addLen));
+      html = shown + '<span class="cursor">'+(tail==='\n'?'\n':tail)+'</span>';
+    }
+    return html || '<span style="color:var(--muted)">(empty)</span>';
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $code.innerHTML=renderCode(s.key);
+    const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    $stack.innerHTML=renderStack(s);
+    $out.innerHTML=renderOut(s);
+    $last.innerHTML = s.added ? ('last printed: <b>'+(s.added==='\\n'?'↵ newline':'"'+s.added+'"')+'</b>') : '';
+    $phase.textContent=s.phase;
+    $phase.className='phasetag'+(/print|newline/.test(s.phase)?' print':'')+(/base/.test(s.phase)?' base':'');
+    $explain.innerHTML=s.explain;
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    [...$cps.children].forEach(el=>el.classList.toggle('active', +el.dataset.at===idx));
+  }
+
+  function buildCps(){
+    const steps=model.steps;
+    const deepest=steps.findIndex(s=>s.phase==='printTriangle — base');
+    const firstNl=steps.findIndex(s=>s.phase==='printTriangle — newline');
+    const list=[['Start',0]];
+    if(deepest>=0) list.push(['Deepest call', deepest]);
+    if(firstNl>=0) list.push(['Row 1 printed', firstNl]);
+    list.push(['Done', steps.length-1]);
+    $cps.innerHTML='';
+    list.forEach(([label,at])=>{ const b=document.createElement('button'); b.className='cp'; b.dataset.at=at; b.textContent=label;
+      b.onclick=()=>{ idx=at; render(); }; $cps.appendChild(b); });
+  }
+
+  function load(str){
+    let n=Math.trunc(Number((str||'').trim()));
+    if(!Number.isFinite(n)||n<1) n=4; if(n>7) n=7;
+    model=simulate(n); idx=0; buildCps(); render();
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=()=>load($('inp').value);
+  $('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') load(e.target.value); });
+  document.querySelectorAll('.chip').forEach(c=>{ c.onclick=()=>{ $('inp').value=c.dataset.v; load(c.dataset.v); }; });
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  load($('inp').value);
+})();
+</script>
+</body>
+</html>

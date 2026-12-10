@@ -1,0 +1,303 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>printMystery Tree Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: tree drawing + answer blanks on top, code/explanation beside the call stack below; stacks on phones. */
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --fg:#1b2130; --muted:#5d6577; --line:#d9dde7;
+  --ink:#c8322b; --ink-soft:#fbe9e7; --node:#1d7486; --node-soft:#e3f2f5;
+  --hl:#fff4c2; --done:#8b93a5; --done-soft:#eceef3;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --node:#5cc3d6; --node-soft:#16303a;
+  --hl:#3b3416; --done:#6b7385; --done-soft:#232835; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --node:#5cc3d6; --node-soft:#16303a;
+  --hl:#3b3416; --done:#6b7385; --done-soft:#232835; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.label{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--node);outline-offset:2px}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-family:var(--mono);font-size:.78rem;padding:3px 9px;border-radius:99px}
+.chip.on{background:var(--ink-soft);border-color:var(--ink);color:var(--ink)}
+
+.treebox{overflow-x:auto;margin-top:6px}
+svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.edge{stroke:var(--line);stroke-width:2}
+.n circle{fill:var(--panel);stroke:var(--muted);stroke-width:2}
+.n text{fill:var(--fg);font-family:var(--mono);font-size:13px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.n.stack circle{stroke:var(--node);stroke-width:3;fill:var(--node-soft)}
+.n.cur circle{fill:var(--node);stroke:var(--node)}
+.n.cur text{fill:var(--panel)}
+.n.done circle{fill:var(--done-soft);stroke:var(--done)}
+.n.done text{fill:var(--done)}
+.n.justp circle{fill:var(--ink);stroke:var(--ink)}
+.n.justp text{fill:var(--panel)}
+.badge circle{fill:var(--ink)}
+.badge text{fill:var(--panel);font-family:var(--mono);font-size:10px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.nullstub rect{fill:var(--panel);stroke:var(--ink);stroke-dasharray:3 2;stroke-width:1.5}
+.nullstub text{fill:var(--ink);font-family:var(--mono);font-size:10px;text-anchor:middle;dominant-baseline:central}
+.nullstub line{stroke:var(--ink);stroke-dasharray:3 2;stroke-width:1.5}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:2px solid}
+.blanks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.blank{display:flex;flex-direction:column;align-items:center;gap:1px}
+.blank .v{min-width:38px;height:28px;border-bottom:2px solid var(--fg);text-align:center;font-family:var(--mono);font-weight:700;font-size:1.05rem;color:var(--ink)}
+.blank .v.new{background:var(--ink-soft)}
+.blank .k{font-size:.68rem;color:var(--muted);font-family:var(--mono)}
+.keyok{font-family:var(--mono);font-size:.82rem;color:var(--node);margin:8px 0 0}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.code{font-family:var(--mono);font-size:.84rem;overflow-x:auto;margin-top:8px}
+.blk{padding:2px 8px;border-left:3px solid transparent;border-radius:4px;white-space:pre}
+.blk.cur{background:var(--hl);border-left-color:var(--ink)}
+.step-title{font-weight:700;font-size:1.05rem;margin:4px 0 2px;font-family:var(--mono)}
+.why{margin:0}
+.stack{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.frame{font-family:var(--mono);font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.frame.act{border:2px solid var(--fg);color:var(--fg);background:var(--bg)}
+.frame .st{font-family:var(--sans);font-size:.78rem}
+.rule{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;padding-left:18px}
+.rule b{color:var(--ink)}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+input{font:inherit;font-family:var(--mono);font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.err{color:var(--ink);font-size:.85rem;margin:6px 0 0}
+.hint{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+@media (prefers-reduced-motion:no-preference){.blk,.n circle,.blank .v{transition:fill .2s,background .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>printMystery: right, print, left</h1>
+    <p class="sub">Spring 2026 · Section B Q1 (ALG, 10 pts). Answer: 44 31 19 20 2 14 36 51 63 8.</p>
+  </header>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chips" style="margin-top:10px"><span class="label">Jump to blank</span><span id="cpChips" class="chips"></span></div>
+  </div>
+
+  <div class="panel">
+    <div class="label">Tree</div>
+    <div class="treebox" id="tree"></div>
+    <div class="legend">
+      <span><i style="background:var(--node);border-color:var(--node)"></i>running now</span>
+      <span><i style="background:var(--node-soft);border-color:var(--node)"></i>waiting on the stack</span>
+      <span><i style="background:var(--ink);border-color:var(--ink)"></i>just printed</span>
+      <span><i style="background:var(--done-soft);border-color:var(--done)"></i>printed</span>
+    </div>
+    <div class="label" style="margin-top:12px">Output blanks</div>
+    <div class="blanks" id="blanks"></div>
+    <p class="keyok" id="keyok" hidden></p>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Exam code</div>
+      <div class="code" id="code"></div>
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="step-title" id="title"></div>
+        <p class="why" id="why"></p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="label">Call stack (top = running now)</div>
+      <div class="stack" id="stack"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="label">Fast way on the exam</div>
+    <ul class="rule">
+      <li>Right, print, left is <b>reverse in-order</b>: everything in a node's right subtree prints before it, everything in its left subtree after it.</li>
+      <li>In the drawing above, each node sits at its in-order position. So the answer is just the nodes <b>read from right to left</b>.</li>
+      <li>The question calls it a BST, but the numbers are not in BST order. <b>Don't sort them</b>; follow the shape.</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <div class="label">Try your own tree</div>
+    <form id="own">
+      <label for="fTree">level order, use - for an empty child (up to 15 nodes)<input id="fTree" value="50, 30, 70, 20, 40, -, 80, -, 25"></label>
+      <button class="primary" type="submit">Run</button>
+    </form>
+    <p class="hint">The exam tree is: 20, 63, 44, 8, 36, 19, -, -, -, 51, 2, -, 31, -, -, 14</p>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<script>
+var EXAM = '20, 63, 44, 8, 36, 19, -, -, -, 51, 2, -, 31, -, -, 14';
+var KEY = '44 31 19 20 2 14 36 51 63 8';
+var CODE = [
+  ['sig',   'void printMystery(treenode* root) {'],
+  ['if',    '    if (root == NULL)'],
+  ['ret',   '        return;'],
+  ['right', '    printMystery(root-&gt;right);'],
+  ['print', '    printf("%d ", root-&gt;data);'],
+  ['left',  '    printMystery(root-&gt;left);'],
+  ['end',   '}']
+];
+var T = null, steps = [], cur = 0, cps = [], isExam = true;
+
+function parse(src){
+  var parts = src.split(',').map(function(x){ return x.trim(); }).filter(function(x){ return x.length; });
+  if (!parts.length || !/^-?\d+$/.test(parts[0])) throw new Error('Start with the root value, like 20.');
+  var nodes = [], q = [], i = 1;
+  function mk(tok, par, depth){
+    if (tok === undefined || tok === '-' || /^null$/i.test(tok)) return null;
+    if (!/^-?\d+$/.test(tok)) throw new Error('"' + tok + '" is not a number or -.');
+    var n = {v:+tok, l:null, r:null, p:par, d:depth, id:nodes.length};
+    nodes.push(n); q.push(n); return n.id;
+  }
+  var root = mk(parts[0], null, 0), qi = 0;
+  while (qi < q.length && i < parts.length){
+    var n = q[qi++];
+    n.l = mk(parts[i++], n.id, n.d + 1);
+    if (i < parts.length) n.r = mk(parts[i++], n.id, n.d + 1);
+  }
+  if (nodes.length > 15) throw new Error('Keep it to 15 nodes or fewer.');
+  // in-order position for x
+  var k = 0;
+  (function io(id){ if (id === null) return; io(nodes[id].l); nodes[id].x = k++; io(nodes[id].r); })(root);
+  return {nodes:nodes, root:root};
+}
+
+function build(){
+  var N = T.nodes, frames = [], printed = [];
+  steps = []; cps = [];
+  function push(o){ o.frames = frames.map(function(f){ return {id:f.id, at:f.at}; }); o.printed = printed.slice(); steps.push(o); }
+  function V(id){ return id === null ? 'NULL' : String(N[id].v); }
+  push({hl:[], title:'printMystery(root)', why:'Start at the root, ' + V(T.root) + '. Rule for every node: finish the right subtree, then print the node, then do the left subtree.'});
+  function rec(id, par, side){
+    if (id === null){
+      frames.push({id:null, at:'null'});
+      push({hl:['if','ret'], cur:null, nul:{par:par, side:side}, title:'printMystery(NULL)',
+        why: V(par) + ' has no ' + side + ' child. root == NULL, so return right away.'});
+      frames.pop(); return;
+    }
+    var f = {id:id, at:'enter'}; frames.push(f);
+    push({hl:['sig','if'], cur:id, title:'printMystery(' + V(id) + ')', why:'root = ' + V(id) + ', not NULL. Keep going.'});
+    f.at = 'right';
+    push({hl:['right'], cur:id, title:'go right → ' + V(N[id].r),
+      why: N[id].r === null ? V(id) + ' has no right child, so this call returns at once.' :
+        V(id) + ' must wait. Its whole right subtree (starting at ' + V(N[id].r) + ') prints first.'});
+    rec(N[id].r, id, 'right');
+    f.at = 'print'; printed.push(id);
+    cps.push(steps.length);
+    push({hl:['print'], cur:id, justp:id, title:'print ' + V(id) + '  → blank ' + printed.length,
+      why:'The right side of ' + V(id) + ' is finished, so ' + V(id) + ' prints now.'});
+    f.at = 'left';
+    push({hl:['left'], cur:id, title:'go left → ' + V(N[id].l),
+      why: N[id].l === null ? V(id) + ' has no left child, so this call returns at once.' :
+        'Now the left subtree of ' + V(id) + ', starting at ' + V(N[id].l) + '.'});
+    rec(N[id].l, id, 'left');
+    f.at = 'done';
+    push({hl:['end'], cur:id, title:V(id) + ' is done',
+      why:'Right, print, left all finished for ' + V(id) + '. ' + (N[id].p === null ? 'This was the root, so the whole function ends.' : 'Return to ' + V(N[id].p) + '.')});
+    frames.pop();
+  }
+  rec(T.root, null, null);
+  push({hl:[], title:'Finished', why:'Output: ' + printed.map(V).join(' ')});
+}
+
+function renderTree(s){
+  var N = T.nodes, sx = 46, sy = 62, pad = 26;
+  var maxD = Math.max.apply(null, N.map(function(n){ return n.d; })) + 1;
+  var W = N.length * sx + pad, H = maxD * sy + 30;
+  function px(n){ return pad / 2 + sx / 2 + n.x * sx; }
+  function py(n){ return 24 + n.d * sy; }
+  var onStack = {}; s.frames.forEach(function(f){ if (f.id !== null) onStack[f.id] = 1; });
+  var order = {}; s.printed.forEach(function(id, i){ order[id] = i + 1; });
+  var g = '';
+  N.forEach(function(n){ [n.l, n.r].forEach(function(c){ if (c !== null) g += '<line class="edge" x1="' + px(n) + '" y1="' + py(n) + '" x2="' + px(N[c]) + '" y2="' + py(N[c]) + '"/>'; }); });
+  if (s.nul){
+    var p = N[s.nul.par], nx = px(p) + (s.nul.side === 'left' ? -sx / 2 : sx / 2), ny = py(p) + sy * 0.75;
+    g += '<g class="nullstub"><line x1="' + px(p) + '" y1="' + py(p) + '" x2="' + nx + '" y2="' + (ny - 9) + '"/>' +
+      '<rect x="' + (nx - 17) + '" y="' + (ny - 9) + '" width="34" height="18" rx="4"/><text x="' + nx + '" y="' + ny + '">NULL</text></g>';
+    H = Math.max(H, ny + 14);
+  }
+  N.forEach(function(n){
+    var cls = 'n';
+    if (s.justp === n.id) cls += ' justp';
+    else if (s.cur === n.id) cls += ' cur';
+    else if (order[n.id]) cls += ' done';
+    else if (onStack[n.id]) cls += ' stack';
+    g += '<g class="' + cls + '"><circle cx="' + px(n) + '" cy="' + py(n) + '" r="17"/><text x="' + px(n) + '" y="' + py(n) + '">' + n.v + '</text></g>';
+    if (order[n.id]) g += '<g class="badge"><circle cx="' + (px(n) + 15) + '" cy="' + (py(n) - 14) + '" r="8"/><text x="' + (px(n) + 15) + '" y="' + (py(n) - 14) + '">' + order[n.id] + '</text></g>';
+  });
+  document.getElementById('tree').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Tree">' + g + '</svg>';
+}
+
+function render(){
+  var s = steps[cur], N = T.nodes;
+  document.getElementById('code').innerHTML = CODE.map(function(b){
+    return '<div class="blk' + (s.hl.indexOf(b[0]) >= 0 ? ' cur' : '') + '">' + b[1] + '</div>';
+  }).join('');
+  renderTree(s);
+  document.getElementById('blanks').innerHTML = N.map(function(_, i){
+    var id = s.printed[i];
+    return '<div class="blank"><div class="v' + (id !== undefined && id === s.justp ? ' new' : '') + '">' + (id !== undefined ? N[id].v : '') + '</div><div class="k">' + (i + 1) + '</div></div>';
+  }).join('');
+  var out = s.printed.map(function(id){ return N[id].v; }).join(' ');
+  var kk = document.getElementById('keyok');
+  kk.hidden = !(isExam && cur === steps.length - 1);
+  kk.textContent = out === KEY ? '✓ matches the answer key' : '';
+  var st = {enter:'checking root', right:'waiting on right subtree', print:'printing', left:'waiting on left subtree', done:'returning', 'null':'returns at once'};
+  document.getElementById('stack').innerHTML = s.frames.length ? s.frames.slice().reverse().map(function(f, i){
+    return '<div class="frame' + (i === 0 ? ' act' : '') + '"><span>printMystery(' + (f.id === null ? 'NULL' : N[f.id].v) + ')</span><span class="st">' + st[f.at] + '</span></div>';
+  }).join('') : '<div class="frame act"><span>main</span><span class="st">' + (cur === 0 ? 'about to call' : 'all calls returned') + '</span></div>';
+  document.getElementById('cpChips').innerHTML = cps.map(function(idx, i){
+    return '<button class="chip' + (idx === cur ? ' on' : '') + '" data-i="' + idx + '">#' + (i + 1) + ' ' + N[steps[idx].justp].v + '</button>';
+  }).join('');
+  document.getElementById('count').textContent = 'step ' + (cur + 1) + ' / ' + steps.length;
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('why').textContent = s.why;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+}
+function go(i){ cur = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+document.getElementById('back').onclick = function(){ go(cur - 1); };
+document.getElementById('next').onclick = function(){ go(cur + 1); };
+document.getElementById('reset').onclick = function(){ go(0); };
+document.getElementById('cpChips').onclick = function(e){ var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i !== null && i !== undefined) go(+i); };
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+function load(src){ T = parse(src); isExam = src.replace(/\s/g, '') === EXAM.replace(/\s/g, ''); build(); go(0); }
+document.getElementById('own').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('err');
+  try { load(document.getElementById('fTree').value); err.hidden = true; }
+  catch (x){ err.textContent = x.message; err.hidden = false; }
+});
+load(EXAM);
+</script>
+
+</body></html>

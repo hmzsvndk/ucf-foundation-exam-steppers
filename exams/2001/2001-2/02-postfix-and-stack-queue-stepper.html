@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postfix and Stack-Queue Stepper</title>
+<meta name="claude:search" content="An interactive step-through tracer for two exam problems: evaluating a postfix expression with a stack, with stack snapshots at marked checkpoints, and running a list of stack and queue operations to find the printed outputs. Step forward and back, watch the stack boxes and queue update, jump to checkpoints, and type your own expression or operation list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, direct, no filler
+   IDEA: the exam's own stack boxes and output boxes, filled live as each token or operation runs
+   PICTURE: a tall stack column (bottom-up like the exam) beside the token strip / queue lane
+   COLOUR and TYPE: sky #4fb3e8 for stack, orange #ff7a1a for queue, ink #10223a; Outfit + Inter
+   LAYOUT: two tabs (postfix, stack and queue), each: stage, controls, rule, try your own */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--soft:light-dark(#5a6b80,#9fb3c8);--line:light-dark(#d5e1ec,#22364f);--card:light-dark(#f3f8fc,#112238);--sky:#4fb3e8;--skyb:light-dark(#dff1fb,#123a55);--org:#ff7a1a;--orgb:light-dark(#fff0e4,#4a2a12);--ok:light-dark(#127a46,#5fd49a);--bad:light-dark(#c2410c,#ff9a5a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,14px)}
+.mono,code{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.main{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+h1{font-size:clamp(28px,5vw,40px)}
+.head p{margin:8px 0 0;color:var(--soft)}
+.tabs{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.tabs button[aria-selected=true]{border-color:var(--sky);background:var(--skyb)}
+</style>
+<header class="head">
+  <h1>Question 2, step by step</h1>
+  <p>Use Next / Back or the ← → keys. Jump buttons go to the exam's checkpoints.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabP" aria-selected="true">a) Postfix</button>
+    <button role="tab" id="tabQ" aria-selected="false">b–d) Stack and queue</button>
+  </div>
+</header>
+
+<style>
+.stage{margin-top:18px;padding:20px 14px 18px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+.toks{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.tok{min-width:34px;height:40px;display:grid;place-items:center;padding:0 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font:600 18px "JetBrains Mono",monospace}
+.tok.done{opacity:.4}.tok.cur{border-color:var(--sky);border-width:3px;opacity:1;transform:translateY(-3px)}
+.tok.mk{background:var(--orgb);border-color:var(--org);font-family:Outfit,sans-serif}
+.scene{display:flex;gap:22px;justify-content:center;align-items:flex-end;margin-top:18px;flex-wrap:wrap}
+.col{display:flex;flex-direction:column-reverse;width:96px}
+.col div{height:40px;border:2px solid var(--ink);border-top-width:0;display:grid;place-items:center;font:700 20px Outfit,sans-serif;background:var(--bg)}
+.col div:last-child{border-top-width:2px}
+.col div.fill{background:var(--skyb)}.col div.new{border-color:var(--ok);color:var(--ok)}
+.cap{text-align:center;font-weight:700;font-family:Outfit,sans-serif;margin-top:6px}
+.cap small{display:block;font:500 13px Inter,sans-serif;color:var(--soft)}
+.msg{margin:16px auto 0;max-width:580px;text-align:center;font-size:17px;font-weight:500;min-height:3.2em}
+.check{margin:12px auto 0;max-width:580px;padding:10px 14px;border-radius:10px;border:2px solid var(--ok);color:var(--ok);font-weight:600;text-align:center}
+.check.bad{border-color:var(--bad);color:var(--bad)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .count{margin-left:auto;color:var(--soft);font-size:14px;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{min-height:38px;padding:0 12px;font-size:14px}
+.jumps button.on{border-color:var(--sky);background:var(--skyb)}
+.rule{margin-top:22px;padding:16px 18px;border-left:5px solid var(--sky);background:var(--card);border-radius:0 12px 12px 0}
+.rule h2{font-size:20px;margin-bottom:6px}.rule ul{margin:0;padding-left:20px}.rule li{margin:4px 0}
+.try{margin-top:22px;padding:16px 18px;border-radius:12px;border:1.5px dashed var(--line)}
+.try h2{font-size:20px;margin-bottom:6px}.try p{margin:0 0 10px;color:var(--soft);font-size:15px}
+.try form{display:flex;flex-wrap:wrap;gap:8px}
+.try input,.try textarea{flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px;font-family:"JetBrains Mono",monospace}
+.err{color:var(--bad);font-size:14px;margin-top:6px;min-height:1.2em}
+</style>
+
+<section id="panP">
+  <div class="stage" aria-live="polite">
+    <div class="toks" id="pToks"></div>
+    <div class="scene">
+      <div><div class="col" id="pStack"></div><div class="cap">Stack<small>bottom → top</small></div></div>
+      <div id="pSnaps" style="display:flex;gap:18px"></div>
+    </div>
+    <p class="msg" id="pMsg"></p>
+    <div class="check" id="pCheck" hidden></div>
+  </div>
+  <div class="ctl"><button id="pBack">← Back</button><button id="pNext" class="main">Next →</button><button id="pReset">Restart</button><span class="count" id="pCount"></span></div>
+  <div class="jumps" id="pJumps"></div>
+  <section class="rule">
+    <h2>The rule that gets the points</h2>
+    <ul>
+      <li><b>Digit:</b> push it.</li>
+      <li><b>Operator:</b> pop twice. The <b>first pop is the right</b> operand, the second is the left. Push <b>left op right</b>. Order matters for − and /.</li>
+      <li><b>At a checkpoint (A, B):</b> copy the stack into the box with the top of the stack at the top.</li>
+      <li><b>End:</b> exactly one value left is the answer. If an operator finds fewer than 2 values, or more than 1 value is left at the end, write <b>invalid</b>.</li>
+    </ul>
+  </section>
+  <section class="try">
+    <h2>Try your own expression</h2>
+    <p>Single digits, + − * /, and capital letters for checkpoints. Spaces are optional. Division truncates toward zero, as in C.</p>
+    <form id="pForm"><input id="pInp" value="5 2 3 6 - 4 * 2 / A + 7 5 - B + *" aria-label="Postfix expression"><button class="main" type="submit">Trace it</button><button type="button" id="pExam">Back to exam</button></form>
+    <div class="err" id="pErr"></div>
+  </section>
+</section>
+
+<style>
+.ops{margin:0 auto;max-width:280px;padding:8px 0;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font:14px/1.55 "JetBrains Mono",monospace;max-height:220px;overflow-y:auto}
+.ops div{padding:0 12px;white-space:pre}.ops div.done{opacity:.45}
+.ops div.on{background:var(--skyb);box-shadow:inset 4px 0 0 var(--sky);font-weight:600;opacity:1}
+.lane{display:flex;align-items:center;gap:6px}
+.lane .q{display:flex;gap:4px;min-height:46px;padding:3px;border:2px dashed var(--org);border-radius:10px;min-width:120px}
+.lane .q span{width:40px;height:40px;display:grid;place-items:center;border-radius:7px;background:var(--orgb);font:700 18px Outfit,sans-serif}
+.lane small{color:var(--soft);font-size:13px;writing-mode:vertical-rl;transform:rotate(180deg)}
+.outs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:440px;margin:16px auto 0;border:2px solid var(--ink)}
+.outs div{border-right:1.5px solid var(--ink);text-align:center}.outs div:last-child{border-right:0}
+.outs b{display:block;height:40px;line-height:40px;font:700 20px Outfit,sans-serif}
+.outs b.new{color:var(--ok)}
+.outs small{display:block;border-top:1.5px solid var(--ink);font-size:12px;color:var(--soft)}
+@media(max-width:600px){.qscene{flex-direction:column;align-items:center}}
+</style>
+<section id="panQ" hidden>
+  <div class="stage" aria-live="polite">
+    <div class="ops" id="qOps"></div>
+    <div class="scene qscene">
+      <div><div class="col" id="qStack"></div><div class="cap">Stack<small>top is last in</small></div></div>
+      <div><div class="lane"><small>front</small><div class="q" id="qQueue"></div><small>rear</small></div><div class="cap">Queue<small>dequeue takes the front</small></div></div>
+    </div>
+    <div class="outs" id="qOuts"></div>
+    <p class="msg" id="qMsg"></p>
+    <div class="check" id="qCheck" hidden></div>
+  </div>
+  <div class="ctl"><button id="qBack">← Back</button><button id="qNext" class="main">Next →</button><button id="qReset">Restart</button><span class="count" id="qCount"></span></div>
+  <div class="jumps" id="qJumps"></div>
+  <section class="rule">
+    <h2>The rule that gets the points</h2>
+    <ul>
+      <li><b>Stack = last in, first out:</b> pop takes the newest value.</li>
+      <li><b>Queue = first in, first out:</b> dequeue takes the oldest value.</li>
+      <li><b>Nested calls run inside-out:</b> <code>enqueue(pop)</code> pops first, then enqueues that value.</li>
+      <li><b>d) Empty?</b> Check what is still in the stack after the last line. A value pushed first and never popped stays at the bottom.</li>
+    </ul>
+  </section>
+  <section class="try">
+    <h2>Try your own operations</h2>
+    <p>One per line: push(n), enqueue(n), pop, dequeue, top, push(dequeue), enqueue(pop), print(pop), print(dequeue), print(top).</p>
+    <form id="qForm"><textarea id="qInp" rows="7" aria-label="Operations"></textarea><div style="display:flex;flex-direction:column;gap:8px"><button class="main" type="submit">Trace it</button><button type="button" id="qExam">Back to exam</button></div></form>
+    <div class="err" id="qErr"></div>
+  </section>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const EXP="5 2 3 6 - 4 * 2 / A + 7 5 - B + *";
+const KEYP={A:[5,2,-6],B:[5,-4,2],ans:"-10"};
+const OPS="push(2)\nenqueue(4)\nenqueue(5)\npush(6)\nenqueue(pop)\npush(dequeue)\nenqueue(3)\npush(7)\nprint(dequeue)\nenqueue(pop)\nprint(dequeue)\nprint(pop)\nprint(dequeue)";
+const KEYQ={out:[5,6,4,3],empty:false};
+$("qInp").value=OPS;
+let active="P";
+const fmt=n=>n<0?"−"+(-n):String(n);
+
+/* ---------- postfix ---------- */
+let PS=[],pc=0,pExam=true,pToks=[];
+function tracePost(s){
+  const toks=[...s.replace(/\s+/g,"")],st=[],out=[],snaps={};let bad=null;
+  out.push({st:[],t:-1,msg:"Start with an empty stack. Read left to right.",snaps:{},cp:"Start"});
+  for(let x=0;x<toks.length;x++){
+    const c=toks[x];
+    if(/\d/.test(c)){st.push(+c);out.push({st:st.slice(),t:x,msg:`Digit ${c} → push.`,neu:true,snaps:{...snaps}});}
+    else if(/[A-Z]/.test(c)){snaps[c]=st.slice();out.push({st:st.slice(),t:x,msg:`Point ${c}: copy the stack, top at the top: ${st.slice().reverse().map(fmt).join(", ")} (top → bottom).`,snaps:{...snaps},cp:`Point ${c}`});}
+    else{
+      if(st.length<2){bad=`'${c}' needs two values but the stack has ${st.length}. Expression is invalid.`;out.push({st:st.slice(),t:x,msg:bad,snaps:{...snaps},cp:"Final",end:"invalid"});return {out,toks};}
+      const r=st.pop(),l=st.pop();let v;
+      if(c==="+")v=l+r;else if(c==="-")v=l-r;else if(c==="*")v=l*r;
+      else{if(r===0){out.push({st:st.slice(),t:x,msg:"Division by zero. Expression is invalid.",snaps:{...snaps},cp:"Final",end:"invalid"});return {out,toks};}v=Math.trunc(l/r);}
+      st.push(v);
+      const sym={"+":"+","-":"−","*":"×","/":"÷"}[c];
+      out.push({st:st.slice(),t:x,msg:`'${c}': pop ${fmt(r)} (right), pop ${fmt(l)} (left) → ${fmt(l)} ${sym} ${fmt(r)} = ${fmt(v)}, push.`,neu:true,snaps:{...snaps}});
+    }
+  }
+  const end=st.length===1?fmt(st[0]):"invalid";
+  out.push({st:st.slice(),t:toks.length,msg:st.length===1?`End of string, one value left: answer = ${end}.`:`End of string with ${st.length} values left. Expression is invalid.`,snaps:{...snaps},cp:"Final",end});
+  return {out,toks};
+}
+function loadP(s,exam){pExam=exam;const r=tracePost(s);PS=r.out;pToks=r.toks;pc=0;
+  $("pJumps").innerHTML=PS.map((s,x)=>s.cp?`<button data-s="${x}">${esc(s.cp)}</button>`:"").join("");renderP();}
+function renderP(){
+  const s=PS[pc];
+  $("pToks").innerHTML=pToks.map((c,x)=>`<span class="tok${/[A-Z]/.test(c)?" mk":""}${x<s.t?" done":""}${x===s.t?" cur":""}">${esc(c)}</span>`).join("");
+  const H=Math.max(6,...PS.map(t=>t.st.length));
+  const col=(arr,hl)=>Array.from({length:H},(_,x)=>`<div class="${x<arr.length?"fill":""}${hl&&x===arr.length-1?" new":""}">${x<arr.length?fmt(arr[x]):""}</div>`).join("");
+  $("pStack").innerHTML=col(s.st,s.neu);
+  const names=pToks.filter(c=>/[A-Z]/.test(c));
+  $("pSnaps").innerHTML=names.map(n=>`<div><div class="col">${s.snaps[n]?col(s.snaps[n]):col([])}</div><div class="cap">${esc(n)}<small>${s.snaps[n]?"your box":"not reached"}</small></div></div>`).join("");
+  $("pMsg").textContent=s.msg;
+  $("pCount").textContent=`Step ${pc+1} of ${PS.length}`;
+  $("pBack").disabled=pc===0;$("pNext").disabled=pc===PS.length-1;
+  let last=0;PS.forEach((t,x)=>{if(t.cp&&x<=pc)last=x;});
+  for(const b of $("pJumps").children)b.classList.toggle("on",+b.dataset.s===last);
+  const ck=$("pCheck");
+  if(s.end){
+    ck.hidden=false;ck.classList.toggle("bad",s.end==="invalid");
+    if(pExam){const ok=s.end===fmt(-10)&&["A","B"].every(k=>(s.snaps[k]||[]).join()===KEYP[k].join());
+      ck.textContent=ok?"Matches your answer: A = 5, 2, −6 · B = 5, −4, 2 · answer −10 ✓":`Final answer: ${s.end}`;}
+    else ck.textContent=`Final answer: ${s.end}`;
+  }else ck.hidden=true;
+}
+const goP=x=>{pc=Math.max(0,Math.min(PS.length-1,x));renderP();};
+$("pNext").onclick=()=>goP(pc+1);$("pBack").onclick=()=>goP(pc-1);$("pReset").onclick=()=>goP(0);
+$("pJumps").onclick=e=>{const b=e.target.closest("button");if(b)goP(+b.dataset.s);};
+$("pForm").onsubmit=e=>{e.preventDefault();const v=$("pInp").value;
+  if(!v.trim()||/[^0-9A-Z+\-*/\s]/.test(v)){$("pErr").textContent="Use single digits, + - * /, capital letters and spaces only.";return;}
+  $("pErr").textContent="";loadP(v,v.replace(/\s+/g,"")===EXP.replace(/\s+/g,""));};
+$("pExam").onclick=()=>{$("pInp").value=EXP;$("pErr").textContent="";loadP(EXP,true);};
+
+/* ---------- stack and queue ---------- */
+let QS=[],qc=0,qExam=true,qLines=[];
+function traceQ(text){
+  const lines=text.split("\n").map(l=>l.trim().replace(/\s+/g,"")).filter(Boolean);
+  const S=[],Q=[],outs=[],res=[];let err=null;
+  res.push({S:[],Q:[],outs:[],ln:-1,msg:"Start: stack and queue are empty.",cp:"Start"});
+  const take=src=>{
+    if(src==="pop"){if(!S.length)throw "pop on an empty stack";return S.pop();}
+    if(src==="dequeue"){if(!Q.length)throw "dequeue on an empty queue";return Q.shift();}
+    if(src==="top"){if(!S.length)throw "top on an empty stack";return S[S.length-1];}
+    return null;};
+  for(let x=0;x<lines.length;x++){
+    const l=lines[x];let m,msg,neuS=false,neuO=false;
+    try{
+      if(m=l.match(/^(push|enqueue)\((-?\d+|pop|dequeue|top)\)$/)){
+        const inner=/^-?\d+$/.test(m[2])?null:m[2];const v=inner?take(inner):+m[2];
+        if(m[1]==="push"){S.push(v);neuS=true;}else Q.push(v);
+        msg=inner?`${inner} gives ${fmt(v)}, then ${m[1]} ${fmt(v)}.`:`${m[1]} ${fmt(v)}.`;
+      }else if(m=l.match(/^print\((pop|dequeue|top)\)$/)){
+        const v=take(m[1]);outs.push(v);neuO=true;msg=`${m[1]} gives ${fmt(v)} → output #${outs.length} is ${fmt(v)}.`;
+      }else if(m=l.match(/^(pop|dequeue|top)(\(\))?$/)){
+        const v=take(m[1]);msg=`${m[1]} gives ${fmt(v)} (value is discarded).`;
+      }else throw `can't read "${l}"`;
+    }catch(e){err=`Line ${x+1}: ${e}.`;res.push({S:S.slice(),Q:Q.slice(),outs:outs.slice(),ln:x,msg:err,cp:"Final",end:true,err:true});return {res,lines};}
+    res.push({S:S.slice(),Q:Q.slice(),outs:outs.slice(),ln:x,msg,neuS,neuO,cp:neuO?`Output ${outs.length}`:null});
+  }
+  res.push({S:S.slice(),Q:Q.slice(),outs:outs.slice(),ln:lines.length,msg:`Done. Stack: ${S.length?S.map(fmt).join(" ")+" (bottom → top), so NOT empty":"empty"}. Queue: ${Q.length?Q.map(fmt).join(" "):"empty"}.`,cp:"Final (d)",end:true});
+  return {res,lines};
+}
+function loadQ(t,exam){qExam=exam;const r=traceQ(t);QS=r.res;qLines=r.lines;qc=0;
+  $("qOps").innerHTML=qLines.map((l,x)=>`<div data-l="${x}">${esc(l)}</div>`).join("");
+  $("qJumps").innerHTML=QS.map((s,x)=>s.cp?`<button data-s="${x}">${esc(s.cp)}</button>`:"").join("");renderQ();}
+function renderQ(){
+  const s=QS[qc];
+  for(const d of $("qOps").children){const l=+d.dataset.l;d.classList.toggle("on",l===s.ln);d.classList.toggle("done",l<s.ln);}
+  const on=$("qOps").querySelector(".on");if(on)on.scrollIntoView({block:"nearest"});
+  const H=Math.max(5,...QS.map(t=>t.S.length));
+  $("qStack").innerHTML=Array.from({length:H},(_,x)=>`<div class="${x<s.S.length?"fill":""}${s.neuS&&x===s.S.length-1?" new":""}">${x<s.S.length?fmt(s.S[x]):""}</div>`).join("");
+  $("qQueue").innerHTML=s.Q.map(v=>`<span>${fmt(v)}</span>`).join("");
+  const n=Math.max(4,...QS.map(t=>t.outs.length));
+  $("qOuts").style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  const ord=["first","second","third","fourth"];
+  $("qOuts").innerHTML=Array.from({length:n},(_,x)=>`<div><b class="${s.neuO&&x===s.outs.length-1?"new":""}">${x<s.outs.length?fmt(s.outs[x]):""}</b><small>${ord[x]||"#"+(x+1)} output</small></div>`).join("");
+  $("qMsg").textContent=s.msg;
+  $("qCount").textContent=`Step ${qc+1} of ${QS.length}`;
+  $("qBack").disabled=qc===0;$("qNext").disabled=qc===QS.length-1;
+  let last=0;QS.forEach((t,x)=>{if(t.cp&&x<=qc)last=x;});
+  for(const b of $("qJumps").children)b.classList.toggle("on",+b.dataset.s===last);
+  const ck=$("qCheck");
+  if(s.end){ck.hidden=false;ck.classList.toggle("bad",!!s.err);
+    if(qExam&&!s.err){const ok=s.outs.join()===KEYQ.out.join()&&(s.S.length===0)===KEYQ.empty;
+      ck.textContent=ok?"Matches your answers: outputs 5, 6, 4, 3 · d) No, the stack still holds 2 ✓":`Outputs: ${s.outs.map(fmt).join(", ")}`;}
+    else ck.textContent=s.err?s.msg:`Outputs: ${s.outs.map(fmt).join(", ")||"none"} · stack ${s.S.length?"not empty":"empty"}`;
+  }else ck.hidden=true;
+}
+const goQ=x=>{qc=Math.max(0,Math.min(QS.length-1,x));renderQ();};
+$("qNext").onclick=()=>goQ(qc+1);$("qBack").onclick=()=>goQ(qc-1);$("qReset").onclick=()=>goQ(0);
+$("qJumps").onclick=e=>{const b=e.target.closest("button");if(b)goQ(+b.dataset.s);};
+$("qForm").onsubmit=e=>{e.preventDefault();const v=$("qInp").value;if(!v.trim()){$("qErr").textContent="Enter at least one operation.";return;}
+  $("qErr").textContent="";const norm=t=>t.replace(/\s+/g,"");loadQ(v,norm(v)===norm(OPS));};
+$("qExam").onclick=()=>{$("qInp").value=OPS;$("qErr").textContent="";loadQ(OPS,true);};
+
+/* ---------- tabs and keys ---------- */
+const tab=w=>{active=w;$("panP").hidden=w!=="P";$("panQ").hidden=w!=="Q";$("tabP").setAttribute("aria-selected",w==="P");$("tabQ").setAttribute("aria-selected",w==="Q");};
+$("tabP").onclick=()=>tab("P");$("tabQ").onclick=()=>tab("Q");
+document.addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;active==="P"?goP(pc+d):goQ(qc+d);});
+loadP(EXP,true);loadQ(OPS,true);
+}
+</script>
+</body>
+</html>

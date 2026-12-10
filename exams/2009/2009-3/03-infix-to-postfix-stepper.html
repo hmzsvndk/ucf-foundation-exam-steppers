@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infix to Postfix Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-prep tool, clinical and direct
+   IDEA: the exam sheet itself: token row with 1/2/3 markers, stack columns, postfix answer boxes
+   PICTURE: the token row with a moving cursor, and a tall stack drawn like the exam's boxes
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans + JetBrains Mono
+   LAYOUT: tokens across the top, live stack + rule + controls left, answer sheet right; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ece8);--mut:light-dark(#6b6460,#a89d97);--line:light-dark(#d9d3cf,#3a302b);--acc:#ff4a1c;--accs:light-dark(#ffe3d9,#4a1e12);--card:light-dark(#f6f3f1,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0;max-width:68ch}
+.toks{display:flex;flex-wrap:wrap;gap:4px;margin:22px 0 0}
+.tk{display:flex;flex-direction:column;align-items:center;width:40px;border:0;padding:0;min-height:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.tk .mk{height:20px;font:800 16px "Sofia Sans Condensed",sans-serif;color:var(--acc)}
+.tk .v{width:100%;height:44px;display:grid;place-items:center;border:2px solid var(--line);font:600 20px "JetBrains Mono",monospace}
+.tk.done .v{color:var(--mut);border-color:transparent}
+.tk.cur .v{border-color:var(--acc);background:var(--accs);color:var(--ink)}
+.grid{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:26px}
+@media(max-width:980px){.grid{grid-template-columns:auto minmax(0,1fr)}.sheet{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stk{display:flex;flex-direction:column-reverse;width:110px}
+.stk div{height:46px;border:2px solid var(--ink);border-top-width:0;display:grid;place-items:center;font:600 22px "JetBrains Mono",monospace}
+.stk div:last-child{border-top-width:2px}
+.stk div.new{background:var(--accs);color:var(--ink)}
+.stk div.top{box-shadow:inset 0 0 0 2px var(--acc)}
+.lbl{font-size:13px;color:var(--mut);margin-top:6px;text-align:center}
+.msg{background:var(--card);border-left:4px solid var(--acc);padding:14px 16px;min-height:110px;font-size:17px}
+.msg b{font-weight:600}
+.prec{font-size:14px;color:var(--mut);margin:10px 0 14px}
+.prec code{font:600 14px "JetBrains Mono",monospace;color:var(--ink)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,.tk:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{font:600 14px "JetBrains Mono",monospace;color:var(--mut);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jumps button{font-size:14px;padding:0 12px;border-width:1px}
+.jumps button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.sheet .three{display:flex;gap:18px;flex-wrap:wrap}
+.sheet .stk{width:64px}
+.sheet .stk div{height:30px;font-size:16px}
+.out{display:flex;flex-wrap:wrap;margin-top:8px}
+.out span{width:34px;height:38px;display:grid;place-items:center;border:1px solid var(--ink);margin:0 -1px -1px 0;font:600 18px "JetBrains Mono",monospace}
+.out span.new{background:var(--accs)}
+.ok{font-size:14px;margin:10px 0 0}
+.grade{font-size:13px;color:var(--mut);margin:8px 0 18px}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.try input{flex:1 1 260px;font:16px "JetBrains Mono",monospace;min-height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0 0}
+.note{font-size:13px;color:var(--mut);margin:4px 0 0}
+@media(prefers-reduced-motion:no-preference){.stk div.new,.out span.new{animation:pop .3s}@keyframes pop{from{transform:scale(.85)}}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <h1>Infix to postfix with a stack</h1>
+  <p class="sub">FE Stack Applications, 10 points: 2 per stack snapshot and 4 for the postfix. Tap any token to jump to the moment after it's processed.</p>
+  <div class="toks" id="toks"></div>
+</header>
+
+<main class="band grid" style="padding-top:0">
+  <section>
+    <div class="stk" id="stk"></div>
+    <div class="lbl">stack (top &#8593;)</div>
+  </section>
+  <section>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <p class="prec">Precedence: <code>( </code> lowest inside the stack &lt; <code>+ -</code> &lt; <code>* / %</code> &lt; <code>^</code>. Pop while the top is <b>&ge;</b> the incoming operator (<code>^</code> pops only on &gt;).</p>
+    <div class="ctrl">
+      <button id="first">&#8676; Start</button>
+      <button id="back">&#8592; Back</button>
+      <button id="next" class="pri">Next &#8594;</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+  <section class="sheet">
+    <h2>Answer sheet</h2>
+    <div class="three" id="three"></div>
+    <p class="grade" id="grade"></p>
+    <h2>Resulting postfix</h2>
+    <div class="out" id="out"></div>
+    <p class="ok" id="ok"></p>
+    <h2 style="margin-top:26px">Try your own</h2>
+    <form id="form" class="try">
+      <input id="inp" aria-label="Infix expression" value="( ( A / B ) + C ) - D * ( E - F / G )">
+      <button class="pri" type="submit">Run</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="note">Letters/numbers, + - * / % ^ and parentheses. Put <code>[1]</code>, <code>[2]</code> &hellip; right after a token to mark a checkpoint, like the exam's numbers.</p>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PR={'+':1,'-':1,'*':2,'/':2,'%':2,'^':3};
+const EXAM='( ( A / B ) + C [1] ) - D * [2] ( E - F / [3] G )';
+const KEY={out:'A B / C + D E F G / - * -',stacks:['( +','- *','- * ( - /']};
+let T=[],S=[],CPS=[],k=0,exam=true;
+
+function parse(src){
+  const toks=[],marks={};const re=/\s*(\[\d+\]|[A-Za-z0-9]+|[-+*/%^()])\s*/y;let m,pos=0;
+  while(pos<src.length){re.lastIndex=pos;m=re.exec(src);if(!m){if(/^\s*$/.test(src.slice(pos)))break;throw `Can't read "${src.slice(pos).trim().slice(0,8)}".`}pos=re.lastIndex;
+    const t=m[1];if(t[0]==='['){if(!toks.length)throw 'A checkpoint must come after a token.';marks[toks.length-1]=t.slice(1,-1)}else toks.push(t)}
+  let d=0,prev='op';
+  for(const t of toks){
+    if(t==='('){if(prev==='val')throw 'Missing operator before "(".';d++;prev='op'}
+    else if(t===')'){if(prev==='op')throw 'Something is missing before ")".';if(--d<0)throw 'Too many ")".';prev='val'}
+    else if(t in PR){if(prev==='op')throw `Operator "${t}" has nothing on its left.`;prev='op'}
+    else{if(prev==='val')throw `Two operands in a row near "${t}".`;prev='val'}
+  }
+  if(d)throw 'Unbalanced parentheses.';if(prev==='op')throw 'Expression ends with an operator.';if(!toks.length)throw 'Type an expression.';
+  return [toks,marks];
+}
+function build(toks,marks){
+  const st=[],out=[],steps=[],cps=[];
+  const push=(ti,msg,o={})=>steps.push(Object.assign({ti,st:st.slice(),out:out.slice(),msg},o));
+  push(-1,'Start: empty stack, empty output. Read the expression left to right.');
+  toks.forEach((t,ti)=>{
+    if(t==='('){st.push(t);push(ti,'<b>(</b> &rarr; always push it.',{nw:'st'})}
+    else if(t===')'){
+      while(st[st.length-1]!=='('){const o=st.pop();out.push(o);push(ti,`<b>)</b> &rarr; pop until "(". Pop <b>${esc(o)}</b> to the output.`,{nw:'out'})}
+      st.pop();push(ti,'Reached "(": pop it and throw both parentheses away. They never go in the postfix.');
+    }
+    else if(t in PR){
+      const right=t==='^';
+      while(st.length&&st[st.length-1]!=='('&&(right?PR[st[st.length-1]]>PR[t]:PR[st[st.length-1]]>=PR[t])){
+        const o=st.pop();out.push(o);
+        push(ti,`Incoming <b>${esc(t)}</b>. Top is <b>${esc(o)}</b>, precedence ${PR[o]===PR[t]?'equal':'higher'} &rarr; pop <b>${esc(o)}</b> to the output.`,{nw:'out'});
+      }
+      const top=st[st.length-1];
+      const why=!top?'Stack is empty':top==='('?'Top is "(" (nothing gets popped past it)':`Top is <b>${esc(top)}</b>, lower precedence`;
+      st.push(t);push(ti,`${why} &rarr; push <b>${esc(t)}</b>.`,{nw:'st'});
+    }
+    else{out.push(t);push(ti,`<b>${esc(t)}</b> is an operand &rarr; straight to the output.`,{nw:'out'})}
+    if(marks[ti]!=null){steps[steps.length-1].cp=marks[ti];cps.push({lab:marks[ti],at:steps.length-1,st:st.slice()});steps[steps.length-1].msg+=` <b>Checkpoint ${esc(marks[ti])}</b>: copy this stack to the sheet.`}
+  });
+  while(st.length){const o=st.pop();out.push(o);push(toks.length,`End of the expression &rarr; pop everything left. Pop <b>${esc(o)}</b> to the output.`,{nw:'out'})}
+  push(toks.length,`Done. Postfix: <b>${out.map(esc).join(' ')}</b>`,{end:1});
+  return [steps,cps];
+}
+function stackHTML(st,rows,nw){
+  let h='';for(let r=0;r<rows;r++){const v=st[r];h+=`<div class="${v!=null&&r===st.length-1?'top'+(nw?' new':''):''}">${v!=null?esc(v):''}</div>`}return h;
+}
+function render(){
+  const s=S[k],rows=Math.max(5,...S.map(x=>x.st.length));
+  const mk={};CPS.forEach(c=>mk[S[c.at].ti]=c.lab);
+  $('toks').innerHTML=T.map((t,i)=>`<button class="tk ${i<s.ti?'done':''} ${i===s.ti?'cur':''}" data-i="${i}" aria-label="Jump to after ${esc(t)}"><span class="mk">${mk[i]!=null?esc(mk[i]):''}</span><span class="v">${esc(t)}</span></button>`).join('');
+  $('stk').innerHTML=stackHTML(s.st,rows,s.nw==='st');
+  $('msg').innerHTML=s.msg;
+  $('three').innerHTML=CPS.length?CPS.map(c=>`<div><div class="stk">${stackHTML(k>=c.at?c.st:[],Math.max(5,c.st.length))}</div><div class="lbl">${esc(c.lab)}</div></div>`).join(''):'<p class="note">No checkpoints marked.</p>';
+  $('grade').textContent=exam?'Grading: 2 pts per stack, 4 pts for the whole postfix (partial credit allowed).':'';
+  const fin=S[S.length-1].out;
+  $('out').innerHTML=fin.map((x,i)=>`<span class="${i===s.out.length-1&&s.nw==='out'?'new':''}">${i<s.out.length?esc(x):''}</span>`).join('');
+  $('ok').innerHTML=exam&&k===S.length-1?(fin.join(' ')===KEY.out&&CPS.every((c,i)=>c.st.join(' ')===KEY.stacks[i])?'&#10003; Matches the answer key: all 3 stacks and the postfix.':'&#10007; Does not match the key.'):'';
+  $('count').textContent=`step ${k+1} / ${S.length}`;
+  $('first').disabled=$('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  let cur=-1;S.forEach((x,j)=>{if((x.cp!=null||x.end)&&j<=k)cur=j});
+  $('jumps').innerHTML=S.map((x,j)=>x.cp!=null?`<button data-j="${j}" class="${j===cur?'on':''}">Point ${esc(x.cp)}</button>`:x.end?`<button data-j="${j}" class="${j===cur?'on':''}">Final postfix</button>`:'').join('');
+}
+function load(src,isExam){
+  const [toks,marks]=parse(src);T=toks;[S,CPS]=build(toks,marks);k=0;exam=isExam;render();
+}
+const go=d=>{k=Math.max(0,Math.min(S.length-1,k+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('first').onclick=()=>{k=0;render()};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render()}};
+$('toks').onclick=e=>{const b=e.target.closest('.tk');if(!b)return;const i=+b.dataset.i;let j=0;S.forEach((x,n)=>{if(x.ti===i)j=n});k=j;render()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){go(1);e.preventDefault()}if(e.key==='ArrowLeft'){go(-1);e.preventDefault()}});
+$('form').onsubmit=e=>{e.preventDefault();const v=$('inp').value;try{const isExam=v.replace(/\s/g,'')===EXAM.replace(/\[\d\]|\s/g,'');load(isExam?EXAM:v,isExam);$('err').textContent=''}catch(x){$('err').textContent=x}};
+load(EXAM,true);
+}
+</script>
+</body>
+</html>

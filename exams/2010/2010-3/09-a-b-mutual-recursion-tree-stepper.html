@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A/B Mutual Recursion Tree Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#cfcbc1; --line2:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --wait:#a07a00; --wait-soft:#fff3c9; --red:#c62828; --red-soft:#fde7e7; --pur:#7c3aed; --pur-soft:#efe7fd;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --wait:#e8c547; --wait-soft:#3a3214; --red:#ff6b6b; --red-soft:#3a1d1d; --pur:#b794f6; --pur-soft:#2a2140; }
+  }
+  :root[data-theme=dark]{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --wait:#e8c547; --wait-soft:#3a3214; --red:#ff6b6b; --red-soft:#3a1d1d; --pur:#b794f6; --pur-soft:#2a2140; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:720px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:12px;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;min-height:38px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.here{box-shadow:inset 0 0 0 1.5px var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=text]{font:inherit;font-family:var(--mono);font-size:16px;flex:1;min-width:220px;padding:6px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  label.cb{font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .jump button{font-size:12.5px;padding:3px 8px;min-height:32px}
+  .explain{min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .hint{font-size:12px;color:var(--mute);margin-top:4px}
+  .err{color:var(--red)} .ok{color:var(--good)}
+  svg{width:100%;height:auto;display:block}
+  .out{display:flex;flex-wrap:wrap;gap:0}
+  .ob{min-width:44px;height:38px;border:2px solid var(--ink);margin:0 -2px -2px 0;display:flex;align-items:center;justify-content:center;
+     font-family:var(--mono);font-size:15px;font-weight:700;padding:0 4px;background:var(--accent-soft)}
+  .ob.e{background:var(--card)}
+  .ob.new{background:var(--good-soft);color:var(--good)}
+  .stack{display:flex;flex-direction:column-reverse;gap:3px;font-family:var(--mono);font-size:13px}
+  .fr{border:1.5px solid var(--line);border-radius:6px;padding:3px 8px;display:flex;justify-content:space-between;gap:8px}
+  .fr.a{border-left:5px solid var(--accent)}
+  .fr.b{border-left:5px solid var(--pur)}
+  .fr.top{background:var(--wait-soft);border-color:var(--wait)}
+  .fr .s{color:var(--mute);font-size:12px}
+  pre.code{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.65;overflow-x:auto}
+  .cl{padding:0 6px;border-radius:5px;white-space:pre;min-height:1.65em}
+  .cl.on{background:var(--accent-soft);outline:1px solid var(--accent)}
+  .cl.onb{background:var(--pur-soft);outline:1px solid var(--pur)}
+  .grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px}
+  @media(max-width:620px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .legend{font-size:12px;color:var(--mute);margin-top:4px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Q4 Binary Trees: what does A(root) print?</h1>
+  <div class="sub"><b>A</b> prints the node first (preorder), then calls B on its children with key 10 (left) or 20 (right). <b>B</b> calls A on the left, prints <b>key + data</b> (inorder), then calls A on the right.</div>
+
+  <div class="card">
+    <div class="lbl">Tree (level order, null = empty)</div>
+    <div class="row">
+      <input id="inT" type="text" aria-label="Tree values in level order">
+      <button id="load" class="primary">Load</button>
+      <button id="reset">Exam tree</button>
+    </div>
+    <label class="cb" style="margin-top:6px"><input type="checkbox" id="nulls"> Show the calls on NULL as their own steps</label>
+    <div id="verify" class="hint"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="Step">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Answer boxes</div>
+    <div class="out" id="out"></div>
+  </div>
+
+  <div class="card">
+    <svg id="svg"></svg>
+    <div class="legend">Tag under each node = who handles it: <b style="color:var(--accent)">A</b> prints data, <b style="color:var(--pur)">B+10</b> / <b style="color:var(--pur)">B+20</b> prints data + key. Blue ring = current call, yellow = waiting on the stack, green = already printed.</div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="lbl">Code (current line highlighted)</div><pre class="code" id="code"></pre></div>
+    <div class="card"><div class="lbl">Call stack (top = running)</div><div class="stack" id="stack"></div></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>Shortcut + how it's graded</summary>
+      <ul class="tips">
+        <li><b>Tag the tree first.</b> The root is A. A's children are B: a <b>left</b> child gets key <b>10</b>, a <b>right</b> child gets key <b>20</b>. B's children are A again. So the levels alternate A, B, A, B.</li>
+        <li><b>A nodes print before their children</b> (preorder). <b>B nodes print between their left and right</b> (inorder), and they print data + key.</li>
+        <li>The key depends on which side the node is on <b>relative to its A parent</b>: 8 is the right child of 5, so 8 + 20 = 28. 16 is the left child of 19, so 16 + 10 = 26.</li>
+        <li>1 pt per box, no partial credit. One wrong order early on can shift every box after it, so check the order carefully.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+{
+const EXAM = "20 15 40 5 19 30 null null 8 16 null 25 34";
+const KEY = "20,5,28,25,19,26,30,35,54,60";
+const CODE = [
+ ['a','void A(struct treeNode *node_ptr) {'],
+ ['a','    if (node_ptr != NULL) {'],
+ ['a','        printf("%d ,", node_ptr->data);'],
+ ['a','        B(node_ptr->left, 10);'],
+ ['a','        B(node_ptr->right, 20);'],
+ ['a','    }'],
+ ['a','}'],
+ ['',''],
+ ['b','void B(struct treeNode *node_ptr, int key) {'],
+ ['b','    if (node_ptr != NULL) {'],
+ ['b','        A(node_ptr->left);'],
+ ['b','        printf("%d ,", key + node_ptr->data);'],
+ ['b','        A(node_ptr->right);'],
+ ['b','    }'],
+ ['b','}']
+];
+const $ = id => document.getElementById(id);
+let nodes = [], root = null, ev = [], cur = 0, finalOut = [], isExam = true, showNull = false;
+
+function parseLevel(text) {
+  const t = text.trim().split(/[\s,]+/).filter(Boolean);
+  if (!t.length || /^null$/i.test(t[0])) throw "First value must be the root (not null).";
+  nodes = [];
+  const mk = v => { if (!/^-?\d{1,4}$/.test(v)) throw `“${v}” isn't a number or null.`; const n = { v: +v, l: null, r: null, id: nodes.length }; nodes.push(n); return n; };
+  const r = mk(t[0]); const q = [r]; let i = 1;
+  while (q.length && i < t.length) {
+    const p = q.shift();
+    if (i < t.length) { if (!/^null$/i.test(t[i])) { p.l = mk(t[i]); q.push(p.l); } i++; }
+    if (i < t.length) { if (!/^null$/i.test(t[i])) { p.r = mk(t[i]); q.push(p.r); } i++; }
+  }
+  if (i < t.length) throw "Too many values: some have no parent.";
+  if (nodes.length > 15) throw "Keep it to 15 nodes or fewer.";
+  return r;
+}
+function layout(r) {
+  let x = 0;
+  (function f(n, d, par) { if (!n) return; n.par = par; n.d = d; f(n.l, d + 1, n); n.x = x++; f(n.r, d + 1, n); })(r, 0, null);
+  (function tag(n, fn, key) { if (!n) return; n.fn = fn; n.key = key; if (fn === 'A') { tag(n.l, 'B', 10); tag(n.r, 'B', 20); } else { tag(n.l, 'A'); tag(n.r, 'A'); } })(r, 'A');
+}
+
+function build() {
+  ev = []; const out = [], stack = [];
+  const E = o => ev.push(Object.assign({ stack: stack.map(f => ({ ...f })), out: [...out] }, o));
+  const nm = n => n ? n.v : 'NULL';
+  function A(n, from) {
+    if (!n) { if (showNull) { stack.push({ f: 'A', lab: 'A(NULL)' }); E({ line: 1, cur: null, msg: `A(NULL): node_ptr is NULL, so nothing happens. Return to ${from}.` }); stack.pop(); } return; }
+    stack.push({ f: 'A', lab: `A(${n.v})`, id: n.id });
+    E({ line: 0, cur: n.id, msg: `Call <b>A(${n.v})</b>. A prints first, then hands both children to B.` });
+    out.push(n.v);
+    E({ line: 2, cur: n.id, printed: true, cp: out.length, msg: `A prints the plain data: <b>${n.v}</b>. Box ${out.length}.` });
+    stack[stack.length - 1].s = 'calling B on the left';
+    E({ line: 3, cur: n.id, msg: `Call <b>B(${nm(n.l)}, 10)</b>: the <b>left</b> child gets key 10.` });
+    B(n.l, 10, `A(${n.v})`);
+    stack[stack.length - 1].s = 'calling B on the right';
+    E({ line: 4, cur: n.id, msg: `Back in A(${n.v}). Call <b>B(${nm(n.r)}, 20)</b>: the <b>right</b> child gets key 20.` });
+    B(n.r, 20, `A(${n.v})`);
+    stack.pop();
+    E({ line: 6, cur: n.id, ret: true, msg: `A(${n.v}) is finished${n.par ? `, return to B(${n.par.v})` : '. Everything has been printed'}.` });
+  }
+  function B(n, key, from) {
+    if (!n) { if (showNull) { stack.push({ f: 'B', lab: `B(NULL, ${key})` }); E({ line: 9, cur: null, msg: `B(NULL, ${key}): node_ptr is NULL, so nothing happens. Return to ${from}.` }); stack.pop(); } return; }
+    stack.push({ f: 'B', lab: `B(${n.v}, ${key})`, id: n.id });
+    E({ line: 8, cur: n.id, msg: `Call <b>B(${n.v}, key = ${key})</b>. B does NOT print yet: it handles the left side first.` });
+    stack[stack.length - 1].s = 'calling A on the left';
+    E({ line: 10, cur: n.id, msg: `Call <b>A(${nm(n.l)})</b> on the left child${n.l ? '' : ' (nothing there)'}.` });
+    A(n.l, `B(${n.v})`);
+    out.push(key + n.v);
+    stack[stack.length - 1].s = '';
+    E({ line: 11, cur: n.id, printed: true, cp: out.length, msg: `Left side done. B prints key + data = ${key} + ${n.v} = <b>${key + n.v}</b>. Box ${out.length}.` });
+    stack[stack.length - 1].s = 'calling A on the right';
+    E({ line: 12, cur: n.id, msg: `Call <b>A(${nm(n.r)})</b> on the right child${n.r ? '' : ' (nothing there)'}.` });
+    A(n.r, `B(${n.v})`);
+    stack.pop();
+    E({ line: 14, cur: n.id, ret: true, msg: `B(${n.v}, ${key}) is finished, return to A(${n.par.v}).` });
+  }
+  E({ line: -1, cur: null, msg: `Start: main calls <b>A(root)</b> with root = ${root.v}. Tags under the nodes show which function will handle each one.` });
+  A(root);
+  finalOut = out.slice();
+  ev[ev.length - 1].final = true;
+  ev[ev.length - 1].msg += `<br>✅ Output: <b>${out.join(', ')}</b>`;
+}
+
+function drawSVG(e) {
+  const W = nodes.length, D = Math.max(...nodes.map(n => n.d)) + 1;
+  const sx = 50, sy = 70, R = 17, pad = 30;
+  const w = W * sx + pad, h = D * sy + 20;
+  const P = n => [pad / 2 + n.x * sx + sx / 2, 26 + n.d * sy];
+  const onStack = new Set(e.stack.filter(f => f.id !== undefined).map(f => f.id));
+  const printed = new Set();
+  (function mark() { const seq = []; (function walk(n) { if (!n) return; if (n.fn === 'A') { seq.push(n.id); walk(n.l); walk(n.r); } else { walk(n.l); seq.push(n.id); walk(n.r); } })(root); seq.slice(0, e.out.length).forEach(id => printed.add(id)); })();
+  let s = "";
+  for (const n of nodes) for (const c of [n.l, n.r]) if (c) {
+    const [x1, y1] = P(n), [x2, y2] = P(c);
+    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--line)" stroke-width="1.5"/>`;
+  }
+  for (const n of nodes) {
+    const [x, y] = P(n);
+    let fill = "var(--card)", stroke = "var(--ink)", sw = 1.5;
+    if (printed.has(n.id)) { fill = "var(--good-soft)"; stroke = "var(--good)"; }
+    else if (onStack.has(n.id)) { fill = "var(--wait-soft)"; stroke = "var(--wait)"; }
+    if (n.id === e.cur) { stroke = "var(--accent)"; sw = 3.5; }
+    s += `<circle cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    s += `<text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="13" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="var(--ink)">${n.v}</text>`;
+    const tag = n.fn === 'A' ? 'A' : `B+${n.key}`;
+    s += `<text x="${x}" y="${y + R + 13}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="system-ui" fill="${n.fn === 'A' ? 'var(--accent)' : 'var(--pur)'}">${tag}</text>`;
+  }
+  const svg = $("svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.style.maxWidth = Math.min(w * 1.25, 680) + "px";
+  svg.innerHTML = s;
+}
+
+function render() {
+  const e = ev[cur];
+  $("counter").textContent = `step ${cur + 1} / ${ev.length}`;
+  $("slider").max = ev.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === ev.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", !!e.final);
+  let h = "";
+  for (let k = 0; k < finalOut.length; k++) {
+    const v = e.out[k];
+    h += `<div class="ob${v === undefined ? " e" : ""}${e.printed && k === e.out.length - 1 ? " new" : ""}">${v === undefined ? "" : v}</div>`;
+  }
+  $("out").innerHTML = h;
+  const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  $("code").innerHTML = CODE.map(([f, l], i) => `<div class="cl${i === e.line ? (f === 'b' ? ' onb' : ' on') : ''}">${esc(l)}</div>`).join("");
+  $("stack").innerHTML = e.stack.length ? e.stack.map((f, i) => `<div class="fr ${f.f === 'A' ? 'a' : 'b'}${i === e.stack.length - 1 ? ' top' : ''}"><span>${f.lab}</span><span class="s">${f.s || ''}</span></div>`).join("") : `<span class="hint">empty</span>`;
+  drawSVG(e);
+  $("jumps").querySelectorAll("button").forEach(b => b.classList.toggle("here", +b.dataset.i === cur));
+}
+
+function setup() {
+  build(); cur = 0;
+  const J = [["start", 0]];
+  ev.forEach((e, i) => { if (e.cp) J.push([`box ${e.cp}`, i]); });
+  J.push(["answer", ev.length - 1]);
+  $("jumps").innerHTML = J.map(([l, i]) => `<button data-i="${i}">${l}</button>`).join("");
+  render();
+}
+
+function load(text) {
+  const saved = { nodes, root };
+  try { root = parseLevel(text); layout(root); }
+  catch (err) { ({ nodes, root } = saved); $("verify").innerHTML = `<span class="err">${err}</span>`; return; }
+  isExam = text.trim().split(/[\s,]+/).join(" ") === EXAM;
+  setup();
+  let msg = `${nodes.length} nodes · ${finalOut.length} boxes`;
+  if (isExam) msg += finalOut.join(",") === KEY ? ` · <span class="ok">✓ all 10 boxes match the answer key</span>` : ` · <span class="err">✗ differs from key</span>`;
+  $("verify").innerHTML = msg;
+}
+
+$("jumps").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { cur = +b.dataset.i; render(); } };
+$("load").onclick = () => load($("inT").value);
+$("inT").addEventListener("keydown", e => { if (e.key === "Enter") load($("inT").value); });
+$("reset").onclick = () => { $("inT").value = EXAM; load(EXAM); };
+$("nulls").onchange = () => { showNull = $("nulls").checked; setup(); };
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < ev.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") $("next").click();
+  if (e.key === "ArrowLeft") $("back").click();
+});
+$("inT").value = EXAM;
+load(EXAM);
+}
+</script>
+</body>
+</html>

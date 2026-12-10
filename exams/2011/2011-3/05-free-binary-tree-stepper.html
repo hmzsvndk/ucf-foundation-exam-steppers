@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Binary Tree Stepper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the exam's tree, with each node crossed out and numbered the moment it's freed
+   PICTURE: the tree (current call magenta, call path outlined, freed nodes faded with their order number)
+   COLOUR and TYPE: land #fbfbf2, sea panel, magenta current call, brown free-order badges; Overpass + Overpass Mono
+   LAYOUT: tree + free-order boxes on top, controls + rule, then code | call stack, then try your own */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c);--ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.map{background:var(--sea);border-radius:14px;padding:12px;margin-top:16px}
+.scroll{overflow-x:auto}
+svg{display:block;margin:0 auto}
+svg text{font-family:Overpass,sans-serif}
+.edge{stroke:var(--ink);stroke-width:1.6}
+.edge.go{stroke:var(--mag);stroke-width:3}
+.nc{fill:var(--node);stroke:var(--ink);stroke-width:1.8}
+.nk{fill:var(--ink);font-weight:600;font-family:'Overpass Mono',monospace}
+.on .nc{stroke:var(--mag);stroke-width:2.6}
+.cur .nc{stroke:var(--mag);stroke-width:3.6;fill:color-mix(in srgb,var(--mag) 18%,var(--node))}
+.freed .nc{stroke-dasharray:4 3;opacity:.55}.freed .nk{opacity:.8}
+.xm{stroke:var(--brown);stroke-width:1.6;opacity:.45}
+.badge{fill:var(--brown)}.bt{fill:#fff;font-weight:800;font-size:12px}
+.outs{display:grid;border:2px solid var(--ink);margin-top:12px;background:var(--node)}
+.ob{border-right:1px solid var(--ink);text-align:center}.ob:last-child{border-right:0}
+.ob b{display:block;font:800 clamp(14px,2.4vw,20px)/40px 'Overpass Mono',monospace;border-bottom:1px solid var(--ink);min-height:42px}
+.ob b.new{color:var(--mag)}.ob small{font-size:12px;color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line);padding:0 12px}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:920px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-top:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:19px;margin:0 0 8px}
+.code{background:var(--node);border:1px solid var(--line);border-radius:10px;padding:8px 0;font:14px/1.5 'Overpass Mono',monospace;overflow-x:auto}
+.cl{display:grid;grid-template-columns:max-content 1fr;gap:12px;padding:2px 12px;white-space:pre}
+.cl .p{color:var(--mute);text-align:right}
+.cl.on{background:color-mix(in srgb,var(--mag) 16%,transparent);box-shadow:inset 4px 0 var(--mag)}
+.frames{display:flex;flex-direction:column-reverse;gap:5px}
+.fr{border:1.5px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--node);font:14px/1.4 'Overpass Mono',monospace}
+.fr.top{border-color:var(--mag)}.fr .st{color:var(--mute);font:13px Overpass,sans-serif}
+.empty{color:var(--mute);font-size:14px}
+label{font-size:14px;font-weight:600;display:grid;gap:4px;margin-top:8px}
+input,select{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.res{margin-top:8px;font-weight:600}.ok{color:var(--ok)}.bad{color:var(--brown)}
+.err{color:var(--brown);font-weight:600;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Free a binary tree: right, left, root</h1>
+  <p class="sub">Fall 2011, Part A Q5 (10 pts). A node can only be freed after both of its subtrees are gone, so the root is always last.</p>
+
+  <div class="map">
+    <div class="scroll"><svg id="pic" role="img" aria-label="Binary tree"></svg></div>
+    <div class="outs" id="outs"></div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+
+  <div class="grid">
+    <div>
+      <h2>Code (points per line)</h2>
+      <div class="code" id="code"></div>
+      <p class="note">The trick for part (b): trace it as "everything on the right, then everything on the left, then me", applied at every node.</p>
+    </div>
+    <div>
+      <h2>Call stack</h2>
+      <div class="frames" id="frames"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <h2>Test yourself first</h2>
+      <label>Free order (comma or space separated)<input id="guess" placeholder="e.g. 37, 92, …"></label>
+      <div class="row"><button id="checkG" class="pri">Check</button></div>
+      <div class="res" id="gres" aria-live="polite"></div>
+    </div>
+    <div>
+      <h2>Try your own tree</h2>
+      <label>Level order, "-" for an empty spot<input id="lvl" value="48 12 21 24 77 92 - - 56 62 - - 37"></label>
+      <label>Order<select id="mode"><option value="RL">right, left, root (this exam)</option><option value="LR">left, right, root (normal postorder)</option></select></label>
+      <label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="nulls" style="width:22px;min-height:22px"> Show the calls on NULL as their own steps</label>
+      <div class="row"><button id="load" class="pri">Load</button><button id="rand">Random tree</button><button id="exam">Exam tree</button></div>
+      <div class="err" id="err"></div>
+      <p class="note">Level order: write each row left to right. Children are listed only for real nodes, so "48 12 21 24 77 92 - - 56 62 - - 37" is the exam tree.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+/*LOGIC*/
+function parseLevel(str){
+  const tok=str.trim().split(/[\s,]+/).filter(Boolean);if(!tok.length)return null;
+  const mk=t=>/^(-|null|x|#)$/i.test(t)?null:(()=>{const v=Number(t);if(!Number.isFinite(v))throw Error(`"${t}" is not a number`);return{k:v,l:null,r:null};})();
+  const root=mk(tok[0]);if(!root)return null;const q=[root];let p=1;
+  while(q.length&&p<tok.length){const n=q.shift();n.l=mk(tok[p++]);if(n.l)q.push(n.l);if(p<tok.length){n.r=mk(tok[p++]);if(n.r)q.push(n.r);}}
+  if(p<tok.length)throw Error('Extra values at the end: they have no parent.');
+  return root;
+}
+function sim(root,mode,showNull){
+  let id=0;const tag=n=>{if(!n)return;n.id=id++;tag(n.l);tag(n.r);};tag(root);
+  const steps=[],stack=[],freed=[],marks={};
+  const first=mode==='RL'?'r':'l',second=mode==='RL'?'l':'r',W={r:'right',l:'left'};
+  const nm=n=>n?String(n.k):'NULL';
+  const snap=(line,text,cur,mark)=>{steps.push({line,text,cur,stack:stack.map(f=>({...f})),freed:freed.slice()});if(mark)marks[mark]=steps.length-1;};
+  function go(n,from){
+    const f={n:n?n.k:null,id:n?n.id:-1,st:'running'};stack.push(f);const d=stack.length;
+    if(!n){snap(1,`Call #${d}: freeBinTree(NULL)${from?' from '+from:''}. head == NULL, so the if is skipped and it returns right away.`,-1);stack.pop();return;}
+    snap(1,`Call #${d}: freeBinTree(${n.k})${from?' from '+from:''}. head != NULL → go inside the if.`,n.id);
+    for(const [s,line] of [[first,2],[second,3]]){
+      const c=n[s];f.st=`waiting on ${W[s]} (${nm(c)})`;
+      if(c||showNull){snap(line,`${n.k}: freeBinTree(head->${W[s]}) → recurse on ${nm(c)}.${s===first?' The whole '+W[s]+' subtree must be freed before anything else happens here.':''}`,n.id);go(c,`${n.k}'s ${W[s]}`);}
+      else snap(line,`${n.k}: head->${W[s]} is NULL, so freeBinTree(head->${W[s]}) returns immediately.`,n.id);
+      f.st='running';
+    }
+    freed.push(n.k);f.st='freeing';
+    snap(4,`Back in ${n.k}: both subtrees are gone. free(head) → ${n.k} is freed (#${freed.length}).`,n.id,'f'+freed.length);
+    stack.pop();
+  }
+  if(!root)snap(1,'Empty tree: freeBinTree(NULL) does nothing.',-1);
+  else{snap(-1,`Start: freeBinTree(${root.k}) is called on the root.`,-1);go(root,'');}
+  snap(-1,`Done. Free order: ${freed.join(', ')||'nothing'}.`,-1,'end');
+  return{steps,marks,freed};
+}
+/*ENDLOGIC*/
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let root,R,i=0,mode='RL';
+const CODE=()=>{const a=mode==='RL'?['right','left']:['left','right'];return[
+ ['','void freeBinTree(struct tree_node *head) {'],
+ ['1','  if (head != NULL) {'],
+ ['2',`    freeBinTree(head->${a[0]});`],
+ ['2',`    freeBinTree(head->${a[1]});`],
+ ['1','    free(head);'],
+ ['','  }'],['','}']];};
+function draw(s){
+  const pos={};let x=0,maxd=0;const lay=(n,d)=>{if(!n)return;lay(n.l,d+1);pos[n.id]={x:x++,d};maxd=Math.max(maxd,d);lay(n.r,d+1);};lay(root,0);
+  const svg=$('pic'),narrow=window.innerWidth<520,PAD=narrow?12:24,avail=svg.parentNode.clientWidth-PAD*2-4;
+  const DX=Math.max(30,Math.min(56,Math.floor(avail/Math.max(x,1)))),RAD=Math.min(19,Math.round(DX*.4)),DY=64;
+  const W=Math.max(x*DX+PAD*2,260),Ht=(maxd+1)*DY+36;
+  svg.setAttribute('width',W);svg.setAttribute('height',Ht);svg.setAttribute('viewBox',`0 0 ${W} ${Ht}`);
+  const X=n=>PAD+DX/2+pos[n.id].x*DX,Y=n=>30+pos[n.id].d*DY;
+  const onStack=new Set(s.stack.map(f=>f.id));let e='',nd='';
+  const go=n=>{if(!n)return;
+    for(const c of [n.l,n.r])if(c)e+=`<line class="edge${onStack.has(n.id)&&onStack.has(c.id)?' go':''}" x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}"/>`;
+    const isF=s.freedIds.has(n.id),cls=n.id===s.cur?'cur':isF?'freed':onStack.has(n.id)?'on':'';const x=X(n),y=Y(n);
+    const xm=isF?`<path class="xm" d="M${x-RAD*.7} ${y-RAD*.7}L${x+RAD*.7} ${y+RAD*.7}M${x+RAD*.7} ${y-RAD*.7}L${x-RAD*.7} ${y+RAD*.7}"/>`:'';
+    nd+=`<g class="${cls}"><circle class="nc" cx="${x}" cy="${y}" r="${RAD}"/>${xm}<text class="nk" x="${x}" y="${y+5}" text-anchor="middle" style="font-size:${RAD<14?12:15}px">${esc(n.k)}</text></g>`;
+    if(isF){const o=s.freedIds.get(n.id);nd+=`<circle class="badge" cx="${x+RAD}" cy="${y-RAD+2}" r="9"/><text class="bt" x="${x+RAD}" y="${y-RAD+6}" text-anchor="middle">${o}</text>`;}
+    go(n.l);go(n.r);};
+  go(root);svg.innerHTML=root?e+nd:`<text x="${W/2}" y="36" text-anchor="middle" fill="var(--mute)">empty tree</text>`;
+}
+function render(){
+  const s=R.steps[i];draw(s);
+  const n=R.freed.length;$('outs').style.gridTemplateColumns=`repeat(${Math.max(n,1)},minmax(0,1fr))`;
+  $('outs').innerHTML=Array.from({length:Math.max(n,1)},(_,k)=>`<div class="ob"><b class="${k===s.freed.length-1&&s.line===4?'new':''}">${s.freed[k]!==undefined?esc(s.freed[k]):''}</b><small>#${k+1}</small></div>`).join('');
+  $('explain').textContent=s.text;
+  $('count').textContent=`Step ${i+1} / ${R.steps.length}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===R.steps.length-1;
+  $('code').innerHTML=CODE().map((c,k)=>`<div class="cl${k===s.line?' on':''}"><span>${esc(c[1])}</span><span class="p">${c[0]?c[0]+' pt':''}</span></div>`).join('');
+  $('frames').innerHTML=s.stack.length?s.stack.map((f,k)=>`<div class="fr${k===s.stack.length-1?' top':''}"><b>#${k+1}</b> freeBinTree(${f.n===null?'NULL':esc(f.n)})<div class="st">${esc(f.st)}</div></div>`).join(''):`<p class="empty">${i?'All calls have returned.':'No calls yet.'}</p>`;
+  const J=[['Start',0]];for(let k=1;k<=n;k++)J.push([`Free #${k}`,R.marks['f'+k]]);J.push(['End',R.marks.end]);
+  $('jumps').innerHTML=J.map(([l,k])=>`<button data-j="${k}" class="${k===i?'cur':''}">${l}</button>`).join('');
+}
+function load(){
+  $('err').textContent='';
+  try{root=parseLevel($('lvl').value);}catch(e){$('err').textContent=e.message;return;}
+  mode=$('mode').value;R=sim(root,mode,$('nulls').checked);
+  // freed ids per step: replay order of ids
+  const order=[];const po=n=>{if(!n)return;const [a,b]=mode==='RL'?[n.r,n.l]:[n.l,n.r];po(a);po(b);order.push(n.id);};po(root);
+  R.steps.forEach(s=>{s.freedIds=new Map(order.slice(0,s.freed.length).map((id,j)=>[id,j+1]));});
+  i=0;render();$('gres').textContent='';$('guess').value='';
+}
+function rand(){
+  const vals=[...new Set(Array.from({length:14},()=>1+Math.floor(Math.random()*98)))].slice(0,7+Math.floor(Math.random()*4));
+  let r=null;const ins=(n,v)=>{if(!n)return{k:v,l:null,r:null};if(Math.random()<.5)n.l=ins(n.l,v);else n.r=ins(n.r,v);return n;};
+  for(const v of vals)r=ins(r,v);
+  const out=[],q=[r];while(q.length){const n=q.shift();out.push(n?n.k:'-');if(n){q.push(n.l,n.r);}}
+  while(out[out.length-1]==='-')out.pop();$('lvl').value=out.join(' ');load();
+}
+$('nextb').onclick=()=>{if(i<R.steps.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('load').onclick=load;$('mode').onchange=load;$('nulls').onchange=load;$('rand').onclick=rand;
+$('lvl').onkeydown=e=>{if(e.key==='Enter')load();};
+$('exam').onclick=()=>{$('lvl').value='48 12 21 24 77 92 - - 56 62 - - 37';$('mode').value='RL';load();};
+$('checkG').onclick=()=>{
+  const g=$('guess').value.trim().split(/[\s,]+/).filter(Boolean).map(Number),a=R.freed;let wrong=0;
+  for(let k=0;k<Math.max(g.length,a.length);k++)if(g[k]!==a[k])wrong++;
+  $('gres').innerHTML=wrong?`<span class="bad">${wrong} position${wrong>1?'s':''} wrong.</span> Step through and watch the order badges.`:`<span class="ok">All ${a.length} in the right order.</span>`;
+};
+$('guess').onkeydown=e=>{if(e.key==='Enter')$('checkG').click();};
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+load();
+const ro=new ResizeObserver(()=>{if(R)draw(R.steps[i]);});ro.observe($('pic').parentNode);
+}
+</script>
+</body>
+</html>

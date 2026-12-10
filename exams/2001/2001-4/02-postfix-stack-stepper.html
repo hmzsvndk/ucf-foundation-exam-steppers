@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Postfix Stack Stepper</title>
+<meta name="claude:search" content="An interactive step-through page for a Foundation Exam stack question: evaluate a postfix expression one token at a time, watching the stack boxes and filling in the stack snapshots at checkpoints A, B and C, then step through moving the bottom element out of one stack using a second stack while counting pops and pushes. Includes an input to try your own postfix expression and stack size. Looks like an exam answer sheet with blue-ink answer boxes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study aid, exam-sheet precise
+   IDEA: the exam's own answer sheet, its stack boxes filled in live in blue ink
+   PICTURE: the token strip with A/B/C marks, the live stack, the three checkpoint stacks
+   COLOUR and TYPE: paper white, ink black, exam blue answers, highlighter yellow, red for pops; Hanken Grotesk + IBM Plex Mono
+   LAYOUT: one narrow column (max 760px) so nothing gets cut off */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14161b);--ink:light-dark(#16181d,#e9eaee);--mute:light-dark(#8a8f9c,#6f7582);--line:light-dark(#16181d,#c9ccd4);--blue:light-dark(#1d3fd0,#8aa6ff);--hl:light-dark(#fff1a6,#5a4d12);--red:light-dark(#c8262b,#ff7a7e);--soft:light-dark(#f3f4f7,#1e2128);--ok:light-dark(#127a3c,#5fd48d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,14px)}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:21px;margin:34px 0 8px;padding-top:18px;border-top:2px solid var(--line)}
+.sub{color:var(--mute);margin:0 0 16px}
+button,input{font:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.ans{color:var(--blue);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.toks{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end;font:600 22px "IBM Plex Mono",monospace;margin:8px 0 14px}
+.tk{padding:2px 7px;border-radius:5px;color:var(--ink)}
+.tk.todo{color:var(--mute)}
+.tk.cur{background:var(--hl)}
+.mk{font:700 14px "Hanken Grotesk",sans-serif;color:var(--red);align-self:flex-start;margin:0 -1px}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:end}
+.stk{display:flex;flex-direction:column;align-items:center;gap:4px}
+.col{display:flex;flex-direction:column;border:2px solid var(--line);width:76px}
+.col div{height:30px;display:flex;align-items:center;justify-content:center;border-top:1px solid var(--line);font:600 16px "IBM Plex Mono",monospace;color:var(--blue)}
+.col div:first-child{border-top:0}
+.col .top{background:var(--hl)}
+.stk b{font-size:16px}
+.stk small{color:var(--mute);font-size:13px}
+.snaps{display:flex;flex-wrap:wrap;gap:14px}
+.snaps .col{width:64px}
+.snaps .col div{height:26px;font-size:15px}
+.snaps .stk.on b{color:var(--red)}
+.final{margin-top:12px;font-size:18px}
+.final .ans{font-family:"IBM Plex Mono",monospace;font-size:20px;border-bottom:2px solid var(--line);display:inline-block;min-width:60px;text-align:center}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px;align-items:center}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.jumps button{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
+.jumps button.on{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.why{background:var(--soft);border-left:4px solid var(--blue);padding:12px 14px;border-radius:0 8px 8px 0;min-height:76px}
+.why .t{font-weight:700;margin-bottom:2px}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--red);font-weight:700}
+.rule{margin:12px 0 0;padding:12px 14px;border:1.5px dashed var(--red);border-radius:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:14px}
+.row label{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
+.row input{min-height:44px;font-size:16px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:"IBM Plex Mono",monospace}
+.err{color:var(--red);font-size:14px;margin-top:6px;min-height:1.2em}
+@media(max-width:520px){.stage{grid-template-columns:1fr}.stage>.stk{flex-direction:row;align-items:flex-end}}
+</style>
+<h1>Question 2: postfix and stacks</h1>
+<p class="sub">Section I‑A. Step one token or one stack operation at a time. ← → keys drive part a.</p>
+
+<h2 style="border:0;margin-top:10px;padding-top:0">a) Evaluate the postfix</h2>
+<div class="toks" id="toks"></div>
+<div class="stage">
+  <div class="stk"><div class="col" id="live"></div><b>Stack now</b><small>top ↑</small></div>
+  <div>
+    <div class="snaps" id="snaps"></div>
+    <div class="final">Answer = <span class="ans" id="fin">&nbsp;</span></div>
+  </div>
+</div>
+<div class="ctrl">
+  <button id="aB">← Back</button>
+  <button id="aN" class="primary">Next →</button>
+  <span class="count" id="aC"></span>
+</div>
+<div class="jumps" id="aJ"></div>
+<div class="why" id="aW" aria-live="polite"></div>
+<div class="rule"><b>Order matters for − and /.</b> First pop = <i>right</i> operand, second pop = <i>left</i>. So <span class="mono">7 5 −</span> is 7 − 5 = 2, and <span class="mono">8 2 /</span> is 8 / 2 = 4. A checkpoint letter means: draw the stack right after the token before it.</div>
+<div class="row">
+  <label>Your postfix (use A, B, C as checkpoints)<input id="aIn" style="width:min(380px,100%)" value="8 7 5 - A / 9 * B 9 3 / 2 * C -"></label>
+  <button id="aL" class="primary">Load</button>
+  <button id="aR">Exam question</button>
+</div>
+<div class="err" id="aE"></div>
+
+<style>
+.ll{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font:600 15px "IBM Plex Mono",monospace;margin:10px 0}
+.nd{border:2px solid var(--line);padding:4px 10px;color:var(--blue)}
+.nd.f{background:var(--hl)}
+</style>
+<h2>b) Linked-list stack: how does pop work?</h2>
+<div class="ll"><span>head →</span><span class="nd f">top</span><span>→</span><span class="nd">…</span><span>→</span><span class="nd">bottom</span><span>→ NULL</span></div>
+<p style="margin:0">A stack is <b>LIFO</b>. Push inserts at the <b>front</b>, so the newest element is always the head. Pop must therefore <b>delete the front node</b> (return its value, move head to head→next). Both are O(1).</p>
+
+<style>
+.two{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end}
+.two .col{width:64px}
+.two .col div{height:28px}
+.xbox{display:flex;border:2px solid var(--line);align-self:center}
+.xbox b{padding:6px 10px;border-right:2px solid var(--line)}
+.xbox i{font:600 18px "IBM Plex Mono",monospace;color:var(--blue);padding:6px 12px;min-width:48px;text-align:center;font-style:normal}
+.tally{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:15px}
+.tally span b{font-family:"IBM Plex Mono",monospace;color:var(--blue)}
+.gone{color:var(--red);font-weight:700}
+.code{margin:14px 0 0;border:1.5px solid var(--line);border-radius:8px;padding:8px 0;overflow-x:auto;font:14px/1.6 "IBM Plex Mono",monospace}
+.code div{padding:0 12px;white-space:pre}
+.code .hl{background:var(--hl)}
+</style>
+<h2>c) Remove the bottom of A using B</h2>
+<div class="two">
+  <div class="stk"><div class="col" id="cA"></div><b>A</b></div>
+  <div class="stk"><div class="col" id="cB"></div><b>B</b></div>
+  <div class="xbox"><b>x</b><i id="cX">–</i></div>
+</div>
+<div class="tally" id="cT"></div>
+<div class="code" id="cCode"></div>
+<div class="ctrl">
+  <button id="cBk">← Back</button>
+  <button id="cN" class="primary">Next →</button>
+  <span class="count" id="cC"></span>
+</div>
+<div class="jumps" id="cJ"></div>
+<div class="why" id="cW" aria-live="polite"></div>
+<div class="row">
+  <label>n (values in A, 1–9)<input id="cIn" value="5" inputmode="numeric" style="width:90px"></label>
+  <button id="cL" class="primary">Load</button>
+</div>
+<div class="err" id="cE"></div>
+
+<style>
+.key ol{padding-left:22px;margin:0}.key li{margin-bottom:10px}
+</style>
+<section class="key">
+  <h2>What to write (checked against the key)</h2>
+  <ol type="a">
+    <li>A: <span class="ans mono">8, 2</span> (2 on top) · B: <span class="ans mono">36</span> · C: <span class="ans mono">36, 6</span> (6 on top) · Answer <span class="ans mono">30</span></li>
+    <li><span class="ans">Pop deletes the front node of the list: LIFO, and push added at the front.</span></li>
+    <li><span class="ans mono">4n − 3</span>: n pops from A, n − 1 pushes to B, then n − 1 pops from B and n − 1 pushes back to A. n + 3(n − 1) = 4n − 3.</li>
+  </ol>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function col(arr,h,hiTop){let o='';for(let r=h-1;r>=0;r--){const v=r<arr.length?arr[r]:'';o+=`<div class="${hiTop&&r===arr.length-1?'top':''}">${esc(v)}</div>`}return o}
+function jumpBtns(el,J,k){let cur=0;J.forEach((j,q)=>{if(j[1]<=k)cur=q});el.innerHTML=J.map((j,q)=>`<button data-k="${j[1]}" class="${q===cur?'on':''}">${esc(j[0])}</button>`).join('')}
+
+/* ---------- part a ---------- */
+const EXA='8 7 5 - A / 9 * B 9 3 / 2 * C -';
+const KEYA={A:'8,2',B:'36',C:'36,6',ans:30};
+let P={toks:[],marks:[],steps:[]},ak=0,aExam=true;
+const SYM={'-':'−','*':'*','/':'/','+':'+'};
+function parse(str){
+  const raw=str.match(/\d+|[+\-*/]|[A-Za-z]|\S/g)||[];const toks=[],marks=[];
+  for(const r of raw){
+    if(/^\d+$/.test(r))toks.push({n:true,v:+r});
+    else if(/^[+\-*/]$/.test(r))toks.push({n:false,v:r});
+    else if(/^[A-Za-z]$/.test(r))marks.push({name:r.toUpperCase(),at:toks.length});
+    else throw 'Unknown symbol: '+r;
+  }
+  if(!toks.length)throw 'Type at least one number.';
+  if(toks.length>30)throw 'Keep it to 30 tokens or fewer.';
+  return{toks,marks};
+}
+function evalSteps(toks){
+  const st=[],S=[{stack:[],pos:0,msg:'Start with an empty stack. Read left to right: numbers are pushed; an operator pops two, applies, pushes the result.'}];
+  for(let i=0;i<toks.length;i++){const t=toks[i];
+    if(t.n){st.push(t.v);S.push({stack:st.slice(),pos:i+1,msg:`Read <b>${t.v}</b>: it's a number → push it.`});continue}
+    if(st.length<2){S.push({stack:st.slice(),pos:i+1,bad:true,msg:`Read <b>${SYM[t.v]}</b>: needs two operands but the stack has ${st.length}. <span class="bad">Invalid.</span> Stop here and write "invalid".`});return S}
+    const b=st.pop(),a=st.pop();
+    if(t.v==='/'&&b===0){S.push({stack:st.slice(),pos:i+1,bad:true,msg:`Read <b>/</b>: ${a} / 0 is division by zero. <span class="bad">Invalid.</span>`});return S}
+    const r=t.v==='+'?a+b:t.v==='-'?a-b:t.v==='*'?a*b:Math.trunc(a/b);
+    st.push(r);
+    S.push({stack:st.slice(),pos:i+1,msg:`Read <b>${SYM[t.v]}</b>: pop <b>${b}</b> (right), pop <b>${a}</b> (left), push ${a} ${SYM[t.v]} ${b} = <b>${r}</b>.`+(t.v==='/'&&a%b?' (Integer division in C drops the remainder.)':'')});
+  }
+  const L=S[S.length-1];
+  S.push({stack:L.stack.slice(),pos:toks.length,end:true,bad:L.stack.length!==1,msg:L.stack.length===1?`End of expression. One value left: answer = <b>${L.stack[0]}</b>.`:`End of expression but ${L.stack.length} values remain. <span class="bad">Invalid</span> (too many operands).`});
+  return S;
+}
+function loadA(str){P=parse(str);P.steps=evalSteps(P.toks);ak=0;aExam=str.replace(/\s+/g,' ').trim()===EXA;renderA()}
+function snapAt(m){const q=P.steps.findIndex(s=>s.pos===m.at&&!s.end);return q}
+function renderA(){
+  const s=P.steps[ak];let h='';
+  P.toks.forEach((t,i)=>{P.marks.filter(m=>m.at===i).forEach(m=>h+=`<span class="mk">${esc(m.name)}</span>`);const c=i<s.pos-1?'':i===s.pos-1&&ak>0&&!s.end?'cur':i===s.pos-1?'':'todo';h+=`<span class="tk ${c}">${t.n?t.v:SYM[t.v]}</span>`});
+  P.marks.filter(m=>m.at===P.toks.length).forEach(m=>h+=`<span class="mk">${esc(m.name)}</span>`);
+  $('toks').innerHTML=h;
+  const H=Math.max(7,...P.steps.map(x=>x.stack.length));
+  $('live').innerHTML=col(s.stack,H,true);
+  $('snaps').innerHTML=P.marks.map(m=>{const q=snapAt(m),on=q>=0&&ak>=q;return`<div class="stk ${on&&ak===q?'on':''}"><div class="col">${col(on?P.steps[q].stack:[],H,false)}</div><b>${esc(m.name)}</b></div>`}).join('');
+  const last=P.steps[P.steps.length-1];
+  $('fin').innerHTML=ak===P.steps.length-1?(last.bad?'invalid':esc(last.stack[0])):'&nbsp;';
+  let msg=s.msg;const here=P.marks.filter(m=>snapAt(m)===ak);
+  if(here.length)msg+=` <b>Checkpoint ${here.map(m=>esc(m.name)).join(', ')}</b>: copy this stack into box ${here.map(m=>esc(m.name)).join(', ')}.`;
+  if(s.end&&aExam){const got={};P.marks.forEach(m=>got[m.name]=P.steps[snapAt(m)].stack.join());const ok=got.A===KEYA.A&&got.B===KEYA.B&&got.C===KEYA.C&&last.stack[0]===KEYA.ans;msg+=ok?' <span class="ok">✓ Matches the key: A = 8, 2 · B = 36 · C = 36, 6 · answer 30.</span>':''}
+  $('aW').innerHTML=`<div class="t">${ak===0?'Start':s.end?'Done':'Token '+s.pos}</div>${msg}`;
+  $('aC').textContent=`Step ${ak} / ${P.steps.length-1}`;
+  $('aB').disabled=ak===0;$('aN').disabled=ak===P.steps.length-1;
+  const J=[['Start',0]];P.marks.forEach(m=>{const q=snapAt(m);if(q>=0)J.push(['Point '+m.name,q])});J.push(['Answer',P.steps.length-1]);
+  J.sort((a,b)=>a[1]-b[1]);jumpBtns($('aJ'),J,ak);
+}
+const goA=n=>{ak=Math.max(0,Math.min(P.steps.length-1,n));renderA()};
+$('aN').onclick=()=>goA(ak+1);$('aB').onclick=()=>goA(ak-1);
+$('aJ').onclick=e=>{const b=e.target.closest('button');if(b)goA(+b.dataset.k)};
+$('aL').onclick=()=>{try{loadA($('aIn').value);$('aE').textContent=''}catch(e){$('aE').textContent=e}};
+$('aR').onclick=()=>{$('aIn').value=EXA;$('aE').textContent='';loadA(EXA)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')goA(ak+1);if(e.key==='ArrowLeft')goA(ak-1)});
+
+/* ---------- part c ---------- */
+const CODE=['while (!Empty(A)) {','  x = Pop(A);','  if (!Empty(A)) Push(B, x);','}','while (!Empty(B)) {','  Push(A, Pop(B));','}'];
+let C=[],ck=0,N=5;
+function buildC(n){
+  const A=[],B=[];for(let v=1;v<=n;v++)A.push(v);
+  let x=null,pops=0,push=0,gone=null;const S=[];
+  const snap=(line,msg,tag)=>S.push({A:A.slice(),B:B.slice(),x,pops,push,line,msg,gone,tag});
+  snap(-1,`A holds ${n} values; <b>1 is the bottom</b>. B is empty. Goal: take 1 out, put the rest back in the same order.`,'start');
+  while(A.length){
+    x=A.pop();pops++;snap(1,`Pop(A) → x = <b>${x}</b>. Pops = ${pops}.`);
+    if(A.length){B.push(x);push++;snap(2,`A not empty → Push(B, ${x}). Pushes = ${push}.`)}
+    else{gone=x;snap(2,`A is now empty, so x = ${x} was the <b>bottom</b>. Don't push it: it's removed. So far ${n} pops + ${n-1} pushes.`,'bottom')}
+  }
+  let first=true;
+  while(B.length){const v=B.pop();pops++;x=v;snap(5,`Pop(B) → ${v}. Pops = ${pops}.`,first?'back':'');first=false;A.push(v);push++;snap(5,`Push(A, ${v}). Pushes = ${push}.`)}
+  snap(-1,`B is empty. A = ${A.join(', ')||'{}'} in the original order, without ${gone}. Total = ${pops} pops + ${push} pushes = <b>${pops+push}</b> = 4·${n} − 3 = ${4*n-3}. <span class="ok">✓</span>`,'end');
+  return S;
+}
+function renderC(){
+  const s=C[ck];
+  $('cA').innerHTML=col(s.A,N,true);$('cB').innerHTML=col(s.B,N,true);
+  $('cX').textContent=s.x===null?'–':s.x;
+  $('cT').innerHTML=`<span>Pops <b>${s.pops}</b></span><span>Pushes <b>${s.push}</b></span><span>Total <b>${s.pops+s.push}</b> / 4n − 3 = <b>${4*N-3}</b></span>`+(s.gone!==null?`<span class="gone">Removed: ${s.gone}</span>`:'');
+  $('cCode').innerHTML=CODE.map((l,q)=>`<div class="${q===s.line?'hl':''}">${esc(l)}</div>`).join('');
+  $('cW').innerHTML=`<div class="t">${ck===0?'Start':s.tag==='end'?'Done':'Operation '+ck}</div>${s.msg}`;
+  $('cC').textContent=`Step ${ck} / ${C.length-1}`;
+  $('cBk').disabled=ck===0;$('cN').disabled=ck===C.length-1;
+  const J=[['Start',0]];const b=C.findIndex(x=>x.tag==='bottom'),r=C.findIndex(x=>x.tag==='back');
+  if(b>0)J.push(['Bottom found',b]);if(r>0)J.push(['B → A',r]);J.push(['Final',C.length-1]);
+  jumpBtns($('cJ'),J,ck);
+}
+const goC=n=>{ck=Math.max(0,Math.min(C.length-1,n));renderC()};
+$('cN').onclick=()=>goC(ck+1);$('cBk').onclick=()=>goC(ck-1);
+$('cJ').onclick=e=>{const b=e.target.closest('button');if(b)goC(+b.dataset.k)};
+$('cL').onclick=()=>{const v=+$('cIn').value;if(!Number.isInteger(v)||v<1||v>9){$('cE').textContent='n must be a whole number from 1 to 9.';return}$('cE').textContent='';N=v;C=buildC(N);ck=0;renderC()};
+
+loadA(EXA);C=buildC(N);renderC();
+}
+</script>
+</body>
+</html>

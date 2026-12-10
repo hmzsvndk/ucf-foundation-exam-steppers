@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run-Time Scaling Stepper — FE Fall 2019 ANL Q2</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#d9d6cc;
+    --accent:#2f5bd3; --accentSoft:#e3eafc; --hl:#ffe58a; --warn:#d9822b; --bad:#c8372d;
+    --badSoft:#f8d9d6; --good:#2e8b57; --goodSoft:#d7f0e0; --codebg:#f1efe8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#232326; --ink:#ecebe6; --muted:#a19f97; --line:#3a3a3e;
+      --accent:#7d9cff; --accentSoft:#2a3354; --hl:#7a6420; --warn:#e79a4c; --bad:#ff6b5e;
+      --badSoft:#4a2421; --good:#5fc48a; --goodSoft:#1f3d2b; --codebg:#1e1e21;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:540px;margin:0 auto;padding:16px 12px 40px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;margin-left:auto}
+  .jumps{display:flex;flex-wrap:wrap;gap:6px}
+  .jumps button{font-size:12px;padding:4px 8px}
+  .jumps button.on{background:var(--accentSoft);border-color:var(--accent)}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .prob{font-size:15px}
+  .prob b{color:var(--accent)}
+  .explain{font-size:15px;min-height:52px}
+  .explain b{color:var(--accent)}
+  .explain .pt{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
+  .explain .ok{color:var(--good);font-weight:700}
+  /* derivation board */
+  .board{display:flex;flex-direction:column;gap:8px}
+  .eq{font:16px/1.5 "Cambria Math","STIX Two Math","Times New Roman",serif;padding:6px 10px;border-radius:8px;border:1px solid var(--line);
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .eq.cur{border-color:var(--accent);background:var(--accentSoft)}
+  .eq.old{opacity:.55}
+  .eq .tag{font:600 11px -apple-system,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;width:100%}
+  .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
+  .frac>span{padding:0 4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}
+  .frac>span:first-child{border-bottom:1.5px solid var(--ink)}
+  .chip{display:inline-block;padding:0 6px;border-radius:5px;background:var(--codebg);border:1px solid var(--line);font-size:15px}
+  .chip.keep{background:var(--goodSoft);border-color:var(--good)}
+  .chip.x{text-decoration:line-through;text-decoration-color:var(--bad);text-decoration-thickness:2px;opacity:.7;background:var(--badSoft);border-color:var(--bad)}
+  .big{font-weight:700;color:var(--good);font-size:18px}
+  .ans{font-weight:700;color:var(--bad);font-size:19px;text-decoration:underline}
+  select,input[type=text]{font:14px ui-monospace,Menlo,Consolas,monospace;padding:6px 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--codebg);color:var(--ink);width:100%}
+  .form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .form label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Run-time scaling — step by step</h1>
+  <p class="sub">FE Fall 2019, Algorithms &amp; Analysis Part A, Q2 (ANL, 5 pts)</p>
+
+  <div class="card">
+    <div class="label">The problem</div>
+    <div class="prob" id="prob"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Jump to exam checkpoint</div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="explain" id="explain"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Your work on the exam</div>
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="form">
+      <label>Run-time
+        <select id="f">
+          <option value="fact">O(n!)</option><option value="exp">O(2ⁿ)</option><option value="n3">O(n³)</option>
+          <option value="n2">O(n²)</option><option value="nlgn">O(n lg n)</option><option value="n">O(n)</option>
+          <option value="sqrt">O(√n)</option><option value="lgn">O(lg n)</option>
+        </select></label>
+      <label>Answer in
+        <select id="u2"><option>sec</option><option>ms</option><option>min</option><option>µs</option></select></label>
+      <label>Known n<input type="text" id="n1"></label>
+      <label>Known time<input type="text" id="t1"></label>
+      <label>Known time unit
+        <select id="u1"><option>ms</option><option>sec</option><option>min</option><option>µs</option></select></label>
+      <label>New n<input type="text" id="n2"></label>
+    </div>
+    <div class="hint">For n! keep the new n at most 15 above the known n. For lg n and n lg n, powers of 2 give clean numbers (e.g. 16 → 256).</div>
+    <div class="controls"><button id="load" class="primary">Load</button><button id="reset">Exam example</button></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const EXAM = {f:"fact", n1:10, t1:10, u1:"ms", n2:12, u2:"sec"};
+const UNIT_MS = {"µs":0.001, "ms":1, "sec":1000, "min":60000};
+const UNIT_WORD = {"µs":"µs", "ms":"ms", "sec":"sec", "min":"min"};
+const FN = {
+  fact:{name:"n!", of:n => `${n}!`},
+  exp:{name:"2ⁿ", of:n => `2<sup>${n}</sup>`},
+  n3:{name:"n³", of:n => `${n}³`},
+  n2:{name:"n²", of:n => `${n}²`},
+  nlgn:{name:"n lg n", of:n => `${n} lg ${n}`},
+  n:{name:"n", of:n => `${n}`},
+  sqrt:{name:"√n", of:n => `√${n}`},
+  lgn:{name:"lg n", of:n => `lg ${n}`}
+};
+let P, steps, cur = 0;
+
+const fmt = x => {
+  if (!isFinite(x)) return "∞";
+  if (Number.isInteger(x) && Math.abs(x) < 1e15) return x.toLocaleString("en-US");
+  const r = Math.abs(x) >= 1e6 || Math.abs(x) < 1e-4 ? x.toExponential(4) : (+x.toPrecision(6)).toString();
+  return r;
+};
+const frac = (top, bot) => `<span class="frac"><span>${top}</span><span>${bot}</span></span>`;
+const lgS = n => { const l = Math.log2(n); return Number.isInteger(l) ? String(l) : l.toFixed(4); };
+
+/* ratio f(n2)/f(n1) with a "cancel" explanation */
+function ratioInfo(p){
+  const {f, n1, n2} = p;
+  switch(f){
+    case "fact": {
+      if (n2 >= n1){
+        const keep = []; for (let k = n2; k > n1; k--) keep.push(k);
+        const val = keep.reduce((a,b) => a*b, 1);
+        const top = keep.map(k => `<span class="chip keep">${k}</span>`).join(" × ") + (keep.length ? " × " : "") + `<span class="chip x">${n1}!</span>`;
+        const bot = `<span class="chip x">${n1}!</span>`;
+        return {val, html: `${frac(`${n2}!`, `${n1}!`)} = ${frac(top, bot)} = ${keep.length ? keep.join(" × ") + " = " : ""}<span class="big">${fmt(val)}</span>`,
+          say: `Write ${n2}! as ${keep.join(" × ")} × ${n1}!. The ${n1}! cancels, leaving <b>${keep.length ? keep.join(" × ") : "1"} = ${fmt(val)}</b>. Never multiply out the full factorials.`};
+      } else {
+        const keep = []; for (let k = n1; k > n2; k--) keep.push(k);
+        const den = keep.reduce((a,b) => a*b, 1);
+        return {val: 1/den, html: `${frac(`${n2}!`, `${n1}!`)} = ${frac(`<span class="chip x">${n2}!</span>`, keep.map(k => `<span class="chip keep">${k}</span>`).join(" × ") + ` × <span class="chip x">${n2}!</span>`)} = ${frac("1", fmt(den))}`,
+          say: `The smaller factorial cancels, leaving <b>1 / ${fmt(den)}</b>.`};
+      }
+    }
+    case "exp": {
+      const d = n2 - n1, val = 2 ** d;
+      return {val, html: `${frac(`2<sup>${n2}</sup>`, `2<sup>${n1}</sup>`)} = 2<sup>${n2} − ${n1}</sup> = 2<sup>${d}</sup> = <span class="big">${fmt(val)}</span>`,
+        say: `Subtract the exponents: 2<sup>${d}</sup> = <b>${fmt(val)}</b>. Each +1 in n doubles the time.`};
+    }
+    case "n3": case "n2": {
+      const k = f === "n3" ? 3 : 2, r = n2 / n1, val = r ** k;
+      return {val, html: `${frac(`${n2}<sup>${k}</sup>`, `${n1}<sup>${k}</sup>`)} = (${frac(n2, n1)})<sup>${k}</sup> = ${fmt(r)}<sup>${k}</sup> = <span class="big">${fmt(val)}</span>`,
+        say: `Divide first, then raise to the power: (${n2}/${n1})<sup>${k}</sup> = ${fmt(r)}<sup>${k}</sup> = <b>${fmt(val)}</b>.`};
+    }
+    case "nlgn": {
+      const val = (n2 * Math.log2(n2)) / (n1 * Math.log2(n1));
+      return {val, html: `${frac(`${n2} · lg ${n2}`, `${n1} · lg ${n1}`)} = ${frac(`${n2} · ${lgS(n2)}`, `${n1} · ${lgS(n1)}`)} = <span class="big">${fmt(val)}</span>`,
+        say: `Work out each lg first (lg ${n2} = ${lgS(n2)}, lg ${n1} = ${lgS(n1)}), then divide: <b>${fmt(val)}</b>.`};
+    }
+    case "n": {
+      const val = n2 / n1;
+      return {val, html: `${frac(n2, n1)} = <span class="big">${fmt(val)}</span>`, say: `Linear: the time scales by exactly <b>${fmt(val)}</b>.`};
+    }
+    case "sqrt": {
+      const val = Math.sqrt(n2 / n1);
+      return {val, html: `${frac(`√${n2}`, `√${n1}`)} = √(${frac(n2, n1)}) = √${fmt(n2/n1)} = <span class="big">${fmt(val)}</span>`, say: `Divide inside the root first: √${fmt(n2/n1)} = <b>${fmt(val)}</b>.`};
+    }
+    case "lgn": {
+      const val = Math.log2(n2) / Math.log2(n1);
+      return {val, html: `${frac(`lg ${n2}`, `lg ${n1}`)} = ${frac(lgS(n2), lgS(n1))} = <span class="big">${fmt(val)}</span>`, say: `lg ${n2} = ${lgS(n2)} and lg ${n1} = ${lgS(n1)}, so the ratio is <b>${fmt(val)}</b>.`};
+    }
+  }
+}
+
+function build(p){
+  const F = FN[p.f], R = ratioInfo(p), isExam = JSON.stringify(p) === JSON.stringify(EXAM);
+  const tNew = p.t1 * R.val;                                  // in unit u1
+  const tOut = tNew * UNIT_MS[p.u1] / UNIT_MS[p.u2];          // in unit u2
+  const out = [];
+  const L = [];   // board lines {tag, html}
+  const push = (text, line, o={}) => { if (line) L.push(line); out.push({text, lines: L.slice(), tag:o.tag||null}); };
+  const pt = n => isExam ? `<span class="pt">${n} pt${n>1?"s":""}</span>` : "";
+
+  push(`O(${F.name}) means the run time is <b>T(n) = c · ${F.name}</b> for some constant c. That's the whole trick: find c, then use it.`,
+    {tag:"model", html:`T(n) = c · ${F.name}`});
+  push(`Plug in what you know: n = ${p.n1} takes ${fmt(p.t1)} ${p.u1}.`,
+    {tag:"known", html:`T(${p.n1}) = c · ${F.of(p.n1)} = ${fmt(p.t1)} ${p.u1}`});
+  push(`Solve for c by dividing both sides by ${F.of(p.n1)}. Leave it as a fraction — don't compute it.${pt(2)}`,
+    {tag:"solve c", html:`c = ${frac(`${fmt(p.t1)} ${p.u1}`, F.of(p.n1))}`}, {tag:"c"});
+  push(`Now plug the new size n = ${p.n2} into the same formula.`,
+    {tag:"plug", html:`T(${p.n2}) = c · ${F.of(p.n2)} = ${frac(`${fmt(p.t1)} ${p.u1}`, F.of(p.n1))} × ${F.of(p.n2)}`}, {tag:"plug"});
+  push(`Simplify the ratio ${F.of(p.n2)} / ${F.of(p.n1)}. ${R.say}`,
+    {tag:"cancel", html:R.html}, {tag:"cancel"});
+  push(`Multiply: ${fmt(p.t1)} ${p.u1} × ${fmt(R.val)} = <b>${fmt(tNew)} ${p.u1}</b>.${pt(2)}`,
+    {tag:"multiply", html:`T(${p.n2}) = ${fmt(p.t1)} ${p.u1} × ${fmt(R.val)} = <span class="big">${fmt(tNew)} ${p.u1}</span>`}, {tag:"mult"});
+  if (p.u1 !== p.u2){
+    const conv = UNIT_MS[p.u1] / UNIT_MS[p.u2];
+    const how = conv < 1 ? `divide by ${fmt(1/conv)}` : `multiply by ${fmt(conv)}`;
+    const per = conv < 1 ? `1 ${p.u2} = ${fmt(1/conv)} ${p.u1}` : `1 ${p.u1} = ${fmt(conv)} ${p.u2}`;
+    push(`The question asks for <b>${p.u2 === "sec" ? "seconds" : p.u2}</b>. ${per}, so ${how}. Easy point to throw away if you stop at ${fmt(tNew)} ${p.u1}!${pt(1)}`,
+      {tag:"units", html:`${fmt(tNew)} ${p.u1} = <span class="ans">${fmt(tOut)} ${p.u2}</span>`}, {tag:"units"});
+  } else {
+    push(`The answer is already in ${p.u2}.`, {tag:"units", html:`<span class="ans">${fmt(tOut)} ${p.u2}</span>`}, {tag:"units"});
+  }
+  const chk = isExam ? (Math.abs(tOut - 1.32) < 1e-9 ? ` <span class="ok">✓ matches the key (1.32 sec).</span>` : " ✗ differs from key") : "";
+  push(`Done: <b>T(${p.n2}) = ${fmt(tOut)} ${p.u2}</b>.${chk} Sanity check: n went ${p.n2 >= p.n1 ? "up" : "down"}, so the time should ${R.val >= 1 ? "grow" : "shrink"} — and it did, by ×${fmt(R.val)}.`, null, {tag:"done"});
+  return out;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("explain").innerHTML = s.text;
+  document.getElementById("board").innerHTML = s.lines.map((l, i) =>
+    `<div class="eq${i === s.lines.length-1 && cur !== steps.length-1 ? " cur" : " old"}"><span class="tag">${l.tag}</span>${l.html}</div>`).join("");
+  document.getElementById("count").textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("first").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("on", s.tag === b.dataset.tag));
+}
+function buildJumps(){
+  const list = [["c","solve for c"],["cancel","cancel"],["mult","→ ms value"],["units","→ seconds"],["done","done"]];
+  const j = document.getElementById("jumps"); j.innerHTML = "";
+  for (const [tag, label] of list){
+    const idx = steps.findIndex(s => s.tag === tag);
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.tag = tag; b.disabled = idx === -1;
+    b.onclick = () => { cur = idx; render(); };
+    j.appendChild(b);
+  }
+}
+function load(p){
+  if (![p.n1, p.n2].every(x => Number.isInteger(x) && x >= 1 && x <= 100000)) throw "n values must be whole numbers from 1 to 100000.";
+  if (!(p.t1 > 0)) throw "Known time must be a positive number.";
+  if (p.f === "fact" && (p.n1 > 170 || Math.abs(p.n2 - p.n1) > 15)) throw "For n!, keep the new n within 15 of the known n.";
+  if (p.f === "exp" && Math.abs(p.n2 - p.n1) > 60) throw "For 2ⁿ, keep the gap within 60.";
+  if ((p.f === "lgn" || p.f === "nlgn") && p.n1 < 2) throw "lg 1 = 0, so the known n must be at least 2.";
+  P = p;
+  document.getElementById("prob").innerHTML = `An algorithm takes <b>O(${FN[p.f].name})</b> time. For n = ${p.n1} it runs in <b>${fmt(p.t1)} ${p.u1}</b>. How many <b>${p.u2 === "sec" ? "seconds" : p.u2}</b> should it take for n = <b>${p.n2}</b>?`;
+  steps = build(p); cur = 0; buildJumps(); render();
+}
+function fill(p){ for (const k of ["f","n1","t1","u1","n2","u2"]) document.getElementById(k).value = p[k]; }
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.getElementById("first").onclick = () => { cur = 0; render(); };
+document.addEventListener("keydown", e => {
+  if (["INPUT","SELECT"].includes(e.target.tagName)) return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+document.getElementById("load").onclick = () => {
+  try {
+    load({f: document.getElementById("f").value, n1: +document.getElementById("n1").value, t1: +document.getElementById("t1").value,
+          u1: document.getElementById("u1").value, n2: +document.getElementById("n2").value, u2: document.getElementById("u2").value});
+    document.getElementById("err").textContent = "";
+  } catch(e){ document.getElementById("err").textContent = e; }
+};
+document.getElementById("reset").onclick = () => { fill(EXAM); load({...EXAM}); document.getElementById("err").textContent = ""; };
+fill(EXAM); load({...EXAM});
+</script>
+</body>
+</html>

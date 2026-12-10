@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Summer 2015 B2 – Run-Time Scaling Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#cfcbc1; --line2:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --old:#8a6d00; --old-soft:#fff3c9; --red:#c62828;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --old:#e8c547; --old-soft:#3a3214; --red:#ff6b6b; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.tab.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=text]{font:inherit;font-family:var(--mono);font-size:13px;width:96px;padding:4px 6px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink)}
+  select{font:inherit;font-size:13px;padding:4px;border-radius:6px;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .jump button{font-size:12.5px;padding:3px 8px}
+  .explain{min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .hint{font-size:12px;color:var(--mute);margin-top:4px}
+  .ok{color:var(--good)} .err{color:var(--red)}
+  .form{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;align-items:center;font-size:13px}
+  .form .h{font-weight:700;font-size:12px;color:var(--mute);grid-column:1/-1;margin-top:4px;text-transform:uppercase;letter-spacing:.05em}
+  .hidden{display:none}
+  /* equations */
+  .eq{font-family:var(--mono);font-size:14px;padding:4px 8px;border-radius:7px;border:1px solid transparent;opacity:.22;overflow-x:auto;white-space:nowrap}
+  .eq.shown{opacity:1}
+  .eq.on{background:var(--accent-soft);border-color:var(--accent)}
+  .eq .tag{font-family:system-ui;font-size:11px;color:var(--red);margin-left:8px}
+  .eq b{color:var(--red)}
+  /* visual */
+  .bars{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+  .bar{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center}
+  .bar .fill{height:20px;border-radius:4px;display:flex;align-items:center;padding:0 6px;font-family:var(--mono);font-size:12px;white-space:nowrap;min-width:2px}
+  .fill.old{background:var(--old-soft);border:1px solid var(--old)}
+  .fill.new{background:var(--accent-soft);border:1px solid var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:var(--mono);font-size:13px;margin-top:8px}
+  .chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px}
+  .chip.res{border-color:var(--good);background:var(--good-soft);font-weight:700}
+  svg{display:block;max-width:100%}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2015 · Part B Q2 — Scaling run times</h1>
+  <div class="sub">(a) O(lg n): <b>0.125 sec</b> (125 ms) · (b) O(nm): <b>6 sec</b>. Recipe: T = c·f(size) → solve for c → plug in.</div>
+
+  <div class="card sticky">
+    <div class="row" id="tabs">
+      <button class="tab on" data-p="a">(a) O(lg n) search</button>
+      <button class="tab" data-p="b">(b) O(nm) grid</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <details id="formBox">
+      <summary>Change the numbers (try your own problem)</summary>
+      <div class="form" style="margin-top:8px">
+        <span>Big-O</span>
+        <select id="fF">
+          <option value="lg">lg n</option><option value="n">n</option><option value="nlg">n lg n</option>
+          <option value="n2">n²</option><option value="n3">n³</option><option value="sqrt">√n</option><option value="nm">n·m</option>
+        </select>
+        <span class="h">Known run</span>
+        <span>size n</span><input id="o1" type="text">
+        <span class="mrow">size m</span><input class="mrow" id="o2" type="text">
+        <span># of runs</span><input id="oc" type="text">
+        <span>total time (sec)</span><input id="ot" type="text">
+        <span class="h">New run</span>
+        <span>size n</span><input id="n1" type="text">
+        <span class="mrow">size m</span><input class="mrow" id="n2" type="text">
+        <span># of runs</span><input id="nc" type="text">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="load" class="primary">Load</button><button id="reset">Exam values</button>
+        <span class="hint">Numbers like 2^20, 1e6, 500000 are OK.</span>
+      </div>
+    </details>
+    <div id="verify" class="hint"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Your answer sheet</div>
+    <div id="eqs"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Picture: old vs new</div>
+    <div id="pic"></div>
+    <div class="bars" id="bars" style="margin-top:10px"></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>What earns the points</summary>
+      <ul class="tips">
+        <li>1 pt: set up a valid equation: (# runs) × c × f(size) = time.</li>
+        <li>2 pts: solve for c.</li>
+        <li>2 pts: plug in the new size and runs and get the answer. Any time unit is fine (sec or ms).</li>
+        <li>Trap: in (a) the time given is for ONE MILLION searches, so you have to multiply by the count. lg(2<sup>k</sup>) = k.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+const PRESET = {
+  a: { f: "lg", o: [2 ** 20], oc: 1e6, ot: 0.2, n: [2 ** 25], nc: 500000, key: 0.125,
+       keyText: "125 ms / 0.125 sec", src: { o1: "2^20", oc: "1000000", ot: "0.2", n1: "2^25", nc: "500000" } },
+  b: { f: "nm", o: [4000, 3000], oc: 1, ot: 2, n: [2000, 18000], nc: 1, key: 6,
+       keyText: "6 sec", src: { o1: "4000", o2: "3000", oc: "1", ot: "2", n1: "2000", n2: "18000", nc: "1" } }
+};
+const FN = {
+  lg:   { t: "lg n",   f: s => Math.log2(s[0]), show: s => `lg(${sz(s[0])})` },
+  n:    { t: "n",      f: s => s[0],            show: s => `${sz(s[0])}` },
+  nlg:  { t: "n lg n", f: s => s[0] * Math.log2(s[0]), show: s => `${sz(s[0])}·lg(${sz(s[0])})` },
+  n2:   { t: "n²",     f: s => s[0] ** 2,       show: s => `(${sz(s[0])})²` },
+  n3:   { t: "n³",     f: s => s[0] ** 3,       show: s => `(${sz(s[0])})³` },
+  sqrt: { t: "√n",     f: s => Math.sqrt(s[0]), show: s => `√${sz(s[0])}` },
+  nm:   { t: "nm",     f: s => s[0] * s[1],     show: s => `(${sz(s[0])})(${sz(s[1])})` }
+};
+const SUP = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+const sup = k => String(k).split("").map(ch => SUP[ch]).join("");
+function sz(x) {
+  const k = Math.log2(x);
+  if (x >= 1024 && Number.isInteger(k)) return "2" + sup(k);
+  return num(x);
+}
+function num(x) {
+  if (x === 0) return "0";
+  if (Number.isInteger(x) && Math.abs(x) < 1e8) return x.toLocaleString("en-US");
+  const r = +x.toPrecision(10);
+  if (Math.abs(r) >= 0.001 && Math.abs(r) < 1e7) return String(+r.toPrecision(6));
+  let e = Math.floor(Math.log10(Math.abs(x)));
+  let m = +(x / 10 ** e).toPrecision(4);
+  if (Math.abs(m) >= 10) { m = +(m / 10).toPrecision(4); e++; }
+  return (m === 1 ? "" : m + "×") + "10" + sup(e);
+}
+const time = s => s >= 1 || s === 0 ? `${num(s)} sec` : `${num(s)} sec = ${num(+(s * 1000).toPrecision(10))} ms`;
+
+let part = "a", P = {}, events = [], cur = 0, jumps = [], lines = [];
+const $ = id => document.getElementById(id);
+
+function build(p) {
+  const F = FN[p.f];
+  const fo = F.f(p.o), fn = F.f(p.n);
+  const c = p.ot / (p.oc * fo);
+  const ans = p.nc * c * fn;
+  const cnt = (k) => k === 1 ? "" : `${num(k)}·`;
+  const cTxt = (p.f === "nm" && Math.abs(c * 6e6 - 1) < 1e-9) ? `${num(c)} = (1/6)×10⁻⁶ sec` : `${num(c)} sec`;
+  lines = [
+    { h: `T = c · ${F.t}`, tag: "" },
+    { h: `${cnt(p.oc)}c · ${F.show(p.o)} = ${num(p.ot)} sec`, tag: "1 pt: valid equation" },
+    { h: `${cnt(p.oc)}c · ${num(fo)} = ${num(p.ot)} sec`, tag: "" },
+    { h: `c = ${num(p.ot)} / ${p.oc === 1 ? "" : "(" + num(p.oc) + " · "}${num(fo)}${p.oc === 1 ? "" : ")"} = <b>${cTxt}</b>`, tag: "2 pts: constant" },
+    { h: `${cnt(p.nc)}T(${p.n.map(sz).join(", ")}) = ${cnt(p.nc)}(${num(c)}) · ${F.show(p.n)}`, tag: "" },
+    { h: `= ${cnt(p.nc)}(${num(c)}) · ${num(fn)} = <b>${time(ans)}</b>`, tag: "2 pts: answer" }
+  ];
+  const ratioCount = p.nc / p.oc, ratioF = fn / fo;
+  events = [
+    { l: 0, msg: `Each run takes <b>c · ${F.t}</b> for some constant c. Find c from the known run, then use it for the new run.` },
+    { l: 1, msg: `Known run: <b>${num(p.oc)}</b> run${p.oc === 1 ? "" : "s"} on size ${p.o.map(sz).join(" × ")} took <b>${num(p.ot)} sec</b>.` + (p.oc > 1 ? ` That time is for ALL ${num(p.oc)}, so multiply one run's time by ${num(p.oc)}.` : "") },
+    { l: 2, msg: `Evaluate the function: ${F.show(p.o)} = <b>${num(fo)}</b>.` + (p.f === "lg" ? ` (lg of 2<sup>k</sup> is just k.)` : "") },
+    { l: 3, msg: `Divide to get c = <b>${cTxt}</b>. This is the time per unit of work.` },
+    { l: 4, msg: `New run: ${num(p.nc)} run${p.nc === 1 ? "" : "s"} on size ${p.n.map(sz).join(" × ")}. Same c, new size.` },
+    { l: 5, msg: `${F.show(p.n)} = ${num(fn)}. Multiply: answer = <b>${time(ans)}</b>.`, final: true, chips: true },
+    { l: 5, msg: `<b>Shortcut check (ratio method):</b> new time = old time × (runs ratio) × (f ratio) = ${num(p.ot)} × ${num(ratioCount)} × ${num(ratioF)} = <b>${num(+(p.ot * ratioCount * ratioF).toPrecision(10))} sec</b>. Same answer, but the exam wants the c steps for points.`, final: true, chips: true }
+  ];
+  jumps = [["equation", 1], ["c", 3], ["answer", 5], ["ratio check", 6]];
+  return { ans, c, fo, fn, ratioCount, ratioF };
+}
+
+let R = null;
+
+function render() {
+  const e = events[cur];
+  $("counter").textContent = `step ${cur + 1} / ${events.length}`;
+  $("slider").max = events.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === events.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", !!e.final);
+  $("eqs").innerHTML = lines.map((L, i) =>
+    `<div class="eq${i <= e.l ? " shown" : ""}${i === e.l ? " on" : ""}">${L.h}${L.tag ? `<span class="tag">${L.tag}</span>` : ""}</div>`).join("");
+
+  // picture
+  let pic = "";
+  const showNew = e.l >= 4;
+  if (P.f === "nm") {
+    const maxD = Math.max(P.o[0], P.o[1], P.n[0], P.n[1]);
+    const S = 250 / maxD;
+    const r1 = [P.o[1] * S, P.o[0] * S], r2 = [P.n[1] * S, P.n[0] * S];
+    const H = Math.max(r1[1], r2[1]) + 30;
+    pic = `<svg width="${Math.max(r1[0], r2[0]) + 120}" height="${H * 2 + 6}" viewBox="0 0 ${Math.max(r1[0], r2[0]) + 120} ${H * 2 + 6}">
+      <rect x="1" y="16" width="${Math.max(r1[0], 2)}" height="${Math.max(r1[1], 2)}" fill="var(--old-soft)" stroke="var(--old)"/>
+      <text x="1" y="11" font-size="11" fill="var(--ink)">old ${num(P.o[0])} × ${num(P.o[1])} = ${num(R.fo)} cells</text>
+      <g opacity="${showNew ? 1 : 0.15}">
+      <rect x="1" y="${H + 16}" width="${Math.max(r2[0], 2)}" height="${Math.max(r2[1], 2)}" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text x="1" y="${H + 11}" font-size="11" fill="var(--ink)">new ${num(P.n[0])} × ${num(P.n[1])} = ${num(R.fn)} cells</text></g></svg>
+      <div class="hint">Drawn to scale. Time grows with the AREA (n·m).</div>`;
+  } else {
+    pic = `<div class="hint">Work per run: f(old) = <b>${num(R.fo)}</b>${showNew ? ` → f(new) = <b>${num(R.fn)}</b>` : ""}.` +
+      (P.f === "lg" ? ` lg grows very slowly: the database got 32× bigger, but each search only costs ${num(R.fn)}/${num(R.fo)} = ${num(R.ratioF)}× as much.` : "") + `</div>`;
+  }
+  $("pic").innerHTML = pic;
+
+  const mx = Math.max(P.ot, R.ans);
+  const w = v => Math.max(1, v / mx * 100);
+  $("bars").innerHTML =
+    `<div class="bar"><span>old</span><div class="fill old" style="width:${w(P.ot)}%">${num(P.ot)} sec</div></div>` +
+    `<div class="bar"><span>new</span>${showNew && e.l >= 5 ? `<div class="fill new" style="width:${w(R.ans)}%">${num(+R.ans.toPrecision(10))} sec</div>` : `<span class="hint">?</span>`}</div>`;
+  $("chips").innerHTML = e.chips
+    ? `<span class="chip">${num(P.ot)} sec</span>×<span class="chip">runs ×${num(R.ratioCount)}</span>×<span class="chip">f ×${num(R.ratioF)}</span>=<span class="chip res">${num(+R.ans.toPrecision(10))} sec</span>`
+    : "";
+}
+
+function parse(s) {
+  s = String(s).trim().replace(/,/g, "");
+  let m;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*\^\s*(-?\d+)$/))) return Math.pow(+m[1], +m[2]);
+  if (/^\d*\.?\d+(e[+-]?\d+)?$/i.test(s)) return +s;
+  return NaN;
+}
+
+function fillForm(p) {
+  $("fF").value = p.f;
+  for (const id of ["o1", "o2", "oc", "ot", "n1", "n2", "nc"]) $(id).value = p.src[id] || "";
+  toggleM();
+}
+function toggleM() { document.querySelectorAll(".mrow").forEach(el => el.classList.toggle("hidden", $("fF").value !== "nm")); }
+
+function loadP(p, isExam) {
+  P = p; R = build(p);
+  let msg = `Answer: <b>${time(R.ans)}</b>`;
+  if (isExam) msg += Math.abs(R.ans - p.key) < 1e-12 ? ` · <span class="ok">✓ matches answer key: ${p.keyText}</span>` : ` · <span class="err">✗ key says ${p.keyText}</span>`;
+  $("verify").innerHTML = msg;
+  cur = 0;
+  $("jumps").innerHTML = jumps.map(([l, i]) => `<button data-i="${i}">${l}</button>`).join("");
+  $("jumps").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+  render();
+}
+
+function loadForm() {
+  const f = $("fF").value;
+  const v = id => parse($(id).value);
+  const o = f === "nm" ? [v("o1"), v("o2")] : [v("o1")];
+  const n = f === "nm" ? [v("n1"), v("n2")] : [v("n1")];
+  const p = { f, o, n, oc: v("oc"), ot: v("ot"), nc: v("nc"), src: {} };
+  const all = [...o, ...n, p.oc, p.ot, p.nc];
+  if (all.some(x => !(x > 0) || !isFinite(x))) { $("verify").innerHTML = `<span class="err">Every field needs a positive number.</span>`; return; }
+  if ((f === "lg" || f === "nlg") && (o[0] <= 1 || n[0] <= 1)) { $("verify").innerHTML = `<span class="err">For lg, sizes must be bigger than 1.</span>`; return; }
+  loadP(p, false);
+}
+
+function setPart(p) {
+  part = p;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  fillForm(PRESET[p]);
+  loadP(PRESET[p], true);
+}
+
+$("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => setPart(b.dataset.p));
+$("fF").onchange = toggleM;
+$("load").onclick = loadForm;
+$("reset").onclick = () => setPart(part);
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < events.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+setPart("a");
+</script>
+</body>
+</html>

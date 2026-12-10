@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Tree Big-O Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the exam's tree drawing, with a highlighter marking every node the operation touches.
+   PICTURE: the tree as circles and edges; current node ringed red, visited nodes highlighted, a visit counter vs n.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for data, Plex Sans for text.
+   LAYOUT: part tabs a–e, tree | output, step card, try-your-own BST builder. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input,select{font:inherit;color:inherit}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tab{min-height:44px;padding:0 14px;border:2px solid var(--ink);background:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:15px}
+.tab.on{background:var(--ink);color:var(--bg)}
+.tab em{font-style:normal;color:var(--red)}.tab.on em{color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mine{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.mine.on{display:flex}
+.mine input,.mine select{min-height:44px;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.mine #mv{width:min(20em,100%)}.mine #mt{width:5em}
+.mine button{min-height:44px;padding:0 12px;border:1px solid var(--ink);border-radius:6px;background:var(--soft);cursor:pointer;font-size:14px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr)}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:6px}
+#svg{width:100%;height:auto;display:block;max-height:440px}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;margin-right:5px;vertical-align:-2px}
+.key .k1::before{background:var(--hl)}.key .k2::before{border-color:var(--red);border-width:3px}
+.meter{height:12px;border:1px solid var(--ink);border-radius:6px;overflow:hidden;margin:6px 0 4px}
+.meter i{display:block;height:100%;background:var(--red);transition:width .25s}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+.big{font:600 28px "IBM Plex Mono",monospace}
+.big small{font-size:15px;color:var(--mut);font-weight:400}
+.out{font:15px/1.6 "IBM Plex Mono",monospace;margin-top:12px;overflow-wrap:anywhere}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0}
+.ans{display:none;font:600 clamp(28px,5vw,40px)/1.1 "IBM Plex Mono",monospace;color:var(--red);margin-top:4px}
+.ans.on{display:block}
+.trap{margin-top:10px;padding:8px 12px;border-left:4px solid var(--red);background:var(--soft);font-size:15px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.tip{margin-top:14px;padding:10px 14px;border-left:4px solid var(--red);background:var(--soft)}
+</style></head><body>
+<div class="band">
+  <h1>Q3 Tree operations, worst-case Big-O</h1>
+  <p class="sub">Each step visits one node. If the worst case touches every node, the answer is O(n). ← → keys work too.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="mine" id="mine">
+    <input id="mv" value="50, 30, 70, 20, 40, 60, 80" aria-label="values to insert into a BST">
+    <select id="mo" aria-label="operation"><option value="search">BST search</option><option value="pre">Pre-order traversal</option><option value="leaves">Count leaves</option><option value="height">Height</option></select>
+    <label>target <input id="mt" value="80" aria-label="search target"></label>
+    <button id="worst">Load worst case (sorted input)</button>
+  </div>
+  <div class="stage">
+    <div class="panel"><div class="gt" id="tt"></div><svg id="svg" role="img" aria-label="tree"></svg>
+      <div class="key"><span class="k1">visited</span><span class="k2">current node</span></div></div>
+    <div class="panel">
+      <div class="gt">nodes visited</div>
+      <div class="big" id="cnt"></div>
+      <div class="meter"><i id="bar"></i></div>
+      <div class="out" id="out"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts">1 pt</span></div>
+    <p class="txt" id="txt"></p>
+    <div class="ans" id="ans"></div>
+    <div class="trap" id="trap"></div>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+  <div class="tip">All five answers are <b>O(n)</b>. Traversal, counting leaves and height always touch every node. Search is O(n) in the worst case: an unordered binary tree can't skip a side, and a BST can be one long chain if values were inserted in sorted order. O(log n) holds only for a balanced BST, and the question asks for the worst case.</div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const N=(v,l=null,r=null)=>({v,l,r});
+function ins(t,v){if(!t)return N(v);if(v<t.v)t.l=ins(t.l,v);else t.r=ins(t.r,v);return t}
+function bst(a){let t=null;a.forEach(v=>t=ins(t,v));return t}
+function lay(t){const L=[];let x=0;(function f(n,d){if(!n)return;f(n.l,d+1);n.x=x++;n.d=d;L.push(n);f(n.r,d+1)})(t,0);return{root:t,list:L,n:L.length}}
+const fr=(T,cur,vis,txt,o={})=>({T,cur,vis:new Set(vis),txt,...o});
+function sBT(T,tg){const F=[],v=[];let found=false;
+  (function f(n){if(!n||found)return;v.push(n);
+    if(n.v===tg){found=true;F.push(fr(T,n,v,`${n.v} = ${tg} → found.`));return}
+    F.push(fr(T,n,v,`${n.v} ≠ ${tg}. No ordering, so we can't pick a side: check the left subtree, then the right.`));f(n.l);f(n.r)})(T.root);
+  if(!found)F.push(fr(T,null,v,`${tg} isn't in the tree. We visited all ${v.length} nodes to be sure: worst case n visits.`));return F}
+function sBST(T,tg){const F=[],v=[];let n=T.root;
+  while(n){v.push(n);if(tg===n.v){F.push(fr(T,n,v,`${tg} = ${n.v} → found after ${v.length} visit${v.length>1?"s":""}.`));return F}
+    const go=tg<n.v?"left":"right";F.push(fr(T,n,v,`${tg} ${tg<n.v?"<":">"} ${n.v} → go ${go}. One comparison rules out the other subtree.`));n=tg<n.v?n.l:n.r}
+  F.push(fr(T,null,v,`Hit NULL → ${tg} not found after ${v.length} visits.`));return F}
+function pre(T){const F=[],v=[],o=[];
+  (function f(n){if(!n)return;v.push(n);o.push(n.v);F.push(fr(T,n,v,`Visit ${n.v} (print it), then its left subtree, then its right.`,{out:"output: "+o.join(" ")}));f(n.l);f(n.r)})(T.root);
+  F.push(fr(T,null,v,`Done: each node was visited exactly once, so ${v.length} visits = n.`,{out:"output: "+o.join(" ")}));return F}
+function lvs(T){const F=[],v=[],b=new Map;let c=0;
+  (function f(n){if(!n)return;v.push(n);const leaf=!n.l&&!n.r;if(leaf){c++;b.set(n,"leaf")}
+    F.push(fr(T,n,v,leaf?`${n.v} has no children → leaf, count = ${c}.`:`${n.v} has a child → not a leaf, so recurse into both subtrees.`,{b:new Map(b),out:"leaves = "+c}));f(n.l);f(n.r)})(T.root);
+  F.push(fr(T,null,v,`Done: ${c} leaves. We had to visit every node to find them all.`,{b:new Map(b),out:"leaves = "+c}));return F}
+function hgt(T){const F=[],v=[],b=new Map;
+  const h=n=>{if(!n)return-1;const a=h(n.l),c=h(n.r),r=1+Math.max(a,c);v.push(n);b.set(n,"h="+r);
+    F.push(fr(T,n,v,`height(${n.v}) = 1 + max(${a}, ${c}) = ${r}. Both subtrees must be finished first (post-order).`,{b:new Map(b),out:"height so far: "+r}));return r};
+  const r=h(T.root);F.push(fr(T,null,v,`Height = ${r} (edges on the longest path; a leaf is 0, NULL is −1). Every node was visited once.`,{b:new Map(b),out:"height = "+r}));return F}
+const TA=lay(N(7,N(3,N(9),N(1)),N(5,N(8),N(4))));
+const BAL=lay(bst([40,20,60,10,30,50,70])),SKW=lay(bst([10,20,30,40,50,60,70])),UNB=lay(bst([40,20,60,10,30,70,65]));
+const P=[
+{k:"a",t:"Search on a binary tree",fr:sBT(TA,6),why:"There's no ordering, so the search can't skip a subtree. In the worst case (target missing, or in the last node) it checks all n nodes.",trap:"Don't think of binary search: a plain binary tree isn't sorted."},
+{k:"b",t:"Search on a BST",fr:[...sBST(BAL,70).map(f=>({...f,lab:"balanced BST"})),...sBST(SKW,70).map(f=>({...f,lab:"worst case: values inserted in sorted order"}))],why:"A BST can become one long chain (insert 10, 20, 30, … in order). Then searching for the bottom value goes down all n levels.",trap:"O(log n) is the balanced or average case, and it loses the point here: the question says worst."},
+{k:"c",t:"Pre-order traversal of a BST",fr:pre(BAL),why:"A traversal visits every node exactly once (root, left, right). The tree's shape doesn't matter."},
+{k:"d",t:"Counting leaves of a binary tree",fr:lvs(UNB),why:"You can't know which nodes are leaves without visiting them, so you visit all n nodes once."},
+{k:"e",t:"Height of a BST",fr:hgt(UNB),why:"height(n) = 1 + max(height(left), height(right)) recurses into both children of every node, so all n nodes are visited.",trap:"Don't confuse the height's value (log n if balanced) with the time to compute it (always n)."}];
+const STEPS=[];P.forEach((p,pi)=>{p.fr.forEach((f,fi)=>STEPS.push({pi,f}));STEPS.push({pi,f:p.fr[p.fr.length-1],ans:1})});
+let cur=0,mode="key",my=[],mc=0;
+function draw(f){const T=f.T,W=Math.max(T.n,3)*52,dm=Math.max(...T.list.map(n=>n.d)),H=(dm+1)*62+16;
+  const X=n=>26+n.x*52,Y=n=>28+n.d*62;let e="",c="";
+  T.list.forEach(n=>[n.l,n.r].forEach(k=>{if(k)e+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(k)}" y2="${Y(k)}" stroke="var(--ink)" stroke-width="1.6"/>`}));
+  T.list.forEach(n=>{const vis=f.vis.has(n),cu=f.cur===n,bd=f.b&&f.b.get(n);
+    c+=`<circle cx="${X(n)}" cy="${Y(n)}" r="19" fill="${vis?"var(--hl)":"var(--bg)"}" stroke="${cu?"var(--red)":"var(--ink)"}" stroke-width="${cu?4:1.8}"/><text x="${X(n)}" y="${Y(n)+5}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" font-weight="600" fill="var(--ink)">${esc(n.v)}</text>`
+      +(bd?`<text x="${X(n)}" y="${Y(n)+36}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11.5" fill="var(--red)">${esc(bd)}</text>`:"")});
+  const s=$("svg");s.setAttribute("viewBox",`0 0 ${W} ${H}`);s.style.maxWidth=Math.max(W,260)*1.25+"px";s.innerHTML=e+c;
+  $("cnt").innerHTML=`${f.vis.size} <small>of n = ${T.n}</small>`;$("bar").style.width=(100*f.vis.size/T.n)+"%";$("out").textContent=f.out||""}
+function show(s,title,list,idx,p){
+  draw(s.f);$("tt").textContent=s.f.lab||(p?(p.k==="a"?"binary tree (no ordering)":"binary search tree"):"your BST");
+  $("st").textContent=title;$("txt").textContent=s.ans&&p?p.why:s.f.txt;
+  $("ans").textContent=s.ans?"O(n)":"";$("ans").classList.toggle("on",!!s.ans);
+  const tr=s.ans&&p&&p.trap;$("trap").textContent=tr?"Trap: "+tr:"";$("trap").style.display=tr?"":"none";
+  $("pts").style.display=p?"":"none";
+  $("back").disabled=idx===0;$("next").disabled=idx===list.length-1;
+  const own=list.filter(x=>x.pi===s.pi);$("ctr").textContent=`step ${own.indexOf(s)+1} of ${own.length}`}
+function render(){
+  const pk=mode==="mine"?"m":P[STEPS[cur].pi].k;
+  $("tabs").innerHTML=P.map(p=>`<button class="tab${p.k===pk?" on":""}" data-k="${p.k}">${p.k}) ${p.t.split(" ")[0]} <em>1 pt</em></button>`).join("")+`<button class="tab${pk==="m"?" on":""}" data-k="m">Your own BST</button>`;
+  $("mine").classList.toggle("on",mode==="mine");
+  if(mode==="mine"){if(!my.length){$("svg").innerHTML="";$("txt").textContent="Enter 1–15 numbers separated by commas, and a numeric target.";return}
+    show(my[mc],$("mo").selectedOptions[0].text,my,mc,null);return}
+  const s=STEPS[cur],p=P[s.pi];show(s,`${p.k}) ${p.t}`,STEPS,cur,p)}
+function build(){const v=$("mv").value.split(/[\s,]+/).filter(Boolean).map(Number),tg=Number($("mt").value);
+  my=[];mc=0;if(!v.length||v.length>15||v.some(x=>!Number.isFinite(x)))return;
+  const T=lay(bst(v)),o=$("mo").value;
+  if(o==="search"&&!Number.isFinite(tg))return;
+  const F=o==="search"?sBST(T,tg):o==="pre"?pre(T):o==="leaves"?lvs(T):hgt(T);my=F.map(f=>({pi:0,f}))}
+const go=d=>{if(mode==="mine")mc=Math.max(0,Math.min(my.length-1,mc+d));else cur=Math.max(0,Math.min(STEPS.length-1,cur+d));render()};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;if(b.dataset.k==="m"){mode="mine";build()}else{mode="key";cur=STEPS.findIndex(s=>P[s.pi].k===b.dataset.k)}render()});
+$("back").addEventListener("click",()=>go(-1));$("next").addEventListener("click",()=>go(1));
+["mv","mt"].forEach(i=>$(i).addEventListener("input",()=>{build();render()}));$("mo").addEventListener("change",()=>{build();render()});
+$("worst").addEventListener("click",()=>{$("mv").value="10, 20, 30, 40, 50, 60, 70";$("mt").value="70";$("mo").value="search";build();render()});
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});
+render();
+}
+</script>
+</body></html>

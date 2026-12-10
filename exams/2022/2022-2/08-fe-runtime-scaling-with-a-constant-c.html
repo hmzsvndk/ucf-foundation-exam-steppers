@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE – Runtime Scaling with a Constant c</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e4e2dc;--hl:#fff1b8;--ok:#1f7a4d;--okbg:#e6f4ec;--err:#b42318;--errbg:#fdecea;--acc:#2f5bd3;--accbg:#e8eefc;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#ecebe6;--mute:#9a9992;--line:#34332f;--hl:#4a4220;--ok:#5cc58d;--okbg:#17321f;--err:#ff7b6e;--errbg:#3a1a17;--acc:#7f9cff;--accbg:#232b45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.35;cursor:default}
+input,select{font:inherit;font-size:14px;font-family:var(--mono);border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:5px 6px}
+input[type=number]{width:110px}
+label{font-size:13px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 6px}
+/* work */
+.work{display:flex;flex-direction:column;gap:6px}
+.eq{font-family:var(--mono);font-size:15.5px;padding:5px 8px;border-radius:6px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;border-left:3px solid transparent}
+.eq.cur{background:var(--hl);border-left-color:var(--acc)}
+.eq.future{display:none}
+.eq .tagp{margin-left:auto;font-family:system-ui,sans-serif;font-size:11px;font-weight:700;color:var(--acc);white-space:nowrap}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
+.fr>span:first-child{border-bottom:1.5px solid var(--ink);padding:0 4px}
+.fr>span:last-child{padding:0 4px}
+.ans{color:var(--err);font-weight:700}
+.x{text-decoration:line-through;text-decoration-color:var(--err);text-decoration-thickness:2px}
+.verdict{font-weight:700;margin-bottom:4px}
+.ctrl{justify-content:space-between;margin-top:10px}
+.cnt{color:var(--mute);font-size:13px}
+.banner{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:600;font-size:14px}
+.banner.bad{background:var(--errbg);color:var(--err)}
+.msg{color:var(--err);font-size:13px;margin-top:6px}
+.rb{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 6px;border-radius:5px}
+.rb b{white-space:nowrap}
+.rb.on{background:var(--hl);font-weight:600}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Predict a runtime: T(N) = c · f(N)</h1>
+  <div class="sub">Solve for c from the timing you're given, then plug in the new N. ← / → keys work too.</div>
+
+  <div class="card">
+    <div class="row">
+      <label>f(N) <select id="inF">
+        <option value="NlogN">N log N</option><option value="N">N</option><option value="N2">N²</option><option value="N3">N³</option><option value="logN">log N</option>
+      </select></label>
+      <label>known N <input type="number" id="inN1" value="1000000"></label>
+      <label>takes <input type="number" id="inT1" value="10" style="width:80px"></label>
+      <select id="inU"><option value="1000">s</option><option value="1">ms</option><option value="60000">min</option></select>
+      <label>new N <input type="number" id="inN2" value="1000"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="run" class="on">Run</button>
+      <button id="exam">Exam question</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Work (like the answer key)</div>
+    <div class="work" id="work"></div>
+    <div class="row" style="margin-top:10px">
+      <span class="cnt">Jump:</span>
+      <div class="row" id="jumps"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="verdict" id="verdict"></div>
+    <div id="expl"></div>
+    <div class="row ctrl">
+      <button id="back">◀ Back</button>
+      <span class="cnt" id="cnt"></span>
+      <button id="next">Next ▶</button>
+    </div>
+    <div id="banner"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Grading (5 pts)</div>
+    <div id="rubric"></div>
+    <div class="cnt" style="margin-top:6px">Ratio method: full credit if done properly, otherwise max 1 pt.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Test yourself</div>
+    <div class="row">
+      <label>Your answer <input type="number" id="inGuess" step="any"> ms</label>
+      <button id="checkBtn">Check</button>
+    </div>
+    <div id="guessRes"></div>
+  </div>
+</div>
+
+<script>
+const EXAM={f:"NlogN",N1:1000000,T1:10,U:1000,N2:1000,key:5};
+const RUBRIC=[{id:"setup",t:"Set up the equation with a constant c",p:"1"},{id:"c",t:"Solve for c (no simplification needed)",p:"2"},{id:"plug",t:"Plug in the new N",p:"1"},{id:"final",t:"Arrive at the final answer",p:"1"}];
+const FTXT={N:"N",NlogN:"N · log N",N2:"N²",N3:"N³",logN:"log N"};
+let steps=[],k=0,cur=null;
+const $=id=>document.getElementById(id);
+const sup=n=>String(n).split("").map(d=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[d]).join("");
+const pow10=n=>{let k=0,x=n;if(x<1)return -1;while(x%10===0){x/=10;k++;}return x===1?k:-1;};
+const fmtN=n=>{const k=pow10(n);return k>=3?"10"+sup(k):n.toLocaleString();};
+const fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const big=n=>BigInt(n);
+const gcd=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b){[a,b]=[b,a%b];}return a;};
+function fmtNum(x){if(Number.isInteger(x))return x.toLocaleString();const r=Math.abs(x)>=100?x.toFixed(2):Math.abs(x)>=1?x.toFixed(4):x.toPrecision(4);return String(+r===Math.round(+r)?Math.round(+r).toLocaleString():r);}
+function fmtBig(b){const s=b.toString();if(s.length>=4&&/^10+$/.test(s))return "10"+sup(s.length-1);return BigInt(s).toLocaleString("en-US");}
+
+// exact symbolic form when possible: f(N) = A · (log 10)^p, A BigInt
+function exact(f,N){
+  const k=pow10(N);
+  if(f==="N")return {A:big(N),p:0};
+  if(f==="N2")return {A:big(N)**2n,p:0};
+  if(f==="N3")return {A:big(N)**3n,p:0};
+  if(k<0)return null;
+  if(f==="NlogN")return {A:big(N)*big(k),p:1,k};
+  if(f==="logN")return {A:big(k),p:1,k};
+}
+const fval=(f,N)=>({N:N,NlogN:N*Math.log10(N),N2:N*N,N3:N*N*N,logN:Math.log10(N)})[f];
+function fExpr(f,N){const n=fmtN(N),w=`(${n})`;return ({N:n,NlogN:`${n} · log(${n})`,N2:`${w}²`,N3:`${w}³`,logN:`log(${n})`})[f];}
+
+function simulate(c){
+  const {f,N1,T1,U,N2}=c,Tms=T1*U,S=[],lines=[];
+  const e1=exact(f,N1),e2=exact(f,N2),sym=e1&&e2&&Number.isInteger(Tms);
+  const hasLog=f==="NlogN"||f==="logN";
+  const add=(html,o)=>{lines.push({html,tag:o.tag});S.push(Object.assign({n:lines.length},o));};
+  add(`T(N) = c · ${FTXT[f]}`,{r:["setup"],tag:"1 pt",v:"Set up T(N) = c · f(N)",t:"c is the unknown constant hidden inside the Big-Oh. Everything else comes from the question.",cp:"Setup"});
+  add(U===1?`${Tms.toLocaleString()} ms (already in ms)`:`${T1} ${U===1000?"s":"min"} = ${Tms.toLocaleString()} ms`,{r:[],v:"Convert to the units asked for (ms)",t:U===1?"Already in milliseconds.":"The question wants milliseconds, so convert first. Doing this up front avoids a wrong-unit final answer."});
+  add(`T(${fmtN(N1)}) = c · ${fExpr(f,N1)} = ${Tms.toLocaleString()} ms`,{r:["c"],v:"Plug in the known timing",t:`At N = ${N1.toLocaleString()} the program takes ${Tms.toLocaleString()} ms.`});
+  let cDisplay,ans;
+  if(sym){
+    if(hasLog){
+      add(`log(${fmtN(N1)}) = ${e1.k}·log(10)  →  c · ${fmtBig(e1.A)} · log(10) = ${Tms.toLocaleString()} ms`,{r:["c"],v:"Pull the exponent out of the log",t:`log(10^k) = k·log(10). Leave log(10) as is: it cancels later, so the log base never matters.`});
+    }
+    const num=big(Tms),den=e1.A,g=gcd(num,den),rn=num/g,rd=den/g;
+    const lg=hasLog?" · log(10)":"";
+    const dn=(d,strike)=>{const parts=[];if(d!==1n||!hasLog)parts.push(d.toLocaleString());if(hasLog)parts.push(strike?'<span class="x">log(10)</span>':"log(10)");return parts.join(" · ");};
+    cDisplay=`c = ${fr(Tms.toLocaleString()+" ms",fmtBig(e1.A)+lg)} = ${fr(rn.toLocaleString()+" ms",dn(rd))}`;
+    add(cDisplay,{r:["c"],tag:"2 pts",v:"Solve for c",t:"Divide both sides. Simplifying is optional for the points, but it makes the next step easier.",cp:"c"});
+    add(`T(${fmtN(N2)}) = ${fr(rn.toLocaleString()+" ms",dn(rd))} × ${fExpr(f,N2)}`,{r:["plug"],tag:"1 pt",v:`Plug in N = ${N2.toLocaleString()}`,t:"Same c, new N.",cp:"Plug"});
+    const ansNum=rn*e2.A,ansDen=rd;
+    if(hasLog){
+      add(`= ${fr(rn.toLocaleString()+" ms",dn(rd,true))} × ${fmtBig(e2.A)} · <span class="x">log(10)</span>`,{r:["plug"],v:"log(10) cancels",t:`log(${fmtN(N2)}) = ${e2.k}·log(10), and log(10) appears on top and bottom, so it cancels.`});
+    }
+    const g2=gcd(ansNum,ansDen),fn=ansNum/g2,fd=ansDen/g2;
+    ans=Number(ansNum)/Number(ansDen);
+    add(`= ${ansDen===1n?"":fr(ansNum.toLocaleString()+" ms",ansDen.toLocaleString())+" = "}<span class="ans">${fmtNum(ans)} ms</span>`,{r:["final"],tag:"1 pt",v:`Answer: ${fmtNum(ans)} ms`,t:"Simplify the fraction.",cp:"Answer",end:true});
+  } else {
+    const c1=Tms/fval(f,N1);
+    add(`c = ${fr(Tms.toLocaleString()+" ms",fExpr(f,N1))} ≈ ${c1.toPrecision(4)} ms`,{r:["c"],tag:"2 pts",v:"Solve for c",t:"N isn't a power of 10 here, so c is computed numerically (log base 10). Any base gives the same final answer.",cp:"c"});
+    add(`T(${fmtN(N2)}) = ${c1.toPrecision(4)} ms × ${fExpr(f,N2)}`,{r:["plug"],tag:"1 pt",v:`Plug in N = ${N2.toLocaleString()}`,t:"Same c, new N.",cp:"Plug"});
+    ans=c1*fval(f,N2);
+    add(`= <span class="ans">${fmtNum(ans)} ms</span>`,{r:["final"],tag:"1 pt",v:`Answer: ≈ ${fmtNum(ans)} ms`,t:"Multiply it out.",cp:"Answer",end:true});
+  }
+  const ratio=fval(f,N2)/fval(f,N1),ratioAns=Tms*ratio;
+  add(`Ratio check: ${Tms.toLocaleString()} ms × ${fr(fExpr(f,N2),fExpr(f,N1))} = ${Tms.toLocaleString()} × ${ratio>=0.001?fmtNum(ratio):"1/"+fmtNum(1/ratio)} = ${fmtNum(ratioAns)} ms`,{r:[],v:"Same answer by the ratio method",t:"T(new)/T(old) = f(new N)/f(old N), and c cancels. This also gets full credit if it's done properly.",cp:"Ratio",ratioAns,ans,check:true});
+  return {S,lines,ans};
+}
+
+function start(c){
+  $("msg").textContent="";
+  const ok=[c.N1,c.N2].every(n=>Number.isInteger(n)&&n>=2&&n<=1e9)&&c.T1>0;
+  if(!ok){$("msg").textContent="Use whole N between 2 and 1,000,000,000 and a positive time.";return;}
+  cur=c;const r=simulate(c);steps=r.S;cur.lines=r.lines;cur.ans=r.ans;k=0;$("guessRes").innerHTML="";render();
+}
+function isExam(c){return c.f===EXAM.f&&c.N1===EXAM.N1&&c.T1===EXAM.T1&&c.U===EXAM.U&&c.N2===EXAM.N2;}
+
+function render(){
+  const s=steps[k];
+  $("work").innerHTML=cur.lines.map((l,i)=>`<div class="eq ${i+1===s.n?"cur":""} ${i+1>s.n?"future":""}">${l.html}${l.tag?`<span class="tagp">${l.tag}</span>`:""}</div>`).join("");
+  $("jumps").innerHTML=`<button data-j="0">Start</button>`+steps.map((x,i)=>x.cp?`<button data-j="${i}">${x.cp}</button>`:"").join("");
+  $("verdict").textContent=s.v;$("expl").textContent=s.t;
+  $("cnt").textContent=`Step ${k+1} / ${steps.length}`;
+  $("back").disabled=k===0;$("next").disabled=k===steps.length-1;
+  const earned=new Set();steps.slice(0,k+1).forEach(x=>x.r.forEach(r=>earned.add(r)));
+  $("rubric").innerHTML=RUBRIC.map(r=>`<div class="rb ${s.r.includes(r.id)?"on":""}"><span>${earned.has(r.id)?"✓ ":""}${r.t}</span><b>${r.p} pt${r.p==="1"?"":"s"}</b></div>`).join("");
+  if(s.check){
+    const same=Math.abs(s.ratioAns-s.ans)<1e-9*Math.max(1,Math.abs(s.ans));
+    let line=`c method: ${fmtNum(s.ans)} ms · ratio method: ${fmtNum(s.ratioAns)} ms ${same?"✓":"✗"}`;
+    let good=same;
+    if(isExam(cur)){const ok2=Math.abs(s.ans-EXAM.key)<1e-9;good=good&&ok2;line+=`<br>Answer key: ${EXAM.key} ms ${ok2?"✓":"✗"}`;}
+    $("banner").innerHTML=`<div class="banner ${good?"":"bad"}">${line}</div>`;
+  } else $("banner").innerHTML="";
+}
+
+function readInputs(){return {f:$("inF").value,N1:+$("inN1").value,T1:+$("inT1").value,U:+$("inU").value,N2:+$("inN2").value};}
+function loadExam(){$("inF").value=EXAM.f;$("inN1").value=EXAM.N1;$("inT1").value=EXAM.T1;$("inU").value=EXAM.U;$("inN2").value=EXAM.N2;start(readInputs());}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.j!==undefined){k=+t.dataset.j;render();return;}
+  if(t.id==="next"&&k<steps.length-1){k++;render();}
+  if(t.id==="back"&&k>0){k--;render();}
+  if(t.id==="run")start(readInputs());
+  if(t.id==="exam")loadExam();
+  if(t.id==="checkBtn"){
+    const g=parseFloat($("inGuess").value);
+    if(isNaN(g)){$("guessRes").innerHTML=`<div class="banner bad">Type a number first.</div>`;return;}
+    const ok=Math.abs(g-cur.ans)<=Math.max(0.01,Math.abs(cur.ans)*0.005);
+    let hint="";
+    if(!ok&&Math.abs(g-cur.ans/1000)<=Math.abs(cur.ans/1000)*0.005+1e-9)hint=" That's the answer in seconds. The question asks for ms.";
+    $("guessRes").innerHTML=`<div class="banner ${ok?"":"bad"}">${ok?`Correct: ${fmtNum(cur.ans)} ms ✓`:`Not quite. Step through the work above.${hint}`}</div>`;
+  }
+});
+document.addEventListener("keydown",e=>{
+  if(["INPUT","SELECT"].includes(e.target.tagName)){if(e.key==="Enter"&&e.target.id!=="inGuess")start(readInputs());if(e.key==="Enter"&&e.target.id==="inGuess")$("checkBtn").click();return;}
+  if(e.key==="ArrowRight"&&k<steps.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+loadExam();
+</script>
+</body>
+</html>

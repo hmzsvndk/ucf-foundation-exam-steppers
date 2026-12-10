@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mysterious() Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F1F5F8; --ink:#1B2631; --muted:#566676; --rule:#1B2631;
+  --box:#FFFFFF; --soft:#E4EBF1;
+  --accent:#1D64A8; --accent-bg:#DCEBFA;
+  --curr:#7A3DB8; --curr-bg:#EEE3FA;
+  --bad:#B8322A; --bad-bg:#FCE4E1;
+  --hl:#FFE7A0; --hl-ink:#1B2631;
+  --bar:#FFFFFF;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11171E; --ink:#E4ECF3; --muted:#93A4B4; --rule:#C3CFDA;
+    --box:#19222C; --soft:#222D39;
+    --accent:#72B4F2; --accent-bg:#17314B;
+    --curr:#C79BF5; --curr-bg:#2E2140;
+    --bad:#FF8E84; --bad-bg:#40201C;
+    --hl:#4C4216; --hl-ink:#FFF3CF;
+    --bar:#19222C;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11171E; --ink:#E4ECF3; --muted:#93A4B4; --rule:#C3CFDA;
+  --box:#19222C; --soft:#222D39;
+  --accent:#72B4F2; --accent-bg:#17314B;
+  --curr:#C79BF5; --curr-bg:#2E2140;
+  --bad:#FF8E84; --bad-bg:#40201C;
+  --hl:#4C4216; --hl-ink:#FFF3CF;
+  --bar:#19222C;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:17px; line-height:1.5;
+  padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.6rem;line-height:1.2;margin:4px 0 4px;letter-spacing:-0.01em}
+h1 .fn{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.checks button{
+  font:inherit;font-size:.9rem;cursor:pointer;
+  border:1.5px solid var(--rule);background:var(--box);color:var(--ink);
+  padding:6px 10px;border-radius:6px
+}
+.checks button.on{background:var(--ink);color:var(--paper)}
+
+.code{
+  background:var(--box);border:1.5px solid var(--rule);border-radius:6px;
+  padding:10px 0;margin:0 0 14px;font-size:13.5px;line-height:1.55
+}
+.code .ln{display:grid;grid-template-columns:30px 1fr;padding:1px 10px 1px 0;white-space:pre-wrap;word-break:break-word}
+.code .ln .n{color:var(--muted);text-align:right;padding-right:10px;user-select:none}
+.code .ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.code .ln.cur .n{color:var(--hl-ink)}
+
+.explain{border-left:4px solid var(--accent);padding:2px 0 2px 14px;margin:0 0 16px}
+.explain h2{font-size:1.2rem;margin:0 0 4px;line-height:1.3}
+.explain h2 .iter{font-size:.85rem;font-weight:700;color:var(--curr);margin-left:8px;white-space:nowrap}
+.explain p{margin:0 0 8px}
+.rule{background:var(--accent-bg);border-radius:6px;padding:8px 12px;margin:0 0 8px}
+.rule b{color:var(--accent)}
+
+.stage{background:var(--box);border:1.5px solid var(--rule);border-radius:6px;padding:8px 6px 4px;margin:0 0 12px}
+.stage svg{display:block;width:100%;height:auto;max-height:200px}
+svg text{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.node{transition:transform .45s ease}
+@media (prefers-reduced-motion:reduce){.node{transition:none}}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.82rem;color:var(--muted);margin:0 0 14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:18px;height:3px;display:inline-block;border-radius:2px}
+
+.slots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:1rem;margin:0 0 6px}
+.slots .lbl{font-weight:700}
+.slot{
+  min-width:36px;height:36px;border:1.5px solid var(--rule);background:var(--box);
+  display:inline-flex;align-items:center;justify-content:center;border-radius:4px;font-weight:600;padding:0 6px
+}
+.slot.final{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.arr{color:var(--muted)}
+.cyc{color:var(--bad);font-weight:700;font-size:.92rem}
+.slotsnote{color:var(--muted);font-size:.88rem;margin:0 0 18px}
+
+.history{font-size:.92rem;margin:0 0 6px}
+.history div{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--soft)}
+.history .h1{min-width:92px;color:var(--muted)}
+.history .now{font-weight:700}
+
+.try{margin:28px 0 12px;border-top:1.5px solid var(--rule);padding-top:16px}
+.try h2{font-size:1.2rem;margin:0 0 4px}
+.try p{margin:0 0 12px;color:var(--muted);font-size:.92rem}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:10px 12px}
+.grid label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:3px}
+.grid input{
+  font:inherit;font-size:15px;color:var(--ink);background:var(--box);
+  border:1.5px solid var(--rule);border-radius:5px;padding:6px 8px;width:100%
+}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{
+  font:inherit;font-size:.95rem;cursor:pointer;border-radius:6px;padding:8px 14px;
+  border:1.5px solid var(--rule);background:var(--box);color:var(--ink)
+}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.err{color:var(--bad);font-size:.9rem;min-height:1.2em;margin:8px 0 0}
+
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bar);
+  border-top:1.5px solid var(--rule);
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));
+}
+.bar .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.bar .mid{text-align:center;font-size:.9rem;line-height:1.3}
+.bar .mid b{font-size:1rem}
+.bar .mid .it{color:var(--curr);font-weight:700}
+.bar .btn{min-width:84px}
+.bar .btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tracing <span class="fn">mysterious</span>(head, 3)</h1>
+  <p class="sub">Fall 2025, Section A, Q2 (5 pts). Checked against the answer key: 7 → 5 → 6 → 8 → 4. Use ← → keys or the buttons below.</p>
+
+  <div class="checks" id="checks"></div>
+  <div class="code mono" id="code"></div>
+  <div class="explain" id="explain"></div>
+
+  <div class="stage" id="stage"></div>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--accent)"></i>pointer changed this step</span>
+    <span><i class="sw" style="background:var(--bad)"></i>wrap-around link</span>
+    <span><i class="sw" style="background:var(--curr)"></i>curr</span>
+  </div>
+
+  <div class="slots" id="slots"></div>
+  <p class="slotsnote" id="slotsnote"></p>
+
+  <div class="history" id="history"></div>
+
+  <section class="try" aria-labelledby="tryh">
+    <h2 id="tryh">Try your own list</h2>
+    <p>Up to 7 numbers separated by commas, and k from 0 to 8.</p>
+    <div class="grid">
+      <label>List (head first)<input id="vals" value="6, 8, 4, 7, 5"></label>
+      <label>k<input id="kin" inputmode="numeric" value="3"></label>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="load">Load my example</button>
+      <button class="btn" id="reset">Back to exam values</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn" id="back">Back</button>
+    <div class="mid"><b id="stepno">Step 1</b><br><span class="it" id="iter"></span></div>
+    <button class="btn primary" id="next">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const EXAM = {vals:[6,8,4,7,5], k:3};
+  let cfg = {vals:EXAM.vals.slice(), k:EXAM.k};
+  let S = [], cur = 0;
+
+  const CODE = [
+    "node_t* mysterious(node_t * head, int k){",
+    "    if (k == 0 || head == NULL)",
+    "        return head;",
+    "    for (int i = 0; i < k; ++i){",
+    "        node_t *curr = head;",
+    "        while (curr->next != NULL)",
+    "            curr = curr->next;",
+    "        curr->next = head;",
+    "        curr = curr->next;",
+    "        head = head->next;",
+    "        curr->next = NULL;",
+    "    }",
+    "    return head;",
+    "}"
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // read list from head (stops at NULL or a repeat)
+  function chain(next, head){
+    const order = [], seen = new Set();
+    let p = head;
+    while(p !== null && !seen.has(p)){ order.push(p); seen.add(p); p = next[p]; }
+    return {order, cycleTo: p};
+  }
+
+  function build(){
+    const v = cfg.vals, k = cfg.k, n = v.length;
+    const next = v.map((_,i) => i < n-1 ? i+1 : null);
+    let head = n ? 0 : null;
+    const out = [];
+    const listStr = (nx, h) => chain(nx, h).order.map(i => v[i]).join(" → ");
+    const push = o => out.push(Object.assign({next:next.slice(), head, curr:null, changed:null, iter:null}, o));
+
+    push({lines:[0], title:"Start", why:`The list is ${listStr(next, head)}, and k = ${k}.`,
+      rule:"Before tracing, ask what one loop pass does. Then just repeat it k times."});
+    if(k === 0 || n === 0){
+      push({lines:[1,2], title:"Return right away",
+        why: n === 0 ? "head is NULL, so there’s nothing to do." : "k is 0, so the list comes back unchanged.",
+        rule:"Base case: no work when k == 0 or the list is empty.", end:true, final:true});
+      return out;
+    }
+    push({lines:[1], title:"Check the guard",
+      why:`k = ${k} isn’t 0 and head isn’t NULL, so we go into the loop.`,
+      rule:"The guard only stops k == 0 or an empty list."});
+
+    for(let i=0;i<k;i++){
+      const before = listStr(next, head);
+      // walk to tail
+      let curr = head; while(next[curr] !== null) curr = next[curr];
+      const tail = curr;
+      push({lines:[4,5,6], iter:i, curr, title:"curr walks to the last node",
+        why:`curr starts at head (${v[head]}) and follows next until next is NULL. It stops on the last node, ${v[tail]}.`,
+        rule:"while (curr->next != NULL) stops ON the last node, not after it."});
+      const oldHead = head;
+      next[tail] = head;
+      push({lines:[7], iter:i, curr, changed:tail, title:"Link the last node to the front",
+        why:`${v[tail]}->next = head (${v[oldHead]}). The list is now a circle, with no NULL anywhere.`,
+        rule:"For a moment it’s a cycle. That’s fine, the next lines cut it."});
+      curr = next[tail];
+      push({lines:[8], iter:i, curr, title:"curr moves to the old head",
+        why:`curr = curr->next jumps from ${v[tail]} to ${v[oldHead]}, the node that used to be first.`,
+        rule:"curr now points at the node that will become the new last node."});
+      head = next[head];
+      push({lines:[9], iter:i, curr, title:"head moves forward one",
+        why:`head = head->next, so head is now ${v[head]}.`,
+        rule:"head moves before the cut. That’s why the old first node isn’t lost."});
+      next[curr] = null;
+      push({lines:[10], iter:i, curr, changed:curr, title:`Cut the circle: pass i = ${i} done`,
+        why:`${v[curr]}->next = NULL. ${before} became ${listStr(next, head)}. The first node moved to the back.`,
+        rule:"One pass of the loop = move the front node to the back.", checkpoint:i});
+    }
+    const fin = chain(next, head).order.map(i => v[i]);
+    push({lines:[12], title:"Return the new head", final:true, end:true,
+      why:`After ${k} passes the list is ${fin.join(" → ")}. Shortcut: start at index ${k % n} of the original list (${v[k % n]}) and wrap around.`,
+      rule:`k passes = rotate left by k. Off by one (starting one node early or late) only gets 3/5.`});
+    return out;
+  }
+
+  // ---------- SVG ----------
+  const NODE_W = 56, DATA_W = 34, NODE_H = 36, GAP = 26, X0 = 14, Y0 = 46;
+  let svg, nodeLayer, edgeLayer, labelLayer, nodeEls = [];
+
+  function setupSVG(){
+    const n = cfg.vals.length;
+    const W = X0*2 + n*NODE_W + (n-1)*GAP + 64;
+    document.getElementById("stage").innerHTML =
+      `<svg viewBox="0 0 ${W} 130" role="img" aria-label="Linked list diagram">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+          <marker id="ahA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>
+          <marker id="ahR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--bad)"/></marker>
+          <marker id="ahI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink)"/></marker>
+          <marker id="ahC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--curr)"/></marker>
+        </defs>
+        <g id="edges"></g><g id="nodes"></g><g id="labels"></g>
+      </svg>`;
+    svg = document.querySelector("#stage svg");
+    edgeLayer = svg.querySelector("#edges");
+    nodeLayer = svg.querySelector("#nodes");
+    labelLayer = svg.querySelector("#labels");
+    nodeEls = cfg.vals.map((val, id) => {
+      const g = document.createElementNS("http://www.w3.org/2000/svg","g");
+      g.setAttribute("class","node");
+      g.innerHTML =
+        `<rect class="d" x="0" y="0" width="${DATA_W}" height="${NODE_H}" fill="var(--box)" stroke="var(--rule)" stroke-width="1.5"/>
+         <rect class="p" x="${DATA_W}" y="0" width="${NODE_W-DATA_W}" height="${NODE_H}" fill="var(--soft)" stroke="var(--rule)" stroke-width="1.5"/>
+         <text x="${DATA_W/2}" y="${NODE_H/2+5}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)">${esc(val)}</text>
+         <g class="nul"><line x1="${DATA_W+3}" y1="${NODE_H-3}" x2="${NODE_W-3}" y2="3" stroke="var(--muted)" stroke-width="1.5"/></g>`;
+      nodeLayer.appendChild(g);
+      return g;
+    });
+  }
+
+  const xOf = pos => X0 + pos*(NODE_W+GAP);
+
+  function drawSVG(s){
+    const {order, cycleTo} = chain(s.next, s.head);
+    const pos = {}; order.forEach((id,i) => pos[id] = i);
+    nodeEls.forEach((g,id) => {
+      g.style.transform = `translate(${xOf(pos[id])}px, ${Y0}px)`;
+      g.querySelector(".nul").style.display = s.next[id] === null ? "" : "none";
+      const isCurr = s.curr === id;
+      g.querySelector(".d").setAttribute("fill", isCurr ? "var(--curr-bg)" : "var(--box)");
+      g.querySelector(".d").setAttribute("stroke", isCurr ? "var(--curr)" : "var(--rule)");
+      g.querySelector(".p").setAttribute("stroke", s.changed === id ? "var(--accent)" : "var(--rule)");
+      g.querySelector(".p").setAttribute("stroke-width", s.changed === id ? "2.5" : "1.5");
+    });
+
+    let e = "";
+    const midY = Y0 + NODE_H/2;
+    order.forEach((id, i) => {
+      const x = xOf(i);
+      const px = x + DATA_W + (NODE_W-DATA_W)/2;
+      const ch = s.changed === id;
+      const col = ch ? "var(--accent)" : "var(--muted)";
+      const mk = ch ? "ahA" : "ah";
+      if(s.next[id] === null){
+        e += `<line x1="${px}" y1="${midY}" x2="${x+NODE_W+GAP-2}" y2="${midY}" stroke="${col}" stroke-width="${ch?2.5:1.5}" marker-end="url(#${mk})"/>
+              <text x="${x+NODE_W+GAP+2}" y="${midY+4}" font-size="12" fill="${ch?"var(--accent)":"var(--muted)"}" font-weight="${ch?700:400}">NULL</text>`;
+      } else if(i < order.length-1){
+        e += `<line x1="${px}" y1="${midY}" x2="${xOf(i+1)-2}" y2="${midY}" stroke="${col}" stroke-width="${ch?2.5:1.5}" marker-end="url(#${mk})"/>`;
+      }
+    });
+    if(cycleTo !== null && order.length){
+      const last = order[order.length-1];
+      const lx = xOf(order.length-1) + DATA_W + (NODE_W-DATA_W)/2;
+      const tx = xOf(pos[cycleTo]) + DATA_W/2;
+      const yb = Y0 + NODE_H;
+      const col = s.changed === last ? "var(--accent)" : "var(--bad)";
+      const mk = s.changed === last ? "ahA" : "ahR";
+      e += `<path d="M${lx},${midY} L${lx},${yb+30} L${tx},${yb+30} L${tx},${yb+3}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#${mk})"/>`;
+    }
+    edgeLayer.innerHTML = e;
+
+    // labels: head (ink) and curr (purple) above nodes
+    let l = "";
+    const hx = xOf(pos[s.head]) + DATA_W/2;
+    if(s.curr !== null && s.curr === s.head){
+      l += lbl(hx, "head", "var(--ink)", "ahI", -14) + lbl(hx, "curr", "var(--curr)", "ahC", 14);
+    } else {
+      l += lbl(hx, "head", "var(--ink)", "ahI", 0);
+      if(s.curr !== null) l += lbl(xOf(pos[s.curr]) + DATA_W/2, "curr", "var(--curr)", "ahC", 0);
+    }
+    labelLayer.innerHTML = l;
+  }
+  function lbl(x, t, col, mk, dx){
+    return `<text x="${x+dx}" y="14" text-anchor="middle" font-size="12" font-weight="700" fill="${col}">${t}</text>
+            <line x1="${x+dx}" y1="19" x2="${x}" y2="${Y0-3}" stroke="${col}" stroke-width="1.5" marker-end="url(#${mk})"/>`;
+  }
+
+  // ---------- page ----------
+  function render(){
+    const s = S[cur];
+    const v = cfg.vals;
+
+    // checkpoints
+    const cps = [{label:"Start", step:0}];
+    S.forEach((st, idx) => { if(st.checkpoint !== undefined) cps.push({label:`After i = ${st.checkpoint}`, step:idx}); });
+    cps.push({label:"Answer", step:S.length-1});
+    const uniq = cps.filter((c,i) => cps.findIndex(d => d.step === c.step) === i);
+    let active = 0; uniq.forEach((c,i) => { if(cur >= c.step) active = i; });
+    document.getElementById("checks").innerHTML = uniq.map((c,i) =>
+      `<button data-go="${c.step}" class="${i===active?"on":""}">${c.label}</button>`).join("");
+
+    document.getElementById("code").innerHTML = CODE.map((t,i) =>
+      `<div class="ln ${s.lines.includes(i)?"cur":""}"><span class="n">${i+1}</span><span>${esc(t)}</span></div>`).join("");
+
+    const it = s.iter !== null ? `<span class="iter">i = ${s.iter}</span>` : "";
+    document.getElementById("explain").innerHTML =
+      `<h2>${esc(s.title)}${it}</h2><p>${esc(s.why)}</p><div class="rule"><b>Rule:</b> ${esc(s.rule)}</div>`;
+
+    drawSVG(s);
+
+    // answer slots
+    const {order, cycleTo} = chain(s.next, s.head);
+    let sl = `<span class="lbl mono">head</span>`;
+    order.forEach(id => { sl += `<span class="arr">→</span><span class="slot mono ${s.final?"final":""}">${esc(v[id])}</span>`; });
+    if(cycleTo !== null) sl += `<span class="arr">→</span><span class="cyc">back to ${esc(v[cycleTo])} (cycle)</span>`;
+    document.getElementById("slots").innerHTML = sl;
+    document.getElementById("slotsnote").textContent = s.final
+      ? "This is what goes in the answer slots."
+      : (cycleTo !== null ? "Mid-step: there’s no NULL right now, so this isn’t a valid list yet." : "Reading the list from head, as you’d fill the exam slots.");
+
+    // history of passes
+    let h = `<div><span class="h1">original</span><span class="mono ${cur===0?"now":""}">${v.join(" → ")}</span></div>`;
+    S.forEach((st, idx) => {
+      if(st.checkpoint !== undefined && idx <= cur){
+        h += `<div><span class="h1">after i = ${st.checkpoint}</span><span class="mono ${idx===cur?"now":""}">${chain(st.next, st.head).order.map(i=>v[i]).join(" → ")}</span></div>`;
+      }
+    });
+    document.getElementById("history").innerHTML = h;
+
+    document.getElementById("stepno").textContent = `Step ${cur+1} of ${S.length}`;
+    document.getElementById("iter").textContent = s.iter !== null ? `Pass ${s.iter+1} of ${cfg.k}` : (s.final ? "Done" : "Before the loop");
+    document.getElementById("back").disabled = cur === 0;
+    document.getElementById("next").disabled = cur === S.length-1;
+  }
+
+  function go(n){ cur = Math.max(0, Math.min(S.length-1, n)); render(); }
+  function load(){ S = build(); setupSVG(); cur = 0; render(); }
+
+  document.getElementById("back").onclick = () => go(cur-1);
+  document.getElementById("next").onclick = () => go(cur+1);
+  document.getElementById("checks").addEventListener("click", e => {
+    const b = e.target.closest("button[data-go]"); if(b) go(parseInt(b.dataset.go,10));
+  });
+  document.addEventListener("keydown", e => {
+    if(e.target.matches("input")) return;
+    if(e.key === "ArrowRight") go(cur+1);
+    if(e.key === "ArrowLeft") go(cur-1);
+  });
+
+  const $ = id => document.getElementById(id);
+  $("load").onclick = () => {
+    const parts = $("vals").value.split(",").map(x => x.trim()).filter(x => x !== "");
+    const k = $("kin").value.trim();
+    if(parts.length < 1 || parts.length > 7 || parts.some(x => !/^-?\d{1,3}$/.test(x))){
+      $("err").textContent = "Enter 1 to 7 whole numbers (up to 3 digits), separated by commas."; return;
+    }
+    if(!/^\d$/.test(k) || +k > 8){ $("err").textContent = "k must be a whole number from 0 to 8."; return; }
+    $("err").textContent = "";
+    cfg = {vals: parts.map(Number), k: +k};
+    load();
+    window.scrollTo({top:0, behavior:"smooth"});
+  };
+  $("reset").onclick = () => {
+    $("vals").value = "6, 8, 4, 7, 5"; $("kin").value = "3"; $("err").textContent = "";
+    cfg = {vals:EXAM.vals.slice(), k:EXAM.k}; load();
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>

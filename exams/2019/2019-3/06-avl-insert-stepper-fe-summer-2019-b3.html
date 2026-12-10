@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Insert Stepper — FE Summer 2019 B3</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#d9d6cc;
+    --accent:#2f5bd3; --accentSoft:#e3eafc; --hl:#ffe58a; --warn:#d9822b; --warnSoft:#fbe5cf; --bad:#c8372d;
+    --badSoft:#f8d9d6; --good:#2e8b57; --goodSoft:#d7f0e0; --codebg:#f1efe8; --path:#d3defb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#232326; --ink:#ecebe6; --muted:#a19f97; --line:#3a3a3e;
+      --accent:#7d9cff; --accentSoft:#2a3354; --hl:#7a6420; --warn:#e79a4c; --warnSoft:#4a341d; --bad:#ff6b5e;
+      --badSoft:#4a2421; --good:#5fc48a; --goodSoft:#1f3d2b; --codebg:#1e1e21; --path:#2f3b66;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:540px;margin:0 auto;padding:16px 12px 40px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;margin-left:auto}
+  .jumps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .jumps:last-child{margin-bottom:0}
+  .jumps button{font-size:12px;padding:4px 8px}
+  .jumps button.on{background:var(--accentSoft);border-color:var(--accent)}
+  .jl{font-size:12px;color:var(--muted);align-self:center;margin-right:2px}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .rule{font-size:14px;margin:0;padding-left:18px}
+  .rule li{margin:2px 0}
+  .seq{display:flex;flex-wrap:wrap;gap:5px;font:14px ui-monospace,Menlo,Consolas,monospace}
+  .sq{border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--codebg)}
+  .sq.done{color:var(--muted)}
+  .sq.cur{background:var(--hl);border-color:var(--ink);font-weight:700}
+  .explain{font-size:15px;min-height:76px}
+  .explain b{color:var(--accent)}
+  .explain .calc{font:700 14px ui-monospace,Menlo,Consolas,monospace;background:var(--codebg);padding:1px 5px;border-radius:5px}
+  .explain .bad{color:var(--bad);font-weight:700}
+  .explain .ok{color:var(--good);font-weight:700}
+  .explain .pt{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
+  .explain table{border-collapse:collapse;margin-top:6px;font:13px ui-monospace,Menlo,Consolas,monospace}
+  .explain td,.explain th{border:1px solid var(--line);padding:2px 8px;text-align:left}
+  .explain th{font:600 12px -apple-system,sans-serif;color:var(--muted)}
+  .explain tr.min td{background:var(--goodSoft)}
+  .explain tr.max td{background:var(--warnSoft)}
+  .explain tr.ex td{color:var(--muted);text-decoration:line-through}
+  svg{width:100%;height:auto;display:block}
+  .legend{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin:0 3px 0 8px;border:1.5px solid var(--ink)}
+  input[type=text]{width:100%;font:13px ui-monospace,Menlo,Consolas,monospace;padding:7px 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--codebg);color:var(--ink)}
+  .row3{display:grid;grid-template-columns:1fr 64px 64px;gap:8px}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+  /* svg */
+  .nd{fill:var(--card);stroke:var(--bad);stroke-width:1.6}
+  .nd.path{fill:var(--path)}
+  .nd.cur{fill:var(--hl);stroke:var(--ink);stroke-width:2.4}
+  .nd.new{fill:var(--goodSoft);stroke:var(--good);stroke-width:2.6}
+  .nd.z{fill:var(--badSoft);stroke:var(--bad);stroke-width:3}
+  .nd.yx{fill:var(--warnSoft);stroke:var(--warn);stroke-width:2.6}
+  .v{fill:var(--bad);font:600 14px -apple-system,Segoe UI,sans-serif;text-anchor:middle;dominant-baseline:central}
+  .bf{fill:var(--muted);font:600 11px ui-monospace,Menlo,monospace;dominant-baseline:central}
+  .bf.badbf{fill:var(--bad);font-size:13px}
+  .e{stroke:var(--bad);stroke-width:1.4}
+  .e.path{stroke:var(--accent);stroke-width:2.6}
+  .boxed{fill:none;stroke:var(--ink);stroke-width:2}
+  .boxlbl{fill:var(--ink);font:700 12px -apple-system,sans-serif}
+  .gap{fill:none;stroke:var(--muted);stroke-dasharray:3 2;stroke-width:1.2}
+  .gap.min{fill:var(--goodSoft);stroke:var(--good);stroke-dasharray:none;stroke-width:2}
+  .gap.max{fill:var(--warnSoft);stroke:var(--warn);stroke-dasharray:none;stroke-width:2}
+  .gtx{fill:var(--ink);font:700 11px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central}
+  .grg{fill:var(--muted);font:9.5px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central}
+  .empty{fill:var(--muted);font:12px -apple-system,sans-serif;text-anchor:middle}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AVL insertion — step by step</h1>
+  <p class="sub">FE Summer 2019, Part B, Q3 (ALG, 10 pts) · (a) tree after each insert, (b) fewest / most comparisons for a missing grade</p>
+
+  <div class="card">
+    <div class="label">The rule</div>
+    <ul class="rule">
+      <li>Insert like a normal BST, as a new leaf.</li>
+      <li>Walk back up the path. <b>bf = height(left) − height(right)</b>. Stop at the <b>lowest</b> node with |bf| = 2.</li>
+      <li>From that node, follow the two steps toward the new node: <b>LL</b> → right rotation · <b>RR</b> → left rotation · <b>LR</b> → left on the child, then right · <b>RL</b> → right on the child, then left.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="label">Jump to exam checkpoint</div>
+    <div class="jumps" id="jumpsA"></div>
+    <div class="jumps" id="jumpsB"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="play">▶ Play</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Insert order</div>
+    <div class="seq" id="seq"></div>
+  </div>
+
+  <div class="card">
+    <div class="explain" id="explain"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Tree</div>
+    <div id="svgwrap"></div>
+    <div class="legend">Small number = balance factor.
+      <span class="sw" style="background:var(--hl)"></span>comparing
+      <span class="sw" style="background:var(--goodSoft);border-color:var(--good)"></span>new leaf
+      <span class="sw" style="background:var(--badSoft);border-color:var(--bad)"></span>unbalanced
+      <span class="sw" style="background:var(--warnSoft);border-color:var(--warn)"></span>rotating</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="row3">
+      <input type="text" id="seqIn" spellcheck="false" aria-label="values to insert">
+      <input type="text" id="loIn" spellcheck="false" aria-label="lowest valid value">
+      <input type="text" id="hiIn" spellcheck="false" aria-label="highest valid value">
+    </div>
+    <div class="hint">Values to insert in order (up to 15, no duplicates), then the valid range for part (b): lowest and highest.</div>
+    <div class="controls"><button id="load" class="primary">Load</button><button id="reset">Exam example</button></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+// AVL core shared with the page (also run under node for checking)
+function clone(t){ return t ? {v:t.v, l:clone(t.l), r:clone(t.r)} : null; }
+function h(t){ return t ? 1 + Math.max(h(t.l), h(t.r)) : -1; }
+function bf(t){ return h(t.l) - h(t.r); }
+function find(t, v){ while (t && t.v !== v) t = v < t.v ? t.l : t.r; return t; }
+function parentOf(root, node){ let p = null, t = root; while (t && t !== node){ p = t; t = node.v < t.v ? t.l : t.r; } return p; }
+function rotateRight(holder, z){ const p = parentOf(holder.root, z); const y = z.l; z.l = y.r; y.r = z; link(holder, p, z, y); return y; }
+function rotateLeft(holder, z){ const p = parentOf(holder.root, z); const y = z.r; z.r = y.l; y.l = z; link(holder, p, z, y); return y; }
+function link(holder, p, oldN, newN){ if (!p) holder.root = newN; else if (p.l === oldN) p.l = newN; else p.r = newN; }
+
+/* produce steps for inserting seq; snap(rootClone, info) */
+function avlRun(seq, snap){
+  const H = {root:null};
+  for (const v of seq){
+    const path = [];
+    let t = H.root;
+    snap(H, {kind:"start", v});
+    while (t){
+      path.push(t);
+      const goL = v < t.v;
+      snap(H, {kind:"cmp", v, at:t.v, dir: goL ? "left" : "right", path: path.map(n=>n.v)});
+      t = goL ? t.l : t.r;
+    }
+    const n = {v, l:null, r:null};
+    if (!path.length) H.root = n;
+    else { const p = path[path.length-1]; if (v < p.v) p.l = n; else p.r = n; }
+    snap(H, {kind:"place", v, path: path.map(x=>x.v)});
+    // check balance bottom-up
+    let z = null;
+    const checked = [];
+    for (let i = path.length-1; i >= 0; i--){
+      checked.push([path[i].v, bf(path[i])]);
+      if (Math.abs(bf(path[i])) > 1){ z = i; break; }
+    }
+    if (z === null){
+      snap(H, {kind:"balanced", v, checked, path: path.map(x=>x.v)});
+    } else {
+      const Z = path[z], Y = path[z+1] || n, X = path[z+2] || n;
+      const c = (Y === Z.l ? "L" : "R") + (X === Y.l ? "L" : "R");
+      snap(H, {kind:"unbal", v, checked, z:Z.v, y:Y.v, x:X.v, cas:c, path: path.map(x=>x.v)});
+      if (c === "LL"){ rotateRight(H, Z); snap(H, {kind:"rot", v, cas:c, desc:`right rotation at ${Z.v}`, z:Z.v, y:Y.v, x:X.v}); }
+      else if (c === "RR"){ rotateLeft(H, Z); snap(H, {kind:"rot", v, cas:c, desc:`left rotation at ${Z.v}`, z:Z.v, y:Y.v, x:X.v}); }
+      else if (c === "LR"){ rotateLeft(H, Y); snap(H, {kind:"rot1", v, cas:c, desc:`left rotation at ${Y.v}`, z:Z.v, y:Y.v, x:X.v}); rotateRight(H, Z); snap(H, {kind:"rot", v, cas:c, desc:`right rotation at ${Z.v}`, z:Z.v, y:Y.v, x:X.v}); }
+      else { rotateRight(H, Y); snap(H, {kind:"rot1", v, cas:c, desc:`right rotation at ${Y.v}`, z:Z.v, y:Y.v, x:X.v}); rotateLeft(H, Z); snap(H, {kind:"rot", v, cas:c, desc:`left rotation at ${Z.v}`, z:Z.v, y:Y.v, x:X.v}); }
+    }
+    snap(H, {kind:"done", v});
+  }
+  return H.root;
+}
+/* every NULL spot with the interval of values that would land there */
+function gaps(root, lo, hi){
+  const out = [];
+  (function walk(t, a, b, depth, pathVals){
+    // a < values < b in this subtree (exclusive)
+    if (!t) return;
+    const pv = pathVals.concat(t.v);
+    if (!t.l){ const L = Math.max(a+1, lo), R = Math.min(t.v-1, hi); if (L <= R) out.push({parent:t.v, side:"l", L, R, cmp:depth+1, path:pv}); }
+    else walk(t.l, a, t.v, depth+1, pv);
+    if (!t.r){ const L = Math.max(t.v+1, lo), R = Math.min(b-1, hi); out.push({parent:t.v, side:"r", L, R, cmp:depth+1, path:pv, empty: L > R}); }
+    else walk(t.r, t.v, b, depth+1, pv);
+  })(root, -Infinity, Infinity, 0, []);
+  // left gaps pushed only when non-empty; mark empties consistently
+  return out.map(g => ({...g, empty: g.L > g.R}));
+}
+
+
+const DEF = "98 87 92 81 75 68 100", DEF_LO = 1, DEF_HI = 100;
+const KEY = ["98","98(87,-)","92(87,98)","92(87(81,-),98)","92(81(75,87),98)","81(75(68,-),92(87,98))","81(75(68,-),92(87,98(-,100)))"];
+let SEQ, LO, HI, steps, cur = 0, timer = null, isExam = true;
+
+const sig = t => t ? (t.l||t.r ? `${t.v}(${sig(t.l)||"-"},${sig(t.r)||"-"})` : `${t.v}`) : "";
+const fmt = b => b > 0 ? "+" + b : String(b);
+
+function build(){
+  const out = []; let doneCount = 0;
+  avlRun(SEQ, (H, info) => {
+    const tree = clone(H.root), v = info.v;
+    const s = {tree, info, seqIdx: SEQ.indexOf(v), hl:{}, boxed:false, tag:null, text:""};
+    const path = info.path || [];
+    path.forEach(p => s.hl[p] = "path");
+    switch(info.kind){
+      case "start":
+        s.text = H.root ? `Insert <b>${v}</b>. Start at the root and compare.` : `Insert <b>${v}</b>. The tree is empty, so ${v} becomes the root.`;
+        if (!H.root) return; break;
+      case "cmp":
+        s.hl[info.at] = "cur";
+        s.text = `<span class="calc">${v} ${info.dir === "left" ? "&lt;" : "&gt;"} ${info.at}</span> → go <b>${info.dir}</b>.`; break;
+      case "place":
+        s.hl[v] = "new";
+        s.text = path.length ? `The spot is empty, so ${v} goes there as a new leaf (${v < path[path.length-1] ? "left" : "right"} child of ${path[path.length-1]}).` : `${v} is the root.`;
+        break;
+      case "balanced":
+        s.hl[v] = "new";
+        s.text = info.checked.length
+          ? `Walk back up and check balance factors: ${info.checked.map(([n,b]) => `<span class="calc">${n}: ${fmt(b)}</span>`).join(" ")}. All are −1, 0 or +1 → <span class="ok">no rotation needed.</span>`
+          : `A single node is always balanced.`;
+        break;
+      case "unbal": {
+        s.hl[info.z] = "z"; s.hl[info.y] = "yx"; s.hl[info.x] = "yx";
+        const ok = info.checked.slice(0,-1).map(([n,b]) => `<span class="calc">${n}: ${fmt(b)}</span>`).join(" ");
+        const [zn, zb] = info.checked[info.checked.length-1];
+        const dirs = info.cas.split("").map(c => c === "L" ? "Left" : "Right").join(", then ");
+        const fix = {LL:`one <b>right</b> rotation at ${info.z}`, RR:`one <b>left</b> rotation at ${info.z}`,
+          LR:`a double rotation: <b>left</b> at ${info.y}, then <b>right</b> at ${info.z}`, RL:`a double rotation: <b>right</b> at ${info.y}, then <b>left</b> at ${info.z}`}[info.cas];
+        s.text = `Walk back up: ${ok} <span class="calc">${zn}: ${fmt(zb)}</span> <span class="bad">✗ unbalanced</span>. From ${info.z}, the path to ${v} goes ${dirs} → <b>${info.cas} case</b> → ${fix}.`;
+        s.tag = "unbal"; break; }
+      case "rot1":
+        s.hl[info.z] = "z"; s.hl[info.y] = "yx"; s.hl[info.x] = "yx";
+        s.text = `Step 1 of 2: <b>${info.desc}</b>. Now ${info.x} sits where ${info.y} was, so it's a straight line under ${info.z} — a plain ${info.cas === "LR" ? "LL" : "RR"} case.`; break;
+      case "rot":
+        s.hl[info.z] = "yx"; s.hl[info.y] = "yx"; s.hl[info.x] = "yx";
+        const mid = info.cas.length === 2 && info.cas[0] !== info.cas[1] ? info.x : info.y;
+        s.text = `${info.cas[0] !== info.cas[1] ? "Step 2 of 2: " : ""}<b>${info.desc}</b>. ${mid} moves up to replace ${info.z}, and the BST order is kept. <span class="ok">Balanced again.</span>`; break;
+      case "done": {
+        doneCount++;
+        s.boxed = true; s.tag = "after" + v;
+        let chk = "";
+        if (isExam) chk = sig(tree) === KEY[doneCount-1] ? ` <span class="ok">✓ matches the key.</span>` : ` <span class="bad">✗ differs from key</span>`;
+        s.text = `<b>Tree after inserting ${v}</b> — boxed answer ${doneCount} of ${SEQ.length}.${chk}${isExam ? '<span class="pt">1 pt</span>' : ""}`;
+        break; }
+    }
+    out.push(s);
+  });
+  // part (b)
+  const final = out[out.length-1].tree;
+  const G = gaps(final, LO, HI), valid = G.filter(g => !g.empty);
+  if (valid.length){
+    const mn = Math.min(...valid.map(g => g.cmp)), mx = Math.max(...valid.map(g => g.cmp));
+    const gmin = valid.find(g => g.cmp === mn), gmax = valid.find(g => g.cmp === mx);
+    const rng = g => g.L === g.R ? `${g.L}` : `${g.L}–${g.R}`;
+    const rows = G.map(g => `<tr class="${g.empty ? "ex" : g === gmin ? "min" : g === gmax ? "max" : ""}"><td>${g.empty ? (g.side === "r" ? `&gt; ${g.parent}` : `&lt; ${g.parent}`) : rng(g)}</td><td>${g.side === "l" ? "left" : "right"} of ${g.parent}</td><td>${g.cmp}</td></tr>`).join("");
+    const exNote = G.some(g => g.empty) ? `<br><small>Struck-out rows hold no valid grade (outside ${LO}–${HI}), so they don't count.</small>` : "";
+    out.push({tree:final, hl:{}, gaps:G, tag:"gaps", text:`<b>(b)</b> A search for a grade that isn't in the tree ends at an empty (NULL) spot. Count the nodes compared on the way down. Each NULL spot covers a range of grades:<table><tr><th>grades</th><th>NULL spot</th><th>compares</th></tr>${rows}</table>${exNote}`});
+    const h1 = {}; gmin.path.forEach(p => h1[p] = "cur");
+    out.push({tree:final, hl:h1, gaps:G, focus:gmin, tag:"fewest", text:`<b>Fewest = ${mn}</b>: e.g. ${gmin.L} compares against ${gmin.path.join(", ")}, then hits the NULL ${gmin.side === "l" ? "left" : "right"} of ${gmin.parent}.${isExam ? '<span class="pt">1 pt</span>' : ""}`});
+    const h2 = {}; gmax.path.forEach(p => h2[p] = "cur");
+    out.push({tree:final, hl:h2, gaps:G, focus:gmax, tag:"most", text:`<b>Most = ${mx}</b>: e.g. ${gmax.L} compares against ${gmax.path.join(", ")}, then hits the NULL ${gmax.side === "l" ? "left" : "right"} of ${gmax.parent}.${isExam ? '<span class="pt">1 pt</span>' : ""}`});
+  }
+  return out;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("explain").innerHTML = s.text;
+  const si = s.info ? SEQ.indexOf(s.info.v) : SEQ.length;
+  document.getElementById("seq").innerHTML = SEQ.map((v,i) => `<span class="sq${i === si ? " cur" : i < si || (s.boxed && i === si) ? " done" : ""}">${v}</span>`).join("");
+  renderTree(s);
+  document.getElementById("count").textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("first").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  document.querySelectorAll(".jumps button").forEach(b => b.classList.toggle("on", s.tag === b.dataset.tag));
+}
+
+function renderTree(s){
+  const t = s.tree;
+  const pos = {}; let i = 0, maxD = 0;
+  (function walk(n, d){ if (!n) return; walk(n.l, d+1); pos[n.v] = {i:i++, d}; maxD = Math.max(maxD, d); walk(n.r, d+1); })(t, 0);
+  const COLW = 46, M = 34, LV = 62, TOP = 34, R = 15;
+  const gapRoom = s.gaps ? 46 : 18;
+  const W = Math.max(M*2 + (i-1)*COLW, 240), H = TOP + maxD*LV + R + gapRoom + 6;
+  for (const k in pos){ pos[k].x = M + pos[k].i*COLW; pos[k].y = TOP + pos[k].d*LV; }
+  let g = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="max-width:${Math.round(W*1.25)}px;margin:0 auto">`;
+  if (s.boxed){
+    g += `<rect x="3" y="3" width="${W-6}" height="${H-6}" rx="8" class="boxed"/>`;
+    g += `<text x="12" y="20" class="boxlbl">after ${s.info.v}</text>`;
+  }
+  if (!t){ g += `<text x="${W/2}" y="40" class="empty">empty tree</text></svg>`; document.getElementById("svgwrap").innerHTML = g; return; }
+  (function edges(n){ if (!n) return;
+    for (const c of [n.l, n.r]) if (c){
+      const onP = (s.hl[n.v] && s.hl[c.v] && s.hl[c.v] !== "z") ;
+      g += `<line x1="${pos[n.v].x}" y1="${pos[n.v].y}" x2="${pos[c.v].x}" y2="${pos[c.v].y}" class="e${onP ? " path" : ""}"/>`;
+      edges(c);
+    } })(t);
+  // gaps
+  if (s.gaps){
+    for (const gp of s.gaps){
+      if (gp.empty) continue;
+      const p = pos[gp.parent], gx = p.x + (gp.side === "l" ? -18 : 18), gy = p.y + 40;
+      const cls = s.focus === gp ? (s.tag === "fewest" ? " min" : " max") : "";
+      g += `<line x1="${p.x}" y1="${p.y+R}" x2="${gx}" y2="${gy-9}" class="e" stroke-dasharray="3 2" style="opacity:.6"/>`;
+      g += `<rect x="${gx-10}" y="${gy-9}" width="20" height="18" rx="3" class="gap${cls}"/>`;
+      g += `<text x="${gx}" y="${gy}" class="gtx">${gp.cmp}</text>`;
+      g += `<text x="${gx}" y="${gy+17}" class="grg">${gp.L === gp.R ? gp.L : gp.L + "–" + gp.R}</text>`;
+    }
+  }
+  (function nodes(n){ if (!n) return;
+    const p = pos[n.v], c = s.hl[n.v] || "";
+    g += `<circle cx="${p.x}" cy="${p.y}" r="${R}" class="nd ${c}"/>`;
+    g += `<text x="${p.x}" y="${p.y}" class="v">${n.v}</text>`;
+    const b = bf(n);
+    g += `<text x="${p.x + R + 1}" y="${p.y - R + 1}" class="bf${Math.abs(b) > 1 ? " badbf" : ""}">${fmt(b)}</text>`;
+    nodes(n.l); nodes(n.r); })(t);
+  g += `</svg>`;
+  document.getElementById("svgwrap").innerHTML = g;
+}
+
+function buildJumps(){
+  const A = document.getElementById("jumpsA"), B = document.getElementById("jumpsB");
+  A.innerHTML = `<span class="jl">(a) after:</span>`; B.innerHTML = `<span class="jl">(b)</span>`;
+  const mk = (el, tag, label) => {
+    const idx = steps.findIndex(s => s.tag === tag);
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.tag = tag; b.disabled = idx === -1;
+    b.onclick = () => { stop(); cur = idx; render(); };
+    el.appendChild(b);
+  };
+  SEQ.forEach(v => mk(A, "after" + v, String(v)));
+  mk(B, "gaps", "all NULL spots"); mk(B, "fewest", "fewest"); mk(B, "most", "most");
+}
+
+function load(seqStr, lo, hi){
+  const toks = seqStr.trim().split(/[\s,]+/).filter(Boolean);
+  if (!toks.length) throw "Type some values to insert.";
+  if (toks.length > 15) throw "Use at most 15 values.";
+  if (toks.some(t => !/^-?\d{1,4}$/.test(t))) throw "Values must be integers.";
+  const vals = toks.map(Number);
+  if (new Set(vals).size !== vals.length) throw "No duplicates — an AVL tree of grades stores each value once.";
+  if (!/^-?\d+$/.test(lo.trim()) || !/^-?\d+$/.test(hi.trim()) || +lo > +hi) throw "The valid range needs two integers, low ≤ high.";
+  SEQ = vals; LO = +lo; HI = +hi;
+  isExam = vals.join(" ") === DEF && LO === DEF_LO && HI === DEF_HI;
+  steps = build();
+  cur = 0; buildJumps(); render();
+}
+function stop(){ if (timer){ clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; } }
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+document.getElementById("next").onclick = () => { stop(); go(1); };
+document.getElementById("back").onclick = () => { stop(); go(-1); };
+document.getElementById("first").onclick = () => { stop(); cur = 0; render(); };
+document.getElementById("play").onclick = () => {
+  if (timer){ stop(); return; }
+  if (cur === steps.length-1) cur = 0;
+  document.getElementById("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (cur >= steps.length-1){ stop(); return; } go(1); }, 1100);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight"){ stop(); go(1); }
+  if (e.key === "ArrowLeft"){ stop(); go(-1); }
+});
+const si = document.getElementById("seqIn"), li = document.getElementById("loIn"), hi = document.getElementById("hiIn");
+si.value = DEF; li.value = DEF_LO; hi.value = DEF_HI;
+const doLoad = () => { stop(); try { load(si.value, li.value, hi.value); document.getElementById("err").textContent = ""; } catch(e){ document.getElementById("err").textContent = e; } };
+document.getElementById("load").onclick = doLoad;
+[si, li, hi].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") doLoad(); }));
+document.getElementById("reset").onclick = () => { si.value = DEF; li.value = DEF_LO; hi.value = DEF_HI; doLoad(); };
+load(DEF, String(DEF_LO), String(DEF_HI));
+</script>
+</body>
+</html>

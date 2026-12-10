@@ -1,0 +1,236 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>followStack Trace Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: code + controls on the left; the live stack and the exam's three answer stacks (A, B, C) on the right */
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#18202d; --muted:#5b6577; --line:#d8dde6; --code:#eef1f6;
+  --accent:#2453d1; --accent-soft:#e2e9ff; --push:#1d7a3e; --push-soft:#dff3e5; --pop:#c42b2b; --pop-soft:#fde6e6; --key:#c42b2b;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+  --f-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --push:#5bd38a; --push-soft:#15301f; --pop:#ff6e6e; --pop-soft:#3b1b1e; --key:#ff6e6e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --push:#5bd38a; --push-soft:#15301f; --pop:#ff6e6e; --pop-soft:#3b1b1e; --key:#ff6e6e; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--f-head);font-size:1.6rem;margin:0;text-wrap:balance}
+h2{font-family:var(--f-head);font-size:1.05rem;margin:0 0 8px;letter-spacing:.02em}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sub{color:var(--muted);margin:4px 0 0;max-width:72ch}
+code,.mono{font-family:var(--f-mono);font-size:.9em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:880px){.grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.btn,.cp{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 10px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.counter{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.cps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cp{font-family:var(--f-mono);font-size:.75rem;padding:4px 10px;color:var(--muted)}
+.cp.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-family:var(--f-mono);font-size:13px;line-height:1.6;max-height:520px;overflow-y:auto}
+.cl{display:flex;gap:10px;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.cl .t{flex:1}
+.cl .m{font-weight:700;color:var(--key)}
+.cl.done{color:var(--muted)}
+.cl.now{background:var(--accent-soft);border-left-color:var(--accent);color:var(--ink)}
+.kw{color:var(--accent);font-weight:600}
+.narr .expr{font-family:var(--f-mono);font-weight:600;font-size:1rem}
+.narr p{margin:8px 0 0;max-width:66ch}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:5px;padding:2px 7px;margin-top:8px}
+.tag.ok{background:var(--push-soft);color:var(--push)}.tag.bad{background:var(--pop-soft);color:var(--pop)}
+.live{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:end}
+.xv{font-family:var(--f-mono);font-size:.9rem}
+.xv b{font-size:1.4rem}
+/* exam-style stack boxes */
+.box{display:flex;flex-direction:column;align-items:center;gap:4px}
+.slots{display:flex;flex-direction:column-reverse;width:96px}
+.slot{height:28px;border:1.5px solid var(--ink);border-top-width:0;display:flex;align-items:center;justify-content:center;font-family:var(--f-mono);font-weight:600;font-size:.95rem;font-variant-numeric:tabular-nums;transition:background .2s}
+.slot:last-child{border-top-width:1.5px}
+.slot.top{background:var(--accent-soft)}
+.slot.in{background:var(--push-soft);color:var(--push)}
+.slot.ghost{color:var(--pop);text-decoration:line-through;background:var(--pop-soft)}
+.slot.key{color:var(--key)}
+.blab{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.brow{display:flex;align-items:flex-end;gap:6px}
+.bottom{font-family:var(--f-mono);font-size:.75rem;color:var(--muted);padding-bottom:6px}
+.answers{display:flex;flex-wrap:wrap;gap:18px 26px;justify-content:center}
+.ans .st{font-size:.75rem;min-height:1.2em;text-align:center}
+.ans .st.ok{color:var(--push)}.ans .st.bad{color:var(--pop)}.ans .st.wait{color:var(--muted)}
+.ll{font-family:var(--f-mono);font-size:.82rem;margin-top:12px;overflow-wrap:anywhere;color:var(--muted)}
+.ll b{color:var(--ink)}
+textarea{width:100%;box-sizing:border-box;min-height:180px;font-family:var(--f-mono);font-size:.82rem;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);resize:vertical}
+.hint{font-size:.8rem;color:var(--muted)}
+.err{color:var(--pop);font-size:.8rem}
+.tips{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:75ch}
+@media (prefers-reduced-motion: reduce){.slot{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Spring 2025 · Section A · Q3 · ALG · 5 pts</div>
+    <h1>Stack contents at A, B and C</h1>
+    <p class="sub">Run <code>followStack</code> one line at a time. <b>push</b> puts a value on top, <b>pop</b> removes the top and stores it in <code>x</code>. The three answer stacks fill in as you pass each checkpoint.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <div class="nav">
+          <button class="btn" id="back">← Back</button>
+          <button class="btn primary" id="next">Next →</button>
+          <button class="btn" id="reset">Restart</button>
+          <span class="counter" id="counter"></span>
+        </div>
+        <div class="cps" id="cps"></div>
+      </div>
+      <div class="panel narr" id="narr" aria-live="polite"></div>
+      <div class="panel"><div class="codebox" id="code"></div></div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h2>Live stack</h2>
+        <div class="live">
+          <div class="brow"><span class="bottom">Bottom</span><div class="box"><div class="slots" id="liveSlots"></div></div></div>
+          <div class="xv" id="xv"></div>
+        </div>
+        <div class="ll" id="ll"></div>
+      </div>
+      <div class="panel">
+        <h2>Answer boxes</h2>
+        <div class="answers" id="answers"></div>
+        <p class="hint" id="keynote" style="margin:10px 0 0"></p>
+      </div>
+      <div class="panel">
+        <h2>Try your own</h2>
+        <form id="tryf" style="display:flex;flex-direction:column;gap:8px">
+          <label for="prog" class="hint">One call per line. Mark a checkpoint with a comment like <code>//A</code>. Short forms like <code>push 5</code> and <code>pop</code> also work.</label>
+          <textarea id="prog" spellcheck="false"></textarea>
+          <div class="nav"><button class="btn" type="submit">Load</button><button class="btn" type="button" id="exam">Back to exam code</button><span class="err" id="err"></span></div>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>What earns the points</h2>
+        <ul class="tips">
+          <li>Stack = last in, first out. <code>pop</code> always takes the most recent push still on the stack.</li>
+          <li>Write the state <b>right after</b> the marked line runs, bottom value in the bottom box.</li>
+          <li>Values popped into <code>x</code> are gone from the stack. Don't leave them in the box.</li>
+          <li>Grading: A = 1 pt, B = 2 pts, C = 2 pts. Partial credit (1 pt) only on B and C.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXAM=`push(myStack, 12);
+push(myStack, 5);
+push(myStack, -8);
+x = pop(myStack);
+x = pop(myStack);
+push(myStack, 23); //A
+x = pop(myStack);
+push(myStack, 17);
+push(myStack, -3);
+x = pop(myStack);
+x = pop(myStack);
+push(myStack, 9);
+push(myStack, 6); //B
+push(myStack, -14);
+x = pop(myStack);
+x = pop(myStack);
+x = pop(myStack);
+push(myStack, 34);
+x = pop(myStack); //C`;
+const KEY={A:[12,23],B:[12,9,6],C:[12]};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+let lines=[],steps=[],cur=0,isExam=true;
+
+function parse(text){
+  const out=[];const raw=text.split("\n");
+  for(let i=0;i<raw.length;i++){const r=raw[i];if(!r.trim())continue;
+    const mk=(r.match(/\/\/\s*([A-Za-z]\w*)/)||[])[1];const body=r.replace(/\/\/.*$/,"");
+    let m;
+    if((m=body.match(/push\s*\(\s*\w+\s*,\s*(-?\d+)\s*\)/i))||(m=body.match(/^\s*push\s+(-?\d+)\s*;?\s*$/i)))out.push({op:"push",v:+m[1],src:r.trim(),mark:mk&&mk.toUpperCase()});
+    else if(/pop/i.test(body))out.push({op:"pop",src:r.trim(),mark:mk&&mk.toUpperCase()});
+    else if(/^\s*int\s+x\s*;\s*$/.test(body))continue;
+    else return{err:`Line ${i+1} is not a push or pop: ${r.trim()}`};
+  }
+  if(!out.length)return{err:"Add at least one push or pop."};
+  if(out.length>60)return{err:"Keep it to 60 lines or fewer."};
+  return{v:out};
+}
+function build(){
+  let st=[],x=null;const marks={};
+  steps=[{kind:"start",st:[],x:null,marks:{},cp:"Start"}];
+  lines.forEach((l,i)=>{
+    let s={kind:l.op,i,mark:l.mark};
+    if(l.op==="push"){st=[...st,l.v];s.v=l.v}
+    else{if(!st.length){s.empty=true}else{x=st[st.length-1];s.popped=x;st=st.slice(0,-1)}}
+    s.st=st;s.x=x;
+    if(l.mark){marks[l.mark]=st;s.cp="//"+l.mark}
+    s.marks={...marks};steps.push(s);
+  });
+  steps.push({kind:"end",st,x,marks:{...marks},cp:"End"});
+  cur=0;
+}
+function slots(vals,{n,cls={},keyColor=false}={}){
+  const size=Math.max(n||6,vals.length+1);let h="";
+  for(let k=0;k<size;k++){const v=vals[k];h+=`<div class="slot ${cls[k]||""}${keyColor&&v!==undefined?" key":""}">${v===undefined?"":v}</div>`}
+  return h;
+}
+function render(){
+  const s=steps[cur];
+  $("#counter").textContent=`Step ${cur} / ${steps.length-1}`;
+  $("#back").disabled=cur===0;$("#next").disabled=cur===steps.length-1;
+  $("#code").innerHTML=(isExam?`<div class="cl ${cur>0?"done":""}"><span class="t"><span class="kw">int</span> x;</span><span class="m"></span></div>`:"")+lines.map((l,i)=>{const c=["cl"];if(s.i===i)c.push("now");else if(cur>0&&(s.kind==="end"||i<s.i))c.push("done");
+    return`<div class="${c.join(" ")}"><span class="t">${esc(l.src.replace(/\/\/.*$/,"").trim()).replace(/\b(push|pop)\b/g,'<span class="kw">$1</span>')}</span><span class="m">${l.mark?"//"+l.mark:""}</span></div>`}).join("");
+  // narration
+  let h="";
+  if(s.kind==="start")h=`<div class="expr">empty stack</div><p>followStack starts with an empty stack. ${lines.length} calls to run${Object.keys(KEY).length&&isExam?"; checkpoints after lines A, B and C":""}.</p>`;
+  else if(s.kind==="push")h=`<div class="expr">push ${s.v}</div><p><b>${s.v}</b> goes on top. The stack now holds ${s.st.length} value${s.st.length>1?"s":""}.</p>`;
+  else if(s.kind==="pop")h=s.empty?`<div class="expr">pop on an empty stack</div><p>Nothing to remove. In a real program this is an error (underflow).</p><span class="tag bad">underflow</span>`:`<div class="expr">x = pop → ${s.popped}</div><p>The top value <b>${s.popped}</b> comes off and goes into <code>x</code>. It is no longer on the stack.</p>`;
+  else h=`<div class="expr">function returns</div><p>Final stack, bottom to top: ${s.st.length?s.st.join(", "):"empty"}.</p>`;
+  if(s.mark){const ok=isExam&&KEY[s.mark]?JSON.stringify(KEY[s.mark])===JSON.stringify(s.st):null;
+    h+=`<p><b>Checkpoint ${s.mark}</b>: write the stack exactly as it is now, bottom → top: <code>${s.st.length?s.st.join(", "):"empty"}</code>.</p>`;
+    if(ok!==null)h+=`<span class="tag ${ok?"ok":"bad"}">${ok?"matches the answer key":"differs from the key"}</span>`}
+  $("#narr").innerHTML=h;
+  // live
+  const cls={};if(s.st.length)cls[s.st.length-1]=s.kind==="push"?"in":"top";
+  let vals=s.st;if(s.kind==="pop"&&!s.empty){vals=[...s.st,s.popped];cls[s.st.length]="ghost"}
+  $("#liveSlots").innerHTML=slots(vals,{cls});
+  $("#xv").innerHTML=`x = <b>${s.x===null?"?":s.x}</b><div class="hint">${s.x===null?"no pop yet":"last popped value"}</div>`;
+  $("#ll").innerHTML=`as nodes: <b>top</b> → ${[...s.st].reverse().map(v=>`[${v}]`).join(" → ")}${s.st.length?" → ":""}NULL`;
+  // answers
+  const names=isExam?["A","B","C"]:[...new Set(lines.filter(l=>l.mark).map(l=>l.mark))];
+  $("#answers").innerHTML=names.length?names.map(n=>{const v=s.marks[n];const k=isExam?KEY[n]:null;
+    let st="",sc="wait";if(v){if(k){const ok=JSON.stringify(k)===JSON.stringify(v);st=ok?"✓ matches key":"✗ key: "+k.join(", ");sc=ok?"ok":"bad"}else{st="recorded";sc="ok"}}else st="not reached yet";
+    return`<div class="ans box"><div class="brow"><span class="bottom">Bottom</span><div class="slots">${slots(v||[],{keyColor:true})}</div></div><div class="blab">${n}</div><div class="st ${sc}">${st}</div></div>`}).join(""):`<p class="hint">Add a //A style comment to a line to get an answer box.</p>`;
+  $("#keynote").textContent=isExam?"Red numbers are what you write on the exam. Each box checks against the official key once its checkpoint is reached.":"Custom program: boxes show the stack right after each marked line.";
+  document.querySelectorAll(".cp").forEach(b=>b.classList.toggle("on",+b.dataset.i===cur));
+}
+function buildCps(){$("#cps").innerHTML=steps.map((s,i)=>s.cp?`<button class="cp" data-i="${i}">${esc(s.cp==="Start"||s.cp==="End"?s.cp:"After "+s.cp)}</button>`:"").join("")}
+function load(text,exam){const r=parse(text);if(r.err){$("#err").textContent=r.err;return}$("#err").textContent="";lines=r.v;isExam=exam;build();buildCps();render()}
+
+$("#prog").value=EXAM;
+$("#tryf").addEventListener("submit",e=>{e.preventDefault();const t=$("#prog").value;load(t,t.trim()===EXAM.trim())});
+$("#exam").onclick=()=>{$("#prog").value=EXAM;load(EXAM,true)};
+$("#next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("#back").onclick=()=>{if(cur>0){cur--;render()}};
+$("#reset").onclick=()=>{cur=0;render()};
+$("#cps").onclick=e=>{const b=e.target.closest(".cp");if(b){cur=+b.dataset.i;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA")return;if(e.key==="ArrowRight")$("#next").click();if(e.key==="ArrowLeft")$("#back").click()});
+load(EXAM,true);
+</script>
+
+</body></html>

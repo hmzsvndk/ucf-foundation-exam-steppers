@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Stepper (insert 9, insert 5)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-prep tool, clinical and direct
+   IDEA: the exam's "before ⇒ after" answer pair, filled in as you step
+   PICTURE: the live AVL tree, balance factors under each node, Z/Y/X tagged at a rotation
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans + JetBrains Mono
+   LAYOUT: part tabs across the top, tree + rule + controls left, cases + answer sheet right */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ece8);--mut:light-dark(#6b6460,#a89d97);--line:light-dark(#d9d3cf,#3a302b);--acc:#ff4a1c;--accs:light-dark(#ffe3d9,#4a1e12);--card:light-dark(#f6f3f1,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0;max-width:68ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:22px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.fig{background:var(--card);padding:16px;min-height:300px;display:flex;align-items:center;justify-content:center}
+.fig svg{width:100%;height:auto;display:block}
+svg text{font-family:"JetBrains Mono",monospace}
+.msg{background:var(--card);border-left:4px solid var(--acc);padding:14px 16px;margin:14px 0;min-height:110px;font-size:17px}
+.msg b{font-weight:600}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{font:600 14px "JetBrains Mono",monospace;color:var(--mut);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jumps button{font-size:14px;padding:0 12px;border-width:1px}
+.jumps button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-bottom:24px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.c{font:600 15px "JetBrains Mono",monospace;white-space:nowrap}
+tr.on td{background:var(--accs)}
+.sheet .row{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.sheet .row span{font-size:14px;font-weight:600}
+.sheet .row small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.sheet .mini{min-height:80px;display:flex;align-items:center}
+.sheet .mini em{color:var(--mut);font-size:14px}
+.ok{font-size:14px;margin:10px 0 0;min-height:20px}
+.try{display:grid;gap:8px;margin-top:8px}
+.try label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.try input{font:16px "JetBrains Mono",monospace;min-height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0 0}
+.note{font-size:13px;color:var(--mut);margin:4px 0 0}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <h1>AVL insert: find the lowest unbalanced node, name the case, rotate</h1>
+  <p class="sub">FE Q4 AVL Trees, 10 points. Each part: 2 for putting the new node in the right spot + 3 for the rotation. Both parts start from the <b>original</b> tree. The number under each node is its balance factor (left height &minus; right height).</p>
+  <div class="tabs" id="tabs">
+    <button data-p="a">Part a: insert 9</button>
+    <button data-p="b">Part b: insert 5</button>
+  </div>
+</header>
+
+<main class="band grid" style="padding-top:0">
+  <section>
+    <div class="fig" id="fig"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="ctrl">
+      <button id="first">&#8676; Start</button>
+      <button id="back">&#8592; Back</button>
+      <button id="next" class="pri">Next &#8594;</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+  <section>
+    <h2>The four cases</h2>
+    <table><thead><tr><th>Path from Z</th><th>Fix</th></tr></thead><tbody id="cases"></tbody></table>
+    <div class="sheet">
+      <h2>Answer sheet</h2>
+      <div id="sheet"></div>
+      <p class="ok" id="ok"></p>
+    </div>
+    <h2 style="margin-top:22px">Try your own</h2>
+    <form id="form" class="try">
+      <label>Starting AVL tree (preorder)<input id="start" value="8 3 2 1 6 4 7 11 10"></label>
+      <label>Values to insert<input id="inp" value="5"></label>
+      <button class="pri" type="submit">Run</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="note">Preorder (root first) rebuilds the exact tree. Up to 20 whole numbers each; duplicates are skipped.</p>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const START=[8,3,2,1,6,4,7,11,10];
+const PARTS={
+  a:{seq:[9],key:{bef:'8 3 2 1 6 4 7 11 10 9',aft:'8 3 2 1 6 4 7 10 9 11'},pts:['2 pts: 9 in the right spot','3 pts: single rotation']},
+  b:{seq:[5],key:{bef:'8 3 2 1 6 4 5 7 11 10',aft:'6 3 2 1 4 5 8 7 11 10'},pts:['2 pts: 5 in the right spot','3 pts: double rotation']}
+};
+const CASES=[['LL','Left, Left','Single right rotation at Z'],['RR','Right, Right','Single left rotation at Z'],['LR','Left, Right','Left at Y, then right at Z'],['RL','Right, Left','Right at Y, then left at Z']];
+const clone=n=>n&&{v:n.v,l:clone(n.l),r:clone(n.r)};
+const h=n=>n?1+Math.max(h(n.l),h(n.r)):-1;
+const bf=n=>h(n.l)-h(n.r);
+const pre=n=>n?[n.v,...pre(n.l),...pre(n.r)]:[];
+const isAVL=n=>!n||(Math.abs(bf(n))<=1&&isAVL(n.l)&&isAVL(n.r));
+const hs=n=>n?h(n):'&minus;1, empty';
+const sg=v=>v>0?'+'+v:''+v;
+let S=[],CPS=[],k=0,part='b';
+
+function build(start,seq){
+  let root=null;const steps=[],cps=[];
+  for(const v of start){let p=root,par=null;while(p&&p.v!==v){par=p;p=v<p.v?p.l:p.r}if(p)continue;const nd={v,l:null,r:null};if(!par)root=nd;else if(v<par.v)par.l=nd;else par.r=nd}
+  if(!isAVL(root))return null;
+  const snap=(msg,o={})=>steps.push(Object.assign({t:clone(root),msg},o));
+  const rotR=n=>{const l=n.l;n.l=l.r;l.r=n;return l};
+  const rotR2=rotR,rotL=n=>{const r=n.r;n.r=r.l;r.l=n;return r};
+  snap(`The given AVL tree. Every balance factor is &minus;1, 0 or +1. Press Next to insert <b>${seq.join(', ')}</b>.`,{start:1});
+  seq.forEach(x=>{
+    const path=[];let p=root,par=null;
+    while(p&&p.v!==x){path.push(p);par=p;p=x<p.v?p.l:p.r}
+    if(p){snap(`<b>${x}</b> is already in the tree, so it's skipped.`);return}
+    const nd={v:x,l:null,r:null};
+    if(!par)root=nd;else if(x<par.v)par.l=nd;else par.r=nd;
+    const route=path.length?path.map(n=>`${x} ${x<n.v?'&lt;':'&gt;'} ${n.v} &rarr; ${x<n.v?'left':'right'}`).join(', '):'the tree was empty, so it becomes the root';
+    let zi=-1;for(let i=path.length-1;i>=0;i--)if(Math.abs(bf(path[i]))>1){zi=i;break}
+    if(zi<0){snap(`Insert <b>${x}</b>: ${route}. Walk back up to the root: every balance factor is &minus;1, 0 or +1, so <b>no rotation</b>.`,{path:path.map(n=>n.v),nw:x});return}
+    const insAt=steps.length;
+    snap(`Insert <b>${x}</b> like a normal BST: ${route}. It becomes a leaf as ${x<par.v?'left':'right'} child of ${par.v}. <b>This is the left tree of your answer</b> (2 pts). Now walk back up and check balance factors.`,{path:path.map(n=>n.v),nw:x,ins:1});
+    const Z=path[zi],d1=x<Z.v?'L':'R',Y=d1==='L'?Z.l:Z.r,d2=x<Y.v?'L':'R',X=d2==='L'?Y.l:Y.r,cs=d1+d2;
+    const below=path.slice(zi+1).reverse().map(n=>`${n.v} (${sg(bf(n))})`).join(', ');
+    const zp=zi>0?path[zi-1]:null,set=s=>{if(!zp)root=s;else if(zp.l===Z)zp.l=s;else zp.r=s};
+    const tags={[Z.v]:'Z',[Y.v]:'Y',[X.v]:'X'};
+    const bef=clone(root);
+    snap(`Walking up: ${below?below+' are fine. ':''}<b>${Z.v}</b> has balance ${sg(bf(Z))} (left height ${hs(Z.l)}, right height ${hs(Z.r)}). Lowest unbalanced node → <b>Z = ${Z.v}</b>. From Z the new value went <b>${d1==='L'?'left':'right'} (to ${Y.v}), then ${d2==='L'?'left':'right'} (to ${X.v})</b>: <b>${cs} case</b> → ${cs[0]===cs[1]?'single':'double'} rotation.`,{path:path.map(n=>n.v),nw:x,tags,cs});
+    let top,how;
+    if(cs==='LL'){const moved=Y.r&&Y.r.v;top=rotR2(Z);how=`Single right rotation at ${Z.v}: <b>${Y.v}</b> moves up into ${Z.v}'s spot and ${Z.v} becomes its right child.${moved!=null?` ${Y.v}'s old right subtree (${moved}) becomes ${Z.v}'s left.`:''}`}
+    else if(cs==='RR'){const moved=Y.l&&Y.l.v;top=rotL(Z);how=`Single left rotation at ${Z.v}: <b>${Y.v}</b> moves up into ${Z.v}'s spot and ${Z.v} becomes its left child.${moved!=null?` ${Y.v}'s old left subtree (${moved}) becomes ${Z.v}'s right.`:''}`}
+    else{
+      const xl=X.l&&X.l.v,xr=X.r&&X.r.v;
+      if(cs==='LR'){Z.l=rotL(Y);snap(`Double rotation, part 1: rotate <b>left at ${Y.v}</b>. ${X.v} moves above ${Y.v}${xl!=null?` and ${X.v}'s old left (${xl}) becomes ${Y.v}'s right`:''}, so the shape is now a straight LL line.`,{tags,cs})}
+      else{Z.r=rotR(Y);snap(`Double rotation, part 1: rotate <b>right at ${Y.v}</b>. ${X.v} moves above ${Y.v}${xr!=null?` and ${X.v}'s old right (${xr}) becomes ${Y.v}'s left`:''}, so the shape is now a straight RR line.`,{tags,cs})}
+      top=cs==='LR'?rotR(Z):rotL(Z);
+      const L=cs==='LR'?Y.v:Z.v,R=cs==='LR'?Z.v:Y.v;
+      how=`Part 2: rotate <b>${cs==='LR'?'right':'left'} at ${Z.v}</b>. <b>${X.v}</b> ends on top with ${L} on its left and ${R} on its right.${xl!=null?` X's old left (${xl}) is under ${L} (its right).`:''}${xr!=null?` X's old right (${xr}) is under ${R} (its left).`:''} Shortcut: the middle value of Z, Y, X goes on top.`;
+    }
+    set(top);
+    cps.push({at:steps.length,insAt,bef,t:clone(root),cs});
+    snap(how+` <b>This is the right tree of your answer</b> (3 pts).`,{tags,cs,cp:cps.length});
+  });
+  steps.push({t:clone(root),msg:'Done. Every balance factor is back to &minus;1, 0 or +1.',end:1});
+  return [steps,cps];
+}
+
+function svg(root,o={}){
+  if(!root)return '<em>empty</em>';
+  const pos=new Map();let i=0,md=0;
+  (function walk(n,d){if(!n)return;walk(n.l,d+1);pos.set(n,{x:i++,d});md=Math.max(md,d);walk(n.r,d+1)})(root,0);
+  const gx=o.small?30:56,gy=o.small?40:74,r=o.small?13:21,pad=r+(o.small?4:18);
+  const W=i*gx+pad*2-gx+2*r,H=md*gy+pad*2+(o.small?0:18);
+  const X=n=>pad+pos.get(n).x*gx+r,Y=n=>pad+pos.get(n).d*gy;
+  let e='',nd='';
+  (function walk(n){if(!n)return;for(const c of[n.l,n.r])if(c){e+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" stroke="var(--ink)" stroke-width="${o.small?1.5:2}"/>`;walk(c)}
+    const pth=o.path&&o.path.includes(n.v),nw=o.nw===n.v,tg=o.tags&&o.tags[n.v],b=bf(n);
+    const fill=nw?'var(--acc)':tg?'var(--accs)':pth?'var(--card)':'var(--bg)';
+    nd+=`<circle cx="${X(n)}" cy="${Y(n)}" r="${r}" fill="${fill}" stroke="${tg?'var(--acc)':'var(--ink)'}" stroke-width="${tg?3:2}"/><text x="${X(n)}" y="${Y(n)+(o.small?4:6)}" text-anchor="middle" font-size="${o.small?12:17}" font-weight="600" fill="${nw?'#fff':'var(--ink)'}">${n.v}</text>`;
+    if(!o.small){nd+=`<text x="${X(n)}" y="${Y(n)+r+16}" text-anchor="middle" font-size="13" font-weight="${Math.abs(b)>1?700:400}" fill="${Math.abs(b)>1?'var(--acc)':'var(--mut)'}">${sg(b)}</text>`;
+      if(tg)nd+=`<text x="${X(n)-r-6}" y="${Y(n)-r+4}" text-anchor="end" font-size="16" font-weight="700" fill="var(--acc)">${tg}</text>`}
+  })(root);
+  return `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W*(o.small?1.1:1.25)}px" role="img" aria-label="AVL tree, preorder ${pre(root).join(' ')}">${e}${nd}</svg>`;
+}
+function render(){
+  const s=S[k],P=PARTS[part];
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.p===part));
+  $('fig').innerHTML=svg(s.t,{path:s.path,nw:s.nw,tags:s.tags});
+  $('msg').innerHTML=s.msg;
+  $('cases').innerHTML=CASES.map(c=>`<tr class="${s.cs===c[0]?'on':''}"><td class="c">${c[0]}</td><td>${c[1]} &rarr; ${c[2]}</td></tr>`).join('');
+  $('sheet').innerHTML=CPS.length?CPS.map((c,j)=>`<div class="row"><span>Before (after insert)${P?`<small>${P.pts[0]}</small>`:''}</span><div class="mini">${k>=c.insAt?svg(c.bef,{small:1}):'<em>not reached yet</em>'}</div></div><div class="row"><span>After rotation${P?`<small>${P.pts[1]}</small>`:''}</span><div class="mini">${k>=c.at?svg(c.t,{small:1}):'<em>not reached yet</em>'}</div></div>`).join(''):'<p class="note">No rotation needed for these inserts.</p>';
+  $('ok').innerHTML=P&&k===S.length-1?(CPS.length===1&&pre(CPS[0].bef).join(' ')===P.key.bef&&pre(CPS[0].t).join(' ')===P.key.aft?'&#10003; Both trees match the answer key.':'&#10007; Does not match the key.'):'';
+  $('count').textContent=`step ${k+1} / ${S.length}`;
+  $('first').disabled=$('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  const J=[];S.forEach((x,j)=>{const t=x.start?'Given tree':x.ins?'Insert spot':x.tags&&!x.cp&&x.path?'Find Z':x.cp?'After rotation':x.end?'Done':'';if(t)J.push([t,j])});
+  let cur=-1;J.forEach(([,j])=>{if(j<=k)cur=j});
+  $('jumps').innerHTML=J.map(([t,j])=>`<button data-j="${j}" class="${j===cur?'on':''}">${t}</button>`).join('');
+}
+function load(start,seq,p){const r=build(start,seq);if(!r)return false;[S,CPS]=r;k=0;part=p;render();return true}
+const go=d=>{k=Math.max(0,Math.min(S.length-1,k+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('first').onclick=()=>{k=0;render()};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render()}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){const p=b.dataset.p;$('start').value=START.join(' ');$('inp').value=PARTS[p].seq.join(' ');$('err').textContent='';load(START,PARTS[p].seq,p)}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){go(1);e.preventDefault()}if(e.key==='ArrowLeft'){go(-1);e.preventDefault()}});
+const nums=s=>s.split(/[\s,]+/).filter(Boolean).map(Number);
+$('form').onsubmit=e=>{e.preventDefault();
+  const st=nums($('start').value),sq=nums($('inp').value);
+  if(st.length>20||!sq.length||sq.length>20){$('err').textContent='Use up to 20 numbers for the tree and 1 to 20 to insert.';return}
+  if([...st,...sq].some(x=>!Number.isInteger(x)||Math.abs(x)>999)){$('err').textContent='Use whole numbers between -999 and 999.';return}
+  const p=st.join()===START.join()?Object.keys(PARTS).find(q=>PARTS[q].seq.join()===sq.join())||null:null;
+  if(!load(st,sq,p)){$('err').textContent='That starting tree is not balanced (some balance factor is beyond ±1). Enter an AVL tree in preorder.';return}
+  $('err').textContent='';
+};
+load(START,PARTS.a.seq,'a');
+}
+</script>
+</body>
+</html>

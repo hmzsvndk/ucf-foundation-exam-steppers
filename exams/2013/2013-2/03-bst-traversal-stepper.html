@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BST Traversal Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tutor's marked-up exam sheet — calm, exact, one red pen.
+   IDEA: the exam's answer page: a traversal list on top, the tree being drawn below it.
+   PICTURE: the sequence as answer boxes (colour-coded root / left / right) and the BST growing node by node.
+   COLOUR and TYPE: paper white, blue-black ink, red-pen accent; Public Sans + JetBrains Mono.
+   LAYOUT: part tabs, inputs, checkpoints, sequence card, tree card, sticky stepper. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14161c);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b2233,#e6e8ee);--mute:light-dark(#69707f,#9aa1b0);--line:light-dark(#dfe3ea,#2d323d);--pen:light-dark(#c8322a,#ff6b5e);--penbg:light-dark(#fdecea,#3a1f1e);--blue:light-dark(#2457b8,#7ea6ff);--bluebg:light-dark(#eaf0fc,#1d2740);--ok:light-dark(#1d7a46,#5fd08f);--okbg:light-dark(#e7f5ec,#17301f);--org:light-dark(#9a5b00,#f0b45a);--orgbg:light-dark(#fdf1df,#36290f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1000px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px}
+input,select{font:16px "JetBrains Mono",monospace;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input#vals{flex:1;min-width:220px}
+select{font-family:"Public Sans",sans-serif}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.err{color:var(--pen);font-size:14px;min-height:20px;margin:4px 0}
+.jumps button{font-size:14px}
+.jumps button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.seq{display:flex;flex-wrap:wrap;gap:6px}
+.box{min-width:46px;height:46px;padding:0 6px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font:700 17px "JetBrains Mono",monospace}
+.box.dim{opacity:.3}
+.box.root{border-color:var(--pen);background:var(--penbg);color:var(--pen)}
+.box.L{border-color:var(--blue);background:var(--bluebg);color:var(--blue)}
+.box.R{border-color:var(--org);background:var(--orgbg);color:var(--org)}
+.box.done{border-color:var(--ok);color:var(--ok)}
+.box.empty{border-style:dashed;color:transparent}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lab{font-size:13px;color:var(--mute);margin:10px 0 4px}
+.msg{padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:72px}
+.msg b{color:var(--blue)}
+.msg .p{color:var(--pen);font-weight:700}
+.fig{position:relative;height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.check{margin-top:8px;font-size:15px}
+.ok{color:var(--ok);font-weight:700}
+.bad{color:var(--pen);font-weight:700}
+.sticky{position:sticky;bottom:0;background:var(--bg);padding:8px 0 10px;z-index:2}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav input[type=range]{flex:1;min-width:140px;padding:0;border:0;accent-color:var(--pen);background:none}
+.count{font:14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.rule p{margin:6px 0;max-width:72ch}
+.pts{font-size:14px;color:var(--mute)}
+.pts b{color:var(--pen)}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Summer 2013 · 3(a)(b): build a BST from a traversal</h1>
+<p class="sub">(a) In-order of a BST is always sorted, so any valid BST of these values works. (b) In post-order the root is <b>last</b>: take it, split the rest into &lt; root and &gt; root, and repeat.</p>
+
+<div class="tabs" role="tablist">
+<button id="tabA" class="on">Part (a) in-order</button>
+<button id="tabB">Part (b) post-order</button>
+</div>
+
+<div class="row">
+<label for="vals" id="valsLab">In-order</label>
+<input id="vals" value="1, 17, 18, 20, 23, 42">
+<select id="shape" aria-label="Tree shape"></select>
+<button id="go" class="main">Run</button>
+</div>
+<div class="err" id="err"></div>
+<div class="row jumps" id="jumps"></div>
+
+<div class="card">
+<div class="lab" id="seqLab">Given traversal</div>
+<div class="seq" id="seq"></div>
+<div class="legend" id="legend"></div>
+<div class="lab" id="outLab"></div>
+<div class="seq" id="out"></div>
+</div>
+
+<div class="card">
+<div class="msg" id="msg"></div>
+<div class="fig" id="fig"><svg id="svg" role="img" aria-label="Binary search tree"></svg></div>
+<div class="check" id="check"></div>
+</div>
+
+<div class="sticky">
+<div class="nav">
+<button id="back">‹ Back</button>
+<button id="next" class="main">Next ›</button>
+<input type="range" id="slider" min="0" value="0" aria-label="Step">
+<span class="count" id="count"></span>
+</div>
+</div>
+
+<div class="card rule">
+<h2>What to remember</h2>
+<p><b>In-order</b> (L, node, R) of a BST = sorted order. So for (a), just insert the values in any order you like. Picking a middle value like 20 or 18 as root gives a neat tree.</p>
+<p><b>Post-order</b> (L, R, node): the <b>last</b> value is the root. Everything smaller than it is the left subtree and everything bigger is the right subtree, each still in post-order. Repeat on each part.</p>
+<p><b>Pre-order</b> (node, L, R) is the mirror: the <b>first</b> value is the root.</p>
+<p class="pts">Points per part: <b>+2</b> it's a BST · <b>+3</b> it has the required traversal. Partial credit if the traversal is close.</p>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={a:'1, 17, 18, 20, 23, 42',b:'7, 8, 13, 6, 21, 30, 26, 25, 18'};
+let mode='a',steps=[],idx=0,layout={},nodes={};
+
+function insert(root,v){if(!root)return{v,l:null,r:null};if(v<root.v)root.l=insert(root.l,v);else root.r=insert(root.r,v);return root}
+function inord(t,a=[]){if(t){inord(t.l,a);a.push(t.v);inord(t.r,a)}return a}
+function post(t,a=[]){if(t){post(t.l,a);post(t.r,a);a.push(t.v)}return a}
+function mkLayout(root){
+  const L={};let k=0,md=0;
+  (function go(t,d,par){if(!t)return;go(t.l,d+1,t.v);L[t.v]={x:k++,d,par};md=Math.max(md,d);go(t.r,d+1,t.v)})(root,0,null);
+  return{L,n:k,md};
+}
+function midOrder(a){if(!a.length)return[];const m=Math.floor((a.length-1)/2);return[a[m],...midOrder(a.slice(0,m)),...midOrder(a.slice(m+1))]}
+
+function buildA(vals,shape){
+  let order=vals;
+  if(shape==='k1')order=[20,18,23,17,42,1];
+  else if(shape==='k2')order=[20,17,42,1,18,23];
+  else if(shape==='mid')order=midOrder(vals);
+  let root=null;const st=[],shown=[];
+  st.push({msg:`In-order of a BST is <b>always sorted</b>, and this list is sorted. So we just insert the values one by one in an order we choose: <b>${order.join(', ')}</b>.`,shown:[],tag:'start'});
+  for(const v of order){
+    const path=[];let t=root;
+    while(t){path.push(`${v} ${v<t.v?'&lt;':'&gt;'} ${t.v} → go ${v<t.v?'left':'right'}`);t=v<t.v?t.l:t.r}
+    root=insert(root,v);shown.push(v);
+    st.push({msg:path.length?`Insert <span class="p">${v}</span>: ${path.join('; ')}. Empty spot, place it there.`:`Insert <span class="p">${v}</span> as the <b>root</b>.`,shown:[...shown],cur:v,used:[...shown]});
+  }
+  st[st.length-1].tag='built';
+  const io=inord(root),out=[];
+  io.forEach((v,j)=>{out.push(v);st.push({msg:j===0?`Check: in-order walk (left, node, right). Go as far left as possible: visit <span class="p">${v}</span>.`:`Next in-order node: <span class="p">${v}</span>.`,shown:[...shown],cur:v,out:[...out],visited:[...out],tag:j===0?'walk':null})});
+  const okk=io.join()===vals.join();
+  st.push({msg:okk?`<b>In-order = ${io.join(', ')}</b>, which matches the question. It's a BST, so that's +2 and +3.`:'Mismatch',shown:[...shown],out:[...out],visited:[...out],tag:'done',fin:okk});
+  return{st,root};
+}
+
+function buildB(seq){
+  const st=[];let root=null,err=null;const shown=[];
+  st.push({msg:`Post-order is <b>left, right, root</b>, so the <b>last</b> value is the root of the whole tree.`,shown:[],seg:[0,seq.length-1],tag:null});
+  let first=true;
+  function solve(lo,hi,where){
+    if(lo>hi||err)return;
+    const r=seq[hi];let k=lo;while(k<hi&&seq[k]<r)k++;
+    for(let j=k;j<hi;j++)if(seq[j]<r){err=`${seq[j]} comes after a value bigger than ${r}, so it can't fit in ${r}'s right subtree. This is not a valid BST post-order.`;return}
+    root=insert(root,r);shown.push(r);
+    const Ls=seq.slice(lo,k),Rs=seq.slice(k,hi);
+    st.push({msg:`${where}Segment [${seq.slice(lo,hi+1).join(', ')}]: last value <span class="p">${r}</span> is the root. Smaller → left: <b>[${Ls.join(', ')||'empty'}]</b>. Bigger → right: <b>[${Rs.join(', ')||'empty'}]</b>.`,shown:[...shown],cur:r,seg:[lo,hi],split:k,tag:first?'root':null});
+    const isTop=first;first=false;
+    if(isTop&&Ls.length)st.push({msg:`Now do the <b>left part</b> [${Ls.join(', ')}] the same way. Its last value is the left child of ${r}.`,shown:[...shown],seg:[lo,k-1],tag:'left'});
+    solve(lo,k-1,'Left of '+r+': ');
+    if(isTop&&Rs.length)st.push({msg:`Left subtree done. Now the <b>right part</b> [${Rs.join(', ')}]. Its last value is the right child of ${r}.`,shown:[...shown],seg:[k,hi-1],tag:'right'});
+    solve(k,hi-1,'Right of '+r+': ');
+  }
+  solve(0,seq.length-1,'');
+  if(err)return{err};
+  st.push({msg:`Tree complete. Every value is placed.`,shown:[...shown],placed:true,tag:'built'});
+  const p=post(root),out=[];
+  p.forEach((v,j)=>{out.push(v);st.push({msg:j===0?`Check by doing a post-order walk (left, right, node). The first node finished is <span class="p">${v}</span>.`:`Next post-order node: <span class="p">${v}</span>.`,shown:[...shown],cur:v,out:[...out],visited:[...out],placed:true,tag:j===0?'walk':null})});
+  const okk=p.join()===seq.join();
+  st.push({msg:`<b>Post-order = ${p.join(', ')}</b>, which matches. In-order = ${inord(root).join(', ')}, which is sorted, so it's a BST ✓.`,shown:[...shown],out:[...out],visited:[...out],placed:true,tag:'done',fin:okk});
+  return{st,root};
+}
+
+function draw(){
+  const s=steps[idx];if(!s)return;
+  const svg=$('svg'),W=svg.clientWidth,{L,n,md}=layout;
+  const H=Math.max(200,(md+1)*62+20);$('fig').style.height=H+'px';
+  const R=W<420?15:18,X=v=>(L[v].x+.5)*W/n,Y=v=>28+L[v].d*62;
+  const sh=new Set(s.shown),vis=new Set(s.visited||[]);
+  let e='',c='';
+  for(const v of s.shown){const p=L[v].par;if(p!==null&&sh.has(p))e+=`<line x1="${X(p)}" y1="${Y(p)}" x2="${X(v)}" y2="${Y(v)}" stroke="var(--mute)" stroke-width="2"/>`}
+  for(const v of s.shown){
+    const cur=v===s.cur,vd=vis.has(v);
+    const st=cur?'var(--pen)':(vd?'var(--ok)':'var(--ink)'),fill=cur?'var(--penbg)':(vd?'var(--okbg)':'var(--card)');
+    c+=`<circle cx="${X(v)}" cy="${Y(v)}" r="${R}" fill="${fill}" stroke="${st}" stroke-width="${cur?3:2}"/><text x="${X(v)}" y="${Y(v)+5}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="${W<420?12:14}" fill="${st}">${v}</text>`;
+  }
+  svg.innerHTML=e+c;
+}
+const ro=new ResizeObserver(draw);ro.observe($('svg'));
+
+function render(){
+  const s=steps[idx];
+  $('msg').innerHTML=s.msg;
+  if(mode==='a'){
+    $('seq').innerHTML=VALS.map(v=>`<div class="box${(s.used||[]).includes(v)&&!s.out?' done':''}">${v}</div>`).join('');
+    $('legend').innerHTML='';
+  }else{
+    $('seq').innerHTML=VALS.map((v,j)=>{
+      let c='box';
+      if(s.seg&&!s.placed){const[lo,hi]=s.seg;if(j<lo||j>hi)c+=(s.shown.includes(v)?' done':' dim');else if(s.split!==undefined){c+=j===hi?' root':(j<s.split?' L':' R')}}
+      else if(s.placed||s.shown.includes(v))c+=' done';
+      return `<div class="${c}">${v}</div>`}).join('');
+    $('legend').innerHTML='<span><i style="background:var(--pen)"></i>root (last)</span><span><i style="background:var(--blue)"></i>&lt; root → left</span><span><i style="background:var(--org)"></i>&gt; root → right</span><span><i style="background:var(--ok)"></i>placed</span>';
+  }
+  $('outLab').textContent=mode==='a'?'Your tree\'s in-order walk':'Your tree\'s post-order walk';
+  $('out').innerHTML=VALS.map((_,j)=>{const v=(s.out||[])[j];return `<div class="box${v===undefined?' empty':' done'}">${v===undefined?'·':v}</div>`}).join('');
+  $('check').innerHTML=s.tag==='done'?(s.fin?'<span class="ok">✓ Matches the question exactly</span>':'<span class="bad">✗ Does not match</span>'):'';
+  $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;
+  $('slider').max=steps.length-1;$('slider').value=idx;
+  $('count').textContent=`step ${idx+1} / ${steps.length}`;
+  const cur=[...steps.slice(0,idx+1)].reverse().find(x=>x.tag)?.tag;
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on',b.dataset.t===cur));
+  draw();
+}
+
+let VALS=[];
+function run(){
+  const raw=$('vals').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!raw.length||raw.some(x=>!Number.isInteger(x)||Math.abs(x)>9999)){$('err').textContent='Enter whole numbers (up to 4 digits), separated by commas.';return}
+  if(new Set(raw).size!==raw.length){$('err').textContent='Values must all be different.';return}
+  if(raw.length>15){$('err').textContent='Use at most 15 values so the tree fits.';return}
+  let res;
+  if(mode==='a'){
+    for(let j=1;j<raw.length;j++)if(raw[j]<raw[j-1]){$('err').textContent=`Not sorted (${raw[j-1]} before ${raw[j]}). An in-order traversal of a BST is always sorted, so no BST gives this list.`;return}
+    let sh=$('shape').value;
+    if((sh==='k1'||sh==='k2')&&raw.join()!=='1,17,18,20,23,42')sh='mid';
+    res=buildA(raw,sh);
+  }else{
+    res=buildB(raw);
+    if(res.err){$('err').textContent=res.err;return}
+  }
+  $('err').textContent='';VALS=raw;steps=res.st;layout=mkLayout(res.root);idx=0;render();
+}
+
+function setMode(m){
+  mode=m;$('tabA').classList.toggle('on',m==='a');$('tabB').classList.toggle('on',m==='b');
+  $('vals').value=DEF[m];$('valsLab').textContent=m==='a'?'In-order':'Post-order';
+  $('shape').style.display=m==='a'?'':'none';
+  $('shape').innerHTML='<option value="k1">Key solution 1</option><option value="k2">Key solution 2</option><option value="mid">Balanced (middle first)</option><option value="chain">Insert in order (a line)</option>';
+  const J=m==='a'?[['start','Idea'],['built','Tree built'],['walk','In-order check'],['done','Done ✓']]:[['root','Root = 18'],['left','Left part'],['right','Right part'],['built','Tree built'],['walk','Post-order check'],['done','Done ✓']];
+  $('jumps').innerHTML=J.map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('');
+  run();
+}
+$('tabA').addEventListener('click',()=>setMode('a'));
+$('tabB').addEventListener('click',()=>setMode('b'));
+$('shape').addEventListener('change',run);
+$('go').addEventListener('click',run);
+$('vals').addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+$('jumps').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const k=steps.findIndex(s=>s.tag===t.dataset.t);if(k>=0){idx=k;render()}});
+$('next').addEventListener('click',()=>{if(idx<steps.length-1){idx++;render()}});
+$('back').addEventListener('click',()=>{if(idx>0){idx--;render()}});
+$('slider').addEventListener('input',e=>{idx=Number(e.target.value);render()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='ArrowRight'&&idx<steps.length-1){idx++;render()}if(e.key==='ArrowLeft'&&idx>0){idx--;render()}});
+setMode('a');
+}
+</script>
+</body>
+</html>

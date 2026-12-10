@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>legacyCount() — Recursion Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e3df;--acc:#2f5bd3;--accbg:#e9effc;--hl:#fff1b8;--hlb:#d9a900;--bad:#c62828;--ok:#1f8a4c;--okbg:#dff3e7;--no:#ececee;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1d1d20;--ink:#ececef;--mute:#9a9aa2;--line:#34343a;--acc:#7da2ff;--accbg:#1f2a44;--hl:#4a3d0a;--hlb:#d6a800;--bad:#ff6b6b;--ok:#4cc27f;--okbg:#173225;--no:#2a2a2f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;font-weight:600}
+code{font-family:var(--mono);font-size:.92em}
+.code{font:12.5px/1.7 var(--mono);overflow-x:auto}
+.ln{display:flex;padding:0 6px;border-radius:5px;white-space:pre;min-width:max-content;border:1px solid transparent}
+.ln.on{background:var(--accbg);border-color:var(--acc)}
+.pts{color:var(--mute);margin-left:auto;padding-left:18px}
+.ln.on .pts{color:var(--acc);font-weight:700}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.count{color:var(--mute);font-size:13px;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btns button{font-size:12.5px;padding:3px 9px;font-family:var(--mono)}
+.btns button.cur{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.btns button.yes{border-color:var(--ok)}
+.tog{font-size:13px;color:var(--mute);margin-left:auto;display:flex;align-items:center;gap:5px}
+.exp h2{font-size:16px;margin:0 0 4px}
+.exp p{margin:0}
+.key{border-left:3px solid var(--acc);padding-left:10px;font-size:14px}
+svg{width:100%;height:auto;display:block}
+.frames{display:flex;flex-direction:column;gap:4px}
+.fr{font:13px var(--mono);border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--card)}
+.fr.top{border-color:var(--hlb);background:var(--hl)}
+.fr .n{color:var(--mute);display:block;font-size:12px}
+.total{margin-top:8px;font-weight:700;color:var(--ok)}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.try input{font:13px var(--mono);width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);margin:3px 0 8px}
+.try label{font-size:13px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>legacyCount() — step through the recursion</h1>
+  <div class="sub">FE Spring 2022 · Section B Q1 (DSN Binary Trees, 10 pts) · code &amp; points = official answer key · ← / → keys work</div>
+
+  <div class="card key"><b>The one idea:</b> "greater than <i>at least one</i> ancestor" = "greater than the <b>smallest</b> ancestor". So each call only needs to carry the smallest ancestor so far — that's <code>minAncestor</code>.</div>
+
+  <div class="card">
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <span class="count" id="count"></span>
+      <button id="next" class="pri">Next ▶</button>
+    </div>
+    <div class="btns" id="jumps"></div>
+    <div class="btns" style="margin-top:8px"><label class="tog"><input type="checkbox" id="hideNull"> hide NULL calls</label></div>
+  </div>
+
+  <div class="card exp" id="exp"></div>
+
+  <div class="card">
+    <div class="label">Tree (min = the minAncestor this node was called with)</div>
+    <div id="tree"></div>
+    <div class="legend"><span style="color:var(--ok)">■</span> counted &nbsp; <span style="color:var(--mute)">■</span> not counted &nbsp; <span style="color:var(--hlb)">■</span> current call</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Call stack (top = running now)</div>
+    <div class="frames" id="frames"></div>
+    <div id="total"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Code (answer key)</div>
+    <div class="code" id="code"></div>
+  </div>
+
+  <div class="card try">
+    <div class="label">Try your own tree</div>
+    <label>Level order, <code>null</code> for a missing child (max 15 nodes)</label>
+    <input id="inTree" value="14, 3, 9, 1, 60, null, 28, 2, null, 40">
+    <button id="load" class="pri">Load</button>
+    <button id="reset">Exam tree</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  ["int legacyCount(node *root) {", ""],
+  ["    if (root == NULL) return 0;", ""],
+  ["    return legacyHelper(root->left, root->data) +", ""],
+  ["           legacyHelper(root->right, root->data);", ""],
+  ["}", ""],
+  ["", ""],
+  ["int legacyHelper(node* root, int minAncestor) {", ""],
+  ["    if (root == NULL)", "2 pts"],
+  ["        return 0;", ""],
+  ["    if (root->data > minAncestor)", "1 pt"],
+  ["        return 1 + legacyHelper(root->left, minAncestor) +", "3 pts"],
+  ["                   legacyHelper(root->right, minAncestor);", ""],
+  ["    return legacyHelper(root->left, root->data) +", "4 pts"],
+  ["           legacyHelper(root->right, root->data);", ""],
+  ["}", ""]
+];
+const EXAMPLE = "14, 3, 9, 1, 60, null, 28, 2, null, 40";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let T = null, steps = [], cur = 0;
+
+function parse(str){
+  const toks = str.split(",").map(x => x.trim()).filter(x => x.length);
+  if (!toks.length || /^null$/i.test(toks[0])) return {nodes: [], root: -1};
+  const nodes = [];
+  const mk = v => { nodes.push({val: v, left: -1, right: -1}); return nodes.length - 1; };
+  const root = mk(+toks[0]);
+  const q = [root]; let k = 1;
+  while (q.length && k < toks.length){
+    const p = q.shift();
+    for (const side of ["left", "right"]){
+      if (k >= toks.length) break;
+      const t = toks[k++];
+      if (!/^null$/i.test(t)){ const c = mk(+t); nodes[p][side] = c; q.push(c); }
+    }
+  }
+  return {nodes, root};
+}
+
+function layout(t){
+  let idx = 0, maxD = 0;
+  const walk = (id, d) => {
+    if (id < 0) return;
+    walk(t.nodes[id].left, d + 1);
+    t.nodes[id].x = idx++; t.nodes[id].d = d; maxD = Math.max(maxD, d);
+    walk(t.nodes[id].right, d + 1);
+  };
+  walk(t.root, 0);
+  t.cols = idx; t.maxD = maxD;
+}
+
+function build(t, hideNull){
+  const S = [];
+  const info = t.nodes.map(() => ({min: null, st: null, ret: null}));
+  const frames = [];
+  const snap = (lines, title, text, focus, tag) => S.push({
+    lines, title, text, focus, tag,
+    info: JSON.parse(JSON.stringify(info)),
+    frames: JSON.parse(JSON.stringify(frames)),
+    total: null
+  });
+  const V = id => t.nodes[id].val;
+
+  if (t.root < 0){
+    frames.push({txt: "legacyCount(NULL)", n: ""});
+    snap([1], "Empty tree", "<code>root == NULL</code> → return 0.", -1, "Start");
+    S[S.length-1].total = 0;
+    return S;
+  }
+
+  function helper(id, min, parent, side){
+    if (id < 0){
+      frames.push({txt: `legacyHelper(NULL, ${min})`, n: ""});
+      if (!hideNull) snap([7, 8], "NULL → return 0",
+        `${side} child of ${V(parent)} is NULL → base case returns 0. (2 pts — without it you'd dereference NULL.)`, -1);
+      frames.pop();
+      return 0;
+    }
+    const v = V(id);
+    info[id].min = min;
+    const fr = {txt: `legacyHelper(${v}, ${min})`, n: ""};
+    frames.push(fr);
+    let L, R, ret;
+    if (v > min){
+      info[id].st = "yes";
+      fr.n = `${v} > ${min} ✓ → 1 + left + right`;
+      snap([9, 10, 11], `${v} > ${min} → count it`,
+        `${v} is greater than the smallest ancestor (${min}) → it's greater than at least one ancestor → <b>+1</b>. Pass the <b>same</b> min (${min}) down — ${v} is bigger, so it can't be the new smallest.`, id, String(v));
+      L = helper(t.nodes[id].left, min, id, "Left");
+      fr.n = `${v} > ${min} ✓ → 1 + ${L} + right`;
+      R = helper(t.nodes[id].right, min, id, "Right");
+      ret = 1 + L + R;
+      fr.n = `${v} > ${min} ✓ → 1 + ${L} + ${R}`;
+      info[id].ret = ret;
+      snap([10, 11], `${v} returns 1 + ${L} + ${R} = ${ret}`,
+        `Both subtrees are done. <code>legacyHelper(${v}, ${min})</code> returns ${ret} to its caller.`, id);
+    } else {
+      info[id].st = "no";
+      fr.n = `${v} ≤ ${min} ✗ → left + right`;
+      snap([9, 12, 13], `${v} ≤ ${min} → don't count`,
+        `${v} isn't greater than the smallest ancestor (${min}), so it's not greater than <b>any</b> ancestor → no +1. ${v} is now the smallest on the path → pass <code>root->data</code> (${v}) down as the new min.`, id, String(v));
+      L = helper(t.nodes[id].left, v, id, "Left");
+      fr.n = `${v} ≤ ${min} ✗ → ${L} + right`;
+      R = helper(t.nodes[id].right, v, id, "Right");
+      ret = L + R;
+      fr.n = `${v} ≤ ${min} ✗ → ${L} + ${R}`;
+      info[id].ret = ret;
+      snap([12, 13], `${v} returns ${L} + ${R} = ${ret}`,
+        `Both subtrees are done. <code>legacyHelper(${v}, ${min})</code> returns ${ret} to its caller.`, id);
+    }
+    frames.pop();
+    return ret;
+  }
+
+  const r = t.root, rv = V(r);
+  const top = {txt: `legacyCount(${rv})`, n: ""};
+  frames.push(top);
+  info[r].st = "root";
+  snap([0, 1, 2, 3], "Start at the root",
+    `The root (${rv}) has no ancestors, so it's never counted. The wrapper passes ${rv} as the starting min to both children.`, r, "Start");
+  const L = helper(t.nodes[r].left, rv, r, "Left");
+  top.n = `${L} + right`;
+  const R = helper(t.nodes[r].right, rv, r, "Right");
+  top.n = `${L} + ${R}`;
+  snap([2, 3], `Answer: ${L} + ${R} = ${L + R}`,
+    `legacyCount returns <b>${L + R}</b>.`, r, "return");
+  S[S.length-1].total = L + R;
+  return S;
+}
+
+function renderTree(s){
+  const gap = 56, top = 26, dy = 64;
+  const W = Math.max(1, T.cols) * gap + 20, H = (T.maxD + 1) * dy + 24;
+  let lines = "", circles = "";
+  T.nodes.forEach((n, id) => {
+    const x = 10 + n.x * gap + gap/2, y = top + n.d * dy;
+    for (const c of [n.left, n.right]) if (c >= 0){
+      const m = T.nodes[c];
+      lines += `<line x1="${x}" y1="${y}" x2="${10 + m.x*gap + gap/2}" y2="${top + m.d*dy}" stroke="var(--line)" stroke-width="2"/>`;
+    }
+    const inf = s.info[id];
+    const isCur = s.focus === id;
+    let fill = "var(--card)", stroke = "var(--ink)";
+    if (inf.st === "yes"){ fill = "var(--okbg)"; stroke = "var(--ok)"; }
+    if (inf.st === "no" || inf.st === "root"){ fill = "var(--no)"; stroke = "var(--mute)"; }
+    if (isCur){ stroke = "var(--hlb)"; }
+    circles += `<circle cx="${x}" cy="${y}" r="17" fill="${fill}" stroke="${stroke}" stroke-width="${isCur ? 4 : 2}"/>`;
+    circles += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="14" font-weight="700" fill="var(--ink)">${esc(n.val)}</text>`;
+    if (inf.st === "yes") circles += `<text x="${x + 15}" y="${y - 12}" font-size="13" font-weight="700" fill="var(--ok)">✓</text>`;
+    const tag = inf.st === "root" ? "root" : inf.min !== null ? `min ${inf.min}` : "";
+    if (tag) circles += `<text x="${x}" y="${y + 31}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="var(--acc)">${tag}</text>`;
+  });
+  document.getElementById("tree").innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W * 1.25}px;margin:0 auto">${lines}${circles}</svg>`;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length - 1;
+  document.getElementById("exp").innerHTML = `<h2>${s.title}</h2><p>${s.text}</p>`;
+  document.getElementById("code").innerHTML = CODE.map(([c, p], k) =>
+    `<div class="ln${s.lines.includes(k) ? " on" : ""}"><span>${esc(c) || " "}</span><span class="pts">${p}</span></div>`).join("");
+  if (T.root >= 0) renderTree(s); else document.getElementById("tree").innerHTML = '<span style="color:var(--mute)">(empty)</span>';
+  const fr = s.frames.slice().reverse();
+  document.getElementById("frames").innerHTML = fr.map((f, k) =>
+    `<div class="fr${k === 0 ? " top" : ""}">${esc(f.txt)}${f.n ? `<span class="n">${esc(f.n)}</span>` : ""}</div>`).join("");
+  document.getElementById("total").innerHTML = s.total !== null ? `<div class="total">legacyCount returns ${s.total}</div>` : "";
+  let tagIdx = 0;
+  steps.forEach((x, k) => { if (x.tag && k <= cur) tagIdx = k; });
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("cur", +b.dataset.k === tagIdx));
+}
+
+function rebuild(keepStart){
+  steps = build(T, document.getElementById("hideNull").checked);
+  cur = 0;
+  const last = steps[steps.length - 1];
+  document.getElementById("jumps").innerHTML = steps.map((s, k) => {
+    if (!s.tag) return "";
+    const yes = s.focus >= 0 && last.info[s.focus] && last.info[s.focus].st === "yes" && s.tag !== "Start" && s.tag !== "return";
+    return `<button data-k="${k}" class="${yes ? "yes" : ""}">${esc(s.tag)}${yes ? " ✓" : ""}</button>`;
+  }).join("");
+  document.querySelectorAll("#jumps button").forEach(b => b.onclick = () => { cur = +b.dataset.k; render(); });
+  render();
+}
+
+function load(str){
+  T = parse(str);
+  if (T.root >= 0) layout(T);
+  rebuild();
+}
+
+document.getElementById("hideNull").onchange = () => rebuild();
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+document.getElementById("load").onclick = () => {
+  const err = document.getElementById("err");
+  const raw = document.getElementById("inTree").value;
+  const toks = raw.split(",").map(x => x.trim()).filter(x => x.length);
+  if (toks.some(x => !/^(null|-?\d+)$/i.test(x))) return err.textContent = "Use whole numbers or null, separated by commas.";
+  if (toks.filter(x => !/^null$/i.test(x)).length > 15) return err.textContent = "Max 15 nodes.";
+  err.textContent = "";
+  load(raw);
+  window.scrollTo({top:0, behavior:"smooth"});
+};
+document.getElementById("reset").onclick = () => {
+  document.getElementById("inTree").value = EXAMPLE;
+  document.getElementById("err").textContent = "";
+  load(EXAMPLE);
+};
+load(EXAMPLE);
+</script>
+</body>
+</html>

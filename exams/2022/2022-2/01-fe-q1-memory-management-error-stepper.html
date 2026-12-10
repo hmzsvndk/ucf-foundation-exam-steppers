@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Q1 – Memory Management Error Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e4e2dc;--hl:#fff1b8;--ok:#1f7a4d;--okbg:#e6f4ec;--err:#b42318;--errbg:#fdecea;--acc:#2f5bd3;--accbg:#e8eefc;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#ecebe6;--mute:#9a9992;--line:#34332f;--hl:#4a4220;--ok:#5cc58d;--okbg:#17321f;--err:#ff7b6e;--errbg:#3a1a17;--acc:#7f9cff;--accbg:#232b45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.35;cursor:default}
+button.err{color:var(--err);font-family:var(--mono);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 6px}
+.slots{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.slot{min-width:40px;height:28px;border-bottom:2px solid var(--ink);display:inline-flex;align-items:flex-end;justify-content:center;font-weight:700;color:var(--err);font-family:var(--mono);font-size:16px;padding-bottom:2px}
+.slot.pick{color:var(--acc)}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}
+@media (max-width:660px){.grid{grid-template-columns:1fr}}
+.grid .card{margin:0}
+.code{font-family:var(--mono);font-size:13px}
+.ln{display:flex;gap:8px;padding:2px 6px;border-radius:5px;white-space:pre;border:1px solid transparent}
+.ln .n{color:var(--mute);width:20px;text-align:right;flex:none}
+.ln .m{width:12px;flex:none;font-weight:700}
+.ln.cur{background:var(--hl)}
+.ln.bad .m{color:var(--err)}
+.ln.bad .n{color:var(--err);font-weight:700}
+.quiz .ln{cursor:pointer}
+.quiz .ln:hover{border-color:var(--line)}
+.ln.sel{background:var(--accbg);border-color:var(--acc)}
+.ln.right{background:var(--okbg);border-color:var(--ok)}
+.ln.wrong{background:var(--errbg);border-color:var(--err)}
+.ln.miss{border:1px dashed var(--err)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-family:var(--mono);font-weight:600;width:44px}
+td.val{font-family:var(--mono)}
+.g{color:var(--mute);font-style:italic}
+.chg{background:var(--hl);border-radius:3px;padding:0 3px}
+.blk{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:5px 8px;margin-bottom:6px;font-size:13px}
+.blk b{font-family:var(--mono)}
+.badge{font-size:11px;font-weight:700;border-radius:20px;padding:1px 8px;white-space:nowrap}
+.b-ok{background:var(--okbg);color:var(--ok)}
+.b-freed{background:var(--line);color:var(--mute)}
+.b-leak,.b-double{background:var(--errbg);color:var(--err)}
+.blk.freed b{text-decoration:line-through;color:var(--mute)}
+.verdict{font-weight:700;margin-bottom:4px}
+.verdict.ok{color:var(--ok)}
+.verdict.bad{color:var(--err)}
+.fix{margin-top:6px;font-size:14px}
+.fix code{font-family:var(--mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.ctrl{justify-content:space-between;margin-top:10px}
+.cnt{color:var(--mute);font-size:13px}
+.banner{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:600;font-size:14px}
+.banner.bad{background:var(--errbg);color:var(--err)}
+.empty{color:var(--mute);font-size:13px}
+details{font-size:14px}
+summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 0;padding-left:18px}
+details li{margin-bottom:3px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dynamic Memory Management — find the error lines</h1>
+  <div class="sub">Step through one line at a time. ← / → keys work too.</div>
+
+  <div class="row" id="tabs"></div>
+
+  <div class="card">
+    <div class="lbl" id="slotLbl">Lines with Memory Management Errors</div>
+    <div class="slots" id="slots"></div>
+    <div class="row" style="margin-top:10px">
+      <span class="cnt">Jump:</span>
+      <div class="row" id="jumps"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <div class="lbl" style="margin:0">Code</div>
+        <button id="quizBtn">Test yourself</button>
+      </div>
+      <div class="code" id="code"></div>
+      <div id="quizBox" class="hidden" style="margin-top:10px">
+        <div class="empty" id="quizHint"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="checkBtn">Check</button>
+          <button id="clearBtn">Clear</button>
+        </div>
+        <div id="quizRes"></div>
+      </div>
+    </div>
+    <div class="card" id="memCard">
+      <div class="lbl">Variables (stack)</div>
+      <table id="vars"></table>
+      <div class="lbl" style="margin-top:12px">Heap blocks</div>
+      <div id="heap"></div>
+    </div>
+  </div>
+
+  <div class="card" id="stepCard">
+    <div class="verdict" id="verdict"></div>
+    <div id="expl"></div>
+    <div class="fix" id="fix"></div>
+    <div class="row ctrl">
+      <button id="back">◀ Back</button>
+      <span class="cnt" id="cnt"></span>
+      <button id="next">Next ▶</button>
+    </div>
+    <div id="banner"></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>The 6 patterns FE uses (check every line for these)</summary>
+      <ul>
+        <li><b>Uninitialized pointer</b> — writing through a pointer (<code>*p</code>, <code>p[i]</code>, <code>strcpy(p,…)</code>) that was never assigned.</li>
+        <li><b>Memory leak</b> — overwriting the only pointer to a block (<code>p2 = p1;</code>, <code>q = NULL;</code>), or freeing an array of pointers before its rows.</li>
+        <li><b>Double free</b> — freeing a block twice, often through an alias (<code>p2 == p1</code>).</li>
+        <li><b>Freeing non-heap memory</b> — <code>free()</code> on a stack variable or array.</li>
+        <li><b>Use after free</b> — touching a block after it was freed.</li>
+        <li><b>Wrong type / out of bounds</b> — an int stored in a pointer slot, a wrong <code>sizeof</code>, or an index past the end.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+const P = {
+exam:{name:"Exam Q1", key:[5,10,11,14,16],
+ code:["int n = 10;","int *p1, *p2, *p3, **p4;",'char str1[100] = "test string";',"char *str2;","strcpy(str2, str1);","p1 = (int *)malloc(n * sizeof(int));","p2 = (int *)malloc(n * sizeof(int));","for(int i=0; i<n; i++)","    p1[i] = rand()%100;","p2 = p1;","*p3 = 50;","p4 = (int **) malloc(n * sizeof(int*));","for(int i=0; i<n; i++)","    p4[i] = -5;","free(p1);","free(p2);","free(p4);"],
+ vars:["n","p1","p2","p3","p4","str1","str2"],
+ steps:[
+  {l:1,v:{n:"10"},t:"Plain int on the stack. No heap involved."},
+  {l:2,v:{p1:"?",p2:"?",p3:"?",p4:"?"},t:"Declaring pointers is fine. They hold garbage (?) until assigned. Only USING one before assigning it is an error. Note: p4 is int** (pointer to pointers)."},
+  {l:3,v:{str1:'"test string"'},t:"Stack array with room for 100 chars. Fine."},
+  {l:4,v:{str2:"?"},t:"Declaring str2 is fine, but it points nowhere yet."},
+  {l:5,e:"Copy into an unallocated pointer",t:"strcpy writes to wherever str2 points. str2 was never malloc'd, so the copy goes to a garbage address.",fix:"str2 = malloc(strlen(str1) + 1); before the strcpy."},
+  {l:6,h:{A:["10 ints","ok"]},v:{p1:"@A"},t:"Block A gets 10 ints and p1 points to it. The size n * sizeof(int) is correct."},
+  {l:7,h:{B:["10 ints","ok"]},v:{p2:"@B"},t:"Block B gets 10 ints and p2 points to it."},
+  {l:8,t:"Loop header: i = 0 … 9. Fine."},
+  {l:9,h:{A:["10 ints (random values)","ok"]},t:"Writes p1[0] … p1[9], which are exactly A's 10 slots. In bounds."},
+  {l:10,e:"Memory leak",v:{p2:"@A"},h:{B:[null,"leak"]},t:"p2 is overwritten with p1's address. Nothing points to B any more, so it can never be freed.",fix:"free(p2); before p2 = p1;"},
+  {l:11,e:"Uninitialized pointer",t:"p3 was never assigned, so *p3 = 50 writes into a random address.",fix:"p3 = malloc(sizeof(int)); first."},
+  {l:12,h:{C:["10 int* slots","ok"]},v:{p4:"@C"},t:"p4 is int**, so this is an array of n int*. sizeof(int*) is correct here. Fine."},
+  {l:13,t:"Loop header: i = 0 … 9. Fine."},
+  {l:14,e:"Int stored in a pointer slot",h:{C:["10 int* slots = -5 (bogus addresses)","ok"]},t:"p4[i] is an int*, not an int. Storing -5 turns each slot into a bogus address. No memory was ever allocated for the ints.",fix:"p4[i] = malloc(sizeof(int)); *p4[i] = -5;"},
+  {l:15,h:{A:[null,"freed"]},t:"Frees block A. That's fine because A is allocated and hasn't been freed yet. From here on, both p1 and p2 dangle."},
+  {l:16,e:"Double free",h:{A:[null,"double"]},t:"Since line 10, p2 == p1, so this frees A a second time. B is still leaked.",fix:"Fixing line 10 (free B first) also fixes this."},
+  {l:17,h:{C:[null,"freed"]},t:"Frees block C. Fine: the p4[i] slots never pointed to heap memory, so nothing else needs freeing first."}
+ ]},
+p1:{name:"Practice 1", key:[4,5,7],
+ code:["int x = 3;","int *a = malloc(5 * sizeof(int));","int *b = malloc(5 * sizeof(int));","a = &x;","b[5] = 1;","free(b);","free(a);"],
+ vars:["x","a","b"],
+ steps:[
+  {l:1,v:{x:"3"},t:"Stack int. Fine."},
+  {l:2,h:{A:["5 ints","ok"]},v:{a:"@A"},t:"Block A gets 5 ints. Fine."},
+  {l:3,h:{B:["5 ints","ok"]},v:{b:"@B"},t:"Block B gets 5 ints. Fine."},
+  {l:4,e:"Memory leak",v:{a:"@x"},h:{A:[null,"leak"]},t:"a now points to the stack variable x. Nothing points to A any more.",fix:"free(a); first."},
+  {l:5,e:"Out of bounds",t:"B holds 5 ints, so the valid indices are 0–4. b[5] writes past the end.",fix:"b[4] = 1; (or allocate 6)."},
+  {l:6,h:{B:[null,"freed"]},t:"Frees B. Fine."},
+  {l:7,e:"Freeing non-heap memory",t:"a points to x, a stack variable. free() only accepts addresses returned by malloc/calloc/realloc.",fix:"Don't free it (and fix line 4)."}
+ ]},
+p2:{name:"Practice 2", key:[5,9],
+ code:["char *s = malloc(6);",'strcpy(s, "hello");',"char *t = s;","free(s);","t[0] = 'H';","int **m = malloc(3 * sizeof(int*));","for (int i = 0; i < 3; i++)","    m[i] = malloc(4 * sizeof(int));","free(m);"],
+ vars:["s","t","m"],
+ steps:[
+  {l:1,h:{S:["6 chars","ok"]},v:{s:"@S"},t:"Block S gets 6 bytes. Fine."},
+  {l:2,h:{S:['"hello\\0"',"ok"]},t:"\"hello\" is 5 chars + '\\0' = 6, so it fits exactly. Fine."},
+  {l:3,v:{t:"@S"},t:"t is just a second name for S. No new memory. Fine."},
+  {l:4,h:{S:[null,"freed"]},t:"Frees S. Fine. From here on, t dangles."},
+  {l:5,e:"Use after free",t:"t still points to S, which was freed on line 4.",fix:"Do this before free(s)."},
+  {l:6,h:{M:["3 int* slots","ok"]},v:{m:"@M"},t:"An array of 3 row pointers. sizeof(int*) is correct. Fine."},
+  {l:7,t:"Loop header. Fine."},
+  {l:8,h:{R0:["4 ints (m[0])","ok"],R1:["4 ints (m[1])","ok"],R2:["4 ints (m[2])","ok"]},t:"Each row gets its own block of 4 ints. Fine."},
+  {l:9,e:"Memory leak",h:{M:[null,"freed"],R0:[null,"leak"],R1:[null,"leak"],R2:[null,"leak"]},t:"Freeing only m loses the only pointers to the 3 rows.",fix:"for (…) free(m[i]); then free(m);"}
+ ]},
+p3:{name:"Practice 3", key:[3,7,9,10],
+ code:["int *p;","int *q = malloc(sizeof(int));","*p = 5;","p = q;","q = malloc(sizeof(int));","free(p);","free(p);","char name[20];","free(name);","q = NULL;"],
+ vars:["p","q","name"],
+ steps:[
+  {l:1,v:{p:"?"},t:"Declared, holds garbage. Fine so far."},
+  {l:2,h:{A:["1 int","ok"]},v:{q:"@A"},t:"Block A gets 1 int. Fine."},
+  {l:3,e:"Uninitialized pointer",t:"p was never assigned, so *p = 5 writes to a random address.",fix:"Assign p first."},
+  {l:4,v:{p:"@A"},t:"p now shares A with q. p didn't own anything before, so there's no leak."},
+  {l:5,h:{B:["1 int","ok"]},v:{q:"@B"},t:"q gets the new block B. A is still reachable through p, so this is not a leak."},
+  {l:6,h:{A:[null,"freed"]},t:"Frees A. Fine."},
+  {l:7,e:"Double free",h:{A:[null,"double"]},t:"A was already freed on line 6.",fix:"Remove it, or set p = NULL; after the first free."},
+  {l:8,v:{name:"char[20]"},t:"Stack array. Fine."},
+  {l:9,e:"Freeing non-heap memory",t:"name is a stack array, not memory from malloc.",fix:"Don't free it."},
+  {l:10,e:"Memory leak",v:{q:"NULL"},h:{B:[null,"leak"]},t:"q held the only pointer to B.",fix:"free(q); first."}
+ ]}
+};
+
+let cur="exam", k=0, quiz=false, sel=new Set(), graded=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function state(pr,upto){
+  const v={},h={};
+  pr.vars.forEach(x=>v[x]="");
+  for(let i=0;i<=upto;i++){
+    const s=pr.steps[i];
+    if(s.v)Object.assign(v,s.v);
+    if(s.h)for(const id in s.h){
+      const [lab,st]=s.h[id];
+      h[id]={lab:lab??(h[id]?h[id].lab:""),st,line:h[id]?h[id].line:s.l};
+    }
+  }
+  return {v,h};
+}
+
+function fmtVal(val,h){
+  if(val==="")return '<span class="g">—</span>';
+  if(val==="?")return '<span class="g">? garbage</span>';
+  if(val[0]==="@"){
+    const id=val.slice(1);
+    if(h[id]){
+      const st=h[id].st;
+      if(st==="freed"||st==="double")return "→ "+id+' <span class="g">(freed: dangling)</span>';
+      return "→ "+id;
+    }
+    return "→ "+esc(id)+' <span class="g">(stack)</span>';
+  }
+  return esc(val);
+}
+
+const BADGE={ok:["allocated","b-ok"],freed:["freed","b-freed"],leak:["LEAKED","b-leak"],double:["freed twice!","b-double"]};
+
+function render(){
+  const pr=P[cur], s=pr.steps[k];
+  // tabs
+  $("tabs").innerHTML=Object.keys(P).map(id=>`<button data-p="${id}" class="${id===cur?"on":""}">${P[id].name}</button>`).join("");
+  // slots
+  const found=pr.steps.slice(0,k+1).filter(x=>x.e).map(x=>x.l);
+  let shown, cls="";
+  if(quiz){shown=[...sel].sort((a,b)=>a-b);cls=" pick";$("slotLbl").textContent="Your answer ("+pr.key.length+" lines)";}
+  else{shown=found;$("slotLbl").textContent="Lines with Memory Management Errors";}
+  let sl="";
+  for(let i=0;i<Math.max(pr.key.length,shown.length);i++)sl+=`<span class="slot${cls}">${shown[i]??""}</span>`;
+  $("slots").innerHTML=sl;
+  // jumps
+  $("jumps").innerHTML=`<button data-j="0">Start</button>`+pr.key.map(l=>`<button class="err" data-j="${pr.steps.findIndex(x=>x.l===l)}">${l}</button>`).join("")+`<button data-j="${pr.steps.length-1}">End</button>`;
+  $("jumps").classList.toggle("hidden",quiz);
+  // code
+  const badSoFar=new Set(found);
+  $("code").className="code"+(quiz?" quiz":"");
+  $("code").innerHTML=pr.code.map((c,i)=>{
+    const l=i+1; let c2="ln", mark="";
+    if(quiz){
+      if(graded){
+        const inKey=pr.key.includes(l), picked=sel.has(l);
+        if(picked&&inKey){c2+=" right";mark="✓";}
+        else if(picked){c2+=" wrong";mark="✗";}
+        else if(inKey){c2+=" miss";mark="!";}
+      } else if(sel.has(l)) c2+=" sel";
+    } else {
+      if(l===s.l)c2+=" cur";
+      if(badSoFar.has(l)){c2+=" bad";mark="✗";}
+    }
+    return `<div class="${c2}" data-l="${l}"><span class="n">${l}</span><span class="m">${mark}</span>${esc(c)}</div>`;
+  }).join("");
+  // memory
+  $("memCard").classList.toggle("hidden",quiz);
+  $("stepCard").classList.toggle("hidden",quiz);
+  $("quizBox").classList.toggle("hidden",!quiz);
+  $("quizBtn").textContent=quiz?"Back to stepper":"Test yourself";
+  $("quizBtn").className=quiz?"on":"";
+  if(!quiz){
+    const st=state(pr,k), prev=k>0?state(pr,k-1):{v:{},h:{}};
+    $("vars").innerHTML=pr.vars.map(x=>{
+      const changed=s.v&&x in s.v;
+      return `<tr><td>${x}</td><td class="val"><span class="${changed?"chg":""}">${fmtVal(st.v[x],st.h)}</span></td></tr>`;
+    }).join("");
+    const ids=Object.keys(st.h);
+    $("heap").innerHTML=ids.length?ids.map(id=>{
+      const b=st.h[id], [bt,bc]=BADGE[b.st];
+      const changed=s.h&&id in s.h;
+      return `<div class="blk ${b.st==="freed"||b.st==="double"?"freed":""}" ${changed?'style="border-color:var(--acc)"':""}><span><b>${id}</b> · ${esc(b.lab)} <span class="g">(line ${b.line})</span></span><span class="badge ${bc}">${bt}</span></div>`;
+    }).join(""):'<div class="empty">Nothing allocated yet.</div>';
+    // step
+    $("verdict").className="verdict "+(s.e?"bad":"ok");
+    $("verdict").textContent=`Line ${s.l}: `+(s.e?"ERROR: "+s.e:"OK");
+    $("expl").textContent=s.t;
+    $("fix").innerHTML=s.fix?`<b>Fix:</b> <code>${esc(s.fix)}</code>`:"";
+    $("cnt").textContent=`Step ${k+1} / ${pr.steps.length}`;
+    $("back").disabled=k===0; $("next").disabled=k===pr.steps.length-1;
+    if(k===pr.steps.length-1){
+      const all=pr.steps.filter(x=>x.e).map(x=>x.l);
+      const match=all.join()===pr.key.join();
+      $("banner").innerHTML=`<div class="banner ${match?"":"bad"}">Stepper found: ${all.join(", ")}<br>Answer key: ${pr.key.join(", ")} ${match?"✓ match":"✗ mismatch"}</div>`;
+    } else $("banner").innerHTML="";
+  } else {
+    $("quizHint").textContent=`Tap the ${pr.key.length} lines you think have errors, then Check. Grading: 1 pt per correct line, 0 if you pick more than ${pr.key.length}.`;
+  }
+}
+
+function grade(){
+  const pr=P[cur]; graded=true;
+  let res;
+  if(sel.size>pr.key.length){
+    res=`<div class="banner bad">You picked ${sel.size} lines, more than ${pr.key.length}, so the score is 0.</div>`;
+  } else {
+    const ok=[...sel].filter(l=>pr.key.includes(l)).length;
+    res=`<div class="banner ${ok===pr.key.length?"":"bad"}">Score: ${ok} / ${pr.key.length}${ok===pr.key.length?" ✓":""}<br><span style="font-weight:400">Green = correct · red = wrong pick · dashed = missed</span></div>`;
+  }
+  render(); $("quizRes").innerHTML=res;
+}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,[data-l]"); if(!t)return;
+  if(t.dataset.p){cur=t.dataset.p;k=0;sel.clear();graded=false;$("quizRes").innerHTML="";render();return;}
+  if(t.dataset.j!==undefined){k=+t.dataset.j;render();return;}
+  if(t.id==="next"){if(k<P[cur].steps.length-1)k++;render();return;}
+  if(t.id==="back"){if(k>0)k--;render();return;}
+  if(t.id==="quizBtn"){quiz=!quiz;graded=false;$("quizRes").innerHTML="";render();return;}
+  if(t.id==="checkBtn"){grade();return;}
+  if(t.id==="clearBtn"){sel.clear();graded=false;$("quizRes").innerHTML="";render();return;}
+  if(quiz&&t.dataset.l){const l=+t.dataset.l;if(graded){graded=false;$("quizRes").innerHTML="";}sel.has(l)?sel.delete(l):sel.add(l);render();}
+});
+document.addEventListener("keydown",e=>{
+  if(quiz)return;
+  if(e.key==="ArrowRight"&&k<P[cur].steps.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trim_buffer errors stepper (Spring 2021 DS-A1)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.rt{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
+.src{font:13px/1.6 ui-monospace,Menlo,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto}
+.ln{display:flex;white-space:pre;padding:0 8px 0 0;border-left:3px solid transparent}
+.ln .g{width:22px;flex:none;text-align:center;color:var(--mute)}
+.ln.cur{background:var(--hlbg);border-left-color:var(--hl)}
+.ln.bad{background:var(--badbg);border-left-color:var(--bad)}
+.ln .new{color:var(--ok);font-weight:700}
+.ln .g.fx{color:var(--ok)}
+.ln .g.x{color:var(--bad)}
+.lbl{font-size:12px;color:var(--mute);margin:8px 0 2px}
+.lbl:first-of-type{margin-top:0}
+.arr{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px}
+.cell{display:flex;flex-direction:column;align-items:center;width:42px}
+.box{width:100%;height:40px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font:700 15px ui-monospace,Menlo,monospace;background:var(--panel)}
+.box.nul{color:var(--blue)}
+.box.junk{color:var(--mute);border-style:dashed;font-weight:400}
+.box.dots{border:none;color:var(--mute);font-weight:400}
+.box.on{border-color:var(--hl);background:var(--hlbg);outline:3px solid var(--hl);outline-offset:1px}
+.box.filled{border-color:var(--ok);background:var(--okbg)}
+.box.over{border:2px dashed var(--bad);background:var(--badbg);color:var(--bad);font-size:11px;font-weight:700;text-align:center;line-height:1.1}
+.box.unset{color:var(--mute);font-weight:400}
+.idx{font-size:11px;color:var(--mute)}
+.tag{font-size:11px;height:15px;font-weight:700;color:var(--hl)}
+.vars{display:flex;gap:10px;flex-wrap:wrap}
+.var{display:flex;align-items:center;gap:6px;font:13px ui-monospace,Menlo,monospace}
+.var .box{width:auto;min-width:56px;padding:0 8px;height:34px}
+.var .box.garb{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
+.empty{font-size:13px;color:var(--mute);font-style:italic}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+.explain ol{margin:6px 0;padding-left:22px}
+.explain li{margin:3px 0}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>trim_buffer: find the 3 errors</h1>
+  <div class="sub">Spring 2021 · Data Structures · Part A · Q1 (5 pts, Dynamic Memory). Run the code line by line and watch where it breaks.</div>
+
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Code <span class="rt" id="fx"></span></h2>
+    <div class="src" id="src"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Memory</h2>
+    <div class="lbl">buffer (caller's array, 1024 chars)</div>
+    <div class="arr" id="buf"></div>
+    <div class="lbl">local variables</div>
+    <div class="vars" id="vars"></div>
+    <div class="lbl">heap block that <code>string</code> points to</div>
+    <div class="arr" id="heap"></div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="nerr">Next error ⏭</button>
+    <button id="last">End</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Try your own buffer contents</h2>
+    <div class="row">
+      <label>string before the '\0' (0 to 12 chars)<input id="inS" value="CAT" maxlength="12" style="width:200px"></label>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  {t:"char * trim_buffer(char * buffer) {"},
+  {t:"    char *string;"},
+  {t:"    int length;", fix:1, nt:"    int length = 0;"},
+  {t:"    while (length < BUFFERSIZE && buffer[length] != '\\0')"},
+  {t:"        length++;"},
+  {t:"    string = malloc(sizeof(char) * (length));", fix:2, nt:"    string = malloc(sizeof(char) * (length + 1));"},
+  {t:"    length = 0;"},
+  {t:"    while ((string[length] = buffer[length]) != '\\0')"},
+  {t:"        length++;"},
+  {t:"    return;", fix:3, nt:"    return string;"},
+  {t:"}"}
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const show = c => c === '\0' ? '\\0' : c === ' ' ? '␣' : esc(c);
+let steps = [], cur = 0, chars = [];
+
+function build(str){
+  chars = [...str]; const len = chars.length, q = `"${esc(str)}"`;
+  steps = [];
+  let fixes = 0, length = '???', ptr = '???', heap = null;
+  const snap = o => steps.push(Object.assign({fixes, length, ptr,
+    heap: heap && {n:heap.n, vals:[...heap.vals], over:heap.over}, bi:null, hi:null, err:false}, o));
+
+  snap({line:0, cp:'Start', title:`Call trim_buffer with ${q}`,
+    html:`<p>buffer holds ${q}, then '\\0', then leftover garbage (grey) up to index 1023.</p>
+    <div class="rule">Post-condition: malloc <b>just enough</b> bytes for the characters <b>plus '\\0'</b>, copy them, and <b>return the pointer</b>. Check every line against that.</div>`});
+  snap({line:1, title:'char *string;',
+    html:`<p>Uninitialized pointer, but that's fine: malloc assigns it before anything reads it.</p>`});
+  snap({line:2, err:true, cp:'Error 1 (1 pt)', title:'Error 1: length is never initialized',
+    html:`<p><code>int length;</code> holds garbage. The very next loop reads it (<code>length &lt; BUFFERSIZE</code>, <code>buffer[length]</code>), so the scan could start anywhere.</p>
+    <div class="trap">Local variables in C are <b>not</b> set to 0 for you.</div>
+    <div class="ok">Fix: <code>int length = 0;</code> (or <code>length = 0;</code> before the first while loop). <b>1 pt</b></div>`});
+  fixes = 1; length = 0;
+  snap({line:2, title:'With the fix: length = 0',
+    html:`<p>Now the scan starts at index 0. From here on, each fix is applied as soon as it's found.</p>`});
+
+  for (let i = 0; i <= len; i++){
+    if (i < len){
+      length = i + 1;
+      snap({line:3, bi:i, title:`buffer[${i}] = '${show(chars[i])}'`,
+        html:`<p>${i} &lt; 1024 and '${show(chars[i])}' ≠ '\\0' → <code>length++</code> → <b>${i+1}</b></p>`});
+    } else {
+      snap({line:3, bi:len, cp:'Scan done', title:`buffer[${len}] is '\\0' → stop`,
+        html:`<p>Loop ends with <b>length = ${len}</b>. That counts only the real characters (like strlen), <b>not</b> the '\\0'.</p>`});
+    }
+  }
+
+  heap = {n:len, vals:Array(len).fill(null), over:true}; ptr = 'heap';
+  snap({line:5, err:true, cp:'Error 2 (3 pts)', title:`Error 2: malloc gives only ${len} byte${len === 1 ? '' : 's'}`,
+    html:`<p>${q} needs ${len} chars <b>+ 1 for '\\0'</b> = ${len+1} bytes. With only ${len}, the copy loop will later write '\\0' into string[${len}], past the end of the block (red dashed box): heap overflow.</p>
+    <div class="ok">Fix: <code>malloc(sizeof(char) * (length + 1))</code>. <b>3 pts</b>, the big one.</div>`});
+  fixes = 2; heap = {n:len+1, vals:Array(len+1).fill(null), over:false};
+  snap({line:5, title:`With the fix: ${len+1} byte${len ? 's' : ''}`,
+    html:`<p>Room for every character and the terminator. Fresh heap bytes are garbage (?) until written.</p>`});
+  length = 0;
+  snap({line:6, title:'length = 0',
+    html:`<p>Reset the index for the copy loop. This line is fine.</p>`});
+
+  for (let i = 0; i <= len; i++){
+    heap.vals[i] = i < len ? chars[i] : '\0';
+    if (i < len){
+      length = i + 1;
+      snap({line:7, bi:i, hi:i, title:`string[${i}] = buffer[${i}] = '${show(chars[i])}'`,
+        html:`<p>The copy happens inside the condition. '${show(chars[i])}' ≠ '\\0' → <code>length++</code> → <b>${i+1}</b></p>`});
+    } else {
+      snap({line:7, bi:len, hi:len, cp:'Copy done', title:`string[${len}] = '\\0' → stop`,
+        html:`<p>The '\\0' is copied too, then the loop stops. The new string is properly terminated.</p>
+        <div class="trap">This is exactly the byte that had no room with the original <code>malloc(... (length))</code>.</div>`});
+    }
+  }
+
+  snap({line:9, err:true, cp:'Error 3 (1 pt)', title:'Error 3: return; returns nothing',
+    html:`<p>The function is declared <code>char *</code>. A bare <code>return;</code> hands the caller nothing, so the new string is unreachable (and the block leaks).</p>
+    <div class="ok">Fix: <code>return string;</code> <b>1 pt</b></div>`});
+  fixes = 3;
+  snap({line:9, cp:'Answer', title:'What to write on the exam',
+    html:`<ol>
+      <li>Allocates <b>length</b> chars instead of <b>length + 1</b> (no room for '\\0'). <b>3 pts</b></li>
+      <li><b>length</b> must be initialized to 0 before the first while loop. <b>1 pt</b></li>
+      <li>Must <b>return string;</b> instead of an empty return. <b>1 pt</b></li>
+    </ol>
+    <div class="ok">✔ Matches the answer key. 5/5</div>
+    <div class="rule">Not on the key, don't spend time on them: <code>sizeof(char)</code>, the assignment inside the second while (intentional), no malloc cast, no NULL check, no free (the caller frees it).</div>`});
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], len = chars.length;
+  $('src').innerHTML = CODE.map((c,k) => {
+    const fixed = c.fix && s.fixes >= c.fix;
+    let cls = 'ln', g = '', gc = 'g';
+    if (fixed){ g = '✓'; gc += ' fx'; }
+    if (k === s.line){ cls += s.err ? ' bad' : ' cur'; if (s.err){ g = '✘'; gc = 'g x'; } else if (!fixed) g = '▶'; }
+    return `<div class="${cls}"><span class="${gc}">${g}</span>${fixed ? `<span class="new">${esc(c.nt)}</span>` : esc(c.t)}</div>`;
+  }).join('');
+  $('fx').textContent = `errors fixed: ${s.fixes} / 3`;
+
+  const bcells = [...chars, '\0'].map((c,k) => ({c, k, cls: c === '\0' ? 'box nul' : 'box'}));
+  bcells.push({c:'x', k:len+1, cls:'box junk'}, {c:'#', k:len+2, cls:'box junk'}, {c:'…', k:'', cls:'box dots'}, {c:'?', k:1023, cls:'box junk'});
+  $('buf').innerHTML = bcells.map(b => {
+    const on = s.bi === b.k;
+    return `<div class="cell"><div class="tag">${on ? 'i=' + b.k : ''}</div><div class="${b.cls}${on ? ' on' : ''}">${b.c === '…' ? '…' : show(b.c)}</div><div class="idx">${b.k}</div></div>`;
+  }).join('');
+
+  const lg = s.length === '???';
+  $('vars').innerHTML =
+    `<div class="var">length <div class="box${lg ? ' garb' : ''}">${s.length}</div></div>
+     <div class="var">string <div class="box${s.ptr === '???' ? ' unset' : ''}">${s.ptr === 'heap' ? '→ heap' : '???'}</div></div>`;
+
+  if (!s.heap){ $('heap').innerHTML = '<span class="empty">nothing allocated yet</span>'; }
+  else {
+    let h = s.heap.vals.map((v,k) => {
+      const on = s.hi === k;
+      const cls = v === null ? 'box unset' : v === '\0' ? 'box nul filled' : 'box filled';
+      return `<div class="cell"><div class="tag">${on ? 'i=' + k : ''}</div><div class="${cls}${on ? ' on' : ''}">${v === null ? '?' : show(v)}</div><div class="idx">${k}</div></div>`;
+    }).join('');
+    if (s.heap.over) h += `<div class="cell"><div class="tag" style="color:var(--bad)">'\\0'?</div><div class="box over">not<br>yours</div><div class="idx">${s.heap.n}</div></div>`;
+    $('heap').innerHTML = h;
+  }
+
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  $('nerr').disabled = !steps.some((x,j) => j > cur && x.err);
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+$('nerr').onclick = () => { const k = steps.findIndex((x,j) => j > cur && x.err); if (k >= 0) go(k); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+$('run').onclick = () => {
+  const v = $('inS').value;
+  if (v.length > 12){ $('err').textContent = 'Use at most 12 characters.'; return; }
+  if (/[^\x20-\x7e]/.test(v)){ $('err').textContent = 'Plain keyboard characters only.'; return; }
+  $('err').textContent = '';
+  build(v);
+};
+$('inS').addEventListener('keydown', e => { if (e.key === 'Enter') $('run').click(); });
+
+build('CAT');
+</script>
+</body>
+</html>

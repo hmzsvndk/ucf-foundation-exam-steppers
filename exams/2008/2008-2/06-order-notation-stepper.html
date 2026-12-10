@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order Notation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-desk clear, guess first, then see why
+   IDEA: the exam's answer column, revealed one line at a time, each backed by a picture of the work
+   PICTURE: for each operation, the actual work drawn at size n (levels, halvings, chains, columns)
+   COLOUR and TYPE: Lab poster: oxford blue band, white panels, magenta for work done/answer; Red Hat
+   LAYOUT: single column up to 900px: tabs a–j, question card, picture, answer sheet */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e6ebf7);--mute:light-dark(#5a6684,#9aa6c4);--line:light-dark(#d3d9e6,#22305a);--band:#0b1f4b;--hot:#e0115f;--hotbg:light-dark(#fde6ef,#3a0b22);--cell:light-dark(#e3e7ef,#1b2749)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header.band{background:var(--band);color:#fff;padding-bottom:18px}
+header .in,main{max-width:900px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,40px)/1.05 "Red Hat Display",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:#c6d0ea}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tabs button{background:#132a63;border-color:#3a4c80;color:#fff;min-width:44px;padding:0 12px}
+.tabs button.here{background:var(--hot);border-color:var(--hot)}
+.tabs button.seen::after{content:" ✓";font-size:12px}
+button{font:600 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.pri{background:var(--hot);border-color:var(--hot);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+.card h2{font:700 17px "Red Hat Display",sans-serif;margin:0 0 10px}
+.q{font-size:19px;font-weight:500;margin:0}
+.q .lt{font:700 19px "Red Hat Display",sans-serif;color:var(--hot);margin-right:6px}
+.ans{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-top:12px}
+.ans strong{font:700 clamp(32px,6vw,46px)/1 "Red Hat Display",sans-serif;color:var(--hot)}
+.ans .hid{font:600 18px "Red Hat Display",sans-serif;color:var(--mute);border:2px dashed var(--line);border-radius:8px;padding:8px 14px}
+.why{font-size:17px;margin-top:10px}
+.why b{color:var(--hot)}
+.trap{margin-top:10px;padding:8px 12px;border-left:4px solid var(--hot);background:var(--hotbg);border-radius:0 8px 8px 0;font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.nsel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;font-weight:600}
+.nsel button{min-width:52px;padding:0 10px}
+.nsel button.here{border-color:var(--hot);color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
+.pic{overflow-x:auto}
+.row{display:flex;gap:2px;margin-bottom:4px;align-items:center}
+.row .lab{flex:none;width:7.5em;font-size:13px;color:var(--mute)}
+.cells{display:flex;flex:1;gap:2px}
+.c{flex:1 1 0;height:26px;border-radius:3px;background:var(--cell);display:grid;place-items:center;font:600 11px "Red Hat Mono",monospace;color:var(--mute);min-width:6px}
+.c.on{background:var(--hot);color:#fff}
+.c.soft{background:var(--hotbg);color:var(--hot)}
+.c.off{opacity:.25}
+.blk{flex:1 1 0;height:26px;border-radius:3px;background:var(--hotbg);border:2px solid var(--hot)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:160px;border-bottom:2px solid var(--ink)}
+.bars i{flex:1 1 0;background:var(--hot);border-radius:2px 2px 0 0;min-width:3px}
+.tot{margin-top:10px;font-size:16px}
+.tot b{font:700 22px "Red Hat Display",sans-serif;color:var(--hot)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:600;font-size:13px}
+td.n{text-align:right;font-family:"Red Hat Mono",monospace;white-space:nowrap}
+td.a{font-weight:700;white-space:nowrap}
+tr.here td{background:var(--hotbg)}
+tr{cursor:pointer}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+@media(max-width:600px){.row .lab{width:5.5em}.q{font-size:17px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1>Order notation: guess, then see the work</h1>
+  <p>FE Q1, 10 points, 1 each, all or nothing. For each one: read it, say your answer, press Next to reveal it with a picture of the work at size n.</p>
+  <div class="tabs" id="tabs"></div>
+</div></header>
+
+<main class="band" style="padding-top:4px">
+  <div class="card">
+    <p class="q" id="q"></p>
+    <div class="ans" id="ans"></div>
+    <div class="why" id="why"></div>
+    <div id="trap"></div>
+    <div class="ctrl">
+      <button id="back">◀ Back</button>
+      <button class="pri" id="next">Next ▶</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card" id="picCard">
+    <h2 id="picTitle">The work, drawn</h2>
+    <div class="nsel" id="nsel">n =</div>
+    <div class="pic" id="pic"></div>
+    <div class="tot" id="tot"></div>
+  </div>
+
+  <div class="card">
+    <h2>Answer sheet <span style="font-weight:500;color:var(--mute)">(steps at n = <span id="nlab"></span>; tap a row to jump)</span></h2>
+    <table><thead><tr><th></th><th>Operation</th><th>Answer</th><th style="text-align:right">≈ steps</th></tr></thead><tbody id="sheet"></tbody></table>
+    <p class="note">Answers fill in as you reveal them. "lg" means log base 2.</p>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const lg=n=>Math.log2(n);
+const NS=[4,8,16,32];
+let n=16,at=0;
+const cells=(k,f)=>`<div class="cells">${Array.from({length:k},(_,i)=>f(i)).join('')}</div>`;
+const row=(lab,inner)=>`<div class="row"><span class="lab">${lab}</span>${inner}</div>`;
+const IT=[
+ {id:'a',q:'Using mergesort to sort n integers.',a:'O(n lg n)',short:'Mergesort',
+  why:'Mergesort halves the list until pieces have size 1: <b>lg n levels</b>. On every level the merges touch all <b>n</b> numbers once. So <b>n per level × lg n levels</b>.',
+  trap:'No best/worst split here: mergesort is n lg n every time.',
+  cnt:n=>n*lg(n),f:'n · lg n',
+  pic:n=>{let h='';for(let k=0;k<=lg(n);k++){const b=2**k;h+=row(`level ${k}: ${b}×${n/b}`,`<div class="cells">${Array.from({length:b},()=>'<span class="blk"></span>').join('')}</div>`)}return h+`<p class="note">Each row is ${n} numbers of merging work. Splitting stops after ${lg(n)} levels.</p>`}},
+ {id:'b',q:'Pushing n items onto an initially empty stack.',a:'O(n)',short:'n pushes',
+  why:'One push is <b>O(1)</b>: put the item on top, move top. Doing it <b>n</b> times is n × O(1) = <b>O(n)</b>.',
+  trap:'Don\'t answer O(1): that is ONE push. The question says n items.',
+  cnt:n=>n,f:'n × 1',
+  pic:n=>row('push #',cells(n,i=>`<span class="c on">${n<=16?i+1:''}</span>`))+`<p class="note">Each box is one push, constant work each.</p>`},
+ {id:'c',q:'Searching a sorted array of n elements with binary search (worst case).',a:'O(lg n)',short:'Binary, worst',
+  why:'Each check looks at the middle and <b>throws away half</b>. Worst case the target is never hit early, so you keep halving until 1 element is left: <b>lg n</b> halvings.',
+  trap:'Worst case for binary search is lg n, not n.',
+  cnt:n=>Math.floor(lg(n))+1,f:'lg n + 1 checks',
+  pic:n=>{let lo=0,hi=n-1,h='',k=1;while(lo<=hi){const m=(lo+hi)>>1;h+=row(`check ${k++}`,cells(n,i=>`<span class="c ${i===m?'on':i>=lo&&i<=hi?'soft':'off'}"></span>`));lo=m+1}return h+`<p class="note">Searching for a value bigger than everything: the live range (pink) halves each row.</p>`}},
+ {id:'d',q:'Searching a sorted array of n elements with binary search (best case).',a:'O(1)',short:'Binary, best',
+  why:'Best case: the <b>very first middle element</b> is the target. One comparison, no matter how big n is: <b>constant</b>.',
+  trap:'"Best case" means the luckiest input, not a small n.',
+  cnt:()=>1,f:'1 check',
+  pic:n=>row('check 1',cells(n,i=>`<span class="c ${i===((n-1)>>1)?'on':'soft'}">${i===((n-1)>>1)?'✓':''}</span>`))+`<p class="note">Target sits exactly in the middle → found immediately.</p>`},
+ {id:'e',q:'Searching a sorted array of n elements with linear search (worst case).',a:'O(n)',short:'Linear, worst',
+  why:'Linear search checks one element after another. Worst case the target is <b>last or missing</b>, so all <b>n</b> elements get checked.',
+  trap:'"Sorted" doesn\'t help a linear search. Only binary search uses it.',
+  cnt:n=>n,f:'n checks',
+  pic:n=>row('checked',cells(n,i=>`<span class="c on">${i===n-1?'✗':''}</span>`))+`<p class="note">Every box checked, target not found until the end.</p>`},
+ {id:'f',q:'Converting an infix expression with n symbols to postfix (standard algorithm).',a:'O(n)',short:'Infix → postfix',
+  why:'Each symbol is <b>read once</b>. Each operator is <b>pushed once and popped once</b> at most. That\'s a constant amount of work per symbol: <b>O(n)</b>.',
+  trap:'The inner "pop while…" loop doesn\'t make it n²: in total you can\'t pop more than you pushed.',
+  cnt:n=>2*n,f:'≤ 2n stack moves',
+  pic:n=>{const s=Array.from({length:n},(_,i)=>i%2?'+-*/'[(i>>1)%4]:String.fromCharCode(65+(i>>1)%26));return row('symbol',cells(n,i=>`<span class="c ${i%2?'on':'soft'}">${n<=16?s[i]:''}</span>`))+row('push+pop',cells(n,i=>`<span class="c ${i%2?'on':'off'}">${i%2&&n<=16?'2':''}</span>`))+`<p class="note">Letters go straight out (1 step). Operators: 1 push + 1 pop.</p>`}},
+ {id:'g',q:'Inserting n elements into an initially empty AVL tree (worst case).',a:'O(n lg n)',short:'AVL, n inserts',
+  why:'An AVL tree stays balanced, so its height is <b>O(lg n)</b>. Each insert walks down one path (lg n) and does at most one rotation (O(1)). <b>n inserts × lg n</b>.',
+  trap:'One AVL insert is O(lg n). The question asks for n of them.',
+  cnt:n=>{let t=0;for(let i=1;i<=n;i++)t+=Math.floor(lg(i))+1;return t},f:'Σ (lg i + 1)',
+  pic:n=>`<div class="bars">${Array.from({length:n},(_,i)=>`<i style="height:${(Math.floor(lg(i+1))+1)/n*100}%"></i>`).join('')}</div><p class="note">Bar i = nodes walked by insert i (tree height). Same scale as BST in (h): stays flat.</p>`},
+ {id:'h',q:'Inserting n elements into an initially empty BST with no balancing (worst case).',a:'O(n²)',short:'BST, n inserts',
+  why:'Worst case: insert values <b>already sorted</b> (1, 2, 3, …). Each goes to the right of the last, so the tree is a <b>straight chain</b>. Insert i walks i−1 nodes: 0 + 1 + … + (n−1) = n(n−1)/2 = <b>O(n²)</b>.',
+  trap:'Without balancing a BST can turn into a linked list. Compare with (g).',
+  cnt:n=>n*(n-1)/2,f:'n(n−1)/2',
+  pic:n=>`<div class="bars">${Array.from({length:n},(_,i)=>`<i style="height:${Math.max(i,0.3)/n*100}%"></i>`).join('')}</div><p class="note">Bar i = nodes walked by insert i. A staircase: total area ≈ n²/2.</p>`},
+ {id:'i',q:'Adding two n-digit numbers with the elementary-school algorithm.',a:'O(n)',short:'Add two numbers',
+  why:'You add <b>one column at a time</b>, right to left. Each column is constant work (2 digits + carry). There are <b>n</b> columns.',
+  trap:'n is the number of digits, not the value of the number.',
+  cnt:n=>n,f:'n columns',
+  pic:n=>{const d=i=>(i*7+3)%10,e=i=>(i*3+5)%10;return row('first',cells(n,i=>`<span class="c soft">${n<=16?d(i):''}</span>`))+row('+ second',cells(n,i=>`<span class="c soft">${n<=16?e(i):''}</span>`))+row('column adds',cells(n,()=>'<span class="c on"></span>'))+`<p class="note">One add per column, carry moves left.</p>`}},
+ {id:'j',q:'Postfix (postorder) traversal of a binary tree with n elements.',a:'O(n)',short:'Postorder',
+  why:'Every node is <b>visited once</b> (passed a constant 3 times in the walk). Constant work per node, n nodes: <b>O(n)</b>.',
+  trap:'Shape doesn\'t matter: balanced or a chain, it\'s still n visits.',
+  cnt:n=>n,f:'n visits',
+  pic:n=>row('node',cells(n,()=>'<span class="c on"></span>'))+`<p class="note">Each node printed exactly once.</p>`}
+];
+const STEPS=IT.flatMap((it,i)=>[{i,show:false},{i,show:true}]);
+const seen=new Set();
+const fmt=v=>Number.isInteger(v)?v.toLocaleString():v.toFixed(0);
+function render(){
+  const s=STEPS[at],it=IT[s.i];
+  if(s.show)seen.add(s.i);
+  $('tabs').innerHTML=IT.map((x,i)=>`<button type="button" data-i="${i}" class="${i===s.i?'here':''} ${seen.has(i)?'seen':''}">${x.id}</button>`).join('');
+  $('q').innerHTML=`<span class="lt">${it.id})</span>${it.q}`;
+  $('ans').innerHTML=s.show?`<strong>${it.a}</strong>`:`<span class="hid">Say your answer, then press Next</span>`;
+  $('why').innerHTML=s.show?it.why:'Ask yourself: what is one unit of work, and how many times does it happen? Which case (best/worst) is asked?';
+  $('trap').innerHTML=s.show?`<div class="trap">${it.trap}</div>`:'';
+  $('picCard').style.display=s.show?'':'none';
+  $('picTitle').textContent=`(${it.id}) the work, drawn`;
+  $('nsel').innerHTML='n = '+NS.map(v=>`<button type="button" data-n="${v}" class="${v===n?'here':''}">${v}</button>`).join('');
+  $('pic').innerHTML=it.pic(n);
+  $('tot').innerHTML=`n = ${n}: ${it.f} = <b>${fmt(it.cnt(n))}</b> steps`;
+  $('nlab').textContent=n;
+  $('sheet').innerHTML=IT.map((x,i)=>`<tr data-i="${i}" class="${i===s.i?'here':''}"><td>${x.id}</td><td>${x.short}</td><td class="a">${seen.has(i)?x.a:'?'}</td><td class="n">${seen.has(i)?fmt(x.cnt(n)):''}</td></tr>`).join('');
+  $('count').textContent=`Step ${at+1} of ${STEPS.length}`;
+  $('back').disabled=at===0;$('next').disabled=at===STEPS.length-1;
+}
+const jump=i=>{at=STEPS.findIndex(s=>s.i===i);render()};
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)jump(+b.dataset.i)});
+$('sheet').addEventListener('click',e=>{const r=e.target.closest('tr');if(r)jump(+r.dataset.i)});
+$('nsel').addEventListener('click',e=>{const b=e.target.closest('button');if(b){n=+b.dataset.n;render()}});
+$('next').onclick=()=>{if(at<STEPS.length-1){at++;render()}};
+$('back').onclick=()=>{if(at>0){at--;render()}};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+render();
+}
+</script>
+</body>
+</html>

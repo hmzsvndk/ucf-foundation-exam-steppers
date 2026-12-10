@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>numDirChange stepper (Summer 2023 A2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef0f5; --panel:#ffffff; --ink:#1c2235; --muted:#5c6479; --line:#cfd4e0;
+  --code:#f5f6fa; --hl:#ffeca0; --hl-ink:#3a2e00;
+  --A:#2e5fb8; --A-bg:#e2eafa; --B:#8a3fb5; --B-bg:#f1e6f8; --C:#1d8070; --C-bg:#dcf2ed;
+  --ok:#1e7a4c; --ok-bg:#dff2e7; --no:#b0352a; --no-bg:#fbe6e3; --dim:#a0a7b6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131722; --panel:#1b2030; --ink:#e3e7f0; --muted:#9aa2b6; --line:#30374a;
+    --code:#171c29; --hl:#55470f; --hl-ink:#fff1c0;
+    --A:#8fb2f2; --A-bg:#1e2b45; --B:#cfa0ee; --B-bg:#2e2140; --C:#6fd2bf; --C-bg:#173430;
+    --ok:#68d29c; --ok-bg:#163327; --no:#ff8c7e; --no-bg:#3a1f1d; --dim:#5e667a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131722; --panel:#1b2030; --ink:#e3e7f0; --muted:#9aa2b6; --line:#30374a;
+  --code:#171c29; --hl:#55470f; --hl-ink:#fff1c0;
+  --A:#8fb2f2; --A-bg:#1e2b45; --B:#cfa0ee; --B-bg:#2e2140; --C:#6fd2bf; --C-bg:#173430;
+  --ok:#68d29c; --ok-bg:#163327; --no:#ff8c7e; --no-bg:#3a1f1d; --dim:#5e667a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.codebox,td,th{font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.5rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--A);border-color:var(--A);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--A);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.9rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel);width:16em;max-width:100%}
+.msg{color:var(--no);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.2rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.rule{border-left:4px solid var(--A);background:var(--A-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--no);background:var(--no-bg)}
+.pts{font-size:.8rem;font-weight:600;background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:.88rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.heap{overflow-x:auto;padding:4px 0}
+.chain{display:flex;align-items:flex-start;min-width:max-content;padding-top:28px}
+.nw{position:relative;display:flex;flex-direction:column;align-items:center}
+.ptrs{position:absolute;top:-26px;display:flex;gap:3px}
+.p{font-size:.78rem;font-weight:700;border-radius:4px;padding:0 5px;font-family:"Fira Code",monospace}
+.pA{background:var(--A);color:var(--panel)}.pB{background:var(--B);color:var(--panel)}.pC{background:var(--C);color:var(--panel)}
+.node{display:flex;border:2px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.node div{padding:6px 9px;font-family:"Fira Code",monospace;min-width:36px;text-align:center}
+.node .nx{border-left:2px solid var(--line);color:var(--muted)}
+.node.inA{border-color:var(--A);background:var(--A-bg)}
+.node.inB{border-color:var(--B);background:var(--B-bg)}
+.node.inC{border-color:var(--C);background:var(--C-bg)}
+.arrow{padding:6px 5px 0;color:var(--muted);font-family:"Fira Code",monospace}
+.nullc{padding:6px 0 0 2px;font-family:"Fira Code",monospace;color:var(--muted);position:relative}
+.nullc .ptrs{top:-26px}
+.vars{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.var{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-family:"Fira Code",monospace;background:var(--code)}
+.var.res{border-color:var(--ok);background:var(--ok-bg);color:var(--ok);font-weight:600}
+.shape{font-family:"Fira Code",monospace;font-size:.95rem;line-height:1.25;margin:8px 0 0;white-space:pre;color:var(--ink)}
+.tblw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:center}
+th{color:var(--muted);font-weight:600}
+tr.cur td{background:var(--hl);color:var(--hl-ink)}
+td.yes{color:var(--ok);font-weight:700}
+td.no{color:var(--dim)}
+td.eq{color:var(--no);font-weight:600}
+.slot{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:5px 0}
+.slot .lbl{color:var(--muted)}
+.slot .val{font-weight:600}
+.slot.done .val{color:var(--ok)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>numDirChange: slide a three-node window</h1>
+  <p>Summer 2023, Section A, Q2 (10 pts). Pointers a, b, c sit on three consecutive nodes. Each step checks whether b is a peak or a valley, then slides everything one node right.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>List <input id="listIn" value="3, 8, 2, 2, 5, 6, 4, 8, 3" aria-label="List values, comma separated"></label>
+    <button id="apply">Load list</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel full">
+    <h2>Linked list</h2>
+    <div class="heap" id="heap"></div>
+    <div class="vars" id="vars"></div>
+  </section>
+  <section class="panel">
+    <h2>Code (answer key)</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Where the 10 points are</h2>
+    <div id="slots"></div>
+  </section>
+  <section class="panel full">
+    <h2>Window trace (what to scribble on the exam)</h2>
+    <div class="tblw" id="tbl"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CODE=[
+  {id:'sig',t:'int numDirChange(node *front) {'},
+  {id:'base',t:'    if (front == NULL || front->next == NULL ||\n        front->next->next == NULL)'},
+  {id:'ret0',t:'        return 0;'},
+  {id:'a',t:'    node* a = front;'},
+  {id:'b',t:'    node* b = a->next;'},
+  {id:'c',t:'    node* c = b->next;'},
+  {id:'r',t:'    int res = 0;'},
+  {id:'w',t:'    while (c != NULL) {'},
+  {id:'v',t:'        if (a->data > b->data && b->data < c->data) res++;'},
+  {id:'pk',t:'        if (a->data < b->data && b->data > c->data) res++;'},
+  {id:'s1',t:'        a = b;'},
+  {id:'s2',t:'        b = c;'},
+  {id:'s3',t:'        c = c->next;'},
+  {id:'cw',t:'    }'},
+  {id:'ret',t:'    return res;'},
+  {id:'end',t:'}'}];
+const SLOTS=[
+  {k:'base',l:'Lists of size 0, 1, 2 return 0',p:3},
+  {k:'setup',l:'a, b, c, res set up before loop',p:1},
+  {k:'loop',l:'Loop: while c != NULL, slide a, b, c',p:2},
+  {k:'valley',l:'Valley check: a > b and b < c',p:2},
+  {k:'peak',l:'Peak check: a < b and b > c',p:2}];
+const JUMPS=[
+  {label:'Base case',cp:'base'},{label:'Setup',cp:'setup'},{label:'First peak',cp:'peak'},
+  {label:'First valley',cp:'valley'},{label:'Equal-values trap',cp:'eq'},{label:'Return',cp:'ret'}];
+
+let vals=[3,8,2,2,5,6,4,8,3], S=[], k=0;
+
+function shape(x,y,z){
+  if(x<y&&y>z) return 'peak';
+  if(x>y&&y<z) return 'valley';
+  return 'none';
+}
+
+function build(v){
+  const n=v.length, out=[], rows=[], got={};
+  let a=-1,b=-1,c=-1,res=null;
+  const push=o=>out.push(Object.assign({cp:null,trap:false,pts:'',row:-1},o,{a,b,c,res,rows:rows.map(r=>Object.assign({},r)),got:Object.assign({},got)}));
+  push({line:'sig',title:'Start',text:`front points at the first node${n?' ('+v[0]+')':''}. The list has ${n} node${n===1?'':'s'}.`,rule:'Before coding, count how many nodes the smallest valid input needs: here, 3.'});
+  got.base=true;
+  if(n<3){
+    push({line:'base',cp:'base',pts:'3 pts',title:`Fewer than 3 nodes: return 0`,text:`With ${n} node${n===1?'':'s'} there’s no group of three, so no change of direction. Check front, front->next, front->next->next in that order: || stops at the first true one, so you never dereference NULL.`,rule:'Order inside || matters: check the shorter chain first.'});
+    push({line:'ret0',cp:'ret',title:'return 0',text:'Done.',rule:'Sizes 0, 1, 2 all return 0 by definition.'});
+    return out;
+  }
+  push({line:'base',cp:'base',pts:'3 pts',title:'At least 3 nodes: keep going',text:'All three checks are false, so we don’t return. Each check is safe because the one before it already guaranteed the pointer isn’t NULL.',rule:'Order inside || matters: check the shorter chain first.'});
+  a=0;b=1;c=2;res=0;got.setup=true;
+  push({line:'r',cp:'setup',pts:'1 pt',title:'Set up a, b, c and res = 0',text:`a = ${v[0]}, b = ${v[1]}, c = ${v[2]}: the first three consecutive nodes. res counts changes.`,rule:'Three pointers = one window. b is the middle value being tested.'});
+  let firstPeak=true, firstValley=true, firstEq=true, firstLoop=true;
+  while(c<n){
+    const x=v[a],y=v[b],z=v[c], sh=shape(x,y,z);
+    const ri=rows.length;
+    rows.push({x,y,z,sh:null,res:null});
+    const isEq=(x===y||y===z);
+    if(firstLoop){got.loop=true;}
+    push({line:'w',cp:null,pts:firstLoop?'2 pts':'',row:ri,title:`c != NULL: check window (${x}, ${y}, ${z})`,text:`c is on ${z}, so there’s a full window. b = ${y} is the middle.`,rule:'Loop on c != NULL: c is the front-most pointer, so when it falls off, there’s no full window left.'});
+    firstLoop=false;
+    // valley
+    let t1=x>y&&y<z;
+    const vEq=isEq&&firstEq;
+    if(t1){res++;}
+    let cpV=null;
+    if(t1&&firstValley){cpV='valley';firstValley=false;got.valley=true;}
+    push({line:'v',cp:cpV,pts:cpV?'2 pts':'',row:ri,title:`Valley? ${x} > ${y} and ${y} < ${z}: ${t1?'yes, res = '+res:'no'}`,text:t1?`${y} is lower than both neighbors: direction went down, then up.`:`${x} > ${y} is ${x>y}, ${y} < ${z} is ${y<z}. Both must be true.`,rule:'Valley: a > b and b < c, both strict.'});
+    let t2=x<y&&y>z;
+    if(t2){res++;}
+    let cpP=null;
+    if(t2&&firstPeak){cpP='peak';firstPeak=false;got.peak=true;}
+    let cp2=cpP, trap=false, text2, rule2='Peak: a < b and b > c, both strict.';
+    if(!cp2&&vEq){cp2='eq';firstEq=false;trap=true;}
+    if(t2) text2=`${y} is higher than both neighbors: direction went up, then down.`;
+    else if(trap) text2=`Equal values: ${x === y ? x+' and '+y : y+' and '+z} are the same, so the strict < and > are false in both checks. No change counted. Using <= or >= here would wrongly count it.`;
+    else text2=`${x} < ${y} is ${x<y}, ${y} > ${z} is ${y>z}. Both must be true.`;
+    if(trap) rule2='Strict comparisons only: equal neighbors never count as a change.';
+    rows[ri].sh=sh; rows[ri].res=res; rows[ri].eq=isEq;
+    push({line:'pk',cp:cp2,trap,pts:cpP?'2 pts':'',row:ri,title:`Peak? ${x} < ${y} and ${y} > ${z}: ${t2?'yes, res = '+res:'no'}`,text:text2,rule:rule2});
+    a=b;b=c;c=c+1;
+    push({line:'s3',row:ri,title:'Slide: a = b, b = c, c = c->next',text:c<n?`Window moves one node right: now (${v[a]}, ${v[b]}, ${v[c]}).`:`c moves to NULL: past the last node.`,rule:'Move a first, then b, then c. Doing c first would lose the old c that b needs.'});
+  }
+  push({line:'w',row:-1,title:'c == NULL: loop ends',text:`Every window of three consecutive nodes has been checked: ${n-2} in total.`,rule:'A list of n nodes has n − 2 windows.'});
+  push({line:'ret',cp:'ret',row:-1,title:`return res = ${res}`,text:`Answer: ${res} change${res===1?'':'s'} of direction.`,rule:'Return the counter, not a pointer.'});
+  return out;
+}
+
+function renderJumps(){
+  $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-i="${i}">${j.label}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>{
+    const j=JUMPS[+b.dataset.i];
+    b.disabled=!S.some(s=>s.cp===j.cp);
+    b.onclick=()=>{k=S.findIndex(s=>s.cp===j.cp);render();};
+  });
+}
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function render(){
+  const s=S[k];
+  $('explain').className='panel explain full'+(s.trap?' trap':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=CODE.map(l=>`<div class="ln${l.id===s.line||(s.line==='r'&&['a','b','c'].includes(l.id))?' cur':''}">${esc(l.t)}</div>`).join('');
+  let h='<div class="chain">';
+  vals.forEach((v,i)=>{
+    const tags=[];if(s.a===i)tags.push('<span class="p pA">a</span>');if(s.b===i)tags.push('<span class="p pB">b</span>');if(s.c===i)tags.push('<span class="p pC">c</span>');
+    const cls=s.a===i?'inA':s.b===i?'inB':s.c===i?'inC':'';
+    h+=`<div class="nw"><div class="ptrs">${tags.join('')}</div><div class="node ${cls}"><div>${v}</div><div class="nx">${i<vals.length-1?'•':'/'}</div></div></div>`;
+    if(i<vals.length-1)h+='<div class="arrow">→</div>';
+  });
+  if(!vals.length) h+='<div class="nullc">front = NULL</div>';
+  else h+=`<div class="arrow">→</div><div class="nullc"><div class="ptrs">${s.c===vals.length?'<span class="p pC">c</span>':''}</div>NULL</div>`;
+  h+='</div>';
+  $('heap').innerHTML=h;
+  let vh='';
+  if(s.a>=0){vh+=`<span class="var">a→${vals[s.a]}</span><span class="var">b→${vals[s.b]}</span><span class="var">c→${s.c<vals.length?vals[s.c]:'NULL'}</span>`;}
+  if(s.res!==null)vh+=`<span class="var res">res = ${s.res}</span>`;
+  $('vars').innerHTML=vh;
+  if(s.a>=0&&s.c<vals.length){
+    const x=vals[s.a],y=vals[s.b],z=vals[s.c],sh=shape(x,y,z);
+    const art=sh==='peak'?`  ${y}\n /  \\\n${x}    ${z}   peak`:sh==='valley'?`${x}    ${z}\n \\  /\n  ${y}   valley`:`${x} ${y} ${z}   no change`;
+    $('vars').innerHTML+=`<div class="shape" style="width:100%">${esc(art)}</div>`;
+  }
+  $('slots').innerHTML=SLOTS.map(sl=>`<div class="slot${s.got[sl.k]?' done':''}"><span class="lbl">${sl.l}</span><span class="val">${s.got[sl.k]?sl.p+' / '+sl.p:'– / '+sl.p}</span></div>`).join('');
+  if(s.rows.length){
+    $('tbl').innerHTML='<table><thead><tr><th>a</th><th>b</th><th>c</th><th>change?</th><th>res</th></tr></thead><tbody>'+
+      s.rows.map((r,i)=>`<tr class="${i===s.row?'cur':''}"><td>${r.x}</td><td>${r.y}</td><td>${r.z}</td><td class="${r.sh===null?'':r.sh!=='none'?'yes':r.eq?'eq':'no'}">${r.sh===null?'…':r.sh==='none'?(r.eq?'no (equal)':'no'):r.sh}</td><td>${r.res===null?'…':r.res}</td></tr>`).join('')+'</tbody></table>';
+  } else $('tbl').innerHTML='<p class="mono" style="color:var(--muted);margin:0">No windows yet.</p>';
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',S[k].cp===JUMPS[+b.dataset.i].cp));
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+function load(){
+  const raw=$('listIn').value.trim();
+  const nums=raw===''?[]:raw.split(/[,\s]+/).filter(Boolean).map(Number);
+  if(nums.some(x=>!Number.isInteger(x))){$('msg').textContent='Use whole numbers separated by commas.';return;}
+  if(nums.length>14){$('msg').textContent='Use at most 14 values.';return;}
+  $('msg').textContent='';vals=nums;S=build(vals);k=0;renderJumps();render();
+}
+$('apply').onclick=load;
+$('listIn').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+S=build(vals);renderJumps();render();
+</script>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive Multiply Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper precise
+   IDEA: a stack of index cards, one per call: cards pile up going down, then each one is filled in and removed on the way back
+   PICTURE: the call-stack pile with each card's waiting "5 + ?" and the expanded expression above it
+   COLOUR and TYPE: exam-blue band, paper white, blue = running, grey = waiting, ochre = base case, green = returning; IBM Plex Sans + Mono
+   LAYOUT: expression + stack + explanation + controls left; graded code, version and inputs right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#3a3f4c);
+--blue:light-dark(#1f5fd6,#78a3ff);--wait:light-dark(#dbe6ff,#243659);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#d9f1e3,#163826);
+--base:light-dark(#a86a00,#f0b440);--basebg:light-dark(#fdf0d2,#3d3017);
+--bad:light-dark(#c5302a,#ff6c63);--badbg:light-dark(#fbdfdc,#4a1e1c);
+--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 0;color:#c9d6f2;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+button,select{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.side{display:grid;gap:16px}
+.expr{font:600 17px/1.6 "IBM Plex Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 12px;overflow-x:auto;white-space:nowrap}
+.expr .v{color:var(--ok)}.expr .c{color:var(--blue)}
+.stk{display:flex;flex-direction:column;gap:8px;margin-top:14px;min-height:220px}
+.fr{border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.fr .call{font:600 16px "IBM Plex Mono",monospace}
+.fr .st{font-size:14px;color:var(--mut)}
+.fr .st b{color:var(--ink);font-family:"IBM Plex Mono",monospace}
+.fr.run{border-color:var(--blue);background:var(--wait)}
+.fr.wait{opacity:.85}
+.fr.base{border-color:var(--base);background:var(--basebg)}
+.fr.ret{border-color:var(--ok);background:var(--okbg)}
+.fr.err{border-color:var(--bad);background:var(--badbg)}
+.toplab{font-size:13px;color:var(--mut);display:flex;justify-content:space-between}
+.empty{color:var(--mut);font-size:15px;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
+.result{font:700 20px "IBM Plex Mono",monospace;margin-top:12px}
+.result.ok{color:var(--ok)}.result.bad{color:var(--bad)}
+.why{margin-top:14px;min-height:120px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--blue);min-height:44px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;padding:0 12px}
+.code{font:14px/1.6 "IBM Plex Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 0;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:12px;padding:0 12px;border-left:4px solid transparent;white-space:pre}
+.ln.on{background:var(--hl);border-left-color:var(--blue)}
+.ln.diff{color:var(--bad)}
+.ln small{font:600 12px "IBM Plex Sans",sans-serif;color:var(--ok);white-space:nowrap}
+.set{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.set label{font-size:14px;font-weight:600}
+.set .wide{grid-column:1/-1}
+.set select,.set input{display:block;width:100%;margin-top:4px}
+input[type=number]{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Recursive multiply: m × n as m + m + … + m</h1>
+  <p>FE Summer 2011 · Part B, Q2 · Recursive algorithms (10 pts) — every call, wait and return, one step at a time</p>
+</header>
+<div class="wrap">
+  <div class="main">
+    <div>
+      <section class="card">
+        <h2>What the first call is computing</h2>
+        <div class="expr" id="expr"></div>
+        <div class="stk" id="stk"></div>
+        <div class="result" id="result"></div>
+      </section>
+      <section class="card why" aria-live="polite">
+        <p class="msg" id="msg"></p>
+        <p class="rule" id="rule"></p>
+      </section>
+      <div class="ctl">
+        <button id="first" aria-label="First step">⏮</button>
+        <button id="back">◀ Back</button>
+        <button id="next" class="on">Next ▶</button>
+        <span class="cnt" id="cnt"></span>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+    <div class="side">
+      <section class="card">
+        <h2>Code (the line running now is highlighted; points from the key)</h2>
+        <div class="code" id="code"></div>
+        <p class="note" id="vnote"></p>
+      </section>
+      <section class="card">
+        <h2>Try your own</h2>
+        <div class="set">
+          <label>m<input type="number" id="m" value="5" min="-99" max="99"></label>
+          <label>n (n &gt; 0)<input type="number" id="n" value="4" min="1" max="8"></label>
+          <label class="wide">Version<select id="ver">
+            <option value="key">Answer key (correct)</option>
+            <option value="zero">Base case n == 0 returns 0 (also correct)</option>
+            <option value="bad0">Bug: base case returns 0 instead of m</option>
+            <option value="badn">Bug: calls multiply(m, n) — forgot the − 1</option>
+          </select></label>
+        </div>
+        <p class="note">n from 1 to 8. The buggy versions show what a grader sees when a piece is wrong.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const VER={
+ key:{baseN:1,baseVal:m=>m,baseTxt:'m',step:n=>n-1,recTxt:'n-1',note:'The answer key. (Its line "answer = m" is missing a semicolon; write the ; on the exam.)'},
+ zero:{baseN:0,baseVal:()=>0,baseTxt:'0',step:n=>n-1,recTxt:'n-1',note:'Also correct for n > 0: m × 0 = 0. It makes one extra call. Graders usually accept any correct base case, but the key\'s n == 1 matches the precondition n > 0.'},
+ bad0:{baseN:1,baseVal:()=>0,baseTxt:'0',step:n=>n-1,recTxt:'n-1',diff:3,note:'Wrong base value: the last call should give m (m × 1), not 0. The result comes out one m short: m × (n − 1).'},
+ badn:{baseN:1,baseVal:m=>m,baseTxt:'m',step:n=>n,recTxt:'n',diff:5,note:'n never shrinks, so the base case is never reached. In C this recurses until the stack overflows and the program crashes.'}};
+const PTS={2:'2 pts',3:'1 pt',4:'1 pt',5:'5 pts',6:'1 pt'};
+let steps=[],cur=0,V=VER.key,M=5,N=4,lastSig='';
+function codeLines(){return ['int multiply(int m, int n) {','    int answer;',`    if (n == ${V.baseN})`,`        answer = ${V.baseTxt};`,'    else',`        answer = m + multiply(m, ${V.recTxt});`,'    return answer;','}']}
+function build(m,n){
+  const S=[],F=[];const LIMIT=10;
+  const snap=o=>S.push(Object.assign({fr:F.map(f=>Object.assign({},f))},o));
+  let overflow=false;
+  function call(mm,nn,depth){
+    if(depth>LIMIT){overflow=true;return null}
+    const f={m:mm,n:nn,st:'run',note:'just called'};F.push(f);
+    snap({line:0,tag:depth===0?null:(depth===1?'rec':null),msg:`Call <b>multiply(${mm}, ${nn})</b>. A new frame goes on top of the stack with its own m = ${mm}, n = ${nn}.`,rule:'Every call gets its own copy of m, n and answer.'});
+    const isBase=nn===V.baseN;
+    f.note=`is n == ${V.baseN}? ${isBase?'yes':'no'}`;
+    snap({line:2,msg:`Is n == ${V.baseN}? n is ${nn}, so <b>${isBase?'yes':'no'}</b>${isBase?' → base case.':' → recursive step.'}`,rule:isBase?'<b>Base case</b> (2 pts): the smallest problem, answered directly, with no more calls. It is what stops the recursion.':'<b>Not the base case:</b> shrink the problem and let a recursive call do the rest.'});
+    if(isBase){
+      const v=V.baseVal(mm);f.st='base';f.val=v;f.note=`answer = ${V.baseTxt} = ${v}`;
+      snap({line:3,tag:'base',msg:`Base case: answer = ${V.baseTxt} = <b>${v}</b>.`,rule:V===VER.bad0?'<b>Bug:</b> m × 1 is m, not 0. Every level above builds on this value, so the whole answer comes out wrong.':`<b>1 pt:</b> ${V.baseN===1?'m × 1 = m':'m × 0 = 0'}.`});
+      f.st='ret';f.note=`returns ${v}`;
+      snap({line:6,ret:v,msg:`return <b>${v}</b>. This frame is done and comes off the stack.`,rule:'<b>1 pt:</b> return answer. The value goes back to the call that is waiting for it.'});
+      F.pop();return v;
+    }
+    const nn2=V.step(nn);
+    f.st='wait';f.note=`waiting: ${mm} + multiply(${mm}, ${nn2})`;f.wait=nn2;
+    snap({line:5,msg:`answer = m + multiply(m, ${V.recTxt}). C must first get multiply(${mm}, ${nn2}), so this frame <b>pauses</b> with "${mm} + ?".`,rule:V===VER.badn?'<b>Bug:</b> the call uses the same n, so the problem never gets smaller.':'<b>5 pts:</b> m (1), + (1), multiply (1), m (1), n − 1 (1). m × n = m + m × (n − 1).'});
+    const r=call(mm,nn2,depth+1);
+    if(r===null){return null}
+    const v=mm+r;f.st='ret';f.val=v;f.note=`answer = ${mm} + ${r} = ${v}`;f.wait=null;
+    snap({line:5,msg:`Back in multiply(${mm}, ${nn}): the call returned ${r}, so answer = ${mm} + ${r} = <b>${v}</b>.`,rule:'<b>Unwinding:</b> the frames finish in reverse order, newest first.'});
+    f.note=`returns ${v}`;
+    snap({line:6,ret:v,msg:`return <b>${v}</b>. Frame removed.`,rule:'One frame fewer on the stack.'});
+    F.pop();return v;
+  }
+  S.push({fr:[],line:-1,msg:`Start: multiply(${m}, ${n}) should give ${m} × ${n} = ${m*n}.`,rule:'<b>Idea:</b> m × n = m + m × (n − 1). Each call adds one m and passes a smaller n down.'});
+  const res=call(m,n,0);
+  if(overflow){
+    F.forEach(f=>f.st='wait');
+    S.push({fr:F.map(f=>Object.assign({},f)),line:5,tag:'final',over:true,msg:`The stack keeps growing: ${F.length} frames and n is still ${n}. This never stops → <b>stack overflow</b>.`,rule:'<b>Every recursive call must move toward the base case.</b> Here n never changes.'});
+  }else{
+    S.push({fr:[],line:-1,tag:'final',res,msg:`Final answer: multiply(${m}, ${n}) = <b>${res}</b>${res===m*n?` = ${m} × ${n} ✓`:`, but ${m} × ${n} = ${m*n} ✗`}.`,rule:res===m*n?'The stack is empty again: every call returned.':'The code ran fine but computed the wrong value. A grader takes points off the base case.'});
+  }
+  return S;
+}
+function expr(fr,final,res){
+  if(final&&res!==undefined) return `multiply(${M}, ${N}) = <span class="v">${res}</span>`;
+  if(!fr.length) return `multiply(${M}, ${N}) = <span class="c">?</span>`;
+  let s='';const open=[];
+  fr.forEach((f,i)=>{
+    if(f.st==='wait'){s+=`${f.m} + (`+(i===fr.length-1?`<span class="c">multiply(${f.m}, ${f.wait})</span>`:'');open.push(')')}
+    else if(f.st==='ret'||f.st==='base'){s+=`<span class="v">${f.val}</span>`}
+    else s+=`<span class="c">multiply(${f.m}, ${f.n})</span>`;
+  });
+  return `multiply(${M}, ${N}) = ${s}${open.slice(0,fr.filter(f=>f.st==='wait').length).join('')}`;
+}
+function render(){
+  const s=steps[cur];
+  $('expr').innerHTML=s.over?expr(s.fr)+' …':expr(s.fr,s.tag==='final',s.res);
+  const top=s.fr.slice().reverse();
+  $('stk').innerHTML=(top.length?`<div class="toplab"><span>top of stack (running now)</span><span>${top.length} frame${top.length>1?'s':''}</span></div>`:'')+
+    (top.length?top.map((f,i)=>`<div class="fr ${s.over?'err':i===0&&f.st==='wait'?'run':f.st}"><span class="call">multiply(${f.m}, ${f.n})</span><span class="st">${esc(f.note)}</span></div>`).join(''):'<div class="empty">Stack is empty</div>');
+  $('result').className='result'+(s.tag==='final'&&!s.over?(s.res===M*N?' ok':' bad'):'');
+  $('result').textContent=s.tag==='final'&&!s.over?`Result: ${s.res}`:'';
+  $('msg').innerHTML=s.msg;$('rule').innerHTML=s.rule;
+  $('code').innerHTML=codeLines().map((l,i)=>`<div class="ln${i===s.line?' on':''}${V.diff===i?' diff':''}"><span>${esc(l)}</span>${V===VER.key&&PTS[i]?`<small>${PTS[i]}</small>`:''}</div>`).join('');
+  $('cnt').textContent=`Step ${cur+1} / ${steps.length}`;$('scrub').value=cur;
+  $('back').disabled=$('first').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+}
+function load(){
+  M=Math.max(-99,Math.min(99,parseInt($('m').value,10)||0));N=Math.max(1,Math.min(8,parseInt($('n').value,10)||1));
+  $('m').value=M;$('n').value=N;V=VER[$('ver').value];
+  const sig=M+'|'+N+'|'+$('ver').value;if(sig===lastSig) return;lastSig=sig;
+  steps=build(M,N);cur=0;$('scrub').max=steps.length-1;$('vnote').textContent=V.note;
+  const J=[];const fi=t=>steps.findIndex(s=>s.tag===t);
+  if(fi('rec')>=0) J.push(`<button data-k="${fi('rec')-1}">Recursive step</button>`);
+  if(fi('base')>=0) J.push(`<button data-k="${fi('base')}">Base case</button>`);
+  const fr=steps.findIndex(s=>s.ret!==undefined&&s.fr.length>1);if(fr>=0) J.push(`<button data-k="${fr+1}">Unwinding starts</button>`);
+  J.push(`<button data-k="${steps.length-1}">Final answer</button>`);
+  $('jumps').innerHTML=J.join('');render();
+}
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('first').onclick=()=>{cur=0;render()};
+$('scrub').oninput=e=>{cur=+e.target.value;render()};
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.k;render()}});
+for(const id of ['m','n','ver']) $(id).addEventListener('change',load);
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName)&&e.target.type!=='range')return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}
+});
+load();
+}
+</script>
+</body>
+</html>

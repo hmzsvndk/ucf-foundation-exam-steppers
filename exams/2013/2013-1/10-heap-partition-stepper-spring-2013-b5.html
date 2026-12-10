@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heap + Partition Stepper (Spring 2013 B5)</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, one question with four parts
+   IDEA: the exam's array boxes with index row, plus the tree a heap array stands for
+   PICTURE: index/value boxes with pointer tags above; heap tree drawn from the array
+   COLOUR and TYPE: sky band, white/night ground, orange = compared/swapped now; Outfit + Inter, mono numbers
+   LAYOUT: band title, part tabs, picture card, step text, controls, jumps, own input */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#566a80,#9db0c6);--card:light-dark(#f1f6fb,#122339);--line:light-dark(#d3e0ec,#26405c);--sky:#4fb3e8;--or:#ff7a1a;--ok:light-dark(#1d7a46,#5fd08f);--okbg:light-dark(#e3f4ea,#173324);--no:light-dark(#c62828,#ff6b6b);--lo:light-dark(#d9effb,#173f5c);--hi:light-dark(#fdecd9,#3d2a14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--sky);color:#10223a}
+h1{font:600 clamp(28px,4vw,40px)/1.05 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:62ch}
+.wrap{max-width:900px;margin:0 auto}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{border:1px solid var(--line);border-radius:10px;padding:14px}
+.lbl{font-size:13px;color:var(--mut);margin:0 0 6px}
+.arrw{overflow-x:auto;padding-bottom:4px}
+.arr{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(36px,1fr);width:max-content;min-width:100%}
+.cl{display:flex;flex-direction:column;align-items:center}
+.cl .mk{height:20px;font:600 12px 'JetBrains Mono',monospace;color:var(--or);white-space:nowrap}
+.cl .bx{width:100%;height:40px;border:2px solid var(--line);margin-left:-2px;display:grid;place-items:center;font:600 16px 'JetBrains Mono',monospace;background:var(--bg)}
+.cl.lo .bx{background:var(--lo)}.cl.hi .bx{background:var(--hi)}
+.cl.pv .bx{outline:2px dashed var(--sky);outline-offset:-5px}
+.cl.on .bx{border-color:var(--or);background:color-mix(in srgb,var(--or) 25%,var(--bg))}
+.cl.out .bx{color:var(--mut);text-decoration:line-through;border-style:dashed}
+.cl .ix{font:12px 'JetBrains Mono',monospace;color:var(--mut)}
+.fig{position:relative;height:220px;margin-top:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.key{margin-top:10px;font-size:14px;color:var(--mut)}
+.key b{color:var(--ok)}
+.say{margin-top:16px;border-left:4px solid var(--or);padding:10px 14px;background:var(--card);border-radius:0 8px 8px 0}
+.say .m{font:600 17px/1.4 Inter;margin:0 0 4px}.say .r{margin:0;color:var(--mut)}
+.ans{display:none;margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--sky);color:#10223a;font:600 16px Inter}
+.ans.on{display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input{font:500 16px Inter;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.jmp{font-size:14px;min-height:38px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#cnt{color:var(--mut);font-size:14px;margin-left:auto}
+.try{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.try label{font-size:14px;color:var(--mut);display:block;margin:8px 0 4px}
+.try input{flex:1 1 260px;font-family:'JetBrains Mono',monospace}
+#warn{color:var(--or);font-size:14px;margin:6px 0 0;min-height:1em}
+.keys{margin:14px 0 0;padding-left:20px;color:var(--mut);font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
+@media(max-width:600px){#cnt{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Heaps, then QuickSort's partition</h1>
+<p>Spring 2013 FE, Part B Q5 (10 pts). (a)+(b) heap check and tree, (c) remove the root, (d) partition around pivot 37 by either accepted method.</p>
+</div></header>
+<main class="band"><div class="wrap">
+<div class="tabs" id="tabs"></div>
+<section class="panel">
+<p class="lbl" id="albl">Array</p>
+<div class="arrw"><div class="arr" id="arr"></div></div>
+<div class="legend" id="leg"></div>
+<div class="fig" id="fig"><svg id="svg" role="img" aria-label="Heap as a tree"></svg></div>
+<div class="key" id="key"></div>
+<div class="ans" id="ans"></div>
+</section>
+<div class="say"><p class="m" id="msg"></p><p class="r" id="rule"></p></div>
+<div class="ctl">
+<button id="back">← Back</button><button id="next" class="pri">Next →</button>
+<span id="cnt"></span>
+</div>
+<div class="ctl" id="jumps"></div>
+<div class="try">
+<h2 style="font:600 17px Outfit,sans-serif;margin:0">Try your own arrays</h2>
+<label for="hIn">Heap array (parts a–c)</label>
+<div class="ctl" style="margin-top:0"><input id="hIn" value="10 6 8 1 3 1 7"></div>
+<label for="pIn">Partition array (part d, pivot = first value)</label>
+<div class="ctl" style="margin-top:0"><input id="pIn" value="37 98 5 41 25 44 99 79 92 6 2 11 87 45 63"><button id="run" class="pri">Run</button><button id="exam">Exam arrays</button></div>
+<p id="warn"></p>
+<ul class="keys">
+<li>Heap: children of index i are 2i+1 and 2i+2. Max-heap means every parent ≥ its children.</li>
+<li>Remove: take the root, move the LAST element to the root, then swap it down with its larger child until it fits.</li>
+<li>Partition: the left pointer stops on a value bigger than the pivot, the right pointer stops on a value that isn't. Swap, repeat; when they cross, put the pivot between.</li>
+<li>Check (d): everything left of 37 must be smaller and everything right must be bigger. That earns partial credit even if a value is out of place.</li>
+</ul>
+</div>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const EXH='10 6 8 1 3 1 7',EXP='37 98 5 41 25 44 99 79 92 6 2 11 87 45 63';
+const KEYS={c:'8 6 7 1 3 1',d1:'11 2 5 6 25 37 99 79 92 41 98 63 87 45 44',d2:'6 11 5 2 25 37 99 79 92 44 41 98 87 45 63'};
+let H=[],P=[],tab='heap',S={},k=0,isExam=true;
+
+function heapSteps(){
+  const a=H.slice(),st=[],n=a.length;
+  const snap=(o)=>st.push({arr:a.slice(),tree:true,size:n,...o});
+  snap({on:[],msg:`Array: ${a.join(' ')}. Check every parent against its children.`,rule:'Children of index i sit at 2i+1 and 2i+2.',j:'start'});
+  let isMax=true,isMin=true;
+  for(let i=0;2*i+1<n;i++){
+    const ch=[2*i+1,2*i+2].filter(c=>c<n);
+    const parts=ch.map(c=>`${a[i]} vs ${a[c]} (index ${c})`);
+    const mx=ch.every(c=>a[i]>=a[c]),mn=ch.every(c=>a[i]<=a[c]);
+    if(!mx)isMax=false;if(!mn)isMin=false;
+    snap({on:[i,...ch],msg:`Parent ${a[i]} (index ${i}): ${parts.join(', ')}.`,rule:`${mx?'Parent ≥ children ✓ (fits max-heap)':'Parent < a child ✗ (not max)'} · ${mn?'parent ≤ children (fits min)':'parent > a child (not min)'}.`});
+  }
+  const kind=isMax?'Max-heap':isMin?'Min-heap':'Neither';
+  snap({on:[],msg:`(a) ${kind}.`,rule:isMax?'Every parent is ≥ its children. (One check is enough to rule out min-heap: 10 > 6.)':isMin?'Every parent is ≤ its children.':'Some parent breaks each rule.',ans:`(a) ${kind}`,j:'(a)'});
+  snap({on:[],msg:'(b) The tree: fill level by level, left to right, straight from the array.',rule:'Index 0 is the root; 1, 2 are its children; 3–6 the next level.',ans:'(b) Draw the tree shown',j:'(b)'});
+  // (c)
+  if(!isMax&&!isMin){snap({on:[],msg:'(c) skipped: this array is not a heap.',rule:''});return {st,kind}}
+  const better=(x,y)=>isMax?x>y:x<y,word=isMax?'larger':'smaller';
+  const root=a[0];let size=n;
+  snap({on:[0],out:[],msg:`(c) Remove the root ${root}.`,rule:`The root is the ${isMax?'max':'min'}: that's what a heap removes.`,j:'(c) remove'});
+  a[0]=a[size-1];size--;
+  st.push({arr:a.slice(0,size).concat([root]),tree:true,size,on:[0],out:[size],msg:`Move the last element ${a[0]} to the root. The heap now has ${size} items.`,rule:'This keeps the tree complete (no hole in the middle).'});
+  let i=0;
+  while(true){
+    const ch=[2*i+1,2*i+2].filter(c=>c<size);
+    if(!ch.length){st.push({arr:a.slice(0,size).concat([root]),tree:true,size,on:[i],out:[size],msg:`${a[i]} has no children: stop.`,rule:''});break}
+    const c=ch.length===2&&better(a[ch[1]],a[ch[0]])?ch[1]:ch[0];
+    if(better(a[c],a[i])){
+      st.push({arr:a.slice(0,size).concat([root]),tree:true,size,on:[i,c],out:[size],msg:`Children of ${a[i]}: ${ch.map(x=>a[x]).join(' and ')}. The ${word} is ${a[c]}, and it beats ${a[i]}: swap.`,rule:`Always swap with the ${word} child, or the other child would end up above a worse value.`});
+      [a[i],a[c]]=[a[c],a[i]];i=c;
+      st.push({arr:a.slice(0,size).concat([root]),tree:true,size,on:[i],out:[size],msg:`After the swap: ${a.slice(0,size).join(' ')}.`,rule:''});
+    } else {st.push({arr:a.slice(0,size).concat([root]),tree:true,size,on:[i,...ch],out:[size],msg:`${a[i]} already beats its children (${ch.map(x=>a[x]).join(', ')}): stop.`,rule:''});break}
+  }
+  const res=a.slice(0,size).join(' ');
+  st.push({arr:a.slice(0,size),tree:true,size,on:[],msg:`(c) Array after the removal: ${res}.`,rule:isExam?(res===KEYS.c?'Matches the answer key ✓':'Differs from the key ✗'):'',ans:`(c) ${res}`,j:'(c) answer'});
+  return {st,kind};
+}
+
+function partSteps(method){
+  const a=P.slice(),n=a.length,p=a[0],st=[];
+  const snap=(o)=>st.push({arr:a.slice(),...o});
+  const cls=(l,r,pv,done)=>({lo:i=>done?a[i]<p:false,hi:i=>done?a[i]>p:false,pv});
+  if(method===2){
+    let lo=1,hi=n-1;
+    snap({mk:{0:'pivot',[lo]:'low',[hi]:'high'},pv:0,on:[],msg:`Pivot = ${p} stays at index 0. low starts at 1, high at ${n-1}.`,rule:'low hunts for a value > pivot, high hunts for a value ≤ pivot.',j:'start'});
+    let sw=0;
+    while(lo<=hi){
+      while(lo<=hi&&a[lo]<=p)lo++;
+      while(hi>=lo&&a[hi]>p)hi--;
+      const mk={0:'pivot'};if(lo<n)mk[lo]=(mk[lo]?mk[lo]+'/':'')+'low';mk[hi]=(mk[hi]&&mk[hi]!=='pivot'?mk[hi]+'/':(hi===0?'pivot/':''))+'high';
+      if(lo<hi){
+        snap({mk,pv:0,on:[lo,hi],msg:`low stops at ${a[lo]} (index ${lo}, > ${p}); high stops at ${a[hi]} (index ${hi}, ≤ ${p}).`,rule:'Both are on the wrong side: swap them.'});
+        [a[lo],a[hi]]=[a[hi],a[lo]];sw++;
+        snap({mk,pv:0,on:[lo,hi],msg:`Swap #${sw}: ${a.join(' ')}`,rule:'',j:sw===1?'1st swap':null});
+      } else snap({mk,pv:0,on:[hi],msg:`low (index ${lo}) has passed high (index ${hi}): stop scanning.`,rule:`high now sits on the last value ≤ ${p}.`,j:'crossed'});
+    }
+    const mk={[hi]:'pivot'};
+    [a[0],a[hi]]=[a[hi],a[0]];
+    snap({mk,pv:hi,on:[0,hi],done:true,msg:`Swap the pivot with index ${hi}: ${a.join(' ')}`,rule:`${p} is now in its final spot, index ${hi}.`,ans:'Final: '+a.join(' '),j:'answer'});
+  } else {
+    [a[0],a[n-1]]=[a[n-1],a[0]];
+    let l=0,r=n-2;
+    snap({mk:{[n-1]:'pivot',0:'left',[r]:'right'},pv:n-1,on:[0,n-1],msg:`First swap the pivot ${p} with the last value: ${a.join(' ')}.`,rule:`Pivot waits at index ${n-1}; scan indexes 0…${n-2}.`,j:'start'});
+    let sw=0;
+    while(l<=r){
+      while(l<=r&&a[l]<=p)l++;
+      while(r>=l&&a[r]>p)r--;
+      const mk={[n-1]:'pivot'};mk[l]=(mk[l]?mk[l]+'/':'')+'left';if(r>=0)mk[r]=(mk[r]?mk[r]+'/':'')+'right';
+      if(l<r){
+        snap({mk,pv:n-1,on:[l,r],msg:`left stops at ${a[l]} (index ${l}, > ${p}); right stops at ${a[r]} (index ${r}, < ${p}).`,rule:'Both on the wrong side: swap them.'});
+        [a[l],a[r]]=[a[r],a[l]];sw++;
+        snap({mk,pv:n-1,on:[l,r],msg:`Swap #${sw}: ${a.join(' ')}`,rule:'',j:sw===1?'1st swap':null});
+      } else snap({mk,pv:n-1,on:[l],msg:`left (index ${l}) has passed right (index ${r}): stop scanning.`,rule:`left sits on the first value > ${p}.`,j:'crossed'});
+    }
+    [a[l],a[n-1]]=[a[n-1],a[l]];
+    snap({mk:{[l]:'pivot'},pv:l,on:[l,n-1],done:true,msg:`Swap the pivot back from the end into index ${l}: ${a.join(' ')}`,rule:`${p} is now in its final spot, index ${l}.`,ans:'Final: '+a.join(' '),j:'answer'});
+  }
+  const fin=st[st.length-1],res=fin.arr.join(' '),pi=fin.pv;
+  const ok=fin.arr.every((v,i)=>i<pi?v<=p:i>pi?v>p:true);
+  fin.rule+=` Valid split: ${ok?'yes':'no'} (all left ≤ ${p}, all right > ${p}).`+(isExam?` ${res===(method===1?KEYS.d1:KEYS.d2)?'Matches answer key solution '+(method===1?'1':'2')+' ✓':'Differs from the key ✗'}`:'');
+  return st;
+}
+
+function build(){
+  const h=heapSteps();S.heap=h.st;S.p1=partSteps(1);S.p2=partSteps(2);
+}
+const TABS=[['heap','(a)(b)(c) Heap'],['p1','(d) Key solution 1'],['p2','(d) Key solution 2']];
+function draw(){
+  const s=S[tab][k],svg=$('#svg');
+  $('#fig').style.display=s.tree?'block':'none';
+  if(!s.tree)return;
+  const n=s.size,W=svg.clientWidth||600,lv=Math.floor(Math.log2(Math.max(n,1)))+1,G=58;
+  $('#fig').style.height=(lv*G+20)+'px';
+  const pos=i=>{const d=Math.floor(Math.log2(i+1)),j=i-(2**d-1);return[(j+.5)*W/2**d,28+d*G]};
+  let e='',c='';const on=new Set(s.on||[]);
+  for(let i=1;i<n;i++){const[x1,y1]=pos(Math.floor((i-1)/2)),[x2,y2]=pos(i);e+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mut)" stroke-width="2"/>`}
+  for(let i=0;i<n;i++){const[x,y]=pos(i),h=on.has(i);
+    c+=`<circle cx="${x}" cy="${y}" r="18" fill="${h?'color-mix(in srgb,var(--or) 25%,var(--bg))':'var(--bg)'}" stroke="${h?'var(--or)':'var(--ink)'}" stroke-width="${h?3:2}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="600" font-size="14" fill="var(--ink)">${s.arr[i]}</text><text x="${x+21}" y="${y-14}" font-size="10" font-family="JetBrains Mono,monospace" fill="var(--mut)">${i}</text>`}
+  svg.innerHTML=e+c;
+}
+const ro=new ResizeObserver(()=>{if(S[tab])draw()});ro.observe($('#svg'));
+function render(){
+  const st=S[tab],s=st[k];
+  $('#tabs').innerHTML=TABS.map(([t,l])=>`<button class="${t===tab?'on':''}" data-t="${t}">${l}</button>`).join('');
+  const on=new Set(s.on||[]),out=new Set(s.out||[]),mk=s.mk||{};
+  $('#albl').textContent=tab==='heap'?'Array (heap stored level by level)':'Array (pivot = '+P[0]+')';
+  $('#arr').innerHTML=s.arr.map((v,i)=>{let c='cl';if(s.done&&i!==s.pv)c+=v<=P[0]?' lo':' hi';if(i===s.pv&&tab!=='heap')c+=' pv';if(on.has(i))c+=' on';if(out.has(i))c+=' out';
+    return `<div class="${c}"><span class="mk">${mk[i]||''}</span><span class="bx">${v}</span><span class="ix">${i}</span></div>`}).join('');
+  $('#leg').innerHTML=tab==='heap'?'':'<span><i style="background:var(--lo)"></i>≤ pivot</span><span><i style="background:var(--hi)"></i>> pivot</span><span><i style="outline:2px dashed var(--sky)"></i>pivot</span>';
+  draw();
+  const keyTxt=tab==='heap'?(isExam?'Answer key: (a) Max-heap · (c) <b>8 6 7 1 3 1</b>':''):(isExam?`Answer key: <b>${tab==='p1'?KEYS.d1:KEYS.d2}</b>`:'');
+  $('#key').innerHTML=keyTxt;
+  const an=$('#ans');an.textContent=s.ans||'';an.classList.toggle('on',!!s.ans);
+  $('#msg').textContent=s.msg;$('#rule').textContent=s.rule;
+  $('#cnt').textContent=`Step ${k+1} of ${st.length}`;
+  $('#back').disabled=k===0;$('#next').disabled=k===st.length-1;
+  $('#jumps').innerHTML=st.map((x,i)=>x.j?`<button class="jmp" data-j="${i}">${x.j}</button>`:'').join('');
+}
+function parse(t){const v=t.trim().split(/[\s,]+/).filter(Boolean).map(Number);return v.length&&v.every(Number.isInteger)?v:null}
+function load(){
+  const h=parse($('#hIn').value),p=parse($('#pIn').value);
+  if(!h||h.length>15||!p||p.length<2||p.length>16){$('#warn').textContent='Use whole numbers: heap up to 15 values, partition 2–16 values.';return}
+  $('#warn').textContent='';H=h;P=p;isExam=h.join(' ')===EXH&&p.join(' ')===EXP;build();k=0;render();
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;k=0;render()}});
+$('#jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render()}});
+$('#next').addEventListener('click',()=>{if(k<S[tab].length-1){k++;render()}});
+$('#back').addEventListener('click',()=>{if(k>0){k--;render()}});
+$('#run').addEventListener('click',load);
+$('#exam').addEventListener('click',()=>{$('#hIn').value=EXH;$('#pIn').value=EXP;load()});
+['#hIn','#pIn'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')load()}));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click()});
+load();
+}
+</script>
+</body>
+</html>

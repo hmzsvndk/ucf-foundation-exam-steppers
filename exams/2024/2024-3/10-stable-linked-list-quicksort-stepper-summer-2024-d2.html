@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stable linked-list quicksort stepper (Summer 2024 D2)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8; --pv:#b06a00; --pv-bg:#fcebd2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --pv:#f0b45c; --pv-bg:#3a2a12; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --pv:#f0b45c; --pv-bg:#3a2a12; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+pre.code{margin:0;font:12.5px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent;}
+.ln.on{background:var(--hl);border-left-color:var(--ink);}
+.ln u{text-decoration:none;color:var(--ptr);border-bottom:1.5px solid var(--ptr);font-weight:600;}
+.ln u.t{color:var(--trap);border-color:var(--trap);}
+.lane{display:flex;align-items:center;gap:8px;margin:5px 0;}
+.lane .nm{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;width:52px;flex:none;color:var(--muted);}
+.lane .nm.on{color:var(--ink);font-weight:600;}
+.ll{display:flex;flex-wrap:wrap;align-items:center;gap:2px;}
+.nd{min-width:34px;height:32px;padding:0 4px;border:1.5px solid var(--ink);display:inline-flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.88rem;background:var(--panel);border-radius:4px;}
+.nd sub{font-size:.62rem;margin-left:1px;}
+.nd.pv{background:var(--pv-bg);border-color:var(--pv);}
+.nd.new{background:var(--hl);}
+.ar{color:var(--muted);font-size:.75rem;}
+.null{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);}
+.stack{display:grid;gap:4px;margin-top:6px;}
+.frame{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.78rem;border:1px solid var(--line);border-radius:6px;padding:3px 8px;display:flex;gap:8px;flex-wrap:wrap;}
+.frame.top{border-color:var(--ink);background:var(--hl);}
+.frame .st{margin-left:auto;color:var(--muted);}
+.stackh{font-size:.8rem;color:var(--muted);margin-top:10px;}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.9rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.85rem;columns:2;column-gap:16px;}
+@media (max-width:460px){ ul.rub{columns:1;} }
+ul.rub li{display:flex;gap:6px;padding:2px 0;color:var(--muted);break-inside:avoid;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li.lost{color:var(--trap);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+input[type=text]{font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;width:100%;}
+.load{margin-top:10px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Stable quicksort on a linked list</h1>
+  <p class="sub">Summer 2024, Section D Q2 (10 blanks, 1 pt each). Use ← / → keys or the buttons. Subscripts tell equal values apart so you can see stability.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="ok">Answer key</button>
+    <button class="chip trap" data-mode="le">Trap: equal goes to first</button>
+    <button class="chip trap" data-mode="retlst">Trap: return lst</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="callHead">Current call</h2>
+    <div id="lanes"></div>
+    <div class="stackh" id="stackh"></div>
+    <div class="stack" id="stack"></div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Code (blanks underlined)</h2>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Blanks filled so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own list</h2>
+    <p class="hint">Whole numbers separated by commas, up to 8. Repeat some values to test stability.</p>
+    <input type="text" id="input" spellcheck="false" aria-label="Your list">
+    <button class="load" id="loadBtn">Sort it</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const BLANKS = [
+    {k:"b1", t:"if (isEmpty(lst))"}, {k:"b2", t:"first = createEmptyList()"}, {k:"b3", t:"last = createEmptyList()"},
+    {k:"b4", t:"cur = getAndRemoveHead(lst)"}, {k:"b5", t:"addToTail(first, cur)"}, {k:"b6", t:"addToTail(middle, cur)"},
+    {k:"b7", t:"addToTail(last, cur)"}, {k:"b8", t:"sort(first)"}, {k:"b9", t:"sort(last)"}, {k:"b10", t:"return first"}
+  ];
+  let vals = [5,8,3,5,1,3], mode = "ok", steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const isDefault = () => vals.join() === "5,8,3,5,1,3";
+
+  function tagged(){
+    const seen = {}, dup = {};
+    vals.forEach(v => dup[v] = (dup[v] || 0) + 1);
+    return vals.map((v, i) => { seen[v] = (seen[v] || 0) + 1; return {v, t: dup[v] > 1 ? seen[v] : 0, id:i}; });
+  }
+  const nodeTxt = n => `${n.v}${n.t ? "<sub>" + n.t + "</sub>" : ""}`;
+  const listTxt = a => a.length ? a.map(nodeTxt).join(" ") : "empty";
+  const plain = a => a.length ? a.map(n => n.v + (n.t ? "_" + n.t : "")).join(" ") : "empty";
+
+  function codeLines(){
+    const lt = mode === "le" ? "<=" : "<";
+    return [
+      ["H","List* sort(List* lst) {"],
+      ["empty","  if (<u>isEmpty</u>(lst)) return lst;"],
+      ["pivot","  Node* pivot = getAndRemoveHead(lst);"],
+      ["create","  List* first = <u>createEmptyList</u>();"],
+      ["create","  List* last = <u>createEmptyList</u>();"],
+      ["create","  List* middle = createEmptyList();"],
+      ["create","  addToTail(middle, pivot);"],
+      ["loop","  while (!isEmpty(lst)) {"],
+      ["cur","    Node* cur = <u>getAndRemoveHead</u>(lst);"],
+      ["lt", mode === "le" ? `    if (cur->value <u class="t">&lt;=</u> pivot->value)` : "    if (cur->value &lt; pivot->value)"],
+      ["lt","      addToTail(<u>first</u>, cur);"],
+      ["eq","    else if (cur->value == pivot->value)"],
+      ["eq","      addToTail(<u>middle</u>, cur);"],
+      ["gt","    else"],
+      ["gt","      addToTail(<u>last</u>, cur);"],
+      ["loop","  }"],
+      ["recf","  first = sort(<u>first</u>);"],
+      ["recl","  last = sort(<u>last</u>);"],
+      ["merge","  first = merge(first, middle);"],
+      ["merge","  first = merge(first, last);"],
+      ["merge","  free(middle); free(last); free(lst);"],
+      ["ret", mode === "retlst" ? `  return <u class="t">lst</u>;` : "  return <u>first</u>;"],
+      ["H","}"]
+    ];
+  }
+
+  function build(){
+    const out = [], stack = [], earned = new Set();
+    const snap = () => stack.map(f => ({input:f.input.slice(), lst:f.lst.slice(), first:f.first && f.first.slice(), middle:f.middle && f.middle.slice(), last:f.last && f.last.slice(), pivot:f.pivot, status:f.status}));
+    const push = o => out.push({...o, stack:snap(), earned:[...earned]});
+    const start = tagged();
+    push({lines:[], title:`sort(${plain(start)})`, what:"Head of the list is the pivot. Everything else goes into first (smaller), middle (equal) or last (bigger), in the order it is removed. Then sort first and last, and glue first + middle + last.",
+      rule:"Stable means equal values keep their original order. Adding to the TAIL of each list is what keeps that order."});
+
+    function sortCall(input){
+      const f = {input:input.slice(), lst:input.slice(), first:null, middle:null, last:null, pivot:null, status:"running"};
+      stack.push(f);
+      earned.add("b1");
+      if (!f.lst.length) {
+        f.status = "returns empty";
+        push({lines:["empty"], title:"sort(empty) → isEmpty → return lst", what:"An empty list is already sorted, so it comes straight back.", rule:"Base case: isEmpty(lst). Blank 1."});
+        stack.pop(); return [];
+      }
+      f.pivot = f.lst.shift();
+      f.first = []; f.last = []; f.middle = [f.pivot];
+      earned.add("b2"); earned.add("b3");
+      push({lines:["empty","pivot","create"], focus:"middle", title:`pivot = ${f.pivot.v}${f.pivot.t ? "_" + f.pivot.t : ""}`, what:`The list isn’t empty. Its head ${f.pivot.v} becomes the pivot and goes into middle. first and last start empty.`,
+        rule:"Blanks 2 and 3: both new lists come from createEmptyList(), just like middle on the line below."});
+      while (f.lst.length) {
+        const c = f.lst.shift();
+        let where, line;
+        const p = f.pivot.v;
+        if (mode === "le" ? c.v <= p : c.v < p) { f.first.push(c); where = "first"; line = "lt"; earned.add("b5"); }
+        else if (c.v === p) { f.middle.push(c); where = "middle"; line = "eq"; earned.add("b6"); }
+        else { f.last.push(c); where = "last"; line = "gt"; earned.add("b7"); }
+        earned.add("b4");
+        const cmp = c.v < p ? "<" : c.v === p ? "==" : ">";
+        const badEq = mode === "le" && c.v === p;
+        push({lines:["cur", line], focus:where, newId:c.id, title:`cur = ${c.v}${c.t ? "_" + c.t : ""}: ${c.v} ${cmp} ${p} → ${where}`,
+          what: badEq ? `${c.v} equals the pivot but goes to first. After sorting, first is placed BEFORE the pivot, so this later ${c.v} ends up ahead of the earlier one.` : `Remove the head of lst and add it to the tail of ${where}.`,
+          rule: badEq ? "Equal values must go to middle, after the pivot, or the sort isn’t stable." : (where === "first" ? "Blank 5: smaller → first." : where === "middle" ? "Blank 6: equal → middle, behind the pivot, so the original order is kept." : "Blank 7: bigger → last."),
+          bad: badEq});
+      }
+      f.status = "sorting first";
+      earned.add("b8");
+      push({lines:["recf"], focus:"first", title:`first = sort(first)`, what:`Recursively sort first: ${plain(f.first)}.`, rule:"Blank 8: recurse on the smaller-values list."});
+      const sf = sortCall(f.first.slice());
+      f.first = sf; f.status = "sorting last";
+      earned.add("b9");
+      push({lines:["recl"], focus:"last", title:`first is sorted. last = sort(last)`, what:`first came back as ${plain(sf)}. Now sort last: ${plain(f.last)}.`, rule:"Blank 9: recurse on the bigger-values list. middle never needs sorting: every value in it is equal."});
+      const sl = sortCall(f.last.slice());
+      f.last = sl;
+      const merged = f.first.concat(f.middle, f.last);
+      earned.add("b10");
+      const ret = mode === "retlst" ? [] : merged;
+      f.status = `returns ${plain(ret)}`;
+      f.result = merged;
+      push({lines:["merge","ret"], focus:"result", merged, title:`merge → ${plain(merged)}`, what: mode === "retlst" ? `first now holds the sorted list, but this returns lst, which the loop emptied. The caller gets an empty list.` : `first + middle + last, in that order. That is the sorted list, returned through first.`,
+        rule: mode === "retlst" ? "Blank 10 must be first: that variable holds the merged result." : "Blank 10: return first (it holds the merged result).", bad: mode === "retlst"});
+      stack.pop();
+      return ret;
+    }
+    const res = sortCall(start);
+    const sorted = res.length === start.length && res.every((n, i) => i === 0 || res[i-1].v <= n.v);
+    const stable = res.every((n, i) => i === 0 || res[i-1].v !== n.v || res[i-1].t < n.t);
+    const ok = sorted && stable;
+    out.push({lines:[], final:true, res, title: res.length ? `Result: ${plain(res)}` : "Result: empty list",
+      what: !res.length ? "Every non-empty call returned the emptied lst, so nothing survives." : stable ? "Sorted, and equal values are in their original order." : "Sorted by value, but equal values swapped order: not stable.",
+      rule: ok ? "Answer key: isEmpty, createEmptyList, createEmptyList, getAndRemoveHead, first, middle, last, first, last, first." : "Compare with the answer key version.",
+      bad: !ok, check:{ok, text: ok ? "✓ Sorted and stable. Every blank matches the answer key." : !res.length ? "✗ The sort returns an empty list." : !sorted ? "✗ Not sorted." : "✗ Not stable: equal values changed order."},
+      stack:[], earned:[...earned]});
+    return out;
+  }
+
+  function lane(name, arr, opt){
+    opt = opt || {};
+    const cells = arr === null ? `<span class="null">—</span>` : arr.length ? arr.map(n => `<span class="nd${opt.pivot && n === opt.pivot ? " pv" : ""}${opt.newId === n.id ? " new" : ""}">${nodeTxt(n)}</span><span class="ar">→</span>`).join("") + `<span class="null">NULL</span>` : `<span class="null">NULL</span>`;
+    return `<div class="lane"><span class="nm${opt.on ? " on" : ""}">${name}</span><div class="ll">${cells}</div></div>`;
+  }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    const r = $("rule"); r.textContent = st.rule; r.className = "rule" + (st.bad ? " bad" : "");
+
+    const f = st.stack[st.stack.length - 1];
+    if (st.final) {
+      $("callHead").textContent = "Final list";
+      $("lanes").innerHTML = lane("input", tagged()) + lane("result", st.res, {on:true});
+    } else if (!f) {
+      $("callHead").textContent = "Input";
+      $("lanes").innerHTML = lane("lst", tagged(), {on:true});
+    } else {
+      $("callHead").textContent = `Current call: sort(${plain(f.input)})`;
+      const pv = f.pivot && f.middle ? f.middle.find(n => n.id === f.pivot.id) : null;
+      $("lanes").innerHTML = lane("lst", f.lst, {on: st.lines.includes("cur")}) + lane("first", f.first, {on: st.focus === "first", newId: st.newId}) +
+        lane("middle", f.middle, {on: st.focus === "middle", pivot: pv, newId: st.newId}) + lane("last", f.last, {on: st.focus === "last", newId: st.newId}) +
+        (st.merged ? lane("merged", st.merged, {on:true}) : "");
+    }
+    $("stackh").textContent = st.stack.length ? "Call stack (top call last)" : "";
+    $("stack").innerHTML = st.stack.map((fr, j) => `<div class="frame${j === st.stack.length - 1 ? " top" : ""}"><span>sort(${esc(plain(fr.input))})</span><span class="st">${esc(fr.status)}</span></div>`).join("");
+
+    const c = $("check");
+    if (st.check) { c.className = "check " + (st.check.ok ? "ok" : "bad"); c.textContent = st.check.text; } else { c.className = ""; c.textContent = ""; }
+
+    $("code").innerHTML = codeLines().map(([id, h]) => `<span class="ln${st.lines.includes(id) ? " on" : ""}">${h}</span>`).join("");
+
+    const got = new Set(st.earned);
+    const lost = mode === "le" ? ["b5"] : mode === "retlst" ? ["b10"] : [];
+    let sum = 0;
+    $("rub").innerHTML = BLANKS.map((b, i) => { const has = got.has(b.k), l = has && lost.includes(b.k); if (has && !l) sum++;
+      return `<li class="${has ? "got" : ""}${l ? " lost" : ""}"><span class="mk">${has ? (l ? "✗" : "✓") : ""}</span><span>${i+1}. ${esc(b.t)}</span><span class="pts">${has ? (l ? 0 : 1) : "–"}</span></li>`; }).join("");
+    $("total").textContent = `${sum} / 10 so far`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    add("Pivot", steps.findIndex(s => s.lines.includes("pivot")));
+    add("Equal value", steps.findIndex(s => s.lines.includes("eq") || (mode === "le" && s.bad && s.lines.includes("lt"))));
+    add("sort(first)", steps.findIndex(s => s.lines.includes("recf")));
+    add("Base case", steps.findIndex(s => s.lines.length === 1 && s.lines[0] === "empty"));
+    add("sort(last)", steps.findIndex(s => s.lines.includes("recl")));
+    let lastMerge = -1; steps.forEach((s, i) => { if (s.merged) lastMerge = i; });
+    add("Top merge", lastMerge);
+    add("Result", steps.length - 1);
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    buildJumps(); render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+
+  $("input").value = vals.join(", ");
+  $("loadBtn").addEventListener("click", () => {
+    const parts = $("input").value.split(",").map(s => s.trim()).filter(Boolean);
+    const err = $("err"); err.textContent = "";
+    if (!parts.length || parts.some(p => !/^-?\d{1,4}$/.test(p))) { err.textContent = "Use whole numbers separated by commas."; return; }
+    if (parts.length > 8) { err.textContent = "Use 8 numbers or fewer."; return; }
+    vals = parts.map(Number); rebuild(false);
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

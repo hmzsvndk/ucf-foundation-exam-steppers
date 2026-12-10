@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks Stepper — FE Summer 2018 A3</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e2e2de;
+  --accent:#2f6fde; --accentBg:#e8f0fd; --ok:#1f8a4c; --okBg:#e6f5ec;
+  --bad:#c0392b; --badBg:#fdecea; --warn:#b26a00; --warnBg:#fff4e0;
+  --code:#f4f4f1; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#18181a; --card:#222225; --ink:#ececee; --muted:#9a9aa1; --line:#36363b;
+    --accent:#6ea0ff; --accentBg:#1f2a40; --ok:#4cc583; --okBg:#173326;
+    --bad:#ff7a6b; --badBg:#3a1d1a; --warn:#f0b04a; --warnBg:#3a2c12; --code:#1c1c1f; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:600}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stepno{margin-left:auto;font-size:13px;color:var(--muted);font-family:var(--mono)}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{font-size:12.5px;padding:4px 9px}
+.jumps button.on{background:var(--accentBg);border-color:var(--accent);color:var(--accent)}
+.score{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:12.5px}
+.pt{border:1px dashed var(--line);border-radius:6px;padding:2px 7px;color:var(--muted)}
+.pt.got{border-style:solid;border-color:var(--ok);background:var(--okBg);color:var(--ok)}
+.total{margin-left:auto;font-weight:600;font-family:var(--mono)}
+.explain h2{font-size:16px;margin:0 0 4px}
+.explain p{margin:4px 0}
+.rule{margin-top:8px;padding:7px 10px;border-radius:7px;background:var(--warnBg);font-size:14px;border-left:3px solid var(--warn)}
+.rule b{color:var(--warn)}
+.mono{font-family:var(--mono)}
+/* tokens */
+.toks{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
+.tk{display:flex;flex-direction:column;align-items:center}
+.tk .mk{height:16px;font:11px var(--mono);color:var(--muted)}
+.tk .t{font:600 15px var(--mono);min-width:24px;text-align:center;padding:3px 5px;border-radius:5px;border:1.5px solid transparent}
+.tk.done .t{color:var(--muted)}
+.tk.cur .t{border-color:var(--accent);background:var(--accentBg);color:var(--accent)}
+.cpbar{width:3px;height:30px;border-radius:2px;background:var(--line);margin:0 2px;align-self:flex-end}
+.cpbar.hit{background:var(--warn)}
+.cpwrap{display:flex;flex-direction:column;align-items:center}
+.cpwrap .mk{height:16px;font:700 11px var(--mono);color:var(--warn)}
+/* stack boxes */
+.mid{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.stackcol{display:flex;flex-direction:column;align-items:center}
+.boxes{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);width:64px}
+.box{height:28px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:600 15px var(--mono)}
+.box:first-child{border-top:0}
+.box.top{background:var(--accentBg);color:var(--accent)}
+.box.pushed{background:var(--okBg);color:var(--ok)}
+.bcap{font-size:11.5px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+.popped{font:12px var(--mono);color:var(--bad);margin-top:4px;min-height:18px}
+.minis{display:flex;gap:12px;flex-wrap:wrap}
+.minis .boxes{width:44px}
+.minis .box{height:22px;font-size:13px}
+.minis .empty .boxes{opacity:.35}
+.outrow{display:flex;flex-wrap:wrap;border-left:1.5px solid var(--ink);margin-top:4px}
+.oc{min-width:28px;height:28px;border:1.5px solid var(--ink);border-left:0;display:flex;align-items:center;justify-content:center;font:600 14px var(--mono);padding:0 4px;margin-bottom:-1.5px}
+.oc.new{background:var(--okBg);color:var(--ok)}
+.oc.blank{color:transparent}
+.check{margin-top:8px;font-size:13.5px}
+.okc{color:var(--ok);font-weight:600}
+/* fib */
+.stats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.var{border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:13px var(--mono);background:var(--code)}
+.var .n{color:var(--muted)}
+.var.big{border-color:var(--warn);color:var(--warn)}
+.frames{display:flex;flex-direction:column;gap:3px;max-width:340px}
+.fr{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:5px;padding:3px 8px;font:13px var(--mono);background:var(--card)}
+.fr .dep{color:var(--muted);font-size:11px;width:22px}
+.fr .nm{font-weight:700;min-width:58px}
+.fr .st{color:var(--muted);font-size:12px}
+.fr.top{border-color:var(--accent);background:var(--accentBg)}
+.fr.top .nm{color:var(--accent)}
+.fr.ret{border-color:var(--ok);background:var(--okBg)}
+.fr.ret .nm{color:var(--ok)}
+.bottomlbl{font:11px var(--mono);color:var(--muted);margin-top:3px}
+pre.code{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font:13px/1.65 var(--mono);overflow-x:auto}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln.cur{background:var(--accentBg);border-left-color:var(--accent)}
+.kw{color:#a626a4}
+@media (prefers-color-scheme: dark){.kw{color:#d58cf0}}
+ul.mist{margin:0;padding-left:18px}
+ul.mist li{margin:3px 0}
+.x{color:var(--bad);font-weight:700}
+.chk{color:var(--ok);font-weight:700}
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.try input{flex:1;min-width:200px;font:14px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+.try input.num{flex:0 0 80px;min-width:0}
+.hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+.err{color:var(--bad);font-size:13px;margin-top:4px}
+kbd{font:11px var(--mono);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Stacks — infix→postfix &amp; recursion depth</h1>
+  <div class="sub">FE Summer 2018 · Part A · Q3 (10 pts) · DSN Stacks · use <kbd>←</kbd> <kbd>→</kbd> to step</div>
+
+  <div class="tabs">
+    <button id="tabA" class="on">(a) Infix → Postfix · 6 pts</button>
+    <button id="tabB">(b) fib(10) depth · 4 pts</button>
+  </div>
+
+  <!-- shared controls -->
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="play">▶ Play</button>
+      <button id="reset">Reset</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+    <div class="score" id="score"></div>
+  </div>
+
+  <div class="card explain">
+    <div class="label">This step</div>
+    <h2 id="title"></h2>
+    <p id="text"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <!-- PART A -->
+  <div id="partA">
+    <div class="card">
+      <div class="label">Expression (orange bars = exam checkpoints)</div>
+      <div class="toks" id="toks"></div>
+    </div>
+    <div class="card">
+      <div class="mid">
+        <div class="stackcol">
+          <div class="label">Stack now</div>
+          <div class="boxes" id="stackNow"></div>
+          <div class="bcap">bottom ↑ top</div>
+          <div class="popped" id="popped"></div>
+        </div>
+        <div>
+          <div class="label">Exam answer boxes</div>
+          <div class="minis" id="minis"></div>
+        </div>
+      </div>
+      <div class="label" style="margin-top:12px">Resulting postfix expression</div>
+      <div class="outrow" id="out"></div>
+      <div class="check" id="checkA"></div>
+    </div>
+    <div class="card">
+      <div class="label">Rules (the whole algorithm)</div>
+      <ul class="mist">
+        <li><b>Operand</b> → straight to output.</li>
+        <li><b>(</b> → always push.</li>
+        <li><b>)</b> → pop to output until <b>(</b>; throw both parens away.</li>
+        <li><b>Operator</b> → pop while top is an operator with <b>≥</b> precedence (stop at <b>(</b>), then push. <span class="mono">* /</span> beat <span class="mono">+ -</span>.</li>
+        <li><b>End</b> → pop everything left.</li>
+        <li><span class="x">✗</span> Common slip: at the last <span class="mono">*</span>, forgetting to pop the old <span class="mono">*</span> first (equal precedence → pop).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="label">Try your own expression</div>
+      <div class="try">
+        <input id="ownA" value="A + B * ( | ( C / D ) + E * F | ) | * G">
+        <button id="loadA" class="primary">Load</button>
+      </div>
+      <div class="hint">Put <span class="mono">|</span> where you want a stack snapshot (like the exam's 1, 2, 3). Operands: letters/digits. Operators: <span class="mono">+ - * / % ^</span> and parentheses.</div>
+      <div class="err" id="errA"></div>
+    </div>
+  </div>
+
+  <!-- PART B -->
+  <div id="partB" class="hidden">
+    <div class="card">
+      <div class="label">Code</div>
+      <pre class="code" id="codeB"></pre>
+    </div>
+    <div class="card">
+      <div class="label">Call stack (top = running call)</div>
+      <div class="stats" id="stats"></div>
+      <div class="frames" id="frames"></div>
+      <div class="bottomlbl" id="bottomlbl"></div>
+    </div>
+    <div class="card">
+      <div class="label">Why the answer is NO</div>
+      <ul class="mist">
+        <li><b>Max depth</b> = longest chain of calls still open at once = <span class="mono">fib(10)→fib(9)→…→fib(1)</span> = <b>10</b>.</li>
+        <li><b>Total calls</b> = every node of the call tree. Each <span class="mono">fib(n-1)</span> returns (pops) before <span class="mono">fib(n-2)</span> starts, so most calls are never on the stack together.</li>
+        <li>For fib(10) that's <b>177</b> calls ≠ 10 → circle <b>NO</b>.</li>
+        <li><span class="chk">✓</span> Grading: 10 or 9 both get full 2 pts (depends on whether you count from fib(10) down to fib(1) or fib(0)).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="label">Try your own n</div>
+      <div class="try">
+        <span class="mono">fib(</span><input id="ownB" class="num" type="number" min="0" max="12" value="10"><span class="mono">)</span>
+        <button id="loadB" class="primary">Load</button>
+      </div>
+      <div class="hint">0–12. Try n = 5 to step through the whole thing by hand.</div>
+      <div class="err" id="errB"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let part = 'A', playing = null;
+const P = { A:{steps:[],cur:0}, B:{steps:[],cur:0} };
+
+/* ================= PART A ================= */
+const PREC = {'+':1,'-':1,'*':2,'/':2,'%':2,'^':3};
+const RIGHT = {'^':true};
+let tokensA = [], expectedA = '', nCp = 0;
+
+function tokenize(s){
+  const out=[]; let i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(/\s/.test(c)){i++;continue;}
+    if(/[A-Za-z0-9]/.test(c)){let j=i; while(j<s.length && /[A-Za-z0-9]/.test(s[j])) j++; out.push({t:s.slice(i,j),k:'v'}); i=j; continue;}
+    if(c==='|'){out.push({t:'|',k:'cp'}); i++; continue;}
+    if(c==='('||c===')'){out.push({t:c,k:c}); i++; continue;}
+    if(PREC[c]){out.push({t:c,k:'op'}); i++; continue;}
+    throw new Error(`Unexpected character "${c}"`);
+  }
+  return out;
+}
+
+function buildA(src){
+  const toks = tokenize(src);
+  tokensA = toks; const steps = [];
+  let stack=[], out=[], snaps=[], pts=[], cpCount=0;
+  nCp = toks.filter(t=>t.k==='cp').length;
+  const snap = o => steps.push(Object.assign({stack:stack.slice(), out:out.slice(), snaps:snaps.map(s=>s.slice()), pts:pts.slice(), tok:-1, popped:null, pushed:false, newOut:false, cp:null}, o));
+  snap({title:'Start', text:'Read the infix expression left to right. Output starts empty, stack starts empty.', rule:'<b>Idea:</b> operands go out immediately; operators wait on the stack until something of lower precedence (or a closing paren, or the end) forces them out.', cp:'Start'});
+  // validate balance
+  let bal=0; for(const t of toks){ if(t.k==='(') bal++; if(t.k===')') bal--; if(bal<0) throw new Error('Unmatched ")"'); }
+  if(bal!==0) throw new Error('Unmatched "("');
+  toks.forEach((t,ti)=>{
+    if(t.k==='cp'){
+      cpCount++; snaps.push(stack.slice());
+      if(cpCount<=3) pts.push('s'+cpCount);
+      snap({tok:ti, cp:`Checkpoint ${cpCount}`, title:`Checkpoint ${cpCount}: copy the stack`,
+        text: `Write down the stack exactly as it is now (bottom → top): <span class="mono">${stack.length?stack.map(esc).join(' '):'(empty)'}</span>.`,
+        rule:`<b>Exam box ${cpCount}:</b> bottom of the stack goes in the bottom box. Nothing is pushed or popped here.`});
+      return;
+    }
+    if(t.k==='v'){
+      out.push(t.t);
+      snap({tok:ti, newOut:true, title:`Operand ${t.t} → output`, text:`<span class="mono">${esc(t.t)}</span> goes straight to the output.`, rule:'<b>Operands never touch the stack.</b>'});
+      return;
+    }
+    if(t.k==='('){
+      stack.push('(');
+      snap({tok:ti, pushed:true, title:'( → push', text:'Push the open paren. It acts as a floor: nothing below it can be popped by operators inside the parens.', rule:'<b>"(" is always pushed</b>, no matter what is on top.'});
+      return;
+    }
+    if(t.k===')'){
+      snap({tok:ti, title:') → pop until (', text:'Pop operators to the output until we hit the matching <span class="mono">(</span>.', rule:'<b>")" flushes the group:</b> everything above the matching "(" goes out, in pop order.'});
+      while(stack[stack.length-1]!=='('){
+        const p=stack.pop(); out.push(p);
+        snap({tok:ti, popped:p, newOut:true, title:`Pop ${p} → output`, text:`<span class="mono">${esc(p)}</span> is above the <span class="mono">(</span>, so it goes out.`, rule:'<b>Keep popping</b> until the top is "(".'});
+      }
+      stack.pop();
+      snap({tok:ti, popped:'(', title:'Pop ( and discard', text:'Reached the matching <span class="mono">(</span>. Pop it and throw both parentheses away — they never appear in postfix.', rule:'<b>Parens never go to the output.</b>'});
+      return;
+    }
+    // operator
+    const o=t.t;
+    while(stack.length){
+      const top=stack[stack.length-1];
+      if(top==='(') { snap({tok:ti, title:`${o}: top is ( → stop`, text:`Top is <span class="mono">(</span>, so we stop popping.`, rule:'<b>"(" is a wall:</b> operators never pop past it.'}); break; }
+      const pop = RIGHT[o] ? PREC[top]>PREC[o] : PREC[top]>=PREC[o];
+      if(!pop){ snap({tok:ti, title:`${o}: top ${top} is lower → stop`, text:`<span class="mono">${esc(top)}</span> has lower precedence than <span class="mono">${esc(o)}</span>, so it stays.`, rule:`<b>Pop only if top ≥ incoming.</b> ${esc(top)} &lt; ${esc(o)} → stop.`}); break; }
+      stack.pop(); out.push(top);
+      snap({tok:ti, popped:top, newOut:true, title:`${o}: pop ${top} → output`, text:`Top <span class="mono">${esc(top)}</span> has ${PREC[top]===PREC[o]?'<b>equal</b>':'<b>higher</b>'} precedence than incoming <span class="mono">${esc(o)}</span>, so it must be output first.`, rule: PREC[top]===PREC[o] ? '<b>Equal precedence → pop</b> (left-to-right: the earlier operator happens first).' : '<b>Higher precedence on top → pop.</b>'});
+    }
+    stack.push(o);
+    snap({tok:ti, pushed:true, title:`Push ${o}`, text: `${stack.length===1?'Stack was empty, so':'Now'} push <span class="mono">${esc(o)}</span>.`, rule:'<b>After popping what must go, the incoming operator is always pushed.</b>'});
+  });
+  if(stack.length) snap({tok:toks.length, title:'End of expression', text:'No more tokens. Pop everything left on the stack.', rule:'<b>End:</b> pop the rest, top first.'});
+  while(stack.length){
+    const p=stack.pop(); out.push(p);
+    snap({tok:toks.length, popped:p, newOut:true, title:`End: pop ${p} → output`, text:`<span class="mono">${esc(p)}</span> goes out.`, rule:'<b>End:</b> pop until empty.'});
+  }
+  pts.push('expr');
+  snap({tok:toks.length, cp:'Final', title:'Done', text:`Postfix: <span class="mono">${out.map(esc).join(' ')}</span>`, rule:'<b>Check:</b> same operands in the same order as the infix; only the operators moved.'});
+  P.A.steps=steps; P.A.cur=0;
+}
+
+function renderA(s){
+  // tokens
+  let h='', cpi=0;
+  tokensA.forEach((t,i)=>{
+    if(t.k==='cp'){ cpi++; h+=`<div class="cpwrap"><span class="mk">${cpi}</span><div class="cpbar${s.tok>=i?' hit':''}"></div></div>`; return; }
+    const cls = i===s.tok ? 'cur' : (i<s.tok ? 'done':'');
+    h+=`<div class="tk ${cls}"><span class="mk"></span><span class="t">${esc(t.t)}</span></div>`;
+  });
+  $('toks').innerHTML=h;
+  // stack now
+  const rows=Math.max(6, s.stack.length);
+  let b=''; for(let i=0;i<rows;i++){ const v=s.stack[i]; const top=i===s.stack.length-1;
+    b+=`<div class="box${top?(s.pushed?' pushed':' top'):''}">${v!==undefined?esc(v):''}</div>`; }
+  $('stackNow').innerHTML=b;
+  $('popped').innerHTML = s.popped ? `popped: ${esc(s.popped)}` : '';
+  // minis
+  const nm = Math.max(nCp,0);
+  let m='';
+  for(let k=0;k<nm;k++){
+    const sn=s.snaps[k]; const r=Math.max(6,(sn||[]).length);
+    let bb=''; for(let i=0;i<r;i++) bb+=`<div class="box">${sn&&sn[i]!==undefined?esc(sn[i]):''}</div>`;
+    m+=`<div class="stackcol${sn?'':' empty'}"><div class="boxes">${bb}</div><div class="bcap">${k+1}</div></div>`;
+  }
+  $('minis').innerHTML = m || '<div class="hint">(no | checkpoints in this expression)</div>';
+  // output
+  const cells=Math.max(16, s.out.length);
+  let o=''; for(let i=0;i<cells;i++){ const v=s.out[i];
+    o+=`<div class="oc${v===undefined?' blank':''}${s.newOut&&i===s.out.length-1?' new':''}">${v!==undefined?esc(v):'.'}</div>`; }
+  $('out').innerHTML=o;
+  const last = P.A.cur===P.A.steps.length-1;
+  $('checkA').innerHTML = last && expectedA ? (s.out.join(' ')===expectedA ? `<span class="okc">✓ Matches the answer key: ${expectedA}</span>` : '') : '';
+  // score
+  const items=[{id:'s1',l:'stack 1',v:1},{id:'s2',l:'stack 2',v:1},{id:'s3',l:'stack 3',v:1},{id:'expr',l:'expression',v:3}];
+  let tot=0;
+  $('score').innerHTML = items.map(p=>{const g=s.pts.includes(p.id); if(g) tot+=p.v; return `<span class="pt${g?' got':''}">${g?'✓':'○'} ${p.l} · ${p.v}</span>`;}).join('')+`<span class="total">${tot}/6</span>`;
+}
+
+/* ================= PART B ================= */
+const CODEB = [
+  `${'<span class="kw">int</span>'} fib(<span class="kw">int</span> n) {`,
+  `    <span class="kw">if</span> (n &lt; 2) <span class="kw">return</span> n;`,
+  `    <span class="kw">return</span> fib(n-1) + fib(n-2);`,
+  `}`
+];
+let nB = 10, totalCalls = 0, maxDepthB = 0;
+
+function buildB(n){
+  nB=n; const steps=[]; let stack=[], calls=0, maxD=0, deepestDone=false, firstRet=false;
+  const snap=o=>steps.push(Object.assign({stack:stack.map(f=>Object.assign({},f)), calls, depth:stack.length, maxD, line:-1, retTop:false, cp:null}, o));
+  // precompute totals
+  const cnt = k => k<2 ? 1 : 1 + cnt(k-1) + cnt(k-2);
+  totalCalls = cnt(n); maxDepthB = n<1 ? 1 : n;
+  snap({title:`Call fib(${n}) from main`, text:`Nothing on the call stack yet. Every call to <span class="mono">fib</span> pushes a frame; every return pops one.`, rule:`<b>Two different numbers:</b> how tall the stack ever gets (depth) vs. how many frames are pushed in total (calls).`, cp:'Start'});
+  function call(k){
+    stack.push({n:k, st:'start', a:null}); calls++; if(stack.length>maxD) maxD=stack.length;
+    const deep = stack.length===maxDepthB && !deepestDone;
+    snap({line: k<2?1:2, title:`Call fib(${k}) → push (depth ${stack.length})`,
+      text: k<2 ? `<span class="mono">${k} &lt; 2</span> → base case, will return ${k} immediately.` : `<span class="mono">${k} ≥ 2</span> → must call <span class="mono">fib(${k-1})</span> first and wait.`,
+      rule: deep ? `<b>Deepest point:</b> ${stack.length} frames open at once (fib(${n}) down to fib(${k})). The stack never gets taller than this.` : (k>=2 ? `<b>Left call first:</b> C evaluates <span class="mono">fib(n-1)</span> fully before <span class="mono">fib(n-2)</span> even starts.` : `<b>Base case:</b> no further calls.`),
+      cp: deep ? `Deepest (${stack.length})` : null});
+    if(deep) deepestDone=true;
+    let v;
+    if(k<2){ v=k; }
+    else{
+      stack[stack.length-1].st='wait1';
+      const a=call(k-1);
+      stack[stack.length-1].st='wait2'; stack[stack.length-1].a=a;
+      const b=call(k-2);
+      v=a+b;
+    }
+    stack[stack.length-1].st='ret'; stack[stack.length-1].v=v;
+    const isFirst = !firstRet; firstRet=true;
+    snap({line: k<2?1:2, retTop:true, title:`fib(${k}) returns ${v} → pop`,
+      text: k<2 ? `Base case returns <span class="mono">${v}</span>. Its frame is popped.` : `<span class="mono">${stack[stack.length-1].a} + ${v - stack[stack.length-1].a} = ${v}</span>. Frame popped — the next call reuses that stack space.`,
+      rule: isFirst ? `<b>Pop before next push:</b> this frame is gone before <span class="mono">fib(n-2)</span> is called, so the stack doesn't keep growing with every call.` : `<b>Calls so far: ${calls}</b>, but the stack is only ${stack.length} tall right now.`,
+      cp: isFirst ? 'First return' : null});
+    stack.pop();
+    return v;
+  }
+  const res = call(n);
+  snap({title:`Done: fib(${n}) = ${res}`, cp:'Answer',
+    text:`Max stack depth = <b>${maxD}</b>. Total calls = <b>${calls}</b>. ${maxD===calls?'Equal → YES.':'Not equal → circle <b>NO</b>.'}`,
+    rule:`<b>Depth</b> = longest root-to-leaf path in the call tree. <b>Calls</b> = number of nodes in the tree. A tree with ${calls} nodes can be only ${maxD} deep.`});
+  P.B.steps=steps; P.B.cur=0;
+}
+
+function frameText(f){
+  if(f.st==='start') return 'running';
+  if(f.st==='wait1') return `waiting on fib(${f.n-1})`;
+  if(f.st==='wait2') return `fib(${f.n-1})=${f.a}, waiting on fib(${f.n-2})`;
+  if(f.st==='ret') return `returns ${f.v}`;
+  return '';
+}
+
+function renderB(s){
+  $('codeB').innerHTML = CODEB.map((l,i)=>`<span class="ln${i===s.line?' cur':''}">${l}</span>`).join('');
+  $('stats').innerHTML =
+    `<div class="var"><span class="n">current depth =</span> ${s.depth}</div>`+
+    `<div class="var big"><span class="n">max depth so far =</span> ${s.maxD}</div>`+
+    `<div class="var"><span class="n">calls so far =</span> ${s.calls} / ${totalCalls}</div>`;
+  const fr = s.stack.slice().reverse();
+  $('frames').innerHTML = fr.length ? fr.map((f,i)=>{
+    const top=i===0; const cls = top ? (s.retTop?'ret':'top') : '';
+    return `<div class="fr ${cls}"><span class="dep">${s.stack.length-i}</span><span class="nm">fib(${f.n})</span><span class="st">${frameText(f)}</span></div>`;
+  }).join('') : '<div class="hint">(empty — only main)</div>';
+  $('bottomlbl').textContent = fr.length ? '↑ main is below the bottom frame' : '';
+  const last = P.B.cur===P.B.steps.length-1;
+  const reachedDeep = s.maxD===maxDepthB;
+  const items=[{l:`max depth = ${maxDepthB}`,v:2,g:reachedDeep},{l:'circle NO',v:2,g:last}];
+  let tot=0;
+  $('score').innerHTML = items.map(p=>{ if(p.g) tot+=p.v; return `<span class="pt${p.g?' got':''}">${p.g?'✓':'○'} ${p.l} · ${p.v}</span>`;}).join('')+`<span class="total">${tot}/4</span>`;
+}
+
+/* ================= shared ================= */
+function renderJumps(){
+  const st=P[part].steps, j=$('jumps'); j.innerHTML='';
+  st.forEach((s,i)=>{ if(!s.cp) return; const b=document.createElement('button'); b.textContent=s.cp; b.dataset.idx=i; b.onclick=()=>{stop();P[part].cur=i;render();}; j.appendChild(b); });
+}
+function render(){
+  const p=P[part], s=p.steps[p.cur];
+  $('stepno').textContent=`step ${p.cur+1} / ${p.steps.length}`;
+  $('back').disabled=p.cur===0; $('next').disabled=p.cur===p.steps.length-1;
+  let lastCp=-1; p.steps.forEach((x,i)=>{ if(x.cp && i<=p.cur) lastCp=i; });
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on', +b.dataset.idx===lastCp));
+  $('title').textContent=s.title; $('text').innerHTML=s.text; $('rule').innerHTML=s.rule;
+  if(part==='A') renderA(s); else renderB(s);
+}
+function stop(){ if(playing){clearInterval(playing); playing=null; $('play').textContent='▶ Play';} }
+function setPart(x){
+  stop(); part=x;
+  $('tabA').classList.toggle('on',x==='A'); $('tabB').classList.toggle('on',x==='B');
+  $('partA').classList.toggle('hidden',x!=='A'); $('partB').classList.toggle('hidden',x!=='B');
+  try{ history.replaceState(null,'', x==='A'?'#part-a':'#part-b'); }catch(e){}
+  renderJumps(); render();
+}
+$('tabA').onclick=()=>setPart('A'); $('tabB').onclick=()=>setPart('B');
+$('next').onclick=()=>{const p=P[part]; if(p.cur<p.steps.length-1){p.cur++;render();} else stop();};
+$('back').onclick=()=>{stop(); const p=P[part]; if(p.cur>0){p.cur--;render();}};
+$('reset').onclick=()=>{stop(); P[part].cur=0; render();};
+$('play').onclick=()=>{
+  if(playing){stop();return;}
+  $('play').textContent='❚❚ Pause';
+  playing=setInterval(()=>{const p=P[part]; if(p.cur>=p.steps.length-1){stop();return;} p.cur++; render();}, part==='B'?220:700);
+};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.key==='ArrowRight') $('next').click();
+  if(e.key==='ArrowLeft') $('back').click();
+});
+$('loadA').onclick=()=>{
+  $('errA').textContent='';
+  try{ const src=$('ownA').value; buildA(src);
+    expectedA = src.replace(/\s|\|/g,'')==='A+B*((C/D)+E*F)*G' ? 'A B C D / E F * + * G * +' : '';
+    setPart('A'); }
+  catch(e){ $('errA').textContent=e.message; }
+};
+$('ownA').addEventListener('keydown',e=>{if(e.key==='Enter')$('loadA').click();});
+$('loadB').onclick=()=>{
+  $('errB').textContent=''; const n=parseInt($('ownB').value,10);
+  if(!(n>=0&&n<=12)){ $('errB').textContent='Pick n from 0 to 12.'; return; }
+  buildB(n); setPart('B');
+};
+$('ownB').addEventListener('keydown',e=>{if(e.key==='Enter')$('loadB').click();});
+
+buildA($('ownA').value); expectedA='A B C D / E F * + * G * +';
+buildB(10);
+setPart(location.hash==='#part-b'?'B':'A');
+window.addEventListener('hashchange',()=>{ const x=location.hash==='#part-b'?'B':'A'; if(x!==part) setPart(x); });
+</script>
+</body>
+</html>

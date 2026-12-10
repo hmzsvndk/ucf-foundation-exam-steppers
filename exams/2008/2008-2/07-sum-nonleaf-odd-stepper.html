@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>sum_nonleaf_odd Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-desk clear, one call at a time
+   IDEA: the recursion walking the tree, each node stamped counted / leaf-ignored / even
+   PICTURE: the tree with the current node lit, plus the call stack and the code line running
+   COLOUR and TYPE: Lab poster: oxford blue band, white panels, magenta = counted; Red Hat
+   LAYOUT: tree + message on top, stack | code below, points + try-your-own at the end */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e6ebf7);--mute:light-dark(#5a6684,#9aa6c4);--line:light-dark(#d3d9e6,#22305a);--band:#0b1f4b;--hot:#e0115f;--hotbg:light-dark(#fde6ef,#3a0b22);--cur:light-dark(#ffd23f,#d4a800);--leaf:light-dark(#e3e7ef,#1b2749)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header.band{background:var(--band);color:#fff;padding-bottom:18px}
+header .in,main{max-width:1100px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,40px)/1.05 "Red Hat Display",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:#c6d0ea;max-width:72ch}
+code{font-family:"Red Hat Mono",monospace}
+button{font:600 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.pri{background:var(--hot);border-color:var(--hot);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+.card h2{font:700 17px "Red Hat Display",sans-serif;margin:0 0 10px}
+.fig svg{width:100%;height:auto;display:block;margin:0 auto}
+svg text{font-family:"Red Hat Mono",monospace}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:2px solid var(--ink)}
+.msg{font-size:17px;min-height:4.8em;margin-top:12px}
+.msg b{color:var(--hot)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.jumps button.here{border-color:var(--hot);color:var(--hot)}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+.grid>.card{margin-top:0}
+.stack{display:flex;flex-direction:column-reverse;gap:6px}
+.fr{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;border:2px solid var(--ink);border-radius:8px;padding:7px 12px;font:14px "Red Hat Mono",monospace}
+.fr.act{border-color:var(--hot);box-shadow:0 0 0 3px var(--hotbg)}
+.fr b{color:var(--hot)}
+.empty{color:var(--mute);font-size:14px}
+pre{margin:0;overflow-x:auto;font:14px/1.7 "Red Hat Mono",monospace}
+pre span{display:block;padding:0 10px;border-left:4px solid transparent;white-space:pre}
+pre span.on{background:var(--hotbg);border-left-color:var(--hot)}
+pre span em{font-style:normal;color:var(--mute)}
+.tally{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tally strong{font:700 clamp(32px,5vw,44px)/1 "Red Hat Display",sans-serif;color:var(--hot)}
+.tally span{color:var(--mute)}
+.pts{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.pts li{display:flex;gap:10px;align-items:baseline}
+.pts .p{flex:none;font:700 14px "Red Hat Display",sans-serif;background:var(--band);color:#fff;border-radius:6px;padding:2px 8px;min-width:3.2em;text-align:center}
+.warn{margin:12px 0 0;padding-left:20px;font-size:15px;color:var(--mute)}
+.try{display:flex;flex-wrap:wrap;gap:8px}
+.try input{flex:1 1 280px;font:16px "Red Hat Mono",monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.err{color:var(--hot);font-size:14px;min-height:20px;margin:6px 0 0}
+.note{font-size:13px;color:var(--mute);margin:4px 0 0}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1>sum_nonleaf_odd, one call at a time</h1>
+  <p>Add up the odd values, but skip every <b>leaf</b> (a node with no children). The exam gives no tree, so this one is built to hit every case: odd leaves (1, 11) that must be ignored, an even internal node (10), and nodes with one NULL child.</p>
+</div></header>
+
+<main class="band" style="padding-top:4px">
+  <div class="card">
+    <div class="fig" id="fig"></div>
+    <div class="key"><span><i style="background:var(--hot);border-color:var(--hot)"></i>counted (odd, not a leaf)</span><span><i style="background:var(--leaf);border-style:dashed"></i>leaf, ignored</span><span><i style="background:var(--panel)"></i>even, not added</span><span><i style="background:var(--cur)"></i>current call</span></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="ctrl">
+      <button id="back">◀ Back</button>
+      <button class="pri" id="next">Next ▶</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>Call stack <span style="font-weight:500;color:var(--mute)">(newest on top)</span></h2>
+      <div class="stack" id="stack"></div>
+      <h2 style="margin-top:16px">Returned to main</h2>
+      <div class="tally"><strong id="tally">–</strong><span id="tallyLbl"></span></div>
+    </div>
+    <div class="card">
+      <h2>Code (the exam's answer)</h2>
+      <pre id="code"></pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Where the 10 points are</h2>
+    <ul class="pts">
+      <li><span class="p">1</span><span>NULL check: <code>if (p == NULL) return 0;</code></span></li>
+      <li><span class="p">2</span><span>Leaf check: <b>both</b> children NULL → <code>return 0</code> (don't recurse, don't add).</span></li>
+      <li><span class="p">2</span><span>Add <code>p-&gt;data</code> only if it's odd.</span></li>
+      <li><span class="p">2 + 2</span><span>Recurse left and right, adding both results.</span></li>
+      <li><span class="p">1</span><span><code>return sum;</code></span></li>
+    </ul>
+    <ul class="warn">
+      <li>Order matters: NULL check before the leaf check, or <code>p-&gt;left</code> crashes on NULL.</li>
+      <li>Leaf = <code>&amp;&amp;</code> (both NULL). Using <code>||</code> would also skip nodes with one child, like 10 and 5 here.</li>
+      <li>In C, <code>-3 % 2</code> is <code>-1</code>, so <code>% 2 == 1</code> misses negative odds. <code>% 2 != 0</code> is safer; the key's version is fine for this exam.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Try your own tree</h2>
+    <form id="form" class="try">
+      <input id="inp" aria-label="Tree in level order" value="7 3 10 5 8 _ 9 1 _ _ _ 4 11">
+      <button class="pri" type="submit">Run</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="note">Level order, left to right, <code>_</code> for an empty child. List both children of every real node; skip children of empty spots. Up to 25 nodes. Values follow C's <code>%</code>, like the code.</p>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF='7 3 10 5 8 _ 9 1 _ _ _ 4 11';
+const CODE=['int sum_nonleaf_odd(struct treenode* p) {','  if (p == NULL) return 0;              <em>// 1 pt</em>','  if (p->left == NULL && p->right == NULL) <em>// 2 pts</em>','    return 0;','  int sum = 0;                          <em>// 2 pts</em>','  if (p->data%2 == 1)','    sum += p->data;','  sum += sum_nonleaf_odd(p->left);      <em>// 2 pts</em>','  sum += sum_nonleaf_odd(p->right);     <em>// 2 pts</em>','  return sum;                           <em>// 1 pt</em>','}'];
+let N=[],S=[],at=0;
+
+function parse(src){
+  const t=src.split(/[\s,]+/).filter(Boolean),isNull=x=>/^(_|null|-)$/i.test(x);
+  if(!t.length||isNull(t[0]))throw 'The first value must be the root.';
+  if(t.some(x=>!isNull(x)&&!/^-?\d{1,4}$/.test(x)))throw 'Use whole numbers (up to 4 digits) and _ for empty.';
+  let id=0;const mk=v=>({v:+v,id:id++,l:null,r:null});const root=mk(t[0]),q=[root];let i=1;
+  while(q.length&&i<t.length){const n=q.shift();for(const s of['l','r']){if(i>=t.length)break;const x=t[i++];if(!isNull(x)){n[s]=mk(x);q.push(n[s])}}}
+  if(i<t.length)throw 'Too many values: some children have no parent.';
+  if(id>25)throw 'Keep it to 25 nodes or fewer.';
+  return root;
+}
+function build(root){
+  const nodes=[];(function w(n,d){if(!n)return;w(n.l,d+1);n.x=nodes.length;n.d=d;nodes.push(n);w(n.r,d+1)})(root,0);
+  const steps=[],st={},fr=[];let fin=null;
+  const snap=(o)=>steps.push(Object.assign({st:Object.assign({},st),fr:fr.map(f=>Object.assign({},f)),fin},o));
+  snap({lines:[0],cur:null,msg:`main calls <b>sum_nonleaf_odd(root)</b> with the root ${root.v}. Every call checks NULL, then leaf, then adds its own value if odd, then asks both children.`,tag:'Start'});
+  function run(n,par,side){
+    fr.forEach(f=>f.act=false);
+    if(!n){fr.push({lab:'f(NULL)',txt:'return 0',act:true});
+      snap({lines:[1],cur:par.id,nul:side,msg:`${par.v}'s <b>${side==='l'?'left':'right'}</b> child is NULL. <b>f(NULL)</b> hits the first line and <b>returns 0</b>.`,tag:'NULL child'});
+      fr.pop();return 0}
+    const f={lab:`f(${n.v})`,txt:'',act:true};fr.push(f);
+    if(!n.l&&!n.r){st[n.id]='leaf';f.txt='leaf → return 0';
+      snap({lines:[1,2,3],cur:n.id,msg:`<b>${n.v}</b> is not NULL, but both children are NULL → it's a <b>leaf</b>. ${Math.abs(n.v%2)===1?`It's odd, but leaves are ignored, so it adds <b>nothing</b>.`:'Return 0.'} <b>return 0</b>.`,tag:n.v%2!==0?'Odd leaf ignored':'Leaf'});
+      fr.pop();return 0}
+    const odd=n.v%2===1;let sum=odd?n.v:0;st[n.id]=odd?'counted':'even';f.txt=`sum = ${sum}`;
+    snap({lines:[1,2,4,5].concat(odd?[6]:[]),cur:n.id,msg:`<b>${n.v}</b> is not NULL and has ${n.l&&n.r?'two children':'one child'} → not a leaf. ${odd?`${n.v} % 2 == 1 → odd → <b>sum = ${n.v}</b>.`:`${n.v} % 2 == ${n.v%2} → ${n.v%2===0?'even':'not 1 (negative odd in C)'} → <b>sum stays 0</b>.`} Now ask the left subtree.`,tag:odd?'':'Even non-leaf'});
+    f.txt=`sum = ${sum}, waiting on left`;
+    const L=run(n.l,n,'l');sum+=L;fr.forEach(x=>x.act=false);f.act=true;f.txt=`sum = ${sum}, waiting on right`;
+    snap({lines:[7],cur:n.id,msg:`Back in <b>f(${n.v})</b>: left subtree gave <b>${L}</b> → sum = ${sum-L} + ${L} = <b>${sum}</b>. Now ask the right subtree.`});
+    const R=run(n.r,n,'r');sum+=R;fr.forEach(x=>x.act=false);f.act=true;f.txt=`sum = ${sum} → return`;
+    snap({lines:[8,9],cur:n.id,msg:`Back in <b>f(${n.v})</b>: right subtree gave <b>${R}</b> → sum = ${sum-R} + ${R} = <b>${sum}</b>. <b>return ${sum}</b>${par?` to f(${par.v})`:' to main'}.`});
+    fr.pop();return sum;
+  }
+  const ans=run(root,null,null);fin=ans;
+  const direct=nodes.filter(n=>(n.l||n.r)&&n.v%2===1);
+  snap({lines:[9],cur:null,msg:`Done: the function returns <b>${ans}</b>. Check by eye: odd non-leaf nodes are ${direct.length?direct.map(n=>n.v).join(' + ')+' = '+direct.reduce((a,n)=>a+n.v,0):'none (0)'} ✓`,tag:'Final answer'});
+  return [nodes,steps];
+}
+function draw(s){
+  const gx=56,gy=72,r=19,pad=34,md=Math.max(...N.map(n=>n.d))+(s.nul?1:0);
+  const W=Math.max(N.length*gx+pad*2-gx,200),H=md*gy+pad*2;
+  const X=n=>pad+n.x*gx,Y=n=>pad+n.d*gy;let e='',nd='';
+  for(const n of N)for(const c of[n.l,n.r])if(c)e+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" stroke="var(--ink)" stroke-width="1.8"/>`;
+  for(const n of N){
+    const k=s.st[n.id],cur=s.cur===n.id;
+    const fill=k==='counted'?'var(--hot)':k==='leaf'?'var(--leaf)':'var(--panel)';
+    nd+=(cur?`<circle cx="${X(n)}" cy="${Y(n)}" r="${r+6}" fill="var(--cur)"/>`:'')+`<circle cx="${X(n)}" cy="${Y(n)}" r="${r}" fill="${fill}" stroke="${k==='counted'?'var(--hot)':'var(--ink)'}" stroke-width="2" ${k==='leaf'?'stroke-dasharray="4 3"':''}/><text x="${X(n)}" y="${Y(n)+5}" text-anchor="middle" font-size="14" font-weight="600" fill="${k==='counted'?'#fff':'var(--ink)'}">${esc(n.v)}</text>`;
+    if(cur&&s.nul){const nx=X(n)+(s.nul==='l'?-gx/2:gx/2),ny=Y(n)+gy;
+      e+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${nx}" y2="${ny}" stroke="var(--hot)" stroke-width="2" stroke-dasharray="5 4"/>`;
+      nd+=`<rect x="${nx-24}" y="${ny-13}" width="48" height="26" rx="6" fill="var(--cur)" stroke="var(--hot)" stroke-width="2"/><text x="${nx}" y="${ny+5}" text-anchor="middle" font-size="12" font-weight="600" fill="#0b1f4b">NULL</text>`}
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W*1.2)}px" role="img" aria-label="Binary tree">${e}${nd}</svg>`;
+}
+function render(){
+  const s=S[at];
+  $('fig').innerHTML=draw(s);
+  $('msg').innerHTML=s.msg;
+  $('stack').innerHTML=s.fr.length?s.fr.map(f=>`<div class="fr ${f.act?'act':''}"><span>${esc(f.lab)}</span><span>${esc(f.txt)}</span></div>`).join(''):'<span class="empty">empty (back in main)</span>';
+  $('code').innerHTML=CODE.map((l,i)=>`<span class="${s.lines.includes(i)?'on':''}">${esc(l).replace(/&lt;em&gt;(.*?)&lt;\/em&gt;/,'<em>$1</em>')}</span>`).join('');
+  $('tally').textContent=s.fin===null?'–':s.fin;
+  $('tallyLbl').textContent=s.fin===null?'not returned yet':'final answer';
+  $('count').textContent=`Step ${at+1} of ${S.length}`;
+  $('back').disabled=at===0;$('next').disabled=at===S.length-1;
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('here',+b.dataset.i===at));
+}
+function load(src){
+  const root=parse(src);[N,S]=build(root);at=0;
+  const seen=new Set(),J=[];S.forEach((s,i)=>{if(s.tag&&!seen.has(s.tag)){seen.add(s.tag);J.push([s.tag,i])}});
+  $('jumps').innerHTML=J.map(([t,i])=>`<button type="button" data-i="${i}">${esc(t)}</button>`).join('');
+  render();
+}
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){at=+b.dataset.i;render()}});
+$('next').onclick=()=>{if(at<S.length-1){at++;render()}};
+$('back').onclick=()=>{if(at>0){at--;render()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('form').addEventListener('submit',e=>{e.preventDefault();try{load($('inp').value);$('err').textContent=''}catch(x){$('err').textContent=x}});
+load(DEF);
+}
+</script>
+</body>
+</html>

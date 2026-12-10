@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>f(3,15) recursion stepper</title>
+<meta name="claude:search" content="An interactive step-through tracer for a C exam question on a recursive function with two calls, f(x+1, y) + f(x, y-3). Press Next and Back to make one call at a time and watch the trace line expand like a hand-written exam answer, next to an indented call tree that fills in return values. It checks the final value against the answer key, shows which leaf values the key dropped, and lets you start from your own x and y.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one call at a time
+   IDEA: the exam's hand-written trace line, rewritten one call at a time, beside an indented call tree
+   PICTURE: the current trace line big on top, the call tree filling in values below it
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: code | trace + tree, then explanation + controls, then key comparison, then your own x and y */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+</style>
+<header class="strip"><div class="wrap"><h1>FE Q1 — tracing x = f(3,15)</h1><p>Each step makes one call: a base case becomes a number, otherwise it splits into f(x+1, y) + f(x, y−3).</p></div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:18px;padding:18px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:10px 0;font-size:14px;line-height:1.7;overflow-x:auto;align-self:start}
+.code div{padding:0 12px;white-space:pre}
+.code .cur{background:var(--hot);font-weight:600}
+.trace{border:1.5px solid var(--ink);padding:12px 14px}
+.trace h2,.tree h2{font-size:15px;margin-bottom:6px;color:var(--coT)}
+.expr{font:600 16px/1.9 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.expr .c{color:var(--coT)}
+.expr .hot{background:var(--hot);border-radius:3px;padding:0 2px}
+.tree{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:440px;overflow:auto}
+.tl{font:14px/1.75 "JetBrains Mono",monospace;white-space:pre;border-radius:3px}
+.tl.cur{background:var(--hot);font-weight:600}
+.tl .b{color:var(--ok)}.tl .p{color:var(--mut)}
+</style>
+<main class="wrap">
+<section class="main">
+  <div class="code mono" id="code" aria-label="Function"></div>
+  <div>
+    <div class="trace"><h2>Trace (like the exam answer)</h2><div class="expr" id="expr"></div></div>
+    <div class="tree"><h2>Call tree (indented: children under their parent)</h2><div id="tree"></div></div>
+  </div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .nav{background:var(--co);color:#fff;border-color:var(--co);font-weight:600;min-width:96px}
+.ctl .nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}
+.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}
+.why p{margin:0;max-width:70ch}
+.trap{margin-top:8px;color:var(--rd);font-size:15px;max-width:70ch}
+.key{margin-top:8px;font-weight:600;max-width:70ch}
+.key.ok{color:var(--ok)}.key.no{color:var(--rd)}
+</style>
+<section>
+  <div class="ctl">
+    <button class="nav" id="back">◀ Back</button>
+    <button class="nav" id="next">Next ▶</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p><div class="trap" id="ww"></div><div class="key" id="key"></div></div>
+</section>
+
+<style>
+.cmp{margin:26px 0 0;background:var(--zone);border-radius:10px;padding:16px}
+.cmp h3{font-size:17px;margin-bottom:8px}
+.cmp p{margin:0 0 10px;max-width:72ch;font-size:15px}
+.leaves{overflow-x:auto}
+.leaves table{border-collapse:collapse;font:14px "JetBrains Mono",monospace}
+.leaves th,.leaves td{border:1px solid var(--line);padding:4px 8px;text-align:center;white-space:nowrap}
+.leaves th{font-family:Inter,sans-serif;font-weight:600;text-align:left;background:var(--bg)}
+.leaves td.miss{background:var(--rd);color:#fff;font-weight:600}
+.leaves td.bad{outline:2px solid var(--rd);outline-offset:-2px;color:var(--rd);font-weight:600}
+</style>
+<section class="cmp">
+  <h3>Where the answer key goes wrong (it says 62)</h3>
+  <p>The fifteen base-case values, in the order the trace reaches them. The key writes only fourteen. It drops f(5,9) = 4 inside f(4,12), and in the last branch it writes f(6,9), f(5,9) where f(5,9), f(4,9) belong. That is 6 short: 68 − 6 = 62. gcc on this exact function prints 68.</p>
+  <div class="leaves"><table>
+    <tr><th>Correct</th><td>8</td><td>5</td><td>3</td><td>5</td><td>3</td><td>4</td><td>5</td><td>3</td><td>4</td><td>5</td><td>5</td><td>3</td><td>4</td><td>5</td><td>6</td><th>= 68</th></tr>
+    <tr><th>Key</th><td>8</td><td>5</td><td>3</td><td>5</td><td>3</td><td>4</td><td>5</td><td>3</td><td class="miss">—</td><td>5</td><td>5</td><td>3</td><td class="bad">3</td><td class="bad">4</td><td>6</td><th>= 62</th></tr>
+  </table></div>
+</section>
+
+<style>
+.own{margin:24px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own h3{font-size:17px;margin-bottom:4px}
+.own p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;max-width:420px}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+.own .ctl{margin-top:12px}
+#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own">
+  <h3>Try your own call</h3>
+  <p>Same function, different start. Some starts never hit a base case (try f(5,6)); the stepper stops those after 200 calls.</p>
+  <form id="f" class="fields">
+    <label>x =<input id="iX" value="3" inputmode="numeric"></label>
+    <label>y =<input id="iY" value="15" inputmode="numeric"></label>
+  </form>
+  <div class="ctl"><button class="nav" id="run" form="f" type="submit">Run</button><button id="reset" type="button">Exam call</button><span id="err"></span></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const CODE=['int f (int x, int y)','{','    if (x == y || x == 7 || y == 9)','        return y-x;','    else','        return (f(x+1, y) + f(x, y-3));','}'];
+let X0=3,Y0=15,steps=[],k=0,marks=[];
+
+function sim(x0,y0){
+  const T=[];let calls=0,stopped=false;
+  const mk=(x,y,par,dep)=>{T.push({x,y,par,dep,kids:[],st:'wait',v:null});return T.length-1};
+  const L=[],M=[];
+  const snap=(cur,line,t,r,w,x)=>L.push(Object.assign({cur,line,t,r,w:w||'',T:JSON.parse(JSON.stringify(T))},x||{}));
+  const root=mk(x0,y0,-1,0);
+  M.push(['Start',0]);
+  snap(root,-1,'x = f('+x0+','+y0+')','Start with the call main makes. Each Next makes the leftmost waiting call.');
+  const nm=n=>'f('+T[n].x+','+T[n].y+')';
+  function run(n){
+    if(stopped)return 0;
+    if(++calls>200){stopped=true;return 0}
+    const {x,y}=T[n];
+    const why=[x===y?'x == y':'',x===7?'x == 7':'',y===9?'y == 9':''].filter(Boolean);
+    if(why.length){
+      T[n].st='base';T[n].v=y-x;
+      snap(n,3,nm(n)+' is a base case → '+(y-x),why.join(' and ')+' is true, so return y − x = '+y+' − '+x+' = '+(y-x)+'.');
+      return y-x;
+    }
+    T[n].st='split';
+    const a=mk(x+1,y,n,T[n].dep+1),b=mk(x,y-3,n,T[n].dep+1);T[n].kids=[a,b];
+    snap(n,5,nm(n)+' → f('+(x+1)+','+y+') + f('+x+','+(y-3)+')','x ≠ y, x ≠ 7 and y ≠ 9, so make two calls: x goes up by 1 in the first, y goes down by 3 in the second. The left one finishes completely before the right one starts.',
+      x>7&&y>9?'Warning: x is already past 7, so only x == y or y == 9 can stop this branch.':'');
+    const va=run(a);if(stopped)return 0;
+    const vb=run(b);if(stopped)return 0;
+    T[n].st='done';T[n].v=va+vb;
+    snap(n,5,nm(n)+' returns '+va+' + '+vb+' = '+(va+vb),'Both calls are done, so add them and hand the total back to the caller.',
+      '',{ret:true});
+    if(n!==root&&(T[n].y===y0||T[n].par===root))M.push([nm(n)+' = '+(va+vb),L.length-1]);
+    return va+vb;
+  }
+  const v=run(root);
+  if(stopped){snap(-1,-1,'Stopped after 200 calls','This start never reaches a base case on some branch: y keeps dropping by 3 and skips over 9, while x gets stuck below 7 or skips past it. In C this would crash with a stack overflow.','Infinite recursion.')}
+  else{M.push(['Final',L.length]);snap(-1,-1,'x = '+v,'Add all the base-case values left to right. '+calls+' calls in total: '+T.filter(n=>n.st==='base').length+' base cases and '+T.filter(n=>n.st==='done').length+' splits.','',{end:true,val:v})}
+  return[L,M];
+}
+
+function exprOf(T,n,cur){
+  const N=T[n];if(!N)return '';
+  if(N.st==='wait')return '<span class="c'+(n===cur?' hot':'')+'">f('+N.x+','+N.y+')</span>';
+  if(N.st==='base')return '<span'+(n===cur?' class="hot"':'')+'>'+N.v+'</span>';
+  return N.kids.map(c=>exprOf(T,c,cur)).join(' + ');
+}
+function treeOf(T,cur){
+  const o=[];
+  const walk=n=>{const N=T[n],pad='│  '.repeat(N.dep);let s='f('+N.x+','+N.y+')';
+    if(N.st==='base')s+='  <span class="b">base → '+N.v+'</span>';
+    else if(N.st==='done')s+='  = '+T[N.kids[0]].v+' + '+T[N.kids[1]].v+' = <b>'+N.v+'</b>';
+    else if(N.st==='split')s+='  <span class="p">waiting…</span>';
+    else s+='  <span class="p">not called yet</span>';
+    o.push('<div class="tl'+(n===cur?' cur':'')+'">'+pad+s+'</div>');
+    N.kids.forEach(walk)};
+  if(T.length)walk(0);return o.join('');
+}
+function draw(){
+  const st=steps[k];
+  $('code').innerHTML=CODE.map((t,i)=>'<div'+((i===st.line||(st.line===3&&i===2))?' class="cur"':'')+'>'+esc(t)+'</div>').join('');
+  let ex=exprOf(st.T,0,st.cur);
+  if(st.end){const leaves=st.T.filter(n=>n.st==='base').length;ex+='<br>= '+st.val}
+  $('expr').innerHTML='x = '+ex;
+  $('tree').innerHTML=treeOf(st.T,st.cur);
+  const cl=$('tree').querySelector('.cur');const bx=document.querySelector('.tree');if(cl){const r=cl.getBoundingClientRect(),b=bx.getBoundingClientRect();if(r.top<b.top||r.bottom>b.bottom)bx.scrollTop+=r.top-b.top-b.height/2}
+  $('wt').textContent=st.t;$('wr').textContent=st.r;$('ww').textContent=st.w;
+  const kEl=$('key');
+  if(st.end&&X0===3&&Y0===15){kEl.className='key no';kEl.textContent='✗ The answer key says 62. The correct value is 68 (see the comparison below).'}
+  else{kEl.className='key';kEl.textContent=''}
+  $('count').textContent='Step '+(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  const cur=marks.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=marks.map(m=>'<button type="button" data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+esc(m[0])+'</button>').join('');
+}
+function load(){[steps,marks]=sim(X0,Y0);marks.sort((a,b)=>a[1]-b[1]);k=0;draw()}
+$('next').onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+const int=v=>/^-?\d+$/.test(String(v).trim())?+v:NaN;
+$('f').onsubmit=e=>{e.preventDefault();const x=int($('iX').value),y=int($('iY').value);
+  if(isNaN(x)||isNaN(y)||Math.abs(x)>50||Math.abs(y)>50){$('err').textContent='Enter whole numbers between −50 and 50.';return}
+  $('err').textContent='';X0=x;Y0=y;load();window.scrollTo({top:0,behavior:'smooth'})};
+$('reset').onclick=()=>{$('iX').value=3;$('iY').value=15;$('err').textContent='';X0=3;Y0=15;load()};
+load();
+}
+</script>
+</body>
+</html>

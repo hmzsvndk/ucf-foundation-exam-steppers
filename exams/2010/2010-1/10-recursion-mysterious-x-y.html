@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recursion: mysterious(x, y)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exact, no fluff
+   IDEA: a stack of call cards; each waiting card holds "2 × ?" until the answer climbs back up
+   PICTURE: live call stack beside the C code, current line lit, the growing expression 2 × (2 × (3))
+   COLOUR and TYPE: forest green field, paper white, gold accent; Manrope + Plex Mono
+   LAYOUT: header, stepper (code | stack), expression strip, step note, controls, part b pattern, rubric + try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f4,#0d1a14);--paper:light-dark(#fff,#13241b);--ink:light-dark(#0f1f17,#e8f0ea);
+--mute:light-dark(#55665c,#9fb3a6);--line:light-dark(#d8e0da,#26392e);
+--green:light-dark(#145c3a,#3fae75);--greenbg:light-dark(#e3f1e8,#173826);
+--gold:light-dark(#f2c230,#e0b43a);--goldbg:light-dark(#fff4cf,#3a3014);--red:light-dark(#a33a2a,#ef8a78)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0}
+code,pre,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.top{background:var(--green);color:#fff}.top .sub{color:#d4eadc}
+.stage{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;margin-top:18px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px}
+.code{font-size:14px;line-height:1.7;overflow-x:auto;margin:0;padding:6px 0}
+.ln{display:block;padding:0 10px;border-left:4px solid transparent;white-space:pre}
+.ln.on{background:var(--goldbg);border-left-color:var(--gold);font-weight:600}
+.ln .c{color:var(--mute)}
+.stackhead{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute);margin-bottom:8px}
+#stack{display:flex;flex-direction:column-reverse;gap:8px;min-height:210px}
+.fr{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper)}
+.fr.active{border-color:var(--gold);box-shadow:0 3px 0 var(--gold)}
+.fr.wait{opacity:.8}
+.fr.ret{border-color:var(--green);background:var(--greenbg)}
+.fr .nm{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px}
+.fr .nm b{font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+.cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}
+.cell{border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-size:13px}
+.cell b{display:block;font-family:"IBM Plex Mono",monospace;font-size:15px;white-space:nowrap}
+.main{border:2px dashed var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--mute)}
+.main b{color:var(--ink);font-family:"IBM Plex Mono",monospace}
+.expr{margin-top:16px;font-family:"IBM Plex Mono",monospace;font-size:clamp(18px,3vw,24px);overflow-x:auto;white-space:nowrap}
+.expr .q{color:var(--gold);font-weight:600}.expr .v{color:var(--green);font-weight:600}
+.expr small{display:block;font:13px Manrope,sans-serif;color:var(--mute);white-space:normal}
+.note{margin-top:16px;border-left:6px solid var(--gold)}
+.note .tag{font-size:13px;color:var(--mute)}
+.note h3{margin:2px 0 6px;font-size:20px}
+.note p{margin:0;max-width:70ch}
+.ans{font-family:"IBM Plex Mono",monospace;font-size:clamp(22px,4vw,30px);color:var(--green);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--green);background:var(--paper);color:var(--green);cursor:pointer}
+button.pri{background:var(--green);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.count{margin-left:auto;font-size:14px;color:var(--mute)}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.jumps button{border-width:1px;font-weight:600;font-size:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.hl td{background:var(--goldbg);font-weight:700}
+.just{margin:12px 0 0;padding:10px 12px;background:var(--greenbg);border-radius:8px}
+.just p{margin:0 0 6px}.just p:last-child{margin:0}
+.rub{list-style:none;padding:0;margin:0}
+.rub li{display:flex;justify-content:space-between;gap:10px;padding:7px 8px;border-bottom:1px solid var(--line);border-radius:6px}
+.rub li.on{background:var(--goldbg)}
+.rub .pts{font-weight:800;white-space:nowrap}
+.rh{font-weight:700;margin:8px 0 2px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+input{font:16px "IBM Plex Mono",monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+form button{grid-column:1/-1}
+.err{color:var(--red);font-size:14px;min-height:1.4em;margin:6px 0 0}
+@media(max-width:760px){.stage,.grid2{grid-template-columns:minmax(0,1fr)}#stack{min-height:0}}
+@media(max-width:420px){.code{font-size:12.5px}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Recursion: mysterious(x, y)</h1>
+<p class="sub">Q5, 10 pts. Part a: trace mysterious(3, 2). Part b: spot the pattern and justify f(x, y) = x · 2<sup>y</sup>.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="stage">
+  <div class="card"><h2>Exam code</h2><pre class="code" id="code"></pre></div>
+  <div class="card">
+    <div class="stackhead"><span>Call stack (newest on top)</span><span id="depth"></span></div>
+    <div id="stack"></div>
+  </div>
+</div>
+
+<div class="card expr" id="expr"></div>
+
+<div class="card note">
+  <div class="tag" id="tag"></div>
+  <h3 id="title"></h3>
+  <p id="text"></p>
+</div>
+
+<div class="ctl">
+  <button id="back">Back</button>
+  <button id="next" class="pri">Next</button>
+  <span class="count" id="count"></span>
+</div>
+<div class="jumps" id="jumps"></div>
+
+<div class="card" style="margin-top:22px">
+  <h2>Part b: the pattern</h2>
+  <table id="tbl"></table>
+  <div class="just">
+    <p><b>f(x, y) = x · 2<sup>y</sup></b></p>
+    <p><b>Justification:</b> each call with y &gt; 0 returns 2 times the call with y − 1, so the recursion multiplies by 2 once per level. It takes y levels to get from y down to 0, and the base case returns x. So the result is x multiplied by 2, y times: x · 2<sup>y</sup>.</p>
+    <p>Check: base case y = 0 gives x = x · 2<sup>0</sup>. If mysterious(x, y−1) = x · 2<sup>y−1</sup>, then mysterious(x, y) = 2 · x · 2<sup>y−1</sup> = x · 2<sup>y</sup>.</p>
+  </div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+  <div class="card"><h2>Where the 10 points are</h2><div id="rub"></div></div>
+  <div class="card">
+    <h2>Try your own</h2>
+    <form id="f" novalidate>
+      <label>x<input id="x" value="3" inputmode="numeric"></label>
+      <label>y (0 to 10)<input id="y" value="2" inputmode="numeric"></label>
+      <button class="pri" type="submit">Run it</button>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+</div>
+</div></main>
+
+<script>
+{
+const CODE=[
+["// Pre-condition: y is non-negative.",1],
+["int mysterious(int x, int y) {"],
+["    if (y == 0) return x;"],
+["    return 2*mysterious(x, y-1);"],
+["}"]];
+const RUB={a:[["a","mysterious(3, 2) = 12","3"],["a6","6 or 24 (one multiplication too few or too many)","1"]],
+ b:[["bx","x","1"],["b2","2^y","2"],["bm","multiplying them: x · 2^y","1"],["bj","the explanation","3"]]};
+const $=id=>document.getElementById(id);
+let steps=[],i=0,marks={},X=3,Y=2;
+
+function build(x,y){
+  steps=[];marks={};X=x;Y=y;
+  const fr=[];const snap=()=>fr.map(o=>({...o}));
+  fr.push({y,st:"active"});
+  steps.push({ln:1,fr:snap(),tag:"Start",title:`main calls mysterious(${x}, ${y})`,text:"A new stack frame gets its own x and y.",rub:[]});
+  marks.start=0;
+  for(let k=0;k<=y;k++){
+    const yy=fr[k].y;
+    if(yy>0){
+      steps.push({ln:2,fr:snap(),tag:`Frame ${k+1} · check`,title:`Is y == 0?  ${yy} == 0 is false`,text:"Not the base case, so go to the return line.",rub:[]});
+      fr[k].st="wait";fr.push({y:yy-1,st:"active"});
+      steps.push({ln:3,fr:snap(),tag:`Frame ${k+1} · recursive call`,title:`return 2 * mysterious(${x}, ${yy}-1)`,
+        text:`This frame can't multiply yet: it needs mysterious(${x}, ${yy-1}) first, so it waits holding "2 * ?". x stays ${x}; only y shrinks.`,rub:["b2"]});
+    }else{
+      fr[k].st="ret";fr[k].r=x;marks.base=steps.length;
+      steps.push({ln:2,fr:snap(),tag:`Frame ${k+1} · base case`,title:`y == 0, so return x = ${x}`,
+        text:"The base case returns x unchanged. Nothing has been multiplied yet; all the doubling happens on the way back up.",rub:["bx"]});
+    }
+  }
+  let r=x;
+  for(let k=y-1;k>=0;k--){
+    fr.pop();const prev=r;r=2*r;fr[k].st="ret";fr[k].r=r;
+    if(k===y-1)marks.unwind=steps.length;
+    steps.push({ln:3,fr:snap(),tag:`Frame ${k+1} · unwind`,title:`2 * ${prev} = ${r}`,
+      text:`The call below returned ${prev}. This frame fills in its "2 * ?" and returns ${r}.`,rub:["bm"]});
+  }
+  fr.pop();marks.ans=steps.length;
+  steps.push({ln:-1,fr:[],done:r,tag:"Answer",title:`mysterious(${x}, ${y}) = ${r}`,
+    text:`${x} doubled ${y} time${y===1?"":"s"}: ${x} · 2^${y} = ${r}.${x===3&&y===2?" Common wrong answers: 6 (one doubling too few) and 24 (one too many) get 1 pt.":""}`,rub:x===3&&y===2?["a"]:[]});
+  i=0;jumps();table();render();
+}
+function jumps(){
+  const J=[["Start","start"],["Base case","base"],["First doubling","unwind"],["Answer","ans"]];
+  $("jumps").innerHTML=J.filter(j=>marks[j[1]]!==undefined).map(j=>`<button data-j="${marks[j[1]]}">${j[0]}</button>`).join("");
+}
+function table(){
+  let h=`<tr><th>call</th><th>unrolled</th><th>x · 2^y</th></tr>`;
+  for(let y=0;y<=Math.max(4,Y);y++){
+    const un=y?Array(y).fill("2").join(" · ")+` · ${X}`:`${X}`;
+    h+=`<tr class="${y===Y?"hl":""}"><td class="mono">mysterious(${X}, ${y})</td><td class="mono">${un}</td><td class="mono">${X} · ${2**y} = ${X*2**y}</td></tr>`;
+    if(y>=6&&y<Y){h+=`<tr><td colspan="3" style="text-align:center">…</td></tr>`;y=Y-1}
+  }
+  $("tbl").innerHTML=h;
+}
+function exprOf(s){
+  // build nested expression from the frames: waiting frames contribute "2 * (", base or returned value inside
+  const fr=s.fr;
+  if(s.done!==undefined)return `<span class="v">${s.done}</span><small>Final value returned to main.</small>`;
+  let open="",close="",inner='<span class="q">?</span>';
+  for(const f of fr){
+    if(f.st==="wait"){open+="2 * (";close=")"+close}
+    else if(f.st==="ret"){inner=`<span class="v">${f.r}</span>`;break}
+    else{inner=`<span class="q">mysterious(${X}, ${f.y})</span>`;break}
+  }
+  return `${open}${inner}${close}<small>What main is waiting on right now (gold = still unknown, green = known).</small>`;
+}
+function render(){
+  const s=steps[i];
+  $("code").innerHTML=CODE.map((c,k)=>`<span class="ln${k===s.ln?" on":""}">${c[1]?`<span class="c">${esc(c[0])}</span>`:esc(c[0])}</span>`).join("");
+  const n=s.fr.length;
+  $("depth").textContent=n?`${n} frame${n>1?"s":""}`:"empty";
+  $("stack").innerHTML=`<div class="main">main()${s.done!==undefined?` received <b>${s.done}</b>`:" waiting…"}</div>`+
+    s.fr.map((o,k)=>`<div class="fr ${o.st}"><div class="nm"><span>Frame ${k+1}</span><span>${o.st==="active"?"running":o.st==="wait"?"waiting: <b>2 * ?</b>":"returns <b>"+o.r+"</b>"}</span></div>
+    <div class="cells"><div class="cell">x<b>${X}</b></div><div class="cell">y<b>${o.y}</b></div><div class="cell">returns<b>${o.r!==undefined?o.r:"…"}</b></div></div></div>`).join("");
+  $("expr").innerHTML=exprOf(s);
+  $("tag").textContent=s.tag;
+  $("title").innerHTML=s.done!==undefined?`<span class="ans">${esc(s.title)}</span>`:esc(s.title);
+  $("text").textContent=s.text;
+  $("count").textContent=`Step ${i+1} of ${steps.length}`;
+  $("back").disabled=i===0;$("next").disabled=i===steps.length-1;
+  $("rub").innerHTML=[["a","Part a: 3 pts"],["b","Part b: 7 pts"]].map(([p,t])=>`<div class="rh">${t}</div><ul class="rub">${RUB[p].map(r=>`<li class="${s.rub.includes(r[0])?"on":""}"><span>${esc(r[1])}</span><span class="pts">${r[2]} pt${r[2]>1?"s":""}</span></li>`).join("")}</ul>`).join("");
+  for(const b of $("jumps").querySelectorAll("button"))b.style.borderColor=+b.dataset.j===i?"var(--gold)":"";
+}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+$("next").onclick=()=>{if(i<steps.length-1){i++;render()}};
+$("back").onclick=()=>{if(i>0){i--;render()}};
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b){i=+b.dataset.j;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("f").onsubmit=e=>{
+  e.preventDefault();
+  const x=Number($("x").value),y=Number($("y").value);let er="";
+  if(!Number.isInteger(x)||Math.abs(x)>100000)er="x must be a whole number (up to 100000 in size).";
+  else if(!Number.isInteger(y)||y<0||y>10)er="y must be a whole number from 0 to 10.";
+  $("err").textContent=er;if(!er)build(x,y);
+};
+build(3,2);
+}
+</script>
+</body>
+</html>

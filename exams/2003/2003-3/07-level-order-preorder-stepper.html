@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level-order + preorder stepper</title>
+<meta name="claude:search" content="Interactive step-through of two binary search tree traversals: a queue-based level-order traversal and a recursive preorder traversal. Next and Back move one step at a time showing the queue or call stack, the node being visited and the printed output, with level jump buttons, a toggle showing the misleading-indentation trap, and an input to build your own tree.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,pre,svg text,.qb,.ob,.st,.own input{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+h2{font-size:1.15rem;margin:28px 0 8px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.tree{overflow-x:auto}
+.tree svg{display:block;width:100%;min-width:340px;height:var(--th,250px)}
+.legend{font-size:.78rem;color:var(--muted);margin:4px 0 0}
+.row{display:flex;flex-wrap:wrap;margin-top:4px}
+.qb,.ob{min-width:34px;height:30px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.82rem;padding:0 3px}
+.qb.e,.ob.e{color:transparent}
+.qb.front{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.qb.newq{background:var(--ptr-bg);color:var(--ptr);font-weight:600}
+.ob.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.ob.miss{border-color:var(--no);color:var(--no)}
+.ql{font-size:.72rem;color:var(--muted);display:flex;justify-content:space-between;max-width:240px}
+.stk{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none;width:110px}
+.st{height:26px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.78rem}
+.st.top{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.side{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+pre{margin:0;font-size:.8rem;line-height:1.5;background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto}
+pre span{display:block;padding:0 12px;white-space:pre}
+pre span.on{background:var(--hl);font-weight:600}
+.what{margin:0 0 8px} .what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block} .badge.warn{background:var(--no-bg);color:var(--no)}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:44px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem;min-height:36px}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.tog{display:flex;gap:8px;align-items:center;font-size:.9rem;margin-top:10px}
+.tog input{width:20px;height:20px}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .r{display:flex;gap:8px;flex-wrap:wrap}
+.own input{flex:1 1 220px;font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Q4: level order (queue) and preorder</h1>
+  <p class="sub">12 pts. a) A queue visits the tree level by level, left to right. b) Preorder = print the node, then its left subtree, then its right subtree.</p>
+
+  <h2>a) Queue traversal</h2>
+  <section class="sheet">
+    <div class="tree"><svg id="svgA" role="img" aria-label="Binary search tree, queue traversal"></svg></div>
+    <p class="legend">Yellow = p (just dequeued) · blue = waiting in the queue · teal = printed</p>
+    <p class="lbl" style="margin-top:10px">Queue</p>
+    <div class="ql"><span>front (dequeue here)</span><span>back →</span></div>
+    <div class="row" id="qA"></div>
+    <p class="lbl" style="margin-top:10px">Printed</p>
+    <div class="row" id="oA"></div>
+  </section>
+  <section class="sheet"><pre id="codeA"></pre></section>
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="wA"></p><p class="rule" id="rA"></p><div class="badge" id="bA"></div>
+  </section>
+  <section class="sheet">
+    <div class="controls"><button id="backA">Back</button><button id="nextA" class="main">Next</button><span class="count" id="cA"></span></div>
+    <div class="jumps" id="jA"></div>
+    <label class="tog"><input type="checkbox" id="nest"> Show the trap: read the second <code>if</code> as nested inside the first (wrong)</label>
+  </section>
+
+  <h2>b) Preorder</h2>
+  <section class="sheet">
+    <div class="tree"><svg id="svgB" role="img" aria-label="Binary search tree, preorder traversal"></svg></div>
+    <p class="legend">Yellow = current call · teal = printed</p>
+    <div class="side" style="margin-top:10px">
+      <div><p class="lbl">Call stack</p><div class="stk" id="sB"></div></div>
+      <div><p class="lbl">Printed</p><div class="row" id="oB"></div></div>
+    </div>
+  </section>
+  <section class="sheet"><pre id="codeB"></pre></section>
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="wB"></p><p class="rule" id="rB"></p><div class="badge" id="bB"></div>
+  </section>
+  <section class="sheet">
+    <div class="controls"><button id="backB">Back</button><button id="nextB" class="main">Next</button><span class="count" id="cB"></span></div>
+    <div class="jumps" id="jB"></div>
+  </section>
+
+  <section class="sheet own">
+    <label for="ins">Try your own tree: values inserted into a BST in this order (up to 20)</label>
+    <div class="r"><input id="ins" value="45, 26, 72, 15, 35, 65, 83, 20, 30, 79, 90" autocomplete="off"><button id="load">Build</button></div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="note"></p>
+  </section>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const EXAM = [45,26,72,15,35,65,83,20,30,79,90];
+  const KEY_A = '45,26,72,15,35,65,83,20,30,79,90', KEY_B = '45,26,15,20,35,30,72,65,83,79,90';
+  let T = [], root = null, isExam = true, nested = false;
+
+  function makeTree(vals){
+    T = []; root = null;
+    vals.forEach(v => {
+      const id = T.length; T.push({v, l:null, r:null, d:0});
+      if (root === null){ root = id; return; }
+      let c = root;
+      while (true){
+        const side = v < T[c].v ? 'l' : 'r';
+        if (T[c][side] === null){ T[c][side] = id; T[id].d = T[c].d + 1; break; }
+        c = T[c][side];
+      }
+    });
+    let k = 0; const ino = i => { if (i === null) return; ino(T[i].l); T[i].x = k++; ino(T[i].r); }; ino(root);
+  }
+
+  function draw(svg, colorOf){
+    const W = Math.max(svg.clientWidth, 340), n = T.length, depth = Math.max(...T.map(t => t.d));
+    const H = 40 + depth * 60; svg.style.setProperty('--th', H + 'px');
+    const X = i => (T[i].x + 0.5) / n * W, Y = i => 22 + T[i].d * 60, r = Math.min(17, W / n / 2 - 1);
+    let e = '', c = '';
+    T.forEach((t, i) => ['l','r'].forEach(s => { if (t[s] !== null) e += `<line x1="${X(i)}" y1="${Y(i)}" x2="${X(t[s])}" y2="${Y(t[s])}" stroke="var(--ink)" stroke-width="1.5"/>`; }));
+    T.forEach((t, i) => {
+      const [f, s, tc] = colorOf(i);
+      c += `<circle cx="${X(i)}" cy="${Y(i)}" r="${r}" fill="${f}" stroke="${s}" stroke-width="1.8"/><text x="${X(i)}" y="${Y(i)}" text-anchor="middle" dominant-baseline="central" font-size="${r > 14 ? 12 : 10}" fill="${tc}">${t.v}</text>`;
+    });
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = e + c;
+  }
+  const COL = {cur:['var(--amber)','var(--amber-ink)','var(--amber-ink)'], q:['var(--ptr-bg)','var(--ptr)','var(--ptr)'],
+               done:['var(--teal-bg)','var(--teal)','var(--teal)'], none:['var(--sheet)','var(--ink)','var(--ink)']};
+
+  function stepper(o){
+    let cur = 0;
+    const go = k => { cur = Math.max(0, Math.min(o.S().length - 1, k)); o.render(o.S()[cur]);
+      $(o.c).textContent = `Step ${cur + 1} of ${o.S().length}`; $(o.back).disabled = cur === 0; $(o.next).disabled = cur === o.S().length - 1;
+      $(o.j).querySelectorAll('button').forEach(b => b.classList.toggle('here', +b.dataset.k === cur)); };
+    $(o.back).onclick = () => go(cur - 1); $(o.next).onclick = () => go(cur + 1);
+    return {go, cur: () => cur};
+  }
+  const jumpBtns = (id, list, go) => { $(id).innerHTML = list.map(([t, k]) => `<button data-k="${k}">${t}</button>`).join(''); $(id).querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k)); };
+
+  /* ---------- a) queue ---------- */
+  const CODE_A = ['if (p != NULL) {', '  Q.enqueue(p);', '  while (Q is not empty) {', '    p = Q.dequeue;', '    print(contents of p);',
+    '    if (p->left != NULL)', '      Q.enqueue(p->left);', '    if (p->right != NULL)', '      Q.enqueue(p->right);', '  }', '}'];
+  const CODE_AN = CODE_A.slice(0, 5).concat(['    if (p->left != NULL) {', '      Q.enqueue(p->left);', '      if (p->right != NULL)', '        Q.enqueue(p->right);', '    }', '  }', '}']);
+  let SA = [], JA = [];
+  function buildA(){
+    SA = []; JA = [];
+    const q = [], out = [];
+    const snap = o => SA.push(Object.assign({q:q.slice(), out:out.slice()}, o));
+    snap({p:null, line:-1, msg:'Start: empty queue, nothing printed.', rule:'<b>Rule:</b> a queue is first in, first out, so nodes come out in the order they went in.'});
+    JA.push(['Start', 0]);
+    q.push(root); snap({p:null, line:1, nq:true, msg:`Enqueue the root ${T[root].v}.`, rule:'<b>Rule:</b> the root goes in first.'});
+    let lastD = -1;
+    while (q.length){
+      const p = q.shift(); out.push(p);
+      snap({p, line:4, newOut:true, msg:`Dequeue ${T[p].v} from the front and print it.`, rule:'<b>Rule:</b> print in the order nodes leave the queue.'});
+      if (T[p].d !== lastD){ JA.push([`Level ${T[p].d}`, SA.length - 1]); lastD = T[p].d; }
+      const L = T[p].l, R = T[p].r;
+      if (L !== null){ q.push(L); snap({p, line:6, nq:true, msg:`Left child ${T[L].v} → enqueue at the back.`, rule:'<b>Rule:</b> children join the back, behind everyone already waiting.'}); }
+      else snap({p, line:5, msg:`No left child → skip.`, rule: nested ? '<b>Nested reading:</b> the right check is inside this if, so it is skipped too.' : '<b>Rule:</b> no braces, so this if only controls the next line. The right check still runs.'});
+      if (L !== null || !nested){
+        if (R !== null){ q.push(R); snap({p, line: nested ? 8 : 8, nq:true, msg:`Right child ${T[R].v} → enqueue at the back.`, rule:'<b>Rule:</b> left before right keeps each level in left-to-right order.'}); }
+        else snap({p, line:7, msg:`No right child → skip.`, rule:'<b>Rule:</b> NULL children are never enqueued.'});
+      } else if (R !== null){
+        snap({p, line:7, lost:R, msg:`${T[R].v} is never enqueued: it is lost.`, rule:'<b>Trap:</b> this is why the indentation matters. C ignores it, though: without braces the two ifs are separate.'});
+      }
+    }
+    snap({p:null, line:2, fin:true, msg:'The queue is empty → stop.', rule:'<b>Result:</b> level order: level 0, then level 1 left to right, then level 2…'});
+    JA.push(['Done', SA.length - 1]);
+    jumpBtns('jA', JA, A.go);
+    A.go(0);
+  }
+  const A = stepper({S:() => SA, c:'cA', back:'backA', next:'nextA', j:'jA', render: s => {
+    const inQ = new Set(s.q), done = new Set(s.out);
+    draw($('svgA'), i => i === s.p ? COL.cur : done.has(i) ? COL.done : inQ.has(i) ? COL.q : COL.none);
+    let qh = ''; const qn = Math.max(5, ...SA.map(x => x.q.length));
+    for (let k = 0; k < qn; k++){ const id = s.q[k]; qh += id === undefined ? '<span class="qb e">.</span>' : `<span class="qb${s.nq && k === s.q.length - 1 ? ' newq' : k === 0 ? ' front' : ''}">${T[id].v}</span>`; }
+    $('qA').innerHTML = qh;
+    let oh = ''; for (let k = 0; k < T.length; k++){ const id = s.out[k]; oh += id === undefined ? '<span class="ob e">.</span>' : `<span class="ob${s.newOut && k === s.out.length - 1 ? ' new' : ''}">${T[id].v}</span>`; }
+    $('oA').innerHTML = oh;
+    $('codeA').innerHTML = (nested ? CODE_AN : CODE_A).map((l, i) => `<span class="${i === s.line ? 'on' : ''}">${l.replace(/>/g, '&gt;')}</span>`).join('');
+    $('wA').innerHTML = s.msg; $('rA').innerHTML = s.rule;
+    const bd = $('bA'); bd.className = 'badge';
+    if (s.fin){
+      const res = s.out.map(i => T[i].v).join(', ');
+      if (nested){ bd.textContent = `Wrong reading gives ${res}: ${T.length - s.out.length} node(s) missing.`; bd.classList.add('on','warn'); }
+      else { bd.textContent = isExam && res.replace(/ /g,'') === KEY_A ? `${res}, matches the answer key ✓` : res; bd.classList.add('on'); }
+    }
+  }});
+  $('nest').onchange = e => { nested = e.target.checked; buildA(); };
+
+  /* ---------- b) preorder ---------- */
+  const CODE_B = ['void preorder(node *p) {', '  if (p == NULL) return;', '  print(p->data);', '  preorder(p->left);', '  preorder(p->right);', '}'];
+  let SB = [], JB = [];
+  function buildB(){
+    SB = []; JB = [];
+    const out = [], st = [];
+    const snap = o => SB.push(Object.assign({out:out.slice(), st:st.slice()}, o));
+    snap({p:null, line:-1, msg:'Start: call preorder(root).', rule:'<b>Rule:</b> preorder = <b>root</b>, left, right. Print a node the moment you arrive.'});
+    JB.push(['Start', 0]);
+    const visit = (i, label) => {
+      st.push(i); out.push(i);
+      snap({p:i, line:2, newOut:true, msg:`Arrive at ${T[i].v}${label ? ` (${label})` : ''}: print it first.`, rule:'<b>Rule:</b> print before going into either subtree.'});
+      if (i === root) {}
+      if (T[i].l !== null){
+        if (i === root) JB.push(['Left subtree', SB.length]);
+        visit(T[i].l, `left child of ${T[i].v}`);
+      } else snap({p:i, line:3, msg:`${T[i].v} has no left child: that call returns at once.`, rule:'<b>Rule:</b> preorder(NULL) does nothing.'});
+      if (T[i].r !== null){
+        snap({p:i, line:4, msg:`Back at ${T[i].v}, left side finished. Now its right subtree.`, rule:'<b>Rule:</b> the right subtree starts only after the whole left subtree is printed.'});
+        if (i === root) JB.push(['Right subtree', SB.length]);
+        visit(T[i].r, `right child of ${T[i].v}`);
+      }
+      st.pop();
+      snap({p: st.length ? st[st.length - 1] : null, line:5, msg:`${T[i].v} is finished; return${st.length ? ` to ${T[st[st.length - 1]].v}` : ''}.`, rule:'<b>Rule:</b> popping the stack is how recursion “goes back up”.'});
+    };
+    visit(root, 'root');
+    SB[SB.length - 1].fin = true;
+    JB.push(['Done', SB.length - 1]);
+    jumpBtns('jB', JB, B.go);
+    B.go(0);
+  }
+  const B = stepper({S:() => SB, c:'cB', back:'backB', next:'nextB', j:'jB', render: s => {
+    const done = new Set(s.out);
+    draw($('svgB'), i => i === s.p ? COL.cur : done.has(i) ? COL.done : COL.none);
+    const rows = Math.max(4, ...SB.map(x => x.st.length));
+    let sh = ''; for (let k = 0; k < rows; k++){ const id = s.st[k]; sh += `<div class="st${id !== undefined && k === s.st.length - 1 ? ' top' : ''}">${id === undefined ? '' : `pre(${T[id].v})`}</div>`; }
+    $('sB').innerHTML = sh;
+    let oh = ''; for (let k = 0; k < T.length; k++){ const id = s.out[k]; oh += id === undefined ? '<span class="ob e">.</span>' : `<span class="ob${s.newOut && k === s.out.length - 1 ? ' new' : ''}">${T[id].v}</span>`; }
+    $('oB').innerHTML = oh;
+    $('codeB').innerHTML = CODE_B.map((l, i) => `<span class="${i === s.line ? 'on' : ''}">${l.replace(/>/g, '&gt;')}</span>`).join('');
+    $('wB').innerHTML = s.msg; $('rB').innerHTML = s.rule;
+    const bd = $('bB');
+    if (s.fin){ const res = s.out.map(i => T[i].v).join(', '); bd.textContent = isExam && res.replace(/ /g,'') === KEY_B ? `${res}, matches the answer key ✓` : res; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+  }});
+
+  function loadAll(vals){
+    makeTree(vals);
+    isExam = vals.join() === EXAM.join();
+    buildA(); buildB();
+    $('note').textContent = isExam ? 'Loaded with the exam’s tree. Both outputs were checked against the answer key and match.' : `Your own tree: ${T.length} nodes.`;
+  }
+  $('load').onclick = () => {
+    const raw = $('ins').value.split(',').map(x => x.trim()).filter(x => x !== '');
+    if (!raw.length || raw.some(x => !/^-?\d+$/.test(x))) return void ($('err').textContent = 'Use whole numbers separated by commas.');
+    const v = [...new Set(raw.map(Number))];
+    if (v.length > 20) return void ($('err').textContent = 'Keep it to 20 values so the tree fits.');
+    $('err').textContent = v.length < raw.length ? 'Duplicates removed (a BST holds each value once).' : '';
+    loadAll(v);
+  };
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') A.go(A.cur() + 1);
+    if (e.key === 'ArrowLeft') A.go(A.cur() - 1);
+  });
+  const ro = new ResizeObserver(() => { if (SA.length){ A.go(A.cur()); B.go(B.cur()); } });
+  ro.observe($('svgA'));
+  loadAll(EXAM);
+}
+</script>
+</body>
+</html>

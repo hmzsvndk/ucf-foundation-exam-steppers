@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Summation Stepper</title>
+<meta name="claude:search" content="An interactive step-through for a Foundation Exam summation question: closed forms and exact values of sums like the sum of 2i minus 4, 6i minus 3, and 4i plus 6. Each part is solved one algebra line at a time, with the rule used at each step, a bar chart of the terms being added, and a brute-force check. Includes a solver for any linear sum with your own bounds.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, like a clean exam answer sheet
+   IDEA: the exam's worked solution written one line at a time, with the terms themselves laid out as bars
+   PICTURE: a bar strip of every term a·i+b; terms outside the bounds greyed and labelled as subtracted
+   COLOUR and TYPE: white paper, black ink, yellow marker on the live line, blue for terms in the sum, red for the subtracted part; Courier Prime + IBM Plex Sans
+   LAYOUT: work beside bars above 900px; stacked below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171b,#e9ebee);--mute:light-dark(#5d636b,#9aa1aa);--line:light-dark(#15171b,#c9ced5);--soft:light-dark(#f2f3f5,#1c1f24);--mark:light-dark(#ffe86b,#5a4b00);--blue:light-dark(#1f4fd1,#7ea2ff);--red:light-dark(#c8321f,#ff8a78);--ok:light-dark(#0f7a3e,#5fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+button{font:inherit;min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top p{margin:0;color:var(--mute);max-width:72ch}
+.rules{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;font:700 15px "Courier Prime",monospace}
+.rules>span{border:1.5px solid var(--line);border-radius:6px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.part{border-top:1.5px solid var(--line)}
+.lab{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.lab:first-child{margin-top:0}
+.sg{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 2px}
+.sg small{font-size:11px;font-weight:400}
+.sg b{font-size:1.5em;line-height:1}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px}
+.fr>span:first-child{border-bottom:2px solid currentColor}
+.fr>span{padding:0 4px;line-height:1.3}
+.work{border:1.5px solid var(--line);border-radius:8px;padding:10px 0;min-height:240px}
+.work .ln{padding:8px 16px;border-left:4px solid transparent;font:700 clamp(15px,2.2vw,19px)/1.6 "Courier Prime",monospace;overflow-x:auto}
+.work .ln.on{background:var(--mark);border-left-color:var(--ink)}
+.work .ln.ans>span{border:2px solid var(--ink);padding:2px 8px}
+.work .ln small{display:block;font:400 12px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.red{color:var(--red)}
+.msg{padding:14px 16px;border-left:4px solid var(--ink);background:var(--soft);border-radius:0 6px 6px 0;min-height:76px}
+.msg .t{font-size:13px;color:var(--mute);margin-bottom:2px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.ctrl .main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.ctrl .ct{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{min-height:38px;padding:0 12px;font-size:14px}
+.jumps button.here{background:var(--mark);border-color:var(--ink)}
+.key{margin-top:12px;font-size:14px;color:var(--mute)}
+.key.ok{color:var(--ok);font-weight:600}
+.note{margin-top:12px;font-size:14px;color:var(--red)}
+.fig{position:relative;height:170px;margin-top:6px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.bf{font-size:14px;margin-top:6px}
+.kk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);margin-top:10px}
+.kk input{flex:1;accent-color:var(--ink);min-height:30px}
+.kk[hidden]{display:none}
+.kk b{font:700 18px "Courier Prime",monospace;color:var(--ink);width:3ch}
+</style>
+<div class="band top">
+  <h1>Question 5: summations, solved line by line</h1>
+  <p>The same three moves solve every part: split the sum and pull out constants, use the two formulas below, and if the sum doesn't start at 1, subtract the part up to L − 1.</p>
+  <div class="rules"><span><span class="sg"><small>n</small><b>Σ</b><small>i=1</small></span> i = <span class="fr"><span>n(n+1)</span><span>2</span></span></span><span><span class="sg"><small>U</small><b>Σ</b><small>i=L</small></span> 1 = U − L + 1 terms</span><span><span class="sg"><small>U</small><b>Σ</b><small>i=L</small></span> = <span class="sg"><small>U</small><b>Σ</b><small>i=1</small></span> − <span class="sg"><small>L−1</small><b>Σ</b><small>i=1</small></span></span></div>
+</div>
+
+<section class="band part">
+  <div class="grid">
+    <div>
+      <h2 id="pTitle"></h2>
+      <div class="work" id="work"></div>
+    </div>
+    <div>
+      <div class="msg" aria-live="polite"><div class="t" id="where"></div><div id="msg"></div></div>
+      <div class="ctrl"><button id="back">← Back</button><button id="next" class="main">Next →</button><span class="ct" id="count"></span></div>
+      <div class="jumps" id="jumps"></div>
+      <div class="key" id="key"></div>
+      <div class="note" id="note"></div>
+      <div class="lab">The terms being added (blue = in the sum, grey = left out)</div>
+      <div class="fig"><svg id="bars" role="img" aria-label="Bar chart of the terms"></svg></div>
+      <div class="bf" id="bf"></div>
+      <div class="kk" id="kk" hidden><label for="kIn">k =</label><input type="range" id="kIn" min="1" max="10" value="1"><b id="kV">1</b></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;font-size:13px;color:var(--mute)}
+.form label{display:flex;flex-direction:column;gap:4px}
+.form input{font:16px "Courier Prime",monospace;min-height:44px;width:90px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.err{color:var(--red);font-size:14px;margin-top:8px}
+</style>
+<section class="band part" id="own">
+  <h2>Your own sum: Σ (a·i + b) from i = L to U</h2>
+  <form class="form" id="oForm">
+    <label>a<input id="oA" value="4" inputmode="numeric"></label>
+    <label>b<input id="oB" value="6" inputmode="numeric"></label>
+    <label>L<input id="oL" value="20" inputmode="numeric"></label>
+    <label>U<input id="oU" value="65" inputmode="numeric"></label>
+    <button type="submit" style="background:var(--ink);color:var(--bg);border-color:var(--ink)">Load into the stepper</button>
+  </form>
+  <div class="err" id="oErr"></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sg=(lo,hi)=>`<span class="sg"><small>${hi}</small><b>Σ</b><small>i=${lo}</small></span>`;
+const fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const brute=(a,b,L,U)=>{let s=0;for(let i=L;i<=U;i++)s+=a*i+b;return s};
+
+const EXAM=[
+ {id:'a',a:2,b:-4,L:1,U:k=>2*k+5,sym:true,key:'4k² + 14k + 10',title:`a) ${sg(1,'2k+5')}(2i − 4)`,steps:[
+  {h:`${sg(1,'2k+5')}(2i − 4) = 2·${sg(1,'2k+5')}i − 4·${sg(1,'2k+5')}1`,w:'Split the sum into two sums and pull the constants 2 and 4 out front.'},
+  {h:`= 2·${fr('(2k+5)(2k+6)','2')} − 4(2k+5)`,w:'Use Σi = n(n+1)/2 with n = 2k+5, so n+1 = 2k+6. Σ1 from 1 to 2k+5 is 2k+5 terms.'},
+  {h:`= (2k+5)(2k+6) − 8k − 20`,w:'The 2 in front cancels the /2. Distribute −4 over (2k+5).'},
+  {h:`= 4k² + 12k + 10k + 30 − 8k − 20`,w:'FOIL: 2k·2k = 4k², 2k·6 = 12k, 5·2k = 10k, 5·6 = 30.'},
+  {h:`<span>= 4k² + 14k + 10</span>`,w:'Combine like terms: 12k + 10k − 8k = 14k and 30 − 20 = 10.',ans:'4k² + 14k + 10'}]},
+ {id:'b',a:6,b:-3,L:0,U:35,key:'3672',title:`b) ${sg(0,35)}(6i − 3)`,note:'On your sheet the middle step shows 65 as the upper limit of both sums. It should be 35. You used 35 and 36 after that, so the answer is right; just fix the limit so a grader doesn’t take points off.',steps:[
+  {h:`${sg(0,35)}(6i − 3) = 6·${sg(0,35)}i − 3·${sg(0,35)}1`,w:'Split and pull out the constants. Keep the limits 0 to 35 on both sums.',typo:true},
+  {h:`= 6·${fr('(35)(36)','2')} − 3(36)`,w:'Σi from 0 to 35 equals Σi from 1 to 35 because the i = 0 term adds 0, so it is 35·36/2. But Σ1 from 0 to 35 counts 35 − 0 + 1 = 36 terms, not 35.'},
+  {h:`= 3(35)(36) − 3(36) = 3780 − 108`,w:'6/2 = 3. Then 3·35·36 = 3780 and 3·36 = 108.'},
+  {h:`<span>= 3672</span>`,w:'Subtract: 3780 − 108 = 3672.',ans:'3672'}]},
+ {id:'c',a:4,b:6,L:20,U:65,key:'8096',title:`c) ${sg(20,65)}(4i + 6)`,steps:[
+  {h:`${sg(20,65)}(4i + 6) = 4·${sg(20,65)}i + 6·${sg(20,65)}1`,w:'Split and pull out the constants 4 and 6.'},
+  {h:`= (4·${sg(1,65)}i − 4·${sg(1,19)}i) + (6·${sg(1,65)}1 − 6·${sg(1,19)}1)`,w:'The formula needs the sum to start at 1. Take everything from 1 to 65 and subtract 1 to 19. The cutoff is L − 1 = 19, not 20, because i = 20 belongs in the sum.',sub:true},
+  {h:`= 4·${fr('(65)(66)','2')} − 4·${fr('(19)(20)','2')} + 6(65) − 6(19)`,w:'Apply Σi = n(n+1)/2 with n = 65 and n = 19, and Σ1 = n.',sub:true},
+  {h:`= 2(65)(66) − 2(19)(20) + 390 − 114 = 8580 − 760 + 276`,w:'4/2 = 2. Then 2·65·66 = 8580, 2·19·20 = 760, and 6·65 − 6·19 = 390 − 114 = 276.'},
+  {h:`<span>= 8096</span>`,w:'8580 − 760 + 276 = 8096. Quick check: there are 65 − 20 + 1 = 46 terms, averaging (86 + 266)/2 = 176, and 46 · 176 = 8096.',ans:'8096'}]}
+];
+
+function custom(a,b,L,U){
+  const n=U-L+1,sum=brute(a,b,L,U),S=[];
+  const T=(L>1);const si=T?U*(U+1)/2-(L-1)*L/2:U*(U+1)/2;
+  const bs=b<0?`− ${-b}`:`+ ${b}`;
+  S.push({h:`${sg(L,U)}(${a}i ${bs}) = ${a}·${sg(L,U)}i ${b<0?'−':'+'} ${Math.abs(b)}·${sg(L,U)}1`,w:'Split and pull out the constants.'});
+  if(T)S.push({h:`= ${a}(${sg(1,U)}i − ${sg(1,L-1)}i) ${b<0?'−':'+'} ${Math.abs(b)}(${n})`,w:`The formula needs i to start at 1: subtract 1 to ${L-1} (L − 1). Σ1 from ${L} to ${U} is ${U} − ${L} + 1 = ${n} terms.`,sub:true});
+  else S.push({h:`= ${a}·${fr(`(${U})(${U+1})`,'2')} ${b<0?'−':'+'} ${Math.abs(b)}(${n})`,w:(L===0?`The i = 0 term of Σi is 0, so Σi from 0 to ${U} = ${U}(${U+1})/2. Σ1 from 0 to ${U} still counts ${n} terms.`:`Σi from 1 to ${U} = ${U}(${U+1})/2, and Σ1 = ${n} terms.`)});
+  if(T)S.push({h:`= ${a}(${fr(`(${U})(${U+1})`,'2')} − ${fr(`(${L-1})(${L})`,'2')}) ${b<0?'−':'+'} ${Math.abs(b*n)}`,w:`Apply n(n+1)/2 to both: ${U*(U+1)/2} − ${(L-1)*L/2} = ${si}.`,sub:true});
+  S.push({h:`= ${a}(${si}) ${b<0?'−':'+'} ${Math.abs(b*n)}`,w:`Σi over the bounds is ${si}; the constant part is ${b}·${n} = ${b*n}.`});
+  S.push({h:`<span>= ${sum}</span>`,w:`${a*si} ${b*n<0?'−':'+'} ${Math.abs(b*n)} = ${sum}.`,ans:String(sum)});
+  return{id:'yours',a,b,L,U,key:String(sum),title:`Your sum: ${sg(L,U)}(${a}i ${bs})`,steps:S,own:true};
+}
+
+let parts=EXAM.slice(),flat=[],at=0,K=1;
+function build(){flat=[];parts.forEach(p=>p.steps.forEach((s,ix)=>flat.push({p,ix,tag:ix===0?(p.own?'Yours':p.id+')'):null})))}
+function drawBars(p){
+  const svg=$('bars'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const U=typeof p.U==='function'?p.U(K):p.U,lo=Math.min(p.L,1),xs=[];for(let i=lo;i<=U;i++)xs.push(i);
+  const vals=xs.map(i=>p.a*i+p.b),mx=Math.max(0,...vals),mn=Math.min(0,...vals),rng=(mx-mn)||1;
+  const top=14,bot=H-18,y=v=>top+(mx-v)/rng*(bot-top),bw=W/xs.length;
+  const cur=flat[at],sub=cur&&cur.p===p&&p.steps[cur.ix].sub;
+  let h=xs.map((i,ix)=>{const v=vals[ix],inn=i>=p.L,y0=y(Math.max(v,0)),hh=Math.max(1,Math.abs(y(v)-y(0)));
+    return`<rect x="${ix*bw+0.5}" y="${y0}" width="${Math.max(1,bw-1.5)}" height="${hh}" fill="${inn?'var(--blue)':sub?'var(--red)':'var(--mute)'}" opacity="${inn?1:.45}"/>`}).join('');
+  h+=`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>`;
+  const lab=(i,anchor)=>{const ix=i-lo;return`<text x="${Math.min(W-4,Math.max(4,ix*bw+bw/2))}" y="${H-4}" font-size="11" text-anchor="${anchor}" fill="var(--mute)" font-family="Courier Prime, monospace">i=${i}</text>`};
+  h+=lab(lo,'start')+lab(U,'end');if(p.L>lo+2&&W>360)h+=lab(p.L,'middle');
+  if(p.L>1&&W>360)h+=`<text x="${(p.L-lo)*bw/2}" y="12" font-size="11" text-anchor="middle" fill="${sub?'var(--red)':'var(--mute)'}">${sub?'subtracted':'not in sum'}</text>`;
+  svg.innerHTML=h;
+  const bs=brute(p.a,p.b,p.L,U);
+  $('bf').innerHTML=p.sym?`Brute force for k = ${K} (U = ${U}): adding the blue bars gives <b>${bs}</b>; 4k² + 14k + 10 = <b>${4*K*K+14*K+10}</b> ${bs===4*K*K+14*K+10?'✓':'✗'}`:`Adding the ${U-p.L+1} blue bars one by one gives <b>${bs}</b>.`;
+  $('kk').hidden=!p.sym;
+}
+function render(){
+  const f=flat[at],p=f.p,s=p.steps[f.ix];
+  $('pTitle').innerHTML=p.title;
+  $('work').innerHTML=p.steps.slice(0,f.ix+1).map((t,ix)=>`<div class="ln${ix===f.ix?' on':''}${t.ans?' ans':''}"><small>Step ${ix+1}</small>${t.h}</div>`).join('');
+  $('where').textContent=`Part ${p.id}, step ${f.ix+1} of ${p.steps.length}`;$('msg').textContent=s.w;
+  const k=$('key');
+  if(s.ans){const ok=s.ans===p.key;k.className='key'+(ok?' ok':'');k.textContent=p.own?`Answer: ${s.ans} (matches the brute-force sum).`:ok?`✓ Matches the answer key: ${p.key}.`:`Key: ${p.key}`}
+  else{k.className='key';k.textContent=p.own?'':`Answer key for part ${p.id}: ${p.key} (checked at the last step).`}
+  $('note').textContent=p.note&&s.typo?p.note:'';
+  $('count').textContent=`Step ${at+1} of ${flat.length}`;$('back').disabled=at===0;$('next').disabled=at===flat.length-1;
+  $('jumps').innerHTML=flat.map((t,ix)=>t.tag?`<button data-go="${ix}" class="${t.p===p?'here':''}">${esc(t.tag)}</button>`:'').join('');
+  drawBars(p);
+}
+const go=n=>{at=Math.max(0,Math.min(flat.length-1,n));render()};
+$('next').onclick=()=>go(at+1);$('back').onclick=()=>go(at-1);
+$('jumps').onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)};
+$('kIn').oninput=e=>{K=+e.target.value;$('kV').textContent=K;drawBars(flat[at].p)};
+const ro=new ResizeObserver(()=>drawBars(flat[at].p));ro.observe($('bars'));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(at+1);if(e.key==='ArrowLeft')go(at-1)});
+$('oForm').addEventListener('submit',e=>{e.preventDefault();
+  const [a,b,L,U]=['oA','oB','oL','oU'].map(id=>Number($(id).value));
+  if(![a,b,L,U].every(Number.isInteger)){$('oErr').textContent='Use whole numbers.';return}
+  if(L<0||U<L||U>500){$('oErr').textContent='Need 0 ≤ L ≤ U ≤ 500.';return}
+  $('oErr').textContent='';parts=EXAM.concat([custom(a,b,L,U)]);build();go(flat.findIndex(t=>t.p.own));
+  document.querySelector('.part').scrollIntoView({behavior:'smooth'})});
+build();render();
+}
+</script>
+</body>
+</html>

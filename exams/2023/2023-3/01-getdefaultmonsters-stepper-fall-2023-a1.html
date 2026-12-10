@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>getDefaultMonsters stepper (Fall 2023 A1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --L:#2357c6; --L-bg:#e3ebfb; --A:#7a3fb8; --A-bg:#efe6f9; --M:#1f7f6a; --M-bg:#dff3ee;
+  --ok:#1f7a45; --ok-bg:#e1f3e8; --garb:#9aa3b2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --L:#8fb0ff; --L-bg:#1d2a47; --A:#c7a3f2; --A-bg:#2c2140; --M:#6fd3b8; --M-bg:#163630;
+    --ok:#6fd39a; --ok-bg:#16301f; --garb:#6c768a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --L:#8fb0ff; --L-bg:#1d2a47; --A:#c7a3f2; --A-bg:#2c2140; --M:#6fd3b8; --M-bg:#163630;
+  --ok:#6fd39a; --ok-bg:#16301f; --garb:#6c768a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1100px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+h1 code{font-size:1.35rem}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--L);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.88rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-left:auto;font-size:.9rem}
+.opts input{width:4.2em;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code)}
+.opts select{padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code);max-width:100%}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.pts{font-family:"Caveat",cursive;font-size:1.5rem;color:var(--red);margin-left:6px;white-space:nowrap}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.err{background:var(--red-bg);color:var(--red);border-radius:8px;padding:8px 12px;font-weight:600;margin-bottom:10px}
+.score{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.chip{font-size:.8rem;border:1px dashed var(--rule);border-radius:999px;padding:2px 9px;color:var(--muted)}
+.chip.got{border:1px solid var(--ok);background:var(--ok-bg);color:var(--ok)}
+.chip.lost{border:1px solid var(--red);background:var(--red-bg);color:var(--red);text-decoration:line-through}
+.total{font-family:"Caveat",cursive;font-size:1.6rem;color:var(--red);margin-left:auto}
+.codebox{overflow-x:auto;background:var(--code);border-radius:8px;padding:8px 0}
+.ln{display:flex;align-items:baseline;gap:10px;padding:1px 12px;white-space:pre;min-width:max-content}
+.ln code{font-size:.86rem}
+.ln.cur{background:var(--hl);color:var(--hl-ink)}
+.ln.missing code{color:var(--red);font-style:italic}
+.mark{font-family:"Caveat",cursive;font-size:1.25rem;color:var(--red);line-height:1}
+.mem{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:14px}
+@media (max-width:480px){.mem{grid-template-columns:minmax(0,1fr)}}
+.col h4{margin:0 0 8px;font-size:.9rem;color:var(--muted);font-weight:600}
+.frame{border:1.5px solid var(--ink);border-radius:8px;padding:8px;margin-bottom:10px}
+.frame.gone{border-style:dashed;opacity:.5}
+.fname{font-family:"IBM Plex Mono",monospace;font-size:.8rem;font-weight:600;margin-bottom:6px}
+.row{display:flex;align-items:center;gap:8px;margin:4px 0;flex-wrap:wrap}
+.var{font-family:"IBM Plex Mono",monospace;font-size:.82rem;min-width:7.5em;color:var(--muted)}
+.cell{font-family:"IBM Plex Mono",monospace;font-size:.85rem;border:1px solid var(--rule);border-radius:6px;padding:2px 8px;min-width:3.2em;text-align:center;background:var(--sheet);transition:background .25s}
+.cell.hl{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.cell.bad{background:var(--red-bg);color:var(--red);border-color:var(--red)}
+.garb{color:var(--garb)}
+.tag{display:inline-block;font-weight:600;border-radius:4px;padding:0 5px}
+.tag.L{background:var(--L-bg);color:var(--L)}
+.tag.A{background:var(--A-bg);color:var(--A)}
+.tag.M{background:var(--M-bg);color:var(--M)}
+.block{border:1.5px solid var(--rule);border-radius:8px;padding:8px;margin-bottom:10px;background:var(--sheet);transition:opacity .25s}
+.block.L{border-color:var(--L)} .block.A{border-color:var(--A)}
+.block.hl{box-shadow:0 0 0 3px var(--hl)}
+.block.leak{opacity:.45;border-style:dashed}
+.bhead{display:flex;gap:8px;align-items:center;font-size:.8rem;margin-bottom:6px;flex-wrap:wrap}
+.bhead .note{color:var(--red);font-weight:600}
+.slots{display:flex;flex-wrap:wrap;gap:6px}
+.slot{display:flex;flex-direction:column;align-items:center;gap:2px}
+.slot small{font-family:"IBM Plex Mono",monospace;font-size:.7rem;color:var(--muted)}
+.mons{display:flex;flex-wrap:wrap;gap:8px}
+.mon{border:1.5px solid var(--M);border-radius:8px;padding:6px 8px;min-width:5.5em;text-align:center;font-size:.8rem;background:var(--sheet);transition:background .25s}
+.mon.hl{background:var(--hl);color:var(--hl-ink)}
+.mon.leak{opacity:.45;border-style:dashed}
+.mon .st{font-family:"IBM Plex Mono",monospace;display:block;margin-top:2px}
+.empty{color:var(--muted);font-size:.9rem;font-style:italic}
+.full{grid-column:1/-1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section A, Q1: <code>getDefaultMonsters</code></h1>
+  <p class="sub">Step through the answer key line by line and watch the stack and heap change. Red marks are the rubric points.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>n = <input id="nIn" type="number" min="1" max="6" value="3"></label>
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="key">Answer key</option>
+      <option value="skip">Mistake: no malloc per Monster</option>
+      <option value="stack">Mistake: list on the stack</option>
+    </select></label>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel full">
+    <h2>Memory</h2>
+    <div class="mem">
+      <div class="col"><h4>Stack</h4><div id="stack"></div></div>
+      <div class="col"><h4>Heap</h4><div id="heap"></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const RUB=[
+  {id:'list',label:'malloc list',pts:2},{id:'arr',label:'malloc array',pts:2},
+  {id:'num',label:'set count',pts:1},{id:'for',label:'for loop',pts:1},
+  {id:'mal',label:'malloc each',pts:2},{id:'init',label:'initialize',pts:1},
+  {id:'ret',label:'return',pts:1}];
+const CPS=[{id:'list',label:'List'},{id:'arr',label:'Array'},{id:'num',label:'Count'},{id:'for',label:'Loop'},{id:'ret',label:'Return'}];
+
+function codeFor(mode){
+  const a=mode==='stack'?'res.':'res->';
+  const L=[{id:'sig',t:'Monster_List* getDefaultMonsters(int n) {'}];
+  if(mode==='stack') L.push({id:'l1',t:'    Monster_List res;'});
+  else L.push({id:'l1',t:'    Monster_List* res = malloc(sizeof(Monster_List));',m:'2 pts'});
+  L.push({id:'l2',t:'    '+a+'mArray = malloc(sizeof(Monster*) * n);',m:'2 pts'});
+  L.push({id:'l3',t:'    '+a+'numMonsters = n;',m:'1 pt'});
+  L.push({id:'l4',t:'    for (int i = 0; i < n; i++) {',m:'1 pt'});
+  if(mode==='skip') L.push({id:'l5',t:'        // missing: res->mArray[i] = malloc(sizeof(Monster));',miss:true});
+  else L.push({id:'l5',t:'        '+a+'mArray[i] = malloc(sizeof(Monster));',m:'2 pts'});
+  L.push({id:'l6',t:'        initializeMonster('+a+'mArray[i]);',m:'1 pt'});
+  L.push({id:'cl',t:'    }'});
+  L.push({id:'l7',t:mode==='stack'?'    return &res;':'    return res;',m:mode==='stack'?'':'1 pt'});
+  L.push({id:'end',t:'}'});
+  return L;
+}
+
+function build(n,mode){
+  const steps=[];
+  const st={main:{list:'?'},frame:{n:n,res:'?',i:null},list:null,arr:null,mons:[],leak:false,returned:false};
+  const earned=new Set(),lost=new Set();
+  const P=mode==='stack'?'res.':'res->';
+  const push=o=>steps.push(Object.assign({changed:[],bad:[],err:'',cp:null,pts:''},o,{state:JSON.parse(JSON.stringify(st)),earned:[...earned],lost:[...lost]}));
+
+  push({line:'sig',title:`Call getDefaultMonsters(${n})`,text:`The caller runs list = getDefaultMonsters(${n}). A new stack frame appears holding n = ${n}. res exists but holds garbage.`,rule:'Local variables live in the stack frame and disappear at return.',changed:['frame.n']});
+
+  if(mode==='stack'){
+    st.frame.res={mArray:'?',num:'?'};lost.add('list');
+    push({line:'l1',cp:'list',title:'Declare res as a local struct',text:'res is a whole Monster_List sitting inside this stack frame, not on the heap. Nothing breaks yet, but this frame is destroyed the moment the function returns.',rule:'Returning a struct pointer? malloc the struct. Never return the address of a local.',changed:['frame.res'],bad:['frame.res'],pts:'lost'});
+  }else{
+    st.list={mArray:'?',num:'?'};st.frame.res='L';earned.add('list');
+    push({line:'l1',cp:'list',title:'Allocate the Monster_List',text:'malloc(sizeof(Monster_List)) reserves one list struct on the heap (block L). Its fields are garbage until set. res now holds the address L.',rule:'Returning a struct pointer? malloc the struct itself.',changed:['frame.res','list'],pts:'+2'});
+  }
+
+  st.arr=Array(n).fill('?');
+  if(mode==='stack')st.frame.res.mArray='A';else st.list.mArray='A';
+  earned.add('arr');
+  push({line:'l2',cp:'arr',title:`Allocate an array of ${n} pointers`,text:`mArray is a Monster**, so each slot holds a Monster*. Size = sizeof(Monster*) × ${n}. The slots hold garbage addresses; no Monsters exist yet.`,rule:'Inside sizeof goes the element type: Monster** means the elements are Monster*.',changed:[mode==='stack'?'frame.res.mArray':'list.mArray','arr'],pts:'+2'});
+
+  if(mode==='stack')st.frame.res.num=n;else st.list.num=n;
+  earned.add('num');
+  push({line:'l3',cp:'num',title:'Record the count',text:`numMonsters = ${n}, so whoever uses the list knows its length.`,rule:'Set every field of a struct you allocate.',changed:[mode==='stack'?'frame.res.num':'list.num'],pts:'+1'});
+
+  for(let i=0;i<n;i++){
+    st.frame.i=i;
+    if(i===0){earned.add('for');push({line:'l4',cp:'for',title:'Start the loop',text:`i = 0 and 0 < ${n}, so enter the loop. It runs for i = 0 to ${n-1}: one pass per Monster.`,rule:'for (i = 0; i < n; i++) runs exactly n times.',changed:['frame.i'],pts:'+1'});}
+    if(mode==='skip'){
+      earned.add('init');lost.add('mal');
+      push({line:'l6',title:'initializeMonster on a garbage pointer',text:'The malloc line is missing, so mArray[0] still holds a garbage address. initializeMonster writes a whole Monster through it: undefined behavior, usually a crash.',rule:'The question says the pointer must already point to allocated memory, so malloc each slot before the call.',bad:['arr.0'],err:'Crash: writing through an uninitialized pointer.',pts:'lost'});
+      return steps;
+    }
+    st.arr[i]='M'+i;st.mons[i]='raw';
+    const f1=!earned.has('mal');earned.add('mal');
+    push({line:'l5',title:i===0?'Give slot 0 a real Monster':`i = ${i}: allocate Monster ${i}`,
+      text:i===0?'mArray[0] is only a pointer. malloc(sizeof(Monster)) creates an actual Monster on the heap (fields still garbage) and stores its address in slot 0.':`i++ makes i = ${i}, still < ${n}. A fresh Monster ${i} is created and its address goes in slot ${i}.`,
+      rule:'Every Monster* slot needs its own malloc before you write through it.',
+      changed:i===0?['arr.0','mon.0']:['frame.i','arr.'+i,'mon.'+i],pts:f1?'+2':''});
+    st.mons[i]='init';
+    const f2=!earned.has('init');earned.add('init');
+    push({line:'l6',title:`Initialize Monster ${i}`,
+      text:i===0?`initializeMonster(${P}mArray[0]) fills that Monster with default values. You pass the Monster* itself, not its address.`:`Monster ${i} gets the default values.`,
+      rule:'Pass mArray[i] (a Monster*), not &mArray[i] (a Monster**).',changed:['mon.'+i],pts:f2?'+1':''});
+  }
+  st.frame.i=n;
+  push({line:'l4',title:'Loop ends',text:`i++ makes i = ${n}, and ${n} < ${n} is false. All ${n} slots now point to initialized Monsters.`,rule:'The loop exits when i == n.',changed:['frame.i']});
+
+  st.frame=null;st.returned=true;
+  if(mode==='stack'){
+    st.main.list='dead';st.leak=true;lost.add('ret');
+    push({line:'l7',cp:'ret',title:'Return &res: dangling pointer',text:'The frame that held res is gone, so list points at dead stack memory. The array and all Monsters are still on the heap, but nothing valid reaches them anymore: a leak.',rule:'Heap memory survives return; stack memory does not.',bad:['main.list'],changed:['main.list'],err:'Dangling pointer, plus leaked heap blocks.',pts:'lost'});
+  }else{
+    st.main.list='L';earned.add('ret');
+    push({line:'l7',cp:'ret',title:'Return res',text:'The address L is copied back into list. The stack frame (n, res, i) vanishes, but everything on the heap stays until it’s freed.',rule:'Heap memory survives return; that’s why every piece was malloc’d.',changed:['main.list'],pts:'+1'});
+  }
+  return steps;
+}
+
+const $=id=>document.getElementById(id);
+let steps=[],k=0,mode='key',n=3;
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function tagOf(v){return v[0]}
+function ptr(v){
+  if(v==='?')return '<span class="garb">?</span>';
+  if(v==='dead')return '→ dead frame';
+  return '→ <span class="tag '+tagOf(v)+'">'+v+'</span>';
+}
+function cell(key,html,s){
+  let c='cell';if(s.changed.includes(key))c+=' hl';if(s.bad.includes(key))c+=' bad';
+  return '<span class="'+c+'">'+html+'</span>';
+}
+function row(name,c){return '<div class="row"><span class="var">'+name+'</span>'+c+'</div>'}
+
+function renderStack(s){
+  const S=s.state;let h='<div class="frame"><div class="fname">main</div>'+row('list',cell('main.list',ptr(S.main.list),s))+'</div>';
+  if(S.frame){
+    const f=S.frame;
+    h+='<div class="frame"><div class="fname">getDefaultMonsters</div>'+row('n',cell('frame.n',f.n,s));
+    if(typeof f.res==='object'){
+      h+=row('res (struct)',cell('frame.res','Monster_List',s));
+      h+=row('&nbsp;&nbsp;.mArray',cell('frame.res.mArray',ptr(f.res.mArray),s));
+      h+=row('&nbsp;&nbsp;.numMonsters',cell('frame.res.num',f.res.num==='?'?'<span class="garb">?</span>':f.res.num,s));
+    }else h+=row('res',cell('frame.res',ptr(f.res),s));
+    h+=row('i',cell('frame.i',f.i===null?'<span class="garb">–</span>':f.i,s))+'</div>';
+  }else if(S.returned){
+    h+='<div class="frame gone"><div class="fname">getDefaultMonsters</div><span class="empty">frame destroyed at return</span></div>';
+  }
+  $('stack').innerHTML=h;
+}
+
+function renderHeap(s){
+  const S=s.state;let h='';
+  if(S.list){
+    h+='<div class="block L'+(s.changed.includes('list')?' hl':'')+'"><div class="bhead"><span class="tag L">L</span><span class="mono">Monster_List</span></div>';
+    h+=row('mArray',cell('list.mArray',ptr(S.list.mArray),s));
+    h+=row('numMonsters',cell('list.num',S.list.num==='?'?'<span class="garb">?</span>':S.list.num,s))+'</div>';
+  }
+  if(S.arr){
+    h+='<div class="block A'+(s.changed.includes('arr')?' hl':'')+(S.leak?' leak':'')+'"><div class="bhead"><span class="tag A">A</span><span class="mono">Monster* × '+S.arr.length+'</span>'+(S.leak?'<span class="note">unreachable</span>':'')+'</div><div class="slots">';
+    S.arr.forEach((v,i)=>{h+='<div class="slot">'+cell('arr.'+i,ptr(v),s)+'<small>['+i+']</small></div>'});
+    h+='</div></div>';
+  }
+  if(S.mons.length){
+    h+='<div class="mons">';
+    S.mons.forEach((m,i)=>{
+      if(!m)return;
+      h+='<div class="mon'+(s.changed.includes('mon.'+i)?' hl':'')+(S.leak?' leak':'')+'"><span class="tag M">M'+i+'</span><span class="st">'+(m==='init'?'default':'<span class="garb">? ? ?</span>')+'</span></div>';
+    });
+    h+='</div>';
+  }
+  $('heap').innerHTML=h||'<p class="empty">Nothing allocated yet.</p>';
+}
+
+function renderCode(s){
+  const L=codeFor(mode);
+  $('code').innerHTML=L.map(l=>'<div class="ln'+(l.id===s.line?' cur':'')+(l.miss?' missing':'')+'"><code>'+esc(l.t)+'</code>'+(l.m?'<span class="mark">'+l.m+'</span>':'')+'</div>').join('');
+}
+
+function renderExplain(s){
+  let total=0;s.earned.forEach(id=>{total+=RUB.find(r=>r.id===id).pts});
+  const ptsHtml=s.pts==='lost'?'<span class="pts">points lost</span>':(s.pts?'<span class="pts">'+s.pts+'</span>':'');
+  let h=(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'<h3>'+esc(s.title)+ptsHtml+'</h3><p>'+esc(s.text)+'</p><div class="rule"><b>Rule</b>'+esc(s.rule)+'</div><div class="score">';
+  RUB.forEach(r=>{const c=s.earned.includes(r.id)?'got':(s.lost.includes(r.id)?'lost':'');h+='<span class="chip '+c+'">'+r.label+' '+r.pts+'</span>'});
+  h+='<span class="total">'+total+' / 10</span></div>';
+  $('explain').innerHTML=h;
+}
+
+function renderJumps(){
+  $('jumps').innerHTML=CPS.map(c=>{
+    const idx=steps.findIndex(s=>s.cp===c.id);
+    return '<button data-i="'+idx+'"'+(idx<0?' disabled':'')+'>'+c.label+'</button>';
+  }).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=+b.dataset.i;render()});
+}
+
+function render(){
+  const s=steps[k];
+  renderExplain(s);renderCode(s);renderStack(s);renderHeap(s);
+  $('count').textContent=(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+
+function rebuild(){
+  let v=parseInt($('nIn').value,10);if(!(v>=1))v=1;if(v>6)v=6;$('nIn').value=v;n=v;
+  mode=$('mode').value;steps=build(n,mode);k=0;renderJumps();render();
+}
+
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<steps.length-1){k++;render()}};
+$('nIn').onchange=rebuild;$('mode').onchange=rebuild;
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select'))return;
+  if(e.key==='ArrowRight'){$('next').click()}else if(e.key==='ArrowLeft'){$('back').click()}
+});
+rebuild();
+</script>
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>
+</body>
+</html>

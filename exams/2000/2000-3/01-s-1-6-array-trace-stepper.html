@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S(1,6) Array Trace Stepper</title>
+<meta name="claude:search" content="An interactive step-through of a Foundation Exam array-tracing question: procedure S(i, j) walks two pointers toward each other, changing X[i] or X[j] and the variables a, b, y, z. Step forward and back one statement at a time, watch the Array X answer boxes and variable boxes change with the matching pseudocode line highlighted. Jump to the end of each loop iteration, or type your own array and starting i, j. Like a debugger or code tracer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study aid, like a marked-up exam sheet
+   IDEA: the exam's own answer boxes, traced live with a pen
+   PICTURE: the Array X box row (positions 1..n) with i/j pointers, plus a b y z boxes
+   COLOUR and TYPE: white paper, ink, ultramarine pen, yellow highlighter; Spectral titles, Inter body, mono code
+   LAYOUT: one narrow column; state + rule on top, code below; two columns above 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e9e7f2);--mute:light-dark(#5d5a66,#a3a0b4);--line:light-dark(#d9d7e0,#2e2f45);--acc:light-dark(#1d2bd8,#9aa4ff);--acc-t:light-dark(#e6e8ff,#1d2160);--hi:light-dark(#ffe27a,#6b5a12);--panel:light-dark(#f6f6fa,#15172a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:600 clamp(26px,4vw,38px)/1.05 Spectral,Georgia,serif;margin:0 0 6px;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.sub{color:var(--mute);margin:0 0 18px;max-width:62ch}
+.grid{display:grid;gap:18px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg)}
+.lbl{font-size:13px;color:var(--mute);margin:0 0 6px}
+.arr{display:grid;border:2px solid var(--ink);width:100%;max-width:520px}
+.arr div{display:flex;align-items:center;justify-content:center;border-left:1px solid var(--ink);padding:4px 2px;text-align:center}
+.arr .h{border-left:0;font-weight:600;font-family:"JetBrains Mono",monospace;font-size:14px;padding:4px 8px}
+.arr .v{font:600 clamp(20px,4vw,28px)/1.2 "JetBrains Mono",monospace;transition:background .25s}
+.arr .p{font-size:13px;color:var(--mute);border-top:1px solid var(--ink)}
+.arr .cmp{outline:3px solid var(--acc);outline-offset:-4px}
+.arr .rd{background:var(--acc-t);color:var(--acc)}
+.arr .chg{background:var(--hi)}
+.arr .done{color:var(--mute)}
+.ptr{display:grid;max-width:520px;margin-top:4px;min-height:26px}
+.ptr span{text-align:center;font:600 14px "JetBrains Mono",monospace;color:var(--acc);white-space:nowrap}
+.vars{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.var{display:flex;border:2px solid var(--ink);font-family:"JetBrains Mono",monospace}
+.var b{padding:4px 10px;border-right:1px solid var(--ink);font-weight:600}
+.var span{padding:4px 12px;min-width:44px;text-align:center;font-weight:600;transition:background .25s}
+.var span.chg{background:var(--hi)}
+.rule{margin-top:14px;padding:12px 14px;background:var(--panel);border-radius:8px;min-height:84px}
+.rule .trap{display:block;margin-top:6px;color:var(--acc);font-weight:600}
+.ok{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;background:var(--acc-t);color:var(--acc);font-weight:600;font-size:14px}
+</style>
+<h1>FE Aug 2000 Q1: procedure S(1, 6)</h1>
+<p class="sub">Step one statement at a time. Blue outline = compared, blue fill = value read, yellow = value just written.</p>
+
+<div class="grid">
+<div>
+ <div class="card">
+  <p class="lbl" id="stepno"></p>
+  <div class="arr" id="arr"></div>
+  <div class="ptr" id="ptr"></div>
+  <div class="vars" id="vars"></div>
+  <div class="rule" id="rule"></div>
+ </div>
+<style>
+.ctl{display:flex;gap:8px;margin-top:14px}
+.ctl button{flex:1;min-height:48px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+.ctl button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:root[data-theme=dark] .ctl button.pri{color:#0d0e18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ctl button.pri{color:#0d0e18}}
+.ctl button:disabled{opacity:.35;cursor:default}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{min-height:44px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px}
+.jumps button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.try{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-family:"JetBrains Mono",monospace}
+#inp{flex:1 1 180px}
+.try .ij{flex:0 0 70px;width:70px}
+.try button{min-height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+.err{color:#c0262d;font-size:14px;width:100%;margin:0}
+</style>
+ <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button></div>
+ <div class="jumps" id="jumps"></div>
+ <div class="try">
+  <label class="lbl" for="inp" style="width:100%;margin:0">Try your own array X[1..n] (2 to 10 integers), then i and j for S(i, j)</label>
+  <input id="inp" value="4,5,2,6,3,5" inputmode="text" autocomplete="off">
+  <input id="ii" class="ij" value="1" inputmode="numeric" aria-label="starting i">
+  <input id="jj" class="ij" value="6" inputmode="numeric" aria-label="starting j">
+  <button id="run">Trace it</button>
+  <button id="reset">Exam question</button>
+  <p class="err" id="err"></p>
+ </div>
+</div>
+
+<style>
+.code{margin:0;background:var(--panel);border-radius:10px;padding:12px 0;font:13px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+.code span{display:block;padding:0 14px;white-space:pre;border-left:4px solid transparent}
+.code span.on{background:var(--acc-t);border-left-color:var(--acc)}
+.tip{margin-top:12px;font-size:15px}
+.tip b{color:var(--acc)}
+.tip ul{margin:6px 0 0;padding-left:20px}
+</style>
+<div>
+ <pre class="code" id="code"></pre>
+ <div class="tip"><b>Where the points are lost:</b>
+  <ul>
+   <li>In the <b>then</b> branch, <code>i</code> moves <i>before</i> <code>y ← y + X[i]</code>, so y reads the <b>next</b> cell.</li>
+   <li>In the <b>else</b> branch, <code>X[j]</code> is updated <i>before</i> <code>z ← z + X[j]</code>, so z adds the <b>new</b> value.</li>
+   <li>The <code>a ← X[i]</code> / <code>b ← X[j]</code> step uses i and j <b>after</b> they moved.</li>
+   <li>Equal values (5 vs 5) are not <code>&lt;</code>, so they go to <b>else</b>.</li>
+  </ul>
+ </div>
+</div>
+</div>
+</div>
+
+<script>
+{
+const KEY={x:[5,7,5,6,8,11],a:6,b:6,y:17,z:33};
+const EXAM={x:[4,5,2,6,3,5],i:1,j:6};
+const CODE=['a ← 0; b ← 0; y ← 0; z ← 0','while (i < j) do','  if (X[i] < X[j]) then','    z ← z + j','    X[i] ← X[i] + i','    i ← i + 1','    y ← y + X[i]','  else','    y ← y + i','    X[j] ← X[j] + j','    z ← z + X[j]','    j ← j - 1','  endif','  if (a <= b) then','    a ← X[i]','  else','    b ← X[j]','  endif','endwhile'];
+
+function trace(arr,i0,j0){
+ const X=[null].concat(arr),n=arr.length;let i=i0,j=j0,a=0,b=0,y=0,z=0,it=0;const S=[];
+ const snap=o=>S.push(Object.assign({x:X.slice(1),i,j,a,b,y,z,hl:[],rd:[],chg:[],vc:[]},o));
+ snap({ln:[0],cp:'Start',msg:`Called S(${i0}, ${j0}): i = ${i0}, j = ${j0}. a, b, y, z all start at 0.`});
+ while(i<j){
+  it++;
+  const t=X[i]<X[j];
+  snap({ln:[1,2],hl:[i,j],msg:`Iteration ${it}: i = ${i} &lt; j = ${j}, so loop runs. Is X[${i}] &lt; X[${j}]? ${X[i]} &lt; ${X[j]} → <b>${t}</b>, so take the <b>${t?'then':'else'}</b> branch.`+(!t&&X[i]===X[j]?'<span class="trap">Equal is not less-than: else branch.</span>':'')});
+  if(t){
+   const z0=z;z+=j;snap({ln:[3],vc:['z'],msg:`z ← z + j = ${z0} + ${j} = <b>${z}</b>. (Adds the index j, not X[j].)`});
+   const o=X[i];X[i]+=i;snap({ln:[4],chg:[i],msg:`X[${i}] ← X[${i}] + i = ${o} + ${i} = <b>${X[i]}</b>.`});
+   i++;snap({ln:[5],vc:['i'],msg:`i ← i + 1 = <b>${i}</b>.`});
+   const y0=y;y+=X[i];snap({ln:[6],rd:[i],vc:['y'],msg:`y ← y + X[i] = ${y0} + X[${i}](${X[i]}) = <b>${y}</b>.<span class="trap">i already moved, so this reads X[${i}], not X[${i-1}].</span>`});
+  }else{
+   const y0=y;y+=i;snap({ln:[8],vc:['y'],msg:`y ← y + i = ${y0} + ${i} = <b>${y}</b>. (Adds the index i, not X[i].)`});
+   const o=X[j];X[j]+=j;snap({ln:[9],chg:[j],msg:`X[${j}] ← X[${j}] + j = ${o} + ${j} = <b>${X[j]}</b>.`});
+   const z0=z;z+=X[j];snap({ln:[10],rd:[j],vc:['z'],msg:`z ← z + X[j] = ${z0} + ${X[j]} = <b>${z}</b>.<span class="trap">X[${j}] was just updated, so use the new value ${X[j]}, not ${o}.</span>`});
+   j--;snap({ln:[11],vc:['j'],msg:`j ← j - 1 = <b>${j}</b>.`});
+  }
+  if(a<=b){const a0=a;a=X[i];snap({ln:[13,14],rd:[i],vc:['a'],cp:`Iter ${it}`,msg:`Is a &lt;= b? ${a0} &lt;= ${b} → <b>true</b>, so a ← X[i] = X[${i}] = <b>${a}</b>.<br>End of iteration ${it}.`});}
+  else{const b0=b;b=X[j];snap({ln:[13,15,16],rd:[j],vc:['b'],cp:`Iter ${it}`,msg:`Is a &lt;= b? ${a} &lt;= ${b0} → <b>false</b>, so b ← X[j] = X[${j}] = <b>${b}</b>.<br>End of iteration ${it}.`});}
+ }
+ snap({ln:[1,18],cp:'Final',msg:`i = ${i}, j = ${j}: i &lt; j is false, so the loop stops.<br>Answer: X = ${X.slice(1).join(' ')}; a = ${a}, b = ${b}, y = ${y}, z = ${z}.`});
+ return S;
+}
+
+let S=[],cur=0,isExam=true;
+const $=id=>document.getElementById(id);
+function render(){
+ const s=S[cur],n=s.x.length,fin=cur===S.length-1;
+ $('stepno').textContent=`Step ${cur+1} of ${S.length}`;
+ $('arr').style.gridTemplateColumns=`auto repeat(${n},minmax(0,1fr))`;
+ $('arr').innerHTML=`<div class="h">Array X</div>`+s.x.map((v,k)=>{const p=k+1,c=['v'];if(s.hl.includes(p))c.push('cmp');if(s.rd.includes(p))c.push('rd');if(s.chg.includes(p))c.push('chg');if((p<s.i||p>s.j)&&!s.chg.includes(p)&&!s.rd.includes(p)&&!fin)c.push('done');return`<div class="${c.join(' ')}">${v}</div>`}).join('')+`<div class="h p">position</div>`+s.x.map((_,k)=>`<div class="p">${k+1}</div>`).join('');
+ $('ptr').style.gridTemplateColumns=`${$('arr').firstElementChild.offsetWidth+2}px repeat(${n},minmax(0,1fr))`;
+ $('ptr').innerHTML='<span></span>'+s.x.map((_,k)=>{const p=k+1,t=[];if(s.i===p)t.push('i');if(s.j===p)t.push('j');return`<span>${t.length?'↑'+t.join(','):''}</span>`}).join('');
+ $('vars').innerHTML=['a','b','y','z','i','j'].map(v=>`<div class="var"><b>${v}</b><span class="${s.vc.includes(v)?'chg':''}">${s[v]}</span></div>`).join('');
+ let m=s.msg;
+ if(fin&&isExam){const ok=s.x.join()===KEY.x.join()&&s.a===KEY.a&&s.b===KEY.b&&s.y===KEY.y&&s.z===KEY.z;m+=`<br><span class="ok">${ok?'✓ Matches the answer key: 5 7 5 6 8 11; a = 6, b = 6, y = 17, z = 33':'✗ Does not match the key'}</span>`;}
+ $('rule').innerHTML=m;
+ $('code').innerHTML=CODE.map((l,ix)=>`<span class="${s.ln.includes(ix)?'on':''}">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>`).join('');
+ const on=$('code').querySelector('.on');if(on&&window.innerWidth>=900)on.scrollIntoView({block:'nearest'});
+ $('back').disabled=cur===0;$('next').disabled=fin;
+ $('jumps').innerHTML=S.map((t,ix)=>t.cp?`<button data-s="${ix}" class="${ix===cur?'on':''}">${t.cp}</button>`:'').join('');
+}
+function load(arr,i0,j0,exam){isExam=exam;S=trace(arr,i0,j0);cur=0;render();}
+$('back').addEventListener('click',()=>{if(cur>0){cur--;render();}});
+$('next').addEventListener('click',()=>{if(cur<S.length-1){cur++;render();}});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.s;render();}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click();});
+$('run').addEventListener('click',()=>{
+ const nums=$('inp').value.split(/[\s,]+/).filter(Boolean).map(Number),i0=Number($('ii').value),j0=Number($('jj').value);
+ if(nums.length<2||nums.length>10||nums.some(v=>!Number.isInteger(v))){$('err').textContent='Enter 2 to 10 whole numbers, separated by commas or spaces.';return;}
+ if(!Number.isInteger(i0)||!Number.isInteger(j0)||i0<1||j0>nums.length||i0>j0){$('err').textContent=`i and j must be whole numbers with 1 ≤ i ≤ j ≤ ${nums.length}.`;return;}
+ $('err').textContent='';load(nums,i0,j0,nums.join()===EXAM.x.join()&&i0===EXAM.i&&j0===EXAM.j);
+});
+['inp','ii','jj'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('run').click();}));
+$('reset').addEventListener('click',()=>{$('inp').value=EXAM.x.join(',');$('ii').value=EXAM.i;$('jj').value=EXAM.j;$('err').textContent='';load(EXAM.x,EXAM.i,EXAM.j,true);});
+window.addEventListener('resize',render);
+load(EXAM.x,EXAM.i,EXAM.j,true);
+}
+</script>
+</body>
+</html>

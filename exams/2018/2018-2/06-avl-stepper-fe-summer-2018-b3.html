@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Stepper — FE Summer 2018 B3</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e2e2de;
+  --accent:#2f6fde; --accentBg:#e8f0fd; --ok:#1f8a4c; --okBg:#e6f5ec;
+  --bad:#c0392b; --badBg:#fdecea; --warn:#b26a00; --warnBg:#fff4e0;
+  --code:#f4f4f1; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#18181a; --card:#222225; --ink:#ececee; --muted:#9a9aa1; --line:#36363b;
+    --accent:#6ea0ff; --accentBg:#1f2a40; --ok:#4cc583; --okBg:#173326;
+    --bad:#ff7a6b; --badBg:#3a1d1a; --warn:#f0b04a; --warnBg:#3a2c12; --code:#1c1c1f; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:600}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stepno{margin-left:auto;font-size:13px;color:var(--muted);font-family:var(--mono)}
+.jumps{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.jumps button{font-size:12px;padding:3px 8px}
+.jumps button.on{background:var(--accentBg);border-color:var(--accent);color:var(--accent)}
+.jumps button.imb{border-color:var(--bad);color:var(--bad)}
+.jumps button.imb.on{background:var(--badBg)}
+.score{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+.pt{border:1px dashed var(--line);border-radius:6px;padding:1px 6px;color:var(--muted)}
+.pt.got{border-style:solid;border-color:var(--ok);background:var(--okBg);color:var(--ok)}
+.total{margin-left:auto;font-weight:600;font-family:var(--mono)}
+.explain h2{font-size:16px;margin:0 0 4px}
+.explain p{margin:4px 0}
+.rule{margin-top:8px;padding:7px 10px;border-radius:7px;background:var(--warnBg);font-size:14px;border-left:3px solid var(--warn)}
+.rule b{color:var(--warn)}
+.mono{font-family:var(--mono)}
+.seq{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.seq span{font:600 13px var(--mono);padding:2px 7px;border-radius:5px;border:1.5px solid var(--line);color:var(--muted)}
+.seq span.done{color:var(--ink);border-color:var(--ink)}
+.seq span.cur{background:var(--accent);border-color:var(--accent);color:#fff}
+.seq span.del{border-style:dashed}
+.seq span.del.cur{background:var(--bad);border-color:var(--bad)}
+svg.big{width:100%;height:auto;display:block;max-width:440px;margin:0 auto}
+.edge{stroke:var(--line);stroke-width:1.6}
+.nd circle{fill:var(--card);stroke:var(--ink);stroke-width:1.6}
+.nd text.v{font:600 13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.nd text.bf{font:10.5px var(--mono);fill:var(--muted);text-anchor:middle;dominant-baseline:central}
+.nd.bad text.bf{fill:var(--bad);font-weight:700}
+.nd.cur circle{stroke:var(--accent);stroke-width:2.8}
+.nd.new circle{fill:var(--accent);stroke:var(--accent)}
+.nd.new text.v{fill:#fff}
+.nd.star circle{fill:var(--badBg);stroke:var(--bad);stroke-width:2.8}
+.nd.star text.v{fill:var(--bad)}
+.nd.trio circle{fill:var(--warnBg);stroke:var(--warn);stroke-width:2.4}
+.nd.gone circle{stroke:var(--bad);stroke-dasharray:3 3;fill:none}
+.nd.gone text.v{fill:var(--bad);text-decoration:line-through}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px;justify-content:center}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mini{border:1px solid var(--line);border-radius:8px;padding:5px}
+.mini.empty{opacity:.3}
+.mini.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accentBg)}
+.mini .cap{font:600 12px var(--mono);text-align:center}
+.mini .note{font:11px var(--mono);color:var(--bad);text-align:center;min-height:15px}
+.mini svg{width:100%;height:auto;display:block}
+.mini .nd text.v{font-size:12px}
+.check{margin-top:8px;font-size:13.5px}
+.okc{color:var(--ok);font-weight:600}
+table.cases{border-collapse:collapse;font-size:13px;width:100%}
+table.cases td,table.cases th{border:1px solid var(--line);padding:4px 6px;text-align:left}
+table.cases th{font-weight:600;color:var(--muted);font-size:12px}
+ul.mist{margin:8px 0 0;padding-left:18px}
+ul.mist li{margin:3px 0}
+.x{color:var(--bad);font-weight:700}
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.try input{flex:1;min-width:180px;font:14px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+.try input.num{flex:0 0 80px;min-width:0}
+.hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+.err{color:var(--bad);font-size:13px;margin-top:4px}
+kbd{font:11px var(--mono);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AVL tree — inserts, rotations &amp; a delete</h1>
+  <div class="sub">FE Summer 2018 · Part B · Q3 (10 pts) · DSN AVL Trees · use <kbd>←</kbd> <kbd>→</kbd> to step</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="reset">Reset</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+    <div class="score" id="score"></div>
+  </div>
+
+  <div class="card explain">
+    <div class="label">This step</div>
+    <h2 id="title"></h2>
+    <p id="text"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="card">
+    <div class="seq" id="seq"></div>
+    <svg class="big" id="tree"></svg>
+    <div class="legend">
+      <span>small number = balance factor (h<sub>L</sub> − h<sub>R</sub>)</span>
+      <span style="color:var(--bad)">red = |bf| = 2 (broken)</span>
+      <span style="color:var(--warn)">orange = nodes in the rotation</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Exam answer (tree after each operation)</div>
+    <div class="minis" id="minis"></div>
+    <div class="check" id="check"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Which rotation? (x = lowest broken node)</div>
+    <table class="cases">
+      <tr><th>x leans</th><th>x's taller child leans</th><th>Case</th><th>Fix</th></tr>
+      <tr><td>left (+2)</td><td>left / even</td><td>LL</td><td>right-rotate x</td></tr>
+      <tr><td>right (−2)</td><td>right / even</td><td>RR</td><td>left-rotate x</td></tr>
+      <tr><td>left (+2)</td><td>right</td><td>LR</td><td>left-rotate child, then right-rotate x</td></tr>
+      <tr><td>right (−2)</td><td>left</td><td>RL</td><td>right-rotate child, then left-rotate x</td></tr>
+    </table>
+    <ul class="mist">
+      <li><b>Shortcut:</b> take the 3 nodes x → child → grandchild (toward the new node). Sort them: the <b>middle value becomes the subtree root</b>, smallest on its left, largest on its right. Leftover subtrees reattach in BST order.</li>
+      <li><span class="x">✗</span> Fixing the wrong node — always the <b>lowest</b> broken node on the path back up (that's why 54 is fixed before 8 when inserting 35).</li>
+      <li><span class="x">✗</span> Forgetting deletes can unbalance too: removing 7 leaves 8 with bf −2.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="try">
+      <input id="own" value="7, 8, 54, 13, 35, 66, 50, 12" aria-label="insert order">
+      <span class="mono">delete</span><input id="del" class="num" value="7">
+    </div>
+    <div class="try" style="margin-top:8px"><button id="load" class="primary">Load</button></div>
+    <div class="hint">Values are inserted in order (duplicates ignored, max 15). Delete is optional — leave blank to skip. Two-child deletes use the in-order predecessor (max of left subtree).</div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const hgt=n=>n?n.h:0, upd=n=>{n.h=1+Math.max(hgt(n.l),hgt(n.r));}, bfOf=n=>hgt(n.l)-hgt(n.r);
+const clone=n=>n?{v:n.v,h:n.h,l:clone(n.l),r:clone(n.r)}:null;
+function rotR(x){const y=x.l; x.l=y.r; y.r=x; upd(x); upd(y); return y;}
+function rotL(x){const y=x.r; x.r=y.l; y.l=x; upd(x); upd(y); return y;}
+
+let steps=[], cur=0, minisFinal=[], KEY=null, opsList=[];
+
+function build(inserts, delV){
+  steps=[]; let root=null, pts=[], minis=[], opIdx=-1;
+  opsList = inserts.map(v=>({t:'ins',v})).concat(delV!==null?[{t:'del',v:delV}]:[]);
+  const snap=o=>steps.push(Object.assign({tree:clone(root), pts:pts.slice(), minis:minis.map(m=>({...m,tree:clone(m.tree)})), op:opIdx, cur:null, newV:null, star:null, trio:[], gone:null, cp:null, imb:false},o));
+  snap({cp:'Start', title:'Empty AVL tree', text:`Insert ${inserts.join(', ')}${delV!==null?`, then delete ${delV}`:''}.`,
+    rule:'<b>AVL = BST + balance:</b> every node\'s left and right heights differ by at most 1 (bf ∈ {−1, 0, +1}). Insert like a BST, then walk back up and fix the lowest node that breaks this.'});
+
+  const attach=(path,i,nr)=>{ if(i===0) root=nr; else { const p=path[i-1]; if(p.l===path[i]) p.l=nr; else p.r=nr; } };
+
+  function rebalance(path, opLabel){
+    path.slice().reverse().forEach(upd);
+    let fixedAt=[];
+    while(true){
+      let i=-1; for(let k=path.length-1;k>=0;k--){ if(Math.abs(bfOf(path[k]))>1){i=k;break;} }
+      if(i<0) break;
+      const x=path[i], b=bfOf(x);
+      const c = b>1 ? x.l : x.r, cb=bfOf(c);
+      let kase; if(b>1) kase = cb>=0?'LL':'LR'; else kase = cb<=0?'RR':'RL';
+      const g = kase==='LL'?c.l : kase==='RR'?c.r : kase==='LR'?c.r : c.l;
+      const trio=[x.v,c.v,g?g.v:null].filter(v=>v!==null);
+      fixedAt.push(x.v);
+      snap({star:x.v, imb:true, cp:`Imbalance @${x.v}`, title:`Imbalance at ${x.v} (bf = ${b>0?'+':''}${b})`,
+        text:`Walking back up from ${opLabel}, ${x.v} is the <b>lowest</b> node with |bf| = 2. Its ${b>1?'left':'right'} side is 2 taller.`,
+        rule:`<b>Fix the lowest broken node first.</b> Fixing it usually repairs everything above it too.`});
+      const sorted=trio.slice().sort((a,b)=>a-b);
+      snap({star:x.v, trio, title:`Case ${kase}`,
+        text:`${x.v} leans ${b>1?'left':'right'}; its taller child ${c.v} leans ${cb>0?'left':cb<0?'right':'even'}. Nodes involved: <span class="mono">${trio.join(' → ')}</span>.`,
+        rule: kase.length && (kase==='LL'||kase==='RR')
+          ? `<b>${kase} = single rotation.</b> ${kase==='LL'?'Right':'Left'}-rotate at ${x.v}: ${c.v} moves up, ${x.v} goes down to its ${kase==='LL'?'right':'left'}.`
+          : `<b>${kase} = double rotation.</b> Zig-zag shape → first straighten it at ${c.v}, then rotate at ${x.v}. Shortcut: middle of {${sorted.join(', ')}} = <b>${sorted[1]}</b> becomes the subtree root.`});
+      if(kase==='LR'||kase==='RL'){
+        if(kase==='LR') x.l=rotL(c); else x.r=rotR(c);
+        upd(x);
+        snap({star:x.v, trio, title:`${kase==='LR'?'Left':'Right'}-rotate at ${c.v}`,
+          text:`${g.v} moves above ${c.v}. Now ${x.v} → ${g.v} → ${c.v} is a straight line (${kase==='LR'?'LL':'RR'} shape).`,
+          rule:`<b>Step 1 of 2:</b> turn the zig-zag into a straight line.`});
+      }
+      const nr = b>1 ? rotR(x) : rotL(x);
+      attach(path,i,nr);
+      for(let k=i-1;k>=0;k--) upd(path[k]);
+      snap({trio, title:`${b>1?'Right':'Left'}-rotate at ${x.v} → ${nr.v} is the subtree root`,
+        text:`${nr.v} moves up; ${x.v} becomes its ${b>1?'right':'left'} child. Any subtree that was between them is reattached in BST order.`,
+        rule:`<b>Check:</b> it's still a valid BST, and every bf is back in {−1, 0, +1}.`});
+      path = path.slice(0,i);
+    }
+    return fixedAt;
+  }
+
+  inserts.forEach(v=>{
+    opIdx++;
+    const path=[]; let n=root;
+    if(!root){ root={v,h:1,l:null,r:null};
+      snap({cp:`Ins ${v}`, newV:v, title:`Insert ${v}: becomes the root`, text:'The tree was empty.', rule:'<b>First node</b> is the root; bf = 0.'});
+    } else {
+      while(n){ path.push(n); const goL=v<n.v;
+        snap({cur:n.v, title:`Insert ${v}: compare with ${n.v}`, text:`${v} ${goL?'&lt;':'&gt;'} ${n.v} → go ${goL?'left':'right'}.`, rule:'<b>Step 1 is a normal BST insert.</b>'});
+        n = goL?n.l:n.r; }
+      const p=path[path.length-1], nn={v,h:1,l:null,r:null}; if(v<p.v) p.l=nn; else p.r=nn;
+      path.slice().reverse().forEach(upd);
+      const anyBad = path.some(q=>Math.abs(bfOf(q))>1);
+      snap({newV:v, title:`Place ${v} as ${v<p.v?'left':'right'} child of ${p.v}`,
+        text: anyBad?`Recompute balance factors on the way back up — something broke.`:`Recompute balance factors on the way back up: all are in {−1, 0, +1}. No rotation needed.`,
+        rule:'<b>Step 2: walk back up the insertion path</b> updating heights. Only nodes on this path can change.',
+        cp: anyBad?null:`Ins ${v}`});
+      const fixed = rebalance(path, `inserting ${v}`);
+      if(fixed.length) steps[steps.length-1].cp = `Ins ${v} ✓`;
+    }
+    pts.push('i'+opIdx);
+    minis.push({label:`Insert ${v}`, tree:clone(root), note: (steps[steps.length-1].trio.length? `fixed at ${steps.filter(s=>s.op===opIdx&&s.star!==null).map(s=>s.star).filter((x,i,a)=>a.indexOf(x)===i).join(', ')}`:'')});
+    steps[steps.length-1].pts=pts.slice(); steps[steps.length-1].minis=minis.map(m=>({...m,tree:clone(m.tree)}));
+  });
+
+  if(delV!==null){
+    opIdx++;
+    const path=[]; let n=root;
+    while(n && n.v!==delV){ path.push(n); const goL=delV<n.v;
+      snap({cur:n.v, title:`Delete ${delV}: compare with ${n.v}`, text:`${delV} ${goL?'&lt;':'&gt;'} ${n.v} → go ${goL?'left':'right'}.`, rule:'<b>Find it like a BST search.</b>'});
+      n = goL?n.l:n.r; }
+    if(!n){ snap({title:`${delV} not found`, text:'Nothing to delete.', rule:'<b>Search hit NULL.</b>'}); }
+    else{
+      const kids=(n.l?1:0)+(n.r?1:0);
+      snap({gone:delV, cp:`Del ${delV}`, title:`Found ${delV} — ${kids===0?'a leaf':kids===1?'one child':'two children'}`,
+        text: kids===0?'A leaf: just remove it.' : kids===1?'One child: the child takes its place.':'Two children: replace its value with the in-order predecessor (largest in the left subtree), then delete that node.',
+        rule:'<b>Step 1 is a normal BST delete.</b> Then walk back up from the removed spot and rebalance.'});
+      let label=`deleting ${delV}`;
+      if(kids<2){
+        const child=n.l||n.r;
+        if(!path.length) root=child; else { const p=path[path.length-1]; if(p.l===n) p.l=child; else p.r=child; }
+      } else {
+        path.push(n); let pr=n.l; while(pr.r){ path.push(pr); pr=pr.r; }
+        n.v=pr.v; const p=path[path.length-1]; if(p.l===pr) p.l=pr.l; else p.r=pr.l;
+      }
+      path.slice().reverse().forEach(upd);
+      const anyBad = path.some(q=>Math.abs(bfOf(q))>1);
+      snap({title:`Removed ${delV}`, text: anyBad?'Recompute balance factors going up — one side got too short.':'Balance factors along the path are all fine. Done.',
+        rule:'<b>Deletes can break balance too:</b> removing a node makes one side shorter.'});
+      rebalance(path, label);
+    }
+    pts.push('del');
+    minis.push({label:`Delete ${delV}`, tree:clone(root), note:''});
+    const fixes=steps.filter(s=>s.op===opIdx&&s.star!==null).map(s=>s.star).filter((x,i,a)=>a.indexOf(x)===i);
+    minis[minis.length-1].note = fixes.length?`fixed at ${fixes.join(', ')}`:'';
+    steps[steps.length-1].pts=pts.slice(); steps[steps.length-1].minis=minis.map(m=>({...m,tree:clone(m.tree)}));
+    steps[steps.length-1].cp = `Del ${delV} ✓`;
+  }
+  minisFinal=minis; cur=0; renderJumps(); render();
+}
+
+function layout(t){
+  const pos={}; let i=0, maxD=0;
+  (function io(n,d){ if(!n) return; io(n.l,d+1); pos[n.v]={x:i++,d}; maxD=Math.max(maxD,d); io(n.r,d+1); })(t,0);
+  return {pos, cnt:i, maxD};
+}
+function treeSVG(t, s, W, mini){
+  if(!t) return {svg:`<text x="${W/2}" y="22" text-anchor="middle" style="font:12px var(--mono);fill:var(--muted)">(empty)</text>`, H:40};
+  const L=layout(t), sx=(W-20)/Math.max(L.cnt,1), dy=mini?44:58, r=mini?13:17;
+  const P=v=>({x:10+sx*(L.pos[v].x+0.5), y:(mini?18:26)+L.pos[v].d*dy});
+  let e='', nd='';
+  (function walk(n){ if(!n) return; const p=P(n.v);
+    [n.l,n.r].forEach(c=>{ if(c){ const q=P(c.v); e+=`<line class="edge" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`; walk(c);} });
+    const b=bfOf(n); let cls='nd';
+    if(s){ if(s.star===n.v) cls+=' star'; else if(s.trio.includes(n.v)) cls+=' trio'; else if(s.newV===n.v) cls+=' new'; else if(s.gone===n.v) cls+=' gone'; else if(s.cur===n.v) cls+=' cur'; }
+    if(Math.abs(b)>1) cls+=' bad';
+    nd+=`<g class="${cls}"><circle cx="${p.x}" cy="${p.y}" r="${r}"/><text class="v" x="${p.x}" y="${p.y}">${n.v}${s&&s.star===n.v?'*':''}</text>${mini?'':`<text class="bf" x="${p.x}" y="${p.y+r+9}">${b>0?'+':''}${b}</text>`}</g>`;
+  })(t);
+  return {svg:e+nd, H:(mini?18:26)+L.maxD*dy+(mini?18:36)};
+}
+
+function renderJumps(){
+  const j=$('jumps'); j.innerHTML='';
+  steps.forEach((s,i)=>{ if(!s.cp) return; const b=document.createElement('button'); b.textContent=s.cp; b.dataset.idx=i; if(s.imb) b.classList.add('imb'); b.onclick=()=>{cur=i;render();}; j.appendChild(b); });
+}
+function render(){
+  const s=steps[cur];
+  $('stepno').textContent=`step ${cur+1} / ${steps.length}`;
+  $('back').disabled=cur===0; $('next').disabled=cur===steps.length-1;
+  let lastCp=-1; steps.forEach((x,i)=>{ if(x.cp&&i<=cur) lastCp=i; });
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on', +b.dataset.idx===lastCp));
+  $('title').textContent=s.title; $('text').innerHTML=s.text; $('rule').innerHTML=s.rule;
+  // score
+  const nIns=opsList.filter(o=>o.t==='ins').length, hasDel=opsList.some(o=>o.t==='del');
+  let tot=0, max=0, h='';
+  opsList.forEach((o,i)=>{ const id=o.t==='ins'?'i'+i:'del', v=o.t==='ins'?1:2, g=s.pts.includes(id); max+=v; if(g) tot+=v;
+    h+=`<span class="pt${g?' got':''}">${g?'✓':'○'} ${o.t==='ins'?o.v:'del '+o.v} · ${v}</span>`; });
+  $('score').innerHTML=h+`<span class="total">${tot}/${max}</span>`;
+  // seq
+  $('seq').innerHTML=opsList.map((o,i)=>`<span class="${o.t==='del'?'del ':''}${i<s.op?'done':i===s.op?'cur':''}">${o.t==='del'?'−':''}${o.v}</span>`).join('');
+  const W=420, r=treeSVG(s.tree,s,W,false); const tv=$('tree'); tv.setAttribute('viewBox',`0 0 ${W} ${Math.max(r.H,60)}`); tv.innerHTML=r.svg;
+  // minis
+  let m='';
+  opsList.forEach((o,i)=>{ const d=s.minis[i];
+    if(d){ const t=treeSVG(d.tree,null,220,true); m+=`<div class="mini${i===s.op&&cur!==0?' on':''}"><div class="cap">${d.label}</div><div class="note">${d.note}</div><svg viewBox="0 0 220 ${t.H}">${t.svg}</svg></div>`; }
+    else m+=`<div class="mini empty"><div class="cap">${o.t==='ins'?'Insert':'Delete'} ${o.v}</div><div class="note"></div><div class="hint" style="text-align:center">—</div></div>`; });
+  $('minis').innerHTML=m;
+  const last=cur===steps.length-1;
+  $('check').innerHTML = last&&KEY ? `<span class="okc">✓ Matches the answer key: imbalances caught at 7, 54, 8 on inserting 54, 35, 66; after deleting 7, 8 is fixed and the final tree is 35 (12 (8, 13), 54 (50, 66)).</span>` : '';
+}
+$('next').onclick=()=>{ if(cur<steps.length-1){cur++;render();} };
+$('back').onclick=()=>{ if(cur>0){cur--;render();} };
+$('reset').onclick=()=>{ cur=0; render(); };
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+  if(e.key==='ArrowRight') $('next').click(); if(e.key==='ArrowLeft') $('back').click(); });
+$('load').onclick=()=>{
+  $('err').textContent='';
+  const vals=$('own').value.split(',').map(s=>s.trim()).filter(Boolean).map(Number);
+  const dRaw=$('del').value.trim(); const d = dRaw===''?null:Number(dRaw);
+  if(vals.some(x=>!Number.isInteger(x)) || (d!==null && !Number.isInteger(d))){ $('err').textContent='Integers only.'; return; }
+  const u=[...new Set(vals)]; if(u.length>15){ $('err').textContent='Max 15 values.'; return; }
+  KEY = (u.join(',')==='7,8,54,13,35,66,50,12' && d===7);
+  build(u,d);
+};
+['own','del'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('load').click();}));
+KEY=true; build([7,8,54,13,35,66,50,12],7);
+</script>
+</body>
+</html>

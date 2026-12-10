@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>delete_present_list Stepper — FE Fall 2021 A1</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e3e1da;
+    --accent:#2f5bd3; --accentbg:#e9efff; --ok:#1b7f4b; --okbg:#e5f5ec;
+    --bad:#b42318; --badbg:#fde9e7; --freed:#9aa0a6; --freedbg:#eeeeec; --warn:#a15c00; --warnbg:#fff3db;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16171a; --card:#1f2125; --ink:#e7e7e4; --muted:#9aa0a6; --line:#33363c;
+      --accent:#8aa8ff; --accentbg:#22305a; --ok:#6fd39c; --okbg:#173527; --bad:#ff8a7d; --badbg:#3d1b18;
+      --freed:#6b7078; --freedbg:#2a2c30; --warn:#f0b65a; --warnbg:#3a2c12; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-radius:4px;white-space:pre}
+  .ln.cur{background:var(--accentbg);outline:1px solid var(--accent)}
+  .ln.err{background:var(--badbg);outline:1px solid var(--bad)}
+  .pts{color:var(--bad);font-weight:700}
+  .cmt{color:var(--muted)}
+  .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  .jump button{font-size:12.5px;padding:4px 9px}
+  .jump button.on{background:var(--accentbg);border-color:var(--accent)}
+  .stepno{color:var(--muted);font-size:13px;margin-left:auto}
+  .rule{border-left:4px solid var(--accent);padding:8px 10px;background:var(--accentbg);border-radius:6px}
+  .rule.bad{border-color:var(--bad);background:var(--badbg)}
+  .rule.ok{border-color:var(--ok);background:var(--okbg)}
+  .rule b.t{display:block;margin-bottom:2px}
+  /* memory */
+  .mem{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .stack{min-width:150px}
+  .var{display:flex;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  .var .k{padding:4px 8px;background:var(--freedbg);color:var(--muted);min-width:96px}
+  .var .v{padding:4px 8px}
+  .var .v.null{color:var(--ok);font-weight:700}
+  .heap{flex:1;min-width:260px}
+  .arrhead{font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin-bottom:3px}
+  .row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+  .cell{display:flex;border:2px solid var(--ink);border-radius:5px;font:12.5px ui-monospace,Menlo,Consolas,monospace;overflow:hidden;min-width:170px}
+  .cell .idx{padding:4px 6px;background:var(--freedbg);color:var(--muted);border-right:1px solid var(--line)}
+  .cell .f{padding:4px 7px;border-right:1px solid var(--line)}
+  .cell .f:last-child{border-right:none}
+  .cell.cur{border-color:var(--accent);box-shadow:0 0 0 2px var(--accentbg)}
+  .arrow{font-size:16px;color:var(--muted)}
+  .arrow.dang{color:var(--bad)}
+  .str{display:flex}
+  .ch{width:22px;height:26px;border:1.5px solid var(--ink);margin-left:-1.5px;display:flex;align-items:center;justify-content:center;font:13px ui-monospace,Menlo,monospace}
+  .ch:first-child{margin-left:0}
+  .ch.z{color:var(--muted);font-size:11px}
+  .freed .ch,.cell.freed,.freedbox{border-color:var(--freed)!important;color:var(--freed);background:repeating-linear-gradient(45deg,var(--freedbg),var(--freedbg) 4px,transparent 4px,transparent 8px)}
+  .leak .ch{border-color:var(--warn);background:var(--warnbg);color:var(--warn)}
+  .tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:10px;margin-left:6px;white-space:nowrap}
+  .tag.freed{background:var(--freedbg);color:var(--freed);border:1px solid var(--freed)}
+  .tag.leak{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn)}
+  .tag.err{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
+  .tag.cur{background:var(--accentbg);color:var(--accent);border:1px solid var(--accent)}
+  .nullbox{font:13px ui-monospace,Menlo,monospace;color:var(--muted);padding:8px;border:1px dashed var(--line);border-radius:6px}
+  .scorebar{display:flex;gap:6px;flex-wrap:wrap}
+  .sc{font-size:12.5px;padding:3px 8px;border-radius:12px;border:1px solid var(--line);color:var(--muted)}
+  .sc.got{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .sc.lost{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+  input[type=text]{font:13px ui-monospace,Menlo,monospace;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+  select{font:inherit;font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  .tryrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .msg{font-size:13px;color:var(--bad);margin-top:6px}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .sw{display:inline-block;width:12px;height:12px;border:1.5px solid var(--ink);vertical-align:-2px;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>delete_present_list — step through</h1>
+  <div class="sub">FE Fall 2021 · Part A Q1 · DSN (Dynamic Memory) · 10 pts</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="reset">Reset</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="controls jump" id="jump" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code (answer key) — current line highlighted</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Memory</div>
+    <div class="mem">
+      <div class="stack">
+        <div class="arrhead">stack (function params)</div>
+        <div id="stack"></div>
+      </div>
+      <div class="heap">
+        <div class="arrhead" id="heaphead">heap</div>
+        <div id="heap"></div>
+      </div>
+    </div>
+    <div class="legend">
+      <span><span class="sw"></span>allocated</span>
+      <span><span class="sw freedbox"></span>freed</span>
+      <span><span class="sw" style="border-color:var(--warn);background:var(--warnbg)"></span>leaked (no pointer left)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Points so far</div>
+    <div class="scorebar" id="score"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Try your own</div>
+    <input type="text" id="inp" value="Lego:39.99, Scarf:15.50, Mug:8.25">
+    <div class="tryrow">
+      <label><input type="checkbox" id="isnull"> pass NULL</label>
+      <select id="mode">
+        <option value="ok">Correct answer (key)</option>
+        <option value="arrfirst">Mistake: free(present_list) first</option>
+        <option value="nonames">Mistake: forget to free the names</option>
+        <option value="nocheck">Mistake: no NULL check</option>
+      </select>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="hint">Format: <code>name:price, name:price, …</code> — num = how many you list. Max 6.</div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<script>
+const CODES = {
+  ok: [
+    ['struct present* delete_present_list(struct present* present_list, int num) {',''],
+    ['    int i;',''],
+    ['    if (present_list == NULL)','1 point'],
+    ['        return NULL;',''],
+    ['    for (i = 0; i < num; i++)','4 points'],
+    ['        free(present_list[i].present_name);',''],
+    ['    free(present_list);','3 points'],
+    ['    return NULL;','2 points'],
+    ['}','']
+  ],
+  arrfirst: [
+    ['struct present* delete_present_list(struct present* present_list, int num) {',''],
+    ['    int i;',''],
+    ['    if (present_list == NULL)','1 point'],
+    ['        return NULL;',''],
+    ['    free(present_list);','← WRONG ORDER'],
+    ['    for (i = 0; i < num; i++)',''],
+    ['        free(present_list[i].present_name);','← reads freed memory'],
+    ['    return NULL;',''],
+    ['}','']
+  ],
+  nonames: [
+    ['struct present* delete_present_list(struct present* present_list, int num) {',''],
+    ['    int i;',''],
+    ['    if (present_list == NULL)','1 point'],
+    ['        return NULL;',''],
+    ['    // (no loop freeing the names)','← missing'],
+    ['    free(present_list);',''],
+    ['    return NULL;',''],
+    ['}','']
+  ],
+  nocheck: [
+    ['struct present* delete_present_list(struct present* present_list, int num) {',''],
+    ['    int i;',''],
+    ['    // (no NULL check)','← missing'],
+    ['    for (i = 0; i < num; i++)',''],
+    ['        free(present_list[i].present_name);',''],
+    ['    free(present_list);',''],
+    ['    return NULL;',''],
+    ['}','']
+  ]
+};
+
+let presents=[], isNull=false, mode='ok', steps=[], cur=0;
+
+function parse(s){
+  const parts=s.split(',').map(x=>x.trim()).filter(Boolean);
+  if(parts.length===0) throw 'Enter at least one present (or tick "pass NULL").';
+  if(parts.length>6) throw 'Max 6 presents so it stays readable.';
+  return parts.map(p=>{
+    const m=p.match(/^([^:]+):\s*([0-9]*\.?[0-9]+)$/);
+    if(!m) throw 'Could not read "'+p+'". Use name:price';
+    const name=m[1].trim();
+    if(name.length>10) throw 'Keep names ≤ 10 chars ("'+name+'").';
+    return {name, price:parseFloat(m[2])};
+  });
+}
+
+// state: {arr:'alloc'|'freed'|'leak'?, names:[...'alloc'|'freed'|'leak'], ret:null|'NULL', i:null|number, curCell:-1, err:false}
+function S(o){ return Object.assign({arr:'alloc',names:presents.map(()=> 'alloc'),ret:null,i:null,curCell:-1,err:false,pts:{}},o); }
+function clone(s){ return JSON.parse(JSON.stringify(s)); }
+
+function build(){
+  steps=[];
+  const n=presents.length;
+  let s=S({});
+  if(isNull){ s.arr=null; s.names=[]; }
+  const push=(line,title,text,kind,cp,extra)=>{ const st=clone(s); Object.assign(st,extra||{}); steps.push({line,title,text,kind:kind||'',cp:cp||null,st}); };
+
+  push(0,'Function called',
+    isNull ? 'present_list is <b>NULL</b> — there is no array to free. num = '+n+' is meaningless here.'
+           : 'present_list points to a heap array of <b>'+n+'</b> structs. Each <code>present_name</code> holds the address of its <b>own</b> malloc\'d string. That\'s <b>'+(n+1)+' separate blocks</b> to free: '+n+' strings + 1 array.');
+
+  if(mode==='ok'||mode==='arrfirst'||mode==='nonames'){
+    if(isNull){
+      push(2,'NULL check → true','<code>present_list == NULL</code> is true. Nothing to free.','ok','null',{pts:{null:'got'}});
+      s.ret='NULL';
+      push(3,'return NULL','Return immediately. Without this check, the loop would read <code>NULL[0]</code> → crash.','ok','ret',{pts:{null:'got'}});
+      return;
+    }
+    push(2,'NULL check → false','<code>present_list</code> is not NULL, so continue. <b>Rule:</b> always check the pointer before indexing it (1 pt).','ok','null',{pts:{null:'got'}});
+    s.pts={null:'got'};
+  }
+  if(mode==='nocheck'){
+    if(isNull){
+      push(3,'i = 0 → present_list[0]','No NULL check, so the loop reads <code>present_list[0].present_name</code> where present_list is NULL → <b>segmentation fault</b>.','bad','loop',{err:true,pts:{null:'lost'}});
+      return;
+    }
+    s.pts={null:'lost'};
+    push(2,'No NULL check','Works on this input, but if the caller passes NULL the loop crashes. The question explicitly says to handle it → <b>−1 pt</b>.','bad','null');
+  }
+
+  const loopLine = mode==='nocheck'?4:5;
+  if(mode==='ok'||mode==='nocheck'){
+    for(let i=0;i<n;i++){
+      s.i=i; s.curCell=i; s.names[i]='freed';
+      push(loopLine,'i = '+i+': free(present_list['+i+'].present_name)',
+        'Free the string "<b>'+presents[i].name+'</b>". <b>Rule:</b> free the inner blocks first, while the array still exists — the array is the only place their addresses are stored.'+(i===0?'':' ')+
+        ' <code>price</code> is a plain float inside the struct — nothing to free.','', 'loop');
+    }
+    s.i=n; s.curCell=-1;
+    s.pts.loop='got';
+    push(loopLine-1,'i = '+n+': i < num is false','Loop ends. All '+n+' strings are freed (4 pts). The array itself is still allocated.','ok','loop');
+    s.arr='freed';
+    s.pts.arr='got';
+    push(loopLine+1,'free(present_list)','Now free the array of structs in <b>one</b> call — it was one malloc, so it\'s one free (3 pts). Don\'t free <code>present_list[i]</code> individually: those are structs inside the block, not separate allocations.','ok','arr');
+    s.ret='NULL'; s.pts.ret='got';
+    push(loopLine+2,'return NULL','Return NULL so the caller can write <code>list = delete_present_list(list, n);</code> and not keep a dangling pointer (2 pts).','ok','ret');
+  }
+  if(mode==='arrfirst'){
+    s.arr='freed';
+    push(4,'free(present_list) first','The array is freed — but the string addresses were stored <b>inside</b> it. They are now unreachable through valid memory.','bad','arr',{pts:{null:'got',arr:'got'}});
+    s.i=0; s.curCell=0;
+    push(6,'i = 0: present_list[0].present_name','Reading a field of a freed block = <b>use-after-free</b> (undefined behavior). It might "work", crash, or free garbage. Graded as wrong: you lose the loop points.','bad','loop',{err:true,pts:{null:'got',arr:'got',loop:'lost'}});
+    s.names=s.names.map(()=> 'leak');
+    push(6,'Result','At best the strings leak; at worst the program crashes. <b>Rule:</b> free children before the parent.','bad','ret',{err:true,pts:{null:'got',arr:'got',loop:'lost',ret:'got'}});
+  }
+  if(mode==='nonames'){
+    s.arr='freed'; s.names=s.names.map(()=> 'leak');
+    s.pts.arr='got'; s.pts.loop='lost';
+    push(5,'free(present_list) only','The array is freed, but the '+n+' strings are still allocated and nobody has their address anymore → <b>memory leak</b>. You lose the 4 loop points.','bad','arr');
+    s.ret='NULL'; s.pts.ret='got';
+    push(6,'return NULL','Returns NULL correctly, but '+n+' blocks are leaked. Score: 6/10.','bad','ret');
+  }
+}
+
+const CPS=[['null','NULL check (1)'],['loop','Free names loop (4)'],['arr','free array (3)'],['ret','return NULL (2)']];
+
+function render(){
+  const step=steps[cur], st=step.st;
+  const code=CODES[mode];
+  document.getElementById('code').innerHTML=code.map((l,k)=>{
+    const cls = k===step.line ? (step.st.err?'ln err':'ln cur') : 'ln';
+    const tail = l[1] ? '   <span class="'+(l[1].includes('point')?'pts':'cmt')+'">// '+l[1]+'</span>' : '';
+    return '<span class="'+cls+'">'+esc(l[0])+tail+'</span>';
+  }).join('');
+  const r=document.getElementById('rule');
+  r.className='rule'+(step.kind==='bad'?' bad':step.kind==='ok'?' ok':'');
+  r.innerHTML='<b class="t">'+step.title+'</b>'+step.text;
+  document.getElementById('stepno').textContent='Step '+(cur+1)+' / '+steps.length;
+  document.getElementById('back').disabled=cur===0;
+  document.getElementById('next').disabled=cur===steps.length-1;
+
+  // stack
+  let sh='';
+  sh+=v('present_list', isNull?'NULL':(st.ret==='NULL'&&st.arr==='freed'?'0x1000 <span class="tag err">dangling</span>':'0x1000'), isNull);
+  sh+=v('num', presents.length);
+  sh+=v('i', st.i===null?'?':st.i);
+  if(st.ret) sh+=v('returns', 'NULL', true);
+  if(st.ret && !isNull && !st.err) sh+='<div class="hint" style="max-width:190px">caller: <code>list = delete_present_list(list, '+presents.length+');</code> → list = NULL</div>';
+  document.getElementById('stack').innerHTML=sh;
+
+  // heap
+  let h='';
+  if(isNull){
+    h='<div class="nullbox">present_list → NULL<br>(no array allocated)</div>';
+    document.getElementById('heaphead').textContent='heap';
+  } else {
+    const af = st.arr==='freed';
+    document.getElementById('heaphead').innerHTML='heap · array @0x1000 ('+presents.length+' × struct present)'+(af?'<span class="tag freed">freed</span>':'');
+    presents.forEach((p,k)=>{
+      const ns=st.names[k];
+      const cellCls='cell'+(af?' freed':'')+(st.curCell===k?' cur':'');
+      const strCls='str'+(ns==='freed'?' freed':ns==='leak'?' leak':'');
+      const dang = ns!=='alloc';
+      const tag = ns==='freed'?'<span class="tag freed">freed</span>':ns==='leak'?'<span class="tag leak">leaked</span>':'';
+      const chars=[...p.name].map(c=>'<span class="ch">'+esc(c)+'</span>').join('')+'<span class="ch z">\\0</span>';
+      h+='<div class="row"><div class="'+cellCls+'"><span class="idx">['+k+']</span><span class="f">name: 0x'+(0x2000+k*0x20).toString(16)+'</span><span class="f">'+p.price.toFixed(2)+'</span></div>'+
+         '<span class="arrow'+(dang&&ns==='freed'?' dang':'')+'">→</span><span class="'+strCls+'">'+chars+'</span>'+tag+'</div>';
+    });
+  }
+  document.getElementById('heap').innerHTML=h;
+
+  // score
+  const p=st.pts||{};
+  const val={null:1,loop:4,arr:3,ret:2};
+  let tot=0;
+  document.getElementById('score').innerHTML=CPS.map(([k,lab])=>{
+    if(p[k]==='got') tot+=val[k];
+    return '<span class="sc '+(p[k]||'')+'">'+(p[k]==='got'?'✓ ':p[k]==='lost'?'✗ ':'')+lab+'</span>';
+  }).join('')+'<span class="sc" style="font-weight:700">'+tot+' / 10</span>';
+
+  // jump
+  document.getElementById('jump').innerHTML='<span class="hint" style="margin:0 4px 0 0">Jump:</span>'+CPS.map(([k,lab])=>{
+    const idx=steps.findIndex(s=>s.cp===k);
+    return '<button data-k="'+idx+'" '+(idx<0?'disabled':'')+' class="'+(idx>=0&&steps[cur].cp===k?'on':'')+'">'+lab+'</button>';
+  }).join('');
+  document.querySelectorAll('#jump button').forEach(b=>b.onclick=()=>{cur=+b.dataset.k;render();});
+}
+function v(k,val,isnull){return '<div class="var"><span class="k">'+k+'</span><span class="v'+(isnull?' null':'')+'">'+val+'</span></div>';}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function run(){
+  const msg=document.getElementById('msg'); msg.textContent='';
+  isNull=document.getElementById('isnull').checked;
+  mode=document.getElementById('mode').value;
+  try{ presents = isNull ? [] : parse(document.getElementById('inp').value); }
+  catch(e){ msg.textContent=e; return; }
+  if(isNull){ try{ presents=parse(document.getElementById('inp').value);}catch(e){presents=[];} }
+  // when NULL, keep num from input count but no heap
+  build(); cur=0; render();
+}
+document.getElementById('next').onclick=()=>{ if(cur<steps.length-1){cur++;render();} };
+document.getElementById('back').onclick=()=>{ if(cur>0){cur--;render();} };
+document.getElementById('reset').onclick=()=>{cur=0;render();};
+document.getElementById('run').onclick=run;
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(e.key==='ArrowRight')document.getElementById('next').click(); if(e.key==='ArrowLeft')document.getElementById('back').click(); });
+run();
+</script>
+</body>
+</html>

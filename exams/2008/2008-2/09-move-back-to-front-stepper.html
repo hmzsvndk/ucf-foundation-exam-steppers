@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>move_back_to_front Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-desk clear, one pointer move at a time
+   IDEA: the box-and-arrow diagram you draw on scrap paper, nodes stay put, only arrows change
+   PICTURE: nodes [data|next] in memory order, next arrows redrawn each step, alpha/tmp/newFront tags under nodes
+   COLOUR and TYPE: Lab poster: oxford blue band, white panels, magenta for the arrow that just changed; Red Hat
+   LAYOUT: diagram + message on top, code | points below */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e6ebf7);--mute:light-dark(#5a6684,#9aa6c4);--line:light-dark(#d3d9e6,#22305a);--band:#0b1f4b;--hot:#e0115f;--hotbg:light-dark(#fde6ef,#3a0b22);--a:light-dark(#1f5fd1,#7fa8ff);--t:#e0115f;--nf:light-dark(#b07800,#f0c040);--ok:light-dark(#0b7a3e,#5fd394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header.band{background:var(--band);color:#fff;padding-bottom:18px}
+header .in,main{max-width:1100px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,40px)/1.05 "Red Hat Display",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:#c6d0ea;max-width:72ch}
+code{font-family:"Red Hat Mono",monospace}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:14px}
+.top label{display:grid;gap:4px;font-size:13px;color:#c6d0ea}
+.top input{font:16px "Red Hat Mono",monospace;width:16em;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid #3a4c80;background:#132a63;color:#fff}
+.top .alt{background:#132a63;border-color:#3a4c80;color:#fff}
+.err{color:#ffb3cb;font-size:14px;min-height:1.2em;margin-top:6px}
+button{font:600 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.pri{background:var(--hot);border-color:var(--hot);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+.card h2{font:700 17px "Red Hat Display",sans-serif;margin:0 0 10px}
+.fig{overflow-x:auto}
+.fig svg{width:100%;min-width:420px;height:auto;display:block}
+svg text{font-family:"Red Hat Mono",monospace}
+.read{font:600 17px "Red Hat Mono",monospace;margin-top:8px;overflow-wrap:anywhere}
+.read span{color:var(--mute);font:500 14px "Red Hat Text",sans-serif;margin-right:6px}
+.read.cyc{color:var(--hot)}
+.msg{font-size:17px;min-height:4.6em;margin-top:10px}
+.msg b{color:var(--hot)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.jumps button.here{border-color:var(--hot);color:var(--hot)}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}}
+.grid>.card{margin-top:16px}
+pre{margin:0;overflow-x:auto;font:14px/1.7 "Red Hat Mono",monospace}
+pre span{display:block;padding:0 10px;border-left:4px solid transparent;white-space:pre}
+pre span.on{background:var(--hotbg);border-left-color:var(--hot)}
+pre span em{font-style:normal;color:var(--mute)}
+.ok{margin-top:8px;font-weight:700;color:var(--ok);min-height:1.4em}
+.tips{margin:0;padding-left:20px;font-size:15px}
+.tips li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1>move_back_to_front: three pointer changes</h1>
+  <p>FE Q4 Linked Lists, 10 points. The nodes never move in memory; only <code>next</code> arrows change. Walk <b>tmp</b> to the <b>second-to-last</b> node, then: save the last node, link it to the front, cut the old end.</p>
+  <form class="top" id="f">
+    <label>List (front to back)<input id="il" value="3 2 8 1 6" autocomplete="off"></label>
+    <button class="pri" type="submit">Run</button>
+    <button class="alt" type="button" id="ex">Exam example</button>
+  </form>
+  <div class="err" id="err"></div>
+</div></header>
+
+<main class="band" style="padding-top:4px">
+  <div class="card">
+    <div class="fig" id="fig"></div>
+    <div class="read" id="read"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="ctrl">
+      <button id="back">◀ Back</button>
+      <button class="pri" id="next">Next ▶</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+    <div class="ok" id="ok"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Code (the exam's answer)</h2>
+      <pre id="code"></pre>
+    </div>
+    <div class="card">
+      <h2>Traps</h2>
+      <ul class="tips">
+        <li>Stop at the <b>second-to-last</b> node: the loop tests <code>tmp-&gt;next-&gt;next</code>, not <code>tmp-&gt;next</code>. You need it to cut the end.</li>
+        <li>Save <code>newFront = tmp-&gt;next</code> <b>before</b> <code>tmp-&gt;next = NULL</code>, or you lose the last node.</li>
+        <li>After <code>newFront-&gt;next = alpha</code> the list is briefly a <b>cycle</b>. <code>tmp-&gt;next = NULL</code> breaks it. Skip that line and the list loops forever.</li>
+        <li>One-node list: nothing to move, <code>return alpha</code>. Without that check, <code>tmp-&gt;next-&gt;next</code> crashes.</li>
+        <li>Return <code>newFront</code>, not <code>alpha</code>: the head changed.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const EX=[3,2,8,1,6],KEY='6 3 2 8 1';
+const CODE=['struct node* move_back_to_front(struct node* alpha) {','  if (alpha == NULL) return NULL;','  if (alpha->next == NULL) return alpha;   <em>// 1 pt</em>','  struct node* tmp = alpha;','  while (tmp->next->next != NULL)          <em>// 2 pts</em>','    tmp = tmp->next;','  struct node* newFront = tmp->next;       <em>// 2 pts</em>','  newFront->next = alpha;                  <em>// 2 pts</em>','  tmp->next = NULL;                        <em>// 2 pts</em>','  return newFront;                         <em>// 1 pt</em>','}'];
+let V=[],S=[],at=0,isEx=true;
+
+function build(v){
+  const n=v.length,nx=v.map((_,i)=>i<n-1?i+1:-1),st=[];let p={alpha:0,tmp:null,newFront:null};
+  const snap=o=>st.push(Object.assign({nx:nx.slice(),p:Object.assign({},p)},o));
+  snap({lines:[0],msg:`The list ${v.join(' → ')} → NULL. <b>alpha</b> points to the first node (${v[0]}).`,tag:'Start',head:'alpha'});
+  snap({lines:[1],msg:`alpha is not NULL, keep going. (The list is never empty here, so this line earns nothing but is harmless.)`,head:'alpha'});
+  if(n===1){snap({lines:[2],msg:`alpha-&gt;next is NULL → only one node. Last = first, nothing to move: <b>return alpha</b>.`,tag:'Return',head:'alpha',ret:'alpha',fin:1});return st}
+  snap({lines:[2],msg:`alpha-&gt;next is ${v[1]}, not NULL → at least two nodes, keep going.`,head:'alpha'});
+  p.tmp=0;snap({lines:[3],msg:`<b>tmp = alpha</b>: tmp starts at ${v[0]}.`,head:'alpha'});
+  let first=true;
+  while(true){
+    const t=p.tmp,a=nx[t],b=nx[a];
+    if(b!==-1){snap({lines:[4],msg:`Check: tmp-&gt;next-&gt;next = node after ${v[a]} = <b>${v[b]}</b> ≠ NULL → loop body runs.`,look:[t,a,b],tag:first?'While loop':null,head:'alpha'});
+      p.tmp=a;snap({lines:[5],msg:`<b>tmp = tmp-&gt;next</b>: tmp moves to ${v[a]}.`,head:'alpha'});first=false}
+    else{snap({lines:[4],msg:`Check: tmp-&gt;next is ${v[a]}, and ${v[a]}-&gt;next is <b>NULL</b> → loop stops. tmp is on <b>${v[t]}</b>, the second-to-last node.`,look:[t,a],tag:'tmp stops',head:'alpha'});break}
+  }
+  const t=p.tmp,last=nx[t];
+  p.newFront=last;snap({lines:[6],msg:`<b>newFront = tmp-&gt;next</b>: save the last node (${v[last]}) before any arrow changes. Without this we'd lose it.`,tag:'Save newFront',head:'alpha'});
+  nx[last]=0;snap({lines:[7],msg:`<b>newFront-&gt;next = alpha</b>: ${v[last]} now points to ${v[0]}. The list is temporarily a <b>cycle</b>: reading from alpha never reaches NULL.`,changed:last,tag:'Link to front',head:'alpha'});
+  nx[t]=-1;snap({lines:[8],msg:`<b>tmp-&gt;next = NULL</b>: ${v[t]} becomes the new end. The cycle is broken.`,changed:t,tag:'Cut the end',head:'newFront'});
+  snap({lines:[9],msg:`<b>return newFront</b>: the caller's new head is ${v[last]}.`,tag:'Return',head:'newFront',ret:'newFront',fin:1});
+  return st;
+}
+function walk(nx,h){const o=[];let c=h,k=0;while(c!==-1&&k<V.length+1){o.push(V[c]);c=nx[c];k++}return {o,cyc:c!==-1}}
+function draw(s){
+  const n=V.length,bw=88,gap=44,step=bw+gap,pad=30,y=86,bh=44,W=pad*2+n*step-gap+50,H=y+bh+20+3*22+10;
+  const nodeX=i=>pad+i*step;
+  let g=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--hot)"/></marker></defs>`;
+  const look=new Set(s.look||[]);
+  for(let i=0;i<n;i++){
+    const x=nodeX(i),j=s.nx[i],ch=s.changed===i,col=ch?'var(--hot)':'var(--ink)',mk=ch?'ahh':'ah',sx=x+bw-18;
+    if(j===-1){g+=`<line x1="${x+bw-34}" y1="${y+bh-4}" x2="${x+bw-4}" y2="${y+4}" stroke="${col}" stroke-width="2"/><text x="${x+bw+6}" y="${y+bh/2+5}" font-size="12" fill="${ch?'var(--hot)':'var(--mute)'}">NULL</text>`}
+    else if(j===i+1){g+=`<line x1="${sx}" y1="${y+bh/2}" x2="${nodeX(j)-2}" y2="${y+bh/2}" stroke="${col}" stroke-width="${ch?3:2}" marker-end="url(#${mk})"/><circle cx="${sx}" cy="${y+bh/2}" r="3.5" fill="${col}"/>`}
+    else{const tx=nodeX(j)+22,lift=28+Math.abs(j-i)*6;g+=`<path d="M${sx},${y} C${sx},${y-lift} ${tx},${y-lift} ${tx},${y-2}" fill="none" stroke="${col}" stroke-width="${ch?3:2}" marker-end="url(#${mk})"/><circle cx="${sx}" cy="${y+bh/2}" r="3.5" fill="${col}"/><line x1="${sx}" y1="${y+bh/2}" x2="${sx}" y2="${y}" stroke="${col}" stroke-width="${ch?3:2}"/>`}
+  }
+  for(let i=0;i<n;i++){
+    const x=nodeX(i),lk=look.has(i);
+    g+=`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${lk?'var(--hotbg)':'var(--panel)'}" stroke="var(--ink)" stroke-width="2"/><line x1="${x+bw-36}" y1="${y}" x2="${x+bw-36}" y2="${y+bh}" stroke="var(--ink)" stroke-width="2"/><text x="${x+(bw-36)/2}" y="${y+bh/2+6}" text-anchor="middle" font-size="18" font-weight="600" fill="var(--ink)">${V[i]}</text>`;
+    const tags=[['alpha','var(--a)'],['tmp','var(--t)'],['newFront','var(--nf)']].filter(([k])=>s.p[k]===i);
+    tags.forEach(([k,c],r)=>{const ty=y+bh+20+r*22;g+=`<text x="${x+(bw-36)/2}" y="${ty}" text-anchor="middle" font-size="13" font-weight="600" fill="${c}">${r===0?'▲ ':''}${k}</text>`});
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Linked list diagram">${g}</svg>`;
+}
+function render(){
+  const s=S[at];
+  $('fig').innerHTML=draw(s);
+  const h=s.p[s.head],w=walk(s.nx,h);
+  $('read').className='read'+(w.cyc?' cyc':'');
+  $('read').innerHTML=`<span>reading from ${s.head}:</span>${w.o.join(' → ')}${w.cyc?' → … (cycle, never reaches NULL)':' → NULL'}`;
+  $('msg').innerHTML=s.msg;
+  $('code').innerHTML=CODE.map((l,i)=>`<span class="${s.lines.includes(i)?'on':''}">${l.replace(/</g,'&lt;').replace(/&lt;em>(.*?)&lt;\/em>/,'<em>$1</em>')}</span>`).join('');
+  $('ok').textContent=s.fin&&isEx?(w.o.join(' ')===KEY?'✓ Matches the exam: 6, 3, 2, 8, 1 with 6 returned as the head.':'✗ Does not match.'):'';
+  $('count').textContent=`Step ${at+1} of ${S.length}`;
+  $('back').disabled=at===0;$('next').disabled=at===S.length-1;
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('here',+b.dataset.i===at));
+}
+function load(v){V=v;isEx=v.join()===EX.join();S=build(v);at=0;
+  $('jumps').innerHTML=S.map((s,i)=>s.tag?`<button type="button" data-i="${i}">${s.tag}</button>`:'').join('');render()}
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){at=+b.dataset.i;render()}});
+$('f').addEventListener('submit',e=>{e.preventDefault();const t=$('il').value.split(/[\s,]+/).filter(Boolean);
+  if(!t.length||t.length>8||t.some(x=>!/^-?\d{1,3}$/.test(x))){$('err').textContent='Enter 1 to 8 whole numbers (up to 3 digits).';return}
+  $('err').textContent='';load(t.map(Number))});
+$('ex').onclick=()=>{$('il').value=EX.join(' ');$('err').textContent='';load(EX)};
+$('next').onclick=()=>{if(at<S.length-1){at++;render()}};
+$('back').onclick=()=>{if(at>0){at--;render()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+load(EX);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heap insert stepper (Fall 2023 B2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --ptr:#2357c6; --ptr-bg:#e3ebfb; --done:#1f7f6a; --done-bg:#dff3ee; --garb:#9aa3b2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1100px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+h1 code{font-size:1.35rem}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-left:auto;font-size:.9rem}
+.opts input,.opts select{padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code);max-width:100%}
+.opts #heapIn{width:12em}.opts #valIn{width:4em}
+.opts .msg{color:var(--red);font-size:.85rem}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.full{grid-column:1/-1}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.err{background:var(--red-bg);color:var(--red);border-radius:8px;padding:8px 12px;font-weight:600;margin-bottom:10px}
+.score{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.chip{font-size:.8rem;border:1px dashed var(--rule);border-radius:999px;padding:2px 9px;color:var(--muted)}
+.chip.got{border:1px solid var(--done);background:var(--done-bg);color:var(--done)}
+.chip.lost{border:1px solid var(--red);background:var(--red-bg);color:var(--red)}
+.total{font-family:"Caveat",cursive;font-size:1.6rem;color:var(--red);margin-left:auto}
+.codebox{overflow-x:auto;background:var(--code);border-radius:8px;padding:8px 0}
+.ln{display:flex;align-items:baseline;gap:10px;padding:1px 12px;white-space:pre;min-width:max-content}
+.ln code{font-size:.86rem}
+.ln.cur{background:var(--hl);color:var(--hl-ink)}
+.ln.bad code{color:var(--red)}
+.mark{font-family:"Caveat",cursive;font-size:1.25rem;color:var(--red);line-height:1}
+.vars{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-family:"IBM Plex Mono",monospace;font-size:.88rem}
+.vars .cell{border:1px solid var(--rule);border-radius:6px;padding:2px 10px;margin-left:4px}
+.vars .cell.hl{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.arrwrap{overflow-x:auto;padding-bottom:4px}
+.arr{display:flex;min-width:max-content}
+.ac{display:flex;flex-direction:column;align-items:center}
+.ac .v{width:44px;height:38px;border:1.5px solid var(--ink);margin-right:-1.5px;display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-weight:600;background:var(--sheet);transition:background .25s}
+.ac .i{font-family:"IBM Plex Mono",monospace;font-size:.72rem;color:var(--muted);margin-top:2px}
+.ac .tag{font-size:.7rem;font-weight:600;height:1.2em;color:var(--ptr)}
+.ac.unused .v{background:var(--code);color:var(--garb);border-style:dashed}
+.ac.idx .v{background:var(--hl);color:var(--hl-ink)}
+.ac.par .v{background:var(--ptr-bg);color:var(--ptr)}
+.ac.bad .v{background:var(--red-bg);color:var(--red)}
+.treewrap{overflow-x:auto}
+svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.edge{stroke:var(--rule);stroke-width:2}
+.edge.cmp{stroke:var(--ptr);stroke-width:3}
+.c{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5;transition:fill .25s}
+.c.idx{fill:var(--hl);stroke:var(--ptr);stroke-width:3}
+.c.par{fill:var(--ptr-bg);stroke:var(--ptr);stroke-width:2.5}
+.c.bad{fill:var(--red-bg);stroke:var(--red);stroke-width:3}
+.dt{font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.ix{font-family:"IBM Plex Mono",monospace;font-size:10px;fill:var(--muted);text-anchor:middle}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.82rem;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid var(--ptr)}
+.legend .l1::before{background:var(--hl)}
+.legend .l2::before{background:var(--ptr-bg)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section B, Q2: <code>insert</code> into a min-heap</h1>
+  <p class="sub">Drop the new value in slot curSize+1, then keep swapping it with its parent (idx/2) while the parent is bigger.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>Heap <input id="heapIn" value="2, 5, 8, 9, 7, 10, 12" aria-label="Heap values from index 1, comma separated"></label>
+    <label>newVal <input id="valIn" value="3" aria-label="New value"></label>
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="key">Answer key</option>
+      <option value="nodiv">Mistake: forgot idx /= 2</option>
+      <option value="ge1">Mistake: while (idx >= 1)</option>
+    </select></label>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel full">
+    <h2>Array (index 0 unused)</h2>
+    <div class="vars" id="vars"></div>
+    <div class="arrwrap"><div class="arr" id="arr"></div></div>
+  </section>
+  <section class="panel full">
+    <h2>Same heap as a tree</h2>
+    <div class="treewrap" id="tree"></div>
+    <div class="legend"><span class="l1">heap[idx] (new value)</span><span class="l2">heap[idx/2] (parent)</span></div>
+  </section>
+</main>
+
+<script>
+const RUB=[{id:'place',label:'place at curSize+1',pts:1},{id:'loop',label:'loop',pts:1},{id:'par',label:'parent = idx/2',pts:1},{id:'trig',label:'swap if out of order',pts:2},{id:'swap',label:'swap mechanics',pts:3},{id:'end',label:'loop ends',pts:2}];
+
+function codeFor(mode){
+  return [
+    {id:'sig',t:'void insert(int* heap, int curSize, int newVal) {'},
+    {id:'place',t:'    heap[curSize+1] = newVal;',m:'1 pt'},
+    {id:'idx',t:'    int idx = curSize+1;'},
+    {id:'while',t:mode==='ge1'?'    while (idx >= 1) {':'    while (idx > 1) {',m:mode==='ge1'?'':'1 pt',bad:mode==='ge1'},
+    {id:'brk',t:'        if (heap[idx/2] < heap[idx]) break;',m:'2+2 pts'},
+    {id:'t1',t:'        int tmp = heap[idx/2];',m:'3 pts'},
+    {id:'t2',t:'        heap[idx/2] = heap[idx];'},
+    {id:'t3',t:'        heap[idx] = tmp;'},
+    mode==='nodiv'?{id:'div',t:'        // missing: idx /= 2;',bad:true}:{id:'div',t:'        idx /= 2;'},
+    {id:'cw',t:'    }'},
+    {id:'end',t:'}'}];
+}
+
+function isHeap(a){for(let i=2;i<a.length;i++)if(a[Math.floor(i/2)]>a[i])return false;return true}
+
+function build(vals,nv,mode){
+  const cur=vals.length;const h=[null].concat(vals);const steps=[];const earned=new Set(),lost=new Set();
+  let idx=null,tmp=null;let swaps=0;
+  const push=o=>steps.push(Object.assign({cp:null,err:'',idx,par:null,bad:null,chg:[]},o,{h:h.slice(),tmp,earned:[...earned],lost:[...lost],vidx:idx}));
+  push({line:'sig',title:`Insert ${nv} into a heap of ${cur}`,text:`curSize = ${cur}, so the values sit in heap[1] to heap[${cur}]. Slot 0 is never used; slot ${cur+1} is free.`,rule:'Root at index 1: parent = i/2, children = 2i and 2i+1.'});
+  h.push(nv);earned.add('place');
+  push({line:'place',cp:'place',title:`heap[${cur+1}] = ${nv}`,text:`The new value goes into the first open slot: the next spot in the bottom level of the tree.`,rule:'Insert = place at the end, then percolate up.',chg:[cur+1],idx:null});
+  idx=cur+1;
+  push({line:'idx',title:`idx = ${idx}`,text:`idx tracks where the new value currently sits.`,rule:'Track the moving value by its index.',chg:['idx']});
+  let guard=0;
+  while(true){
+    if(++guard>40)break;
+    const cond=mode==='ge1'?idx>=1:idx>1;
+    earned.add('loop');
+    if(!cond){
+      if(mode!=='ge1')earned.add('end');
+      push({line:'while',cp:'end',title:`idx = ${idx}: loop ends`,text:`idx is 1, so the new value is the root. There is no parent left to compare with. This is the second way out of the loop.`,rule:'Stop at the root: while (idx > 1).'});
+      break;
+    }
+    const p=Math.floor(idx/2);
+    if(p===0){
+      lost.add('end');
+      push({line:'brk',par:0,bad:0,title:`idx = 1 still enters the loop`,text:`With idx >= 1, the root goes around once more. idx/2 = 0, so it compares against heap[0]: the unused slot, holding garbage. The result is unpredictable, and if it swaps, the minimum leaves the heap.`,rule:'Use while (idx > 1): index 1 has no parent.',err:'Reads heap[0], the unused slot.'});
+      break;
+    }
+    earned.add('par');
+    if(h[p]<h[idx]){
+      earned.add('trig');
+      if(mode==='nodiv'&&swaps>0&&!isHeap(h)){
+        lost.add('end');
+        push({line:'brk',par:p,cp:'end',title:`Same pair again: ${h[p]} < ${h[idx]}, break`,text:`idx never moved, so the loop re-checks the pair it just swapped. Of course it is now in order, so it breaks after one swap. But the new value ${h[p]} is still smaller than its real parent ${h[Math.floor(p/2)]}: the heap is broken.`,rule:'After a swap, move up: idx /= 2.',err:'Heap order broken: the value stopped too early.',bad:p});
+        break;
+      }
+      if(mode!=='ge1')earned.add('end');
+      push({line:'brk',par:p,cp:'end',title:`Parent ${h[p]} < ${h[idx]}: break`,text:`heap[${p}] = ${h[p]} is smaller than the new value, so the heap order holds. Stop: everything above was already in order.`,rule:'Min-heap: stop as soon as the parent is smaller.'});
+      break;
+    }
+    earned.add('trig');
+    push({line:'brk',par:p,title:`Parent ${h[p]} vs ${h[idx]}: out of order`,text:h[p]===h[idx]?`Equal values: < is false, so the code swaps. Harmless: the heap stays valid.`:`heap[idx/2] = heap[${p}] = ${h[p]} is bigger than ${h[idx]}. A min-heap needs the smaller one on top, so swap.`,rule:'Parent of idx is idx/2 (integer division).'});
+    tmp=h[p];
+    push({line:'t1',par:p,cp:'s'+swaps,title:`tmp = heap[${p}] = ${tmp}`,text:`Save the parent first, or it would be overwritten in the next line.`,rule:'Swap = 3 assignments through a temp.',chg:['tmp']});
+    h[p]=h[idx];
+    push({line:'t2',par:p,title:`heap[${p}] = heap[${idx}] = ${h[p]}`,text:`The new value moves up into the parent’s slot. For a moment it appears twice.`,rule:'Swap = 3 assignments through a temp.',chg:[p]});
+    h[idx]=tmp;earned.add('swap');swaps++;
+    push({line:'t3',par:p,title:`heap[${idx}] = tmp = ${tmp}`,text:`The old parent moves down. Swap complete.`,rule:'Swap = 3 assignments through a temp.',chg:[idx]});
+    if(mode==='nodiv'){
+      push({line:'div',par:p,title:'idx stays at '+idx,text:`Without idx /= 2, idx still points at the old slot, which now holds ${h[idx]} (the old parent). The new value is at ${p} but nobody is tracking it.`,rule:'After a swap, follow the value: idx /= 2.',err:'idx is not following the new value.',bad:idx});
+      continue;
+    }
+    idx=p;
+    push({line:'div',title:`idx = ${idx}`,text:`Follow the new value up to its new slot.`,rule:'After a swap, follow the value: idx /= 2.',chg:['idx']});
+  }
+  const ok=mode==='key'&&isHeap(h);
+  if(mode==='key'){RUB.forEach(r=>earned.add(r.id));}
+  if(mode==='key')push({line:'end',cp:'done',idx:null,title:'Done',text:`Heap after insert: ${h.slice(1).join(', ')}. ${ok?'Checked: every parent ≤ its children.':'Not a valid heap!'}`,rule:'Insert costs O(log n): at most one swap per level.'});
+  return {steps,cur};
+}
+
+const $=id=>document.getElementById(id);
+let B={steps:[]},k=0,mode='key';
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function render(){
+  const s=B.steps[k];
+  let total=0;s.earned.forEach(id=>{if(!s.lost.includes(id))total+=RUB.find(r=>r.id===id).pts});
+  const last=k===B.steps.length-1;
+  let h=(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'<h3>'+esc(s.title)+'</h3><p>'+esc(s.text)+'</p><div class="rule"><b>Rule</b>'+esc(s.rule)+'</div><div class="score">';
+  RUB.forEach(r=>{const c=s.lost.includes(r.id)?'lost':(s.earned.includes(r.id)?'got':'');h+='<span class="chip '+c+'">'+r.label+' '+r.pts+'</span>'});
+  h+='<span class="total">'+(mode==='key'||last?total+' / 10':total+' so far')+'</span></div>';
+  $('explain').innerHTML=h;
+  $('code').innerHTML=codeFor(mode).map(l=>'<div class="ln'+(l.id===s.line?' cur':'')+(l.bad?' bad':'')+'"><code>'+esc(l.t)+'</code>'+(l.m?'<span class="mark">'+l.m+'</span>':'')+'</div>').join('');
+  $('vars').innerHTML='<span>idx<span class="cell'+(s.chg.includes('idx')?' hl':'')+'">'+(s.vidx===null?'–':s.vidx)+'</span></span><span>idx/2<span class="cell">'+(s.vidx===null?'–':Math.floor(s.vidx/2))+'</span></span><span>tmp<span class="cell'+(s.chg.includes('tmp')?' hl':'')+'">'+(s.tmp===null?'–':s.tmp)+'</span></span>';
+  let a='';
+  s.h.forEach((v,i)=>{
+    let c='ac';if(i===0)c+=' unused';
+    if(s.vidx===i)c+=' idx';if(s.par===i)c+=' par';if(s.bad===i)c+=' bad';
+    const tag=s.vidx===i?'idx':(s.par===i?'idx/2':'');
+    a+='<div class="'+c+'"><span class="tag">'+tag+'</span><span class="v"'+(s.chg.includes(i)?' style="outline:3px solid var(--hl);outline-offset:-3px"':'')+'>'+(i===0?'×':v)+'</span><span class="i">'+i+'</span></div>';
+  });
+  $('arr').innerHTML=a;
+  drawTree(s);
+  $('count').textContent=(k+1)+' / '+B.steps.length;
+  $('back').disabled=k===0;$('next').disabled=last;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+
+function drawTree(s){
+  const n=s.h.length-1;const levels=Math.floor(Math.log2(n))+1;const W=Math.max(2**(levels-1)*54,200);const H=levels*64+30;
+  const pos=i=>{const d=Math.floor(Math.log2(i));const off=i-2**d;const slots=2**d;return [W*(off+.5)/slots,30+d*64]};
+  let g='';
+  for(let i=2;i<=n;i++){const [x1,y1]=pos(Math.floor(i/2)),[x2,y2]=pos(i);const cmp=s.vidx===i&&s.par===Math.floor(i/2);g+=`<line class="edge${cmp?' cmp':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
+  for(let i=1;i<=n;i++){const [x,y]=pos(i);let c='c';if(s.vidx===i)c+=' idx';if(s.par===i)c+=' par';if(s.bad===i)c+=' bad';
+    g+=`<circle class="${c}" cx="${x}" cy="${y}" r="18"/><text class="dt" x="${x}" y="${y}">${s.h[i]}</text><text class="ix" x="${x}" y="${y+30}">[${i}]</text>`}
+  $('tree').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Heap drawn as a tree">${g}</svg>`;
+}
+
+function renderJumps(){
+  const b=[];B.steps.forEach((s,i)=>{if(s.cp==='place')b.push(['Place',i]);else if(s.cp&&s.cp[0]==='s')b.push(['Swap '+(+s.cp.slice(1)+1),i]);else if(s.cp==='end')b.push(['Loop ends',i]);else if(s.cp==='done')b.push(['Done',i])});
+  if(mode!=='key')b.push(['Mistake',B.steps.length-1]);
+  $('jumps').innerHTML=b.map(([t,i])=>'<button data-i="'+i+'">'+t+'</button>').join('');
+  $('jumps').querySelectorAll('button').forEach(x=>x.onclick=()=>{k=+x.dataset.i;render()});
+}
+
+function rebuild(){
+  const v=$('heapIn').value.split(/[\s,]+/).filter(Boolean).map(Number);const nv=Number($('valIn').value.trim());
+  if(!v.length||v.length>14||v.some(x=>!Number.isInteger(x))){$('msg').textContent='Heap: 1–14 whole numbers.';return}
+  if(!isHeap([null].concat(v))){$('msg').textContent='That isn’t a min-heap (a parent is bigger than a child).';return}
+  if(!Number.isInteger(nv)||$('valIn').value.trim()===''){$('msg').textContent='newVal must be a whole number.';return}
+  $('msg').textContent='';mode=$('mode').value;B=build(v,nv,mode);k=0;renderJumps();render();
+}
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<B.steps.length-1){k++;render()}};
+$('heapIn').onchange=rebuild;$('valIn').onchange=rebuild;
+$('mode').onchange=()=>{if($('mode').value==='ge1'){$('valIn').value='1'}else if($('mode').value==='key'&&$('valIn').value==='1'){$('valIn').value='3'}rebuild()};
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select'))return;
+  if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('back').click();
+});
+rebuild();
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summations and recurrences stepper</title>
+<meta name="claude:search" content="A step-through solver for closed-form summation and recurrence questions. Next and Back go one algebra line at a time: split the sum, shift the starting index, apply the formula for the sum of i, simplify, and unroll a recurrence down to its base case. Bars draw every term, and a table checks the closed form against brute-force sums. Visitors can enter their own linear sum.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-desk study aid, precise, no fuss
+   IDEA: the worked algebra under an exam question, one line at a time
+   PICTURE: the big equation line + a bar for every term in the sum
+   COLOUR and TYPE: white paper, black ink, highlighter yellow for what just changed; Plex Sans + Plex Mono
+   LAYOUT: tabs a–d, equation, term bars, rule, jumps; one column; controls sticky */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#111418,#eceff3);--mute:light-dark(#5b6470,#9aa3ad);--line:light-dark(#1d2228,#c9d0d8);--soft:light-dark(#f2f4f6,#1f2328);--hi:light-dark(#ffe45c,#7a6a12);--hiInk:light-dark(#111418,#fff8cc);--ok:light-dark(#0f7a3d,#6ee09a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:20px max(4vw,14px) 110px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button[disabled]{opacity:.35;cursor:default}
+code{font:600 14px "IBM Plex Mono",monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Closed forms, one line at a time</h1>
+<p class="sub" id="q"></p>
+
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{min-width:56px;font-weight:600}
+.tabs .cur{background:var(--ink);color:var(--bg)}
+.eq{border:2px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.eq div{font:600 clamp(16px,4vw,22px)/1.45 "IBM Plex Mono",monospace;overflow-wrap:anywhere;color:var(--mute)}
+.eq div.last{color:var(--ink)}
+.eq mark{background:var(--hi);color:var(--hiInk);padding:0 4px;border-radius:4px}
+</style>
+<div class="tabs" id="tabs"></div>
+<div class="eq" id="eq" aria-live="polite"></div>
+
+<style>
+.pic{border:2px solid var(--line);border-radius:10px;padding:12px}
+.cap{font-weight:700;font-size:14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cap span{font-weight:400;color:var(--mute)}
+.bars{display:flex;align-items:stretch;gap:2px;height:170px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.bars b{display:block;width:100%;background:var(--ink);border-radius:2px 2px 0 0}
+.bars .neg b{background:var(--bad)}
+.bars .base b{background:var(--hi);outline:1.5px solid var(--line)}
+.bars small{font:11px "IBM Plex Mono",monospace;color:var(--mute);height:15px;line-height:15px}
+.nrow{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;font:14px "IBM Plex Mono",monospace;margin-top:10px}
+td,th{border:1px solid var(--line);padding:4px 8px;text-align:right}
+th{font-family:"IBM Plex Sans",sans-serif;font-weight:600}
+</style>
+<div class="pic"><div class="cap" id="pcap"></div><div class="bars" id="bars"></div><div class="nrow" id="nrow"><label for="nS">Draw with n =</label><input id="nS" type="range" min="1" max="20" value="8"><b id="nV">8</b></div><div id="tb"></div></div>
+
+<style>
+.why{border:2px solid var(--line);border-radius:10px;padding:14px;margin-top:14px}
+.why h2{font-size:18px;margin:0 0 8px;line-height:1.2}
+.why ul{margin:0;padding-left:18px}.why li{margin:3px 0}
+.key{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft);font-size:15px}
+.key.ok b{color:var(--ok)}.key.bad b{color:var(--bad)}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 6px}
+.jumps button{min-height:40px;padding:0 12px;font-size:14px}
+.jumps .cur{background:var(--ink);color:var(--bg)}
+.lbl{font-size:13px;color:var(--mute);margin-top:12px}
+.own{border-top:1.5px solid var(--line);margin-top:22px;padding-top:16px}
+.own h2{font-size:18px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;font:600 18px "IBM Plex Mono",monospace}
+.row label{display:flex;flex-direction:column;font:13px "IBM Plex Sans",sans-serif;color:var(--mute);gap:3px}
+.row input{min-height:44px;border:1.5px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);width:76px}
+#err{color:var(--bad);font-size:14px;min-height:20px;margin-top:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding:10px max(4vw,14px)}
+.bar .in{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar .n{flex:1;text-align:center;font-size:14px;color:var(--mute)}
+#next{background:var(--ink);color:var(--bg);font-weight:600}
+</style>
+<div class="why"><h2 id="t"></h2><ul id="txt"></ul><div id="key"></div></div>
+<div class="lbl">Jump to</div>
+<div class="jumps" id="jumps"></div>
+
+<div class="own">
+  <h2>Try your own: Σ (a·i + b) for i = L to U</h2>
+  <div class="row">
+    <label>a<input id="oa" value="4" inputmode="numeric"></label>
+    <label>b<input id="ob" value="1" inputmode="numeric"></label>
+    <label>L<input id="oL" value="3" inputmode="numeric"></label>
+    <label>U (number or n)<input id="oU" value="n"></label>
+    <button id="run">Solve it</button>
+  </div>
+  <div id="err"></div>
+</div>
+</div>
+
+<div class="bar"><div class="in">
+  <button id="back">← Back</button><div class="n" id="cnt"></div><button id="next">Next →</button>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b)[a,b]=[b,a%b];return a||1};
+const sg=(c,first)=>first?(c<0?"−":""):(c<0?" − ":" + ");
+function poly(A,B,C){ // (A n² + B n + C)/2
+  let d=2;const g=gcd(gcd(gcd(A,B),C),2);A/=g;B/=g;C/=g;d/=g;
+  const parts=[];[[A,"n²"],[B,"n"],[C,""]].forEach(([c,v])=>{if(!c)return;const m=Math.abs(c);parts.push(sg(c,!parts.length)+(m===1&&v?"":m)+v)});
+  const body=parts.join("")||"0";return d===1?body:`(${body})/2`;
+}
+const lin=(a,b)=>`${a===1?"":a===-1?"−":a}i${b?(b<0?" − "+(-b):" + "+b):""}`;
+const S1=u=>u*(u+1)/2;
+
+function linSteps(a,b,L,U,qtxt){ // U number or "n"
+  const sym=U==="n",S=[],lines=[],cnt=sym?`n − ${L-1}`:U-L+1,Us=sym?"n":U;
+  const cntTxt=sym?(L===1?"n":`(n − ${L-1})`):String(U-L+1);
+  const add=(l,o)=>{lines.push(l);S.push({lines:lines.slice(),...o})};
+  add(`Σ<sub>i=${L}</sub><sup>${Us}</sup> (${lin(a,b)})`,{t:"Start with the sum",L:[qtxt,"Goal: no Σ left, only n (or a number)."],cp:"Start"});
+  add(`= ${a}·Σ i ${b<0?"−":"+"} ${Math.abs(b)}·Σ 1`,{t:"Split it into two sums",L:["A sum of (a·i + b) is a·(sum of i) + b·(sum of 1).",`Both sums still run from i = ${L} to ${Us}.`,`Σ 1 just counts terms: ${Us} − ${L} + 1 = <code>${cntTxt}</code>.`]});
+  if(L>1)add(`Σ<sub>i=${L}</sub><sup>${Us}</sup> i = Σ<sub>1</sub><sup>${Us}</sup> i − Σ<sub>1</sub><sup>${L-1}</sup> i`,{t:"Shift the start to i = 1",L:[`The formula needs i to start at 1. Take everything from 1 to ${Us}, then remove 1 to ${L-1}.`,`Σ<sub>1</sub><sup>${L-1}</sup> i = ${L-1}·${L}/2 = <code>${S1(L-1)}</code>.`],cp:"Shift"});
+  if(sym){
+    const A=a,B=a+2*b,C=-(a*(L-1)*L+2*b*(L-1));
+    add(`= ${a}·[n(n+1)/2${L>1?` − ${S1(L-1)}`:""}] ${b<0?"−":"+"} ${Math.abs(b)}·${cntTxt}`,{t:"Apply Σ i = n(n+1)/2",L:["Σ<sub>1</sub><sup>n</sup> i = n(n+1)/2 is the one formula to memorise.",`Plug in both pieces.`],cp:"Formula"});
+    add(`= <mark>${poly(A,B,C)}</mark>`,{t:"Simplify",L:["Put everything over 2 and collect n², n and constants.",`Answer: <b>${poly(A,B,C)}</b>`],cp:"Answer",fn:n=>(A*n*n+B*n+C)/2,ans:poly(A,B,C)});
+  }else{
+    const si=S1(U)-S1(L-1),v=a*si+b*(U-L+1);
+    add(`= ${a}·(${S1(U)}${L>1?` − ${S1(L-1)}`:""}) ${b<0?"−":"+"} ${Math.abs(b)}·${U-L+1}`,{t:"Apply Σ i = n(n+1)/2 with numbers",L:[`Σ<sub>1</sub><sup>${U}</sup> i = ${U}·${U+1}/2 = <code>${S1(U)}</code>.`,`Number of terms: ${U} − ${L} + 1 = <code>${U-L+1}</code> (not ${U-L}!).`],cp:"Formula"});
+    add(`= ${a}·${si} ${b<0?"−":"+"} ${Math.abs(b*(U-L+1))} = <mark>${v}</mark>`,{t:`Answer: ${v}`,L:[`<code>${a} × ${si} = ${a*si}</code>, then ${b<0?"subtract":"add"} ${Math.abs(b*(U-L+1))}.`,`Shortcut check: (first + last) × count / 2 = (${a*L+b} + ${a*U+b}) × ${U-L+1} / 2 = ${(a*L+b+a*U+b)*(U-L+1)/2}.`],cp:"Answer",val:v,ans:String(v)});
+  }
+  return S;
+}
+function recSteps(){
+  const S=[],lines=[];const add=(l,o)=>{lines.push(l);S.push({lines:lines.slice(),...o})};
+  add("t(n) = t(n−1) + n,  t(0) = 2",{t:"Start with the recurrence",L:["Each step adds n to the previous value; t(0) = 2 is where it stops.","Strategy: unroll until you reach t(0)."],cp:"Start"});
+  add("= [t(n−2) + (n−1)] + n",{t:"Unroll once",L:["Replace t(n−1) using the same rule: t(n−1) = t(n−2) + (n−1)."]});
+  add("= t(n−3) + (n−2) + (n−1) + n",{t:"Unroll again and spot the pattern",L:["After k unrolls: <code>t(n) = t(n−k) + (n−k+1) + … + n</code>."],cp:"Pattern"});
+  add("k = n:  t(n) = t(0) + 1 + 2 + … + n",{t:"Reach the base case",L:["Set k = n so t(n−k) becomes t(0).","What's left is t(0) plus the sum 1 + 2 + … + n."],cp:"Base"});
+  add("= 2 + n(n+1)/2 = <mark>(n² + n + 4)/2</mark>",{t:"Use Σ i = n(n+1)/2",L:["t(0) = 2, and 1 + … + n = n(n+1)/2.","Answer: <b>(n² + n + 4)/2</b>, which is the same as 2 + n(n+1)/2."],cp:"Answer",fn:n=>(n*n+n+4)/2,ans:"(n² + n + 4)/2",rec:1});
+  return S;
+}
+const Q={
+  a:{q:"a) Σ from i = 1 to n of (3i − 5)",mk:()=>linSteps(3,-5,1,"n","Linear terms: 3i − 5."),key:"(3n² − 7n)/2",term:i=>3*i-5,L:1},
+  b:{q:"b) Σ from i = 21 to 70 of (2i − 3)",mk:()=>linSteps(2,-3,21,70,"Fixed limits, so the answer is a number."),key:"4400",term:i=>2*i-3,L:21,U:70},
+  c:{q:"c) S = 4 + 5 + 6 + … + (n−1) + n",mk:()=>linSteps(1,0,4,"n","Rewrite as Σ from i = 4 to n of i."),key:"(n² + n − 12)/2",term:i=>i,L:4},
+  d:{q:"d) t(n) = t(n−1) + n, t(0) = 2",mk:recSteps,key:"(n² + n + 4)/2",rec:1}
+};
+let steps=[],cur=0,tab="a",P=Q.a,dn=8;
+
+function brute(n){if(P.rec){let t=2;for(let i=1;i<=n;i++)t+=i;return t}let s=0;for(let i=P.L;i<=n;i++)s+=P.term(i);return s}
+function drawBars(){
+  const U=P.U??dn,vals=[];
+  if(P.rec){let t=2;vals.push({v:t,l:"t0",c:"base"});for(let i=1;i<=U;i++){t+=i;vals.push({v:t,l:"t"+i})}}
+  else for(let i=P.L;i<=U;i++)vals.push({v:P.term(i),l:i,c:P.term(i)<0?"neg":""});
+  const mx=Math.max(1,...vals.map(x=>Math.abs(x.v))),few=vals.length<=24;
+  $("bars").innerHTML=vals.map(x=>`<div class="${x.c||""}" title="${x.l}: ${x.v}">${few?`<small>${x.v}</small>`:""}<b style="height:${Math.max(2,Math.abs(x.v)/mx*130)}px"></b>${few?`<small>${x.l}</small>`:""}</div>`).join("");
+  const tot=P.rec?vals[vals.length-1].v:vals.reduce((a,x)=>a+x.v,0);
+  $("pcap").innerHTML=P.rec?`t(0) … t(${U}) <span>t(${U}) = ${tot}</span>`:`One bar per term, i = ${P.L} … ${U} <span>${vals.length} terms, total ${tot}${vals.some(x=>x.v<0)?", red = negative":""}</span>`;
+  $("nrow").style.display=P.U?"none":"flex";
+}
+function render(){
+  const s=steps[cur];
+  $("eq").innerHTML=s.lines.map((l,i)=>`<div class="${i===s.lines.length-1?"last":""}">${l}</div>`).join("");
+  $("t").textContent=s.t;$("txt").innerHTML=s.L.map(l=>`<li>${l}</li>`).join("");
+  drawBars();
+  const fin=steps[steps.length-1],last=cur===steps.length-1;
+  $("tb").innerHTML=last&&fin.fn?`<table><tr><th>n</th><th>add it up</th><th>${fin.ans}</th></tr>${[0,1,2,3,4,5].map(i=>i+(P.rec?0:Math.max(1,P.L-1))).map(n=>`<tr><td>${n}</td><td>${brute(n)}</td><td>${fin.fn(n)}</td></tr>`).join("")}</table>`:"";
+  let k="";
+  if(last){let good=P.key?fin.ans===P.key:true;if(fin.fn)good=good&&[...Array(12)].map((_,i)=>i+Math.max(P.L??0,P.rec?0:P.L-1)).every(n=>brute(n)===fin.fn(n));if(fin.val!==undefined){let s2=0;for(let i=P.L;i<=P.U;i++)s2+=P.term(i);good=good&&s2===fin.val}
+    k=`<div class="key ${good?"ok":"bad"}"><b>${good?(P.key?"✓ Matches the answer key and brute force":"✓ Matches brute force"):"✗ Mismatch"}</b>${P.key?` (key: ${P.key})`:""}</div>`}
+  $("key").innerHTML=k;
+  $("cnt").textContent=`Step ${cur+1} of ${steps.length}`;
+  $("back").disabled=cur===0;$("next").disabled=last;
+  document.querySelectorAll("#jumps button").forEach(b=>b.classList.toggle("cur",+b.dataset.i===cur));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("cur",b.dataset.q===tab));
+}
+function load(p,t){P=p;tab=t;steps=p.mk();cur=0;$("q").textContent=p.q;
+  $("nS").min=Math.max(1,(p.L||1));if(dn<+$("nS").min){dn=+$("nS").min;$("nS").value=dn;$("nV").textContent=dn}
+  $("jumps").innerHTML=steps.map((s,i)=>s.cp?`<button data-i="${i}">${s.cp}</button>`:"").join("");render()}
+$("tabs").innerHTML=["a","b","c","d"].map(q=>`<button data-q="${q}">${q})</button>`).join("")+`<button data-q="own">Own</button>`;
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.q==="own"){$("oa").focus();return}load(Q[b.dataset.q],b.dataset.q)});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cur=+b.dataset.i;render()}});
+$("nS").oninput=e=>{dn=+e.target.value;$("nV").textContent=dn;render()};
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("run").onclick=()=>{
+  const a=parseInt($("oa").value,10),b=parseInt($("ob").value,10),L=parseInt($("oL").value,10),u=$("oU").value.trim().toLowerCase(),U=u==="n"?"n":parseInt(u,10);$("err").textContent="";
+  if(![a,b,L].every(Number.isInteger)||a===0)return $("err").textContent="Use whole numbers, with a ≠ 0.";
+  if(L<1||L>50)return $("err").textContent="Use a starting index L from 1 to 50.";
+  if(U!=="n"&&(!Number.isInteger(U)||U<L||U-L>200))return $("err").textContent="U must be n, or a whole number ≥ L (at most 200 terms).";
+  const q=`Σ from i = ${L} to ${U} of (${lin(a,b)})`;
+  load({q,mk:()=>linSteps(a,b,L,U,`Your sum: ${q}.`),term:i=>a*i+b,L,U:U==="n"?undefined:U},"own");
+};
+load(Q.a,"a");
+}
+</script>
+</body>
+</html>

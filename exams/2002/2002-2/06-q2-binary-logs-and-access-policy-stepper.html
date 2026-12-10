@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Q2 binary, logs and access policy stepper</title>
+<meta name="claude:search" content="An interactive step-through for a five-part exam question: binary to decimal with place values, decimal to binary by repeated division by 2, solving a logarithm for its base, and the last-in-first-out and first-in-first-out access policies of a stack and a queue. Press Next and Back to fill in one step at a time, drawn like the exam's answer boxes, with jump buttons per part and your own numbers to try.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one step at a time
+   IDEA: the exam's answer boxes and work column, filled in step by step
+   PICTURE: one board per part: place-value cells, a division table, a stack, a queue
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: question | board, then explanation + controls, then your own numbers */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+</style>
+<header class="strip"><div class="wrap"><h1>FE Q2 — binary, logs, stacks and queues</h1><p>Step one move at a time. Yellow = what this step writes.</p></div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:18px;padding:18px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.q{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:12px 14px;align-self:start}
+.q h2{font-size:15px;color:var(--coT);margin-bottom:6px}
+.q p{margin:0}
+.board{border:1.5px solid var(--ink);padding:14px;min-height:220px}
+.mono,.cells,.dt,.work,.ansbox{font-family:"JetBrains Mono",ui-monospace,monospace}
+.cells{display:flex;flex-wrap:wrap;gap:6px}
+.cl{display:flex;flex-direction:column;align-items:center;gap:3px}
+.cl .bit{width:44px;height:44px;border:2px solid var(--ink);display:grid;place-items:center;font-weight:600;font-size:18px}
+.cl small{font-size:13px;color:var(--mut)}
+.cl .add{font-size:14px;font-weight:600;min-height:20px}
+.hot{background:var(--hot)}
+.cl.off .bit{color:var(--mut);border-color:var(--line)}
+.work{margin-top:12px;font-size:15px;line-height:1.8;overflow-wrap:anywhere}
+.dt{border-collapse:collapse;font-size:15px}
+.dt td{padding:3px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dt td.r{font-weight:600;text-align:center}
+.dt tr.hot td{background:var(--hot)}
+.ansrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.ansrow span{font-weight:600}
+.ansbox{border:1.5px solid var(--ink);padding:8px 14px;min-width:140px;font-weight:600;font-size:17px}
+.stk{display:flex;flex-direction:column-reverse;border:2px solid var(--ink);border-top:none;width:90px}
+.stk div,.que div{height:40px;display:grid;place-items:center;font:600 17px "JetBrains Mono",monospace}
+.stk div{border-top:2px solid var(--ink)}
+.que{display:flex;border:2px solid var(--ink);border-left:none;border-right:none;min-height:44px}
+.que div{width:52px;border-right:2px solid var(--ink)}
+.que div:first-child{border-left:2px solid var(--ink)}
+.out{margin-top:10px;font:600 15px "JetBrains Mono",monospace}
+.lbl{font-size:13px;color:var(--mut);margin:4px 0}
+.sq{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+</style>
+<main class="wrap">
+<section class="main">
+  <div class="q" id="q"></div>
+  <div class="board" id="board"></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .nav{background:var(--co);color:#fff;border-color:var(--co);font-weight:600;min-width:96px}
+.ctl .nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}
+.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}
+.why p{margin:0;max-width:70ch}
+.trap{margin-top:8px;color:var(--rd);font-size:15px;max-width:70ch}
+.key{margin-top:8px;font-weight:600;color:var(--ok)}
+</style>
+<section>
+  <div class="ctl">
+    <button class="nav" id="back">◀ Back</button>
+    <button class="nav" id="next">Next ▶</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p><div class="trap" id="ww"></div><div class="key" id="key"></div></div>
+</section>
+
+<style>
+.own{margin:28px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own h3{font-size:17px;margin-bottom:4px}
+.own p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+.own .ctl{margin-top:12px}
+#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own">
+  <h3>Try your own numbers</h3>
+  <p>Change any of these, press Run, then step through. Stack and queue parts stay the same.</p>
+  <form id="f" class="fields">
+    <label>(a) binary number<input id="iA" value="1001101"></label>
+    <label>(b) decimal number<input id="iB" value="232" inputmode="numeric"></label>
+    <label>(c) log_x N = k: N =<input id="iN" value="512" inputmode="numeric"></label>
+    <label>(c) k =<input id="iK" value="3" inputmode="numeric"></label>
+  </form>
+  <div class="ctl"><button class="nav" id="run" form="f" type="submit">Run</button><button id="reset" type="button">Exam values</button><span id="err"></span></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const DEF={a:'1001101',b:232,n:512,k:3};
+let cfg=DEF,steps=[],k=0;
+const sup=n=>String(n).split('').map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('');
+const ans=(l,v)=>'<div class="ansrow"><span>'+l+'</span><div class="ansbox">'+esc(v)+'</div></div>';
+
+function build(g){
+  const S=[],ex=JSON.stringify(g)===JSON.stringify(DEF);
+  const add=(tag,q,t,r,board,x)=>S.push(Object.assign({tag,q,t,r,board},x||{}));
+  // (a)
+  const bits=g.a.split('').map(Number),L=bits.length;
+  const qa='What is the decimal equivalent of the binary number ('+g.a+')₂? Show your work.';
+  const cellsA=(upto,cur)=>'<div class="cells">'+bits.map((b,i)=>{const p=L-1-i,shown=i<=upto;
+    return '<div class="cl'+(b?'':' off')+'"><div class="bit'+(i===cur?' hot':'')+'">'+b+'</div><small>2'+sup(p)+'='+2**p+'</small><div class="add">'+(shown&&b?'+'+2**p:'')+'</div></div>'}).join('')+'</div>';
+  add('a',qa,'Label each bit with its place value','The rightmost bit is 2⁰ = 1. Each step left doubles: 1, 2, 4, 8, 16, 32, 64…',cellsA(-1,-1));
+  let tot=0;const terms=[];
+  bits.forEach((b,i)=>{const p=L-1-i;if(b){tot+=2**p;terms.push(2**p)}
+    add('a',qa,b?'Bit '+i+' is 1 → add 2'+sup(p)+' = '+2**p:'Bit '+i+' is 0 → skip 2'+sup(p),b?'Running total: '+tot+'.':'A 0 bit contributes nothing. Running total stays '+tot+'.',cellsA(i,i)+'<div class="work">'+(terms.join(' + ')||'0')+'</div>')});
+  const va=tot;
+  add('a',qa,'Answer: '+va,'Write the sum of the place values under the 1s, and show that sum as your work.',cellsA(L,-1)+'<div class="work">'+bits.map((b,i)=>b?'(1 × 2'+sup(L-1-i)+')':'').filter(Boolean).join(' + ')+'<br>= '+terms.join(' + ')+'<br>= '+va+'</div>'+ans('Answer:',va),{key:ex?'✓ Matches the answer key: 77':''});
+  // (b)
+  const qb='What is the binary equivalent of the decimal number ('+g.b+')₁₀? Show your work.';
+  const rows=[];let n=g.b;
+  while(n>0){rows.push([n,Math.floor(n/2),n%2]);n=Math.floor(n/2)}
+  if(!rows.length)rows.push([0,0,0]);
+  const table=(upto,hot,read)=>'<table class="dt">'+rows.slice(0,upto).map((r,i)=>'<tr'+(i===hot||(read&&i>=read)?' class="hot"':'')+'><td>'+r[0]+' / 2 =</td><td>'+r[1]+'</td><td>remainder =</td><td class="r">'+r[2]+'</td></tr>').join('')+'</table>';
+  add('b',qb,'Divide by 2 repeatedly','Each division gives one bit: the remainder. Keep going until the quotient is 0.',table(0,-1));
+  rows.forEach((r,i)=>add('b',qb,r[0]+' / 2 = '+r[1]+' remainder '+r[2],r[0]%2?r[0]+' is odd, so the remainder is 1.':r[0]+' is even, so the remainder is 0.',table(i+1,i),i===rows.length-1?{trap:'Quotient is 0 now, so stop.'}:{}));
+  const vb=rows.map(r=>r[2]).reverse().join('');
+  const chk=vb.split('').map((c,i)=>c==='1'?2**(vb.length-1-i):0).filter(Boolean);
+  add('b',qb,'Read the remainders bottom to top','The last remainder is the leftmost bit. Reading from the top would give the bits backwards.',table(rows.length,-1,0)+ans('Answer:',vb),{trap:'Trap: read from the bottom up. Top-down gives '+rows.map(r=>r[2]).join('')+', which is wrong.'});
+  add('b',qb,'Check it','Add the place values of the 1 bits. You should get back the number you started with.',table(rows.length,-1)+'<div class="work">'+chk.join(' + ')+' = '+chk.reduce((a,b)=>a+b,0)+'</div>'+ans('Answer:',vb),{key:ex?'✓ Matches the answer key: 11101000':''});
+  // (c)
+  const qc='Solve for x in the equation: log_x '+g.n+' = '+g.k+'. Show your work.';
+  const xr=Math.round(g.n**(1/g.k)),exact=xr**g.k===g.n,xv=exact?xr:Math.round(g.n**(1/g.k)*1000)/1000;
+  add('c',qc,'Rewrite the log as a power','log_b a = c means b^c = a. Here the base is x, so x'+sup(g.k)+' = '+g.n+'.','<div class="work">log_x '+g.n+' = '+g.k+'<br><span class="hot">x'+sup(g.k)+' = '+g.n+'</span></div>');
+  const mult=exact?Array(g.k).fill(xr).join(' × ')+' = '+g.n:'';
+  add('c',qc,'Take the '+(g.k===2?'square':g.k===3?'cube':g.k+'th')+' root','Find the number that, multiplied by itself '+g.k+' times, gives '+g.n+'. Powers of 2 help: 512 = 2⁹ = (2³)³ = 8³.','<div class="work">x'+sup(g.k)+' = '+g.n+'<br><span class="hot">x = '+xv+'</span>'+(exact?'<br>check: '+mult:'<br>(not a whole number)')+'</div>'+ans('x =',xv),{key:ex?'✓ Matches the answer key: x = 8':''});
+  // (d)
+  const qd='The "access policy" for a stack is: ____ In ____ Out.';
+  const stk=(items,hot,out)=>'<div class="sq"><div><div class="lbl">top ↑</div><div class="stk">'+items.map((v,i)=>'<div'+(i===hot?' class="hot"':'')+'>'+v+'</div>').join('')+'</div></div><div class="out">'+(out||'')+'</div></div>';
+  add('d',qd,'push A, push B, push C','A stack only adds and removes at the top. C, the last one pushed, is on top.',stk(['A','B','C'],2));
+  add('d',qd,'pop → C comes out','pop takes the top. The last item in is the first one out.',stk(['A','B'],-1,'out: C'));
+  add('d',qd,'Answer: LAST In FIRST Out (LIFO)','Like a pile of plates: you take the one you put down last.',stk(['A','B'],-1,'out: C')+ans('Stack:','LAST In FIRST Out'),{key:ex?'✓ Matches the answer key: LAST, FIRST':''});
+  // (e)
+  const qe='The "access policy" for a queue is: ____ In ____ Out.';
+  const que=(items,hot,out)=>'<div class="lbl">front ← … ← back</div><div class="que">'+items.map((v,i)=>'<div'+(i===hot?' class="hot"':'')+'>'+v+'</div>').join('')+'</div><div class="out">'+(out||'')+'</div>';
+  add('e',qe,'enqueue A, enqueue B, enqueue C','A queue adds at the back and removes from the front. A went in first, so it is at the front.',que(['A','B','C'],0));
+  add('e',qe,'dequeue → A comes out','dequeue takes the front. The first item in is the first one out.',que(['B','C'],-1,'out: A'));
+  add('e',qe,'Answer: FIRST In FIRST Out (FIFO)','Like a line at a store: whoever arrived first is served first.',que(['B','C'],-1,'out: A')+ans('Queue:','FIRST In FIRST Out'),{key:ex?'✓ Matches the answer key: FIRST, FIRST':''});
+  return S;
+}
+const H={a:'(a) binary → decimal',b:'(b) decimal → binary',c:'(c) solve the log',d:'(d) stack',e:'(e) queue'};
+function draw(){
+  const s=steps[k];
+  $('q').innerHTML='<h2>'+H[s.tag]+'</h2><p>'+esc(s.q)+'</p>';
+  $('board').innerHTML=s.board;
+  $('wt').textContent=s.t;$('wr').textContent=s.r;$('ww').textContent=s.trap||'';$('key').textContent=s.key||'';
+  $('count').textContent='Step '+(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  const M=[];steps.forEach((x,i)=>{if(!i||x.tag!==steps[i-1].tag)M.push([H[x.tag],i])});
+  const cur=M.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=M.map(m=>'<button type="button" data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+esc(m[0])+'</button>').join('');
+}
+function load(g){cfg=g;steps=build(g);k=0;draw()}
+$('next').onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('f').onsubmit=e=>{e.preventDefault();
+  const a=$('iA').value.trim(),b=$('iB').value.trim(),n=$('iN').value.trim(),kk=$('iK').value.trim();
+  if(!/^[01]{1,16}$/.test(a)||!/^\d{1,6}$/.test(b)||+b>65535||!/^\d{1,9}$/.test(n)||+n<2||!/^\d$/.test(kk)||+kk<1){$('err').textContent='Binary: up to 16 bits of 0/1. Decimal: 0–65535. N ≥ 2, k from 1 to 9.';return}
+  $('err').textContent='';load({a,b:+b,n:+n,k:+kk});window.scrollTo({top:0,behavior:'smooth'})};
+$('reset').onclick=()=>{$('iA').value=DEF.a;$('iB').value=DEF.b;$('iN').value=DEF.n;$('iK').value=DEF.k;$('err').textContent='';load(DEF)};
+load(DEF);
+}
+</script>
+</body>
+</html>

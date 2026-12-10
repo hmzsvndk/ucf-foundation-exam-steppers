@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Q3 summation closed-form stepper</title>
+<meta name="claude:search" content="An interactive step-through for an exam question on turning summations of a linear term into closed form. Press Next and Back to build the work one line at a time: split the sum, fix limits that start at 0 or above 1, apply the sum-of-i and count-the-terms formulas, expand and simplify. Each part is checked against the answer key and against a brute-force sum for any N, and you can enter your own summation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one line of work at a time
+   IDEA: the exam's worked-answer box, filling in line by line
+   PICTURE: the answer box (work lines, current one highlighted) beside the question and the two formulas
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: question | answer box, then explanation + controls, then brute-force check, then your own sum */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+</style>
+<header class="strip"><div class="wrap"><h1>FE Q3 — summations to closed form</h1><p>Step one line of work at a time. Yellow = the line just written.</p></div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:18px;padding:18px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.q{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:12px 14px;align-self:start}
+.q h2{font-size:15px;color:var(--coT);margin-bottom:6px}
+.q .sum{font:600 20px "JetBrains Mono",monospace;margin:4px 0 12px}
+.q .f{font:14px/1.8 "JetBrains Mono",monospace;border-top:1px solid var(--line);padding-top:8px}
+.q .f b{color:var(--coT)}
+.ans{border:1.5px solid var(--ink);padding:12px 14px;min-height:200px}
+.ans h2{font-size:15px;margin-bottom:8px}
+.ln{font:15px/1.5 "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;overflow-wrap:anywhere}
+.ln.cur{background:var(--hot);font-weight:600}
+</style>
+<main class="wrap">
+<section class="main">
+  <div class="q" id="q"></div>
+  <div class="ans"><h2 id="ah">Work</h2><div id="work"></div></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .nav{background:var(--co);color:#fff;border-color:var(--co);font-weight:600;min-width:96px}
+.ctl .nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}
+.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}
+.why p{margin:0;max-width:70ch}
+.trap{margin-top:8px;color:var(--rd);font-size:15px;max-width:70ch}
+.key{margin-top:8px;font-weight:600;color:var(--ok)}
+</style>
+<section>
+  <div class="ctl">
+    <button class="nav" id="back">◀ Back</button>
+    <button class="nav" id="next">Next ▶</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p><div class="trap" id="ww"></div><div class="key" id="key"></div></div>
+</section>
+
+<style>
+.box2{margin:28px 0 0;background:var(--zone);border-radius:10px;padding:16px}
+.box2 h3{font-size:17px;margin-bottom:4px}
+.box2>p{margin:0 0 12px;color:var(--mut);font-size:15px;max-width:70ch}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+.box2 .ctl{margin-top:12px}
+.err{color:var(--rd);font-size:14px}
+.res{margin:10px 0 0;font:600 15px/1.7 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+</style>
+<section class="box2">
+  <h3>Check the formula by brute force</h3>
+  <p>Pick N. This adds the terms one by one for the part on screen and compares with the closed form.</p>
+  <form id="cf" class="fields"><label>N =<input id="cn" value="4" inputmode="numeric"></label></form>
+  <div class="ctl"><button class="nav" type="submit" form="cf">Check</button><span class="err" id="cerr"></span></div>
+  <p class="res" id="cres"></p>
+</section>
+
+<section class="box2" style="margin-bottom:40px">
+  <h3>Try your own summation</h3>
+  <p>Σ from i = low to high of (a·i + b). The upper limit can use N, like 3N-5, 2N, N+1 or a plain number.</p>
+  <form id="of" class="fields">
+    <label>a<input id="oa" value="2" inputmode="numeric"></label>
+    <label>b<input id="ob" value="5" inputmode="numeric"></label>
+    <label>low (i =)<input id="ol" value="1" inputmode="numeric"></label>
+    <label>high<input id="oh" value="3N-5"></label>
+  </form>
+  <div class="ctl"><button class="nav" type="submit" form="of">Step it</button><button type="button" id="exam">Exam parts</button><span class="err" id="oerr"></span></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fr=v=>{if(Number.isInteger(v))return String(v);const d=Math.round(v*2);return (d<0?'−':'')+Math.abs(d)+'/2'};
+const lin=(p,q)=>{if(!p)return fr(q);let s=(p===1?'':p===-1?'−':fr(p))+'N';if(q)s+=(q>0?' + ':' − ')+Math.abs(q);return s};
+const par=(p,q)=>p&&q?'('+lin(p,q)+')':lin(p,q);
+function poly(c){const t=[];[[c[2],'N²'],[c[1],'N'],[c[0],'']].forEach(([v,u])=>{if(Math.abs(v)<1e-9)return;const a=Math.abs(v);const num=u&&a===1?'':fr(a);t.push([v<0,num+u])});
+  if(!t.length)return '0';return t.map((x,i)=>(i?(x[0]?' − ':' + '):(x[0]?'−':''))+x[1]).join('')}
+const term=(a,b)=>(a===1?'':a===-1?'−':a)+'i'+(b?(b>0?' + ':' − ')+Math.abs(b):'');
+const sig=(L,p,q)=>'Σ(i='+L+'..'+lin(p,q)+')';
+
+function solve(a,b,L,p,q,tag,key){
+  const S=[],w=[];const st=(t,line,r,x)=>{w.push(line);S.push(Object.assign({t,r,w:w.slice(),tag,a,b,L,p,q},x||{}))};
+  const U=lin(p,q),Up=par(p,q);
+  st('Split the sum',sig(L,p,q)+' ('+term(a,b)+') = '+a+'·'+sig(L,p,q)+' i '+(b<0?'− ':'+ ')+Math.abs(b)+'·'+sig(L,p,q)+' 1','A sum of terms splits into separate sums, and constants come out in front. Now each piece has a known formula.');
+  const SU=[q*(q+1)/2,p*(2*q+1)/2,p*p/2];
+  const cL=(L-1)*L/2;
+  const cnt=[q-L+1,p,0];
+  const cntTxt=L===1?U:p?lin(p,q-L+1):String(q-L+1);
+  if(L===0){
+    st('Lower limit is 0',a+'·'+sig(1,p,q)+' i '+(b<0?'− ':'+ ')+Math.abs(b)+'·('+cntTxt+')','i = 0 adds nothing to Σ i, so that sum can start at 1. But Σ 1 counts terms, and 0 to '+U+' has '+cntTxt+' terms, not '+U+'.',{trap:'Trap: from 0 to '+U+' there are '+cntTxt+' terms. Don\'t write '+U+'.'});
+  }else if(L>1){
+    st('Lower limit is above 1',a+'·[ '+sig(1,p,q)+' i − Σ(i=1..'+(L-1)+') i ] '+(b<0?'− ':'+ ')+Math.abs(b)+'·('+U+' − '+L+' + 1)','The formulas start at i = 1. So take the sum from 1 to '+U+' and subtract the part you don\'t want, 1 to '+(L-1)+'. The number of terms is high − low + 1 = '+cntTxt+'.',{trap:'Trap: subtract up to '+(L-1)+', not '+L+'. Term '+L+' belongs in the sum.'});
+  }else{
+    st('Count the terms',a+'·'+sig(1,p,q)+' i '+(b<0?'− ':'+ ')+Math.abs(b)+'·('+U+')','From 1 to '+U+' there are exactly '+U+' terms, so Σ 1 = '+U+'.');
+  }
+  const Up1=p?par(p,q+1):String(q+1);
+  let line=a+'·'+Up+Up1.replace(/^(?!\()/,'·')+' / 2';
+  if(L>1)line+=' − '+a+'·'+(L-1)+'·'+L+' / 2';
+  line+=' '+(b<0?'− ':'+ ')+Math.abs(b)+'·'+(L===1?Up:p?par(p,q-L+1):String(q-L+1));
+  st('Use Σ i = m(m+1)/2 with m = '+U,'= '+line,'Plug the upper limit in for m. m + 1 = '+Up1.replace(/[()]/g,'')+'.');
+  const P1=SU.map(v=>v*a),P2=cnt.map(v=>v*b),C=[P1[0]-a*cL+P2[0],P1[1]+P2[1],P1[2]+P2[2]];
+  if(p){
+    st('Multiply out each piece','= '+poly(P1)+(L>1&&cL?' − '+a*cL:'')+' '+(poly(P2)[0]==='−'?'− '+poly(P2).slice(1):'+ '+poly(P2)),'Expand the first product (FOIL, then the /2 and the '+a+'), and the second.');
+    st('Combine like terms','= '+poly(C),'Add the N² terms, the N terms and the constants.',{res:true,key});
+  }else{
+    st('Work out the numbers','= '+fr(P1[0])+(L>1?' − '+a*cL:'')+' '+(P2[0]<0?'− ':'+ ')+Math.abs(P2[0]),'Each piece is just arithmetic now.');
+    st('Add up','= '+fr(C[0]),'That is the exact value.',{res:true,key});
+  }
+  return S.map(s=>Object.assign(s,{C}));
+}
+
+const EX=()=>[...solve(4,8,0,1,0,'a','✓ Matches the answer key: 2N² + 10N + 8'),...solve(2,5,1,3,-5,'b','✓ Matches the answer key: 9N² − 12N − 5'),...solve(4,-6,17,0,33,'c','✓ Matches the answer key: 1598')];
+const H={a:'(a)',b:'(b)',c:'(c)',own:'Your own'};
+let steps=EX(),k=0;
+function draw(){
+  const s=steps[k];
+  $('q').innerHTML='<h2>'+H[s.tag]+'</h2><div class="sum">'+esc(sig(s.L,s.p,s.q)+' ('+term(s.a,s.b)+')')+'</div><div class="f"><b>Σ(i=1..m) i</b> = m(m+1)/2<br><b>Σ(i=1..m) 1</b> = m<br><b>terms from L to U</b> = U − L + 1</div>';
+  $('ah').textContent='Work — '+H[s.tag];
+  $('work').innerHTML=s.w.map((l,i)=>'<div class="ln'+(i===s.w.length-1?' cur':'')+'">'+esc(l)+'</div>').join('');
+  $('wt').textContent=s.t;$('wr').textContent=s.r;$('ww').textContent=s.trap||'';$('key').textContent=s.key||'';
+  $('count').textContent='Step '+(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  const M=[];steps.forEach((x,i)=>{if(!i||x.tag!==steps[i-1].tag)M.push([H[x.tag],i])});
+  const cur=M.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=M.map(m=>'<button type="button" data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+esc(m[0])+'</button>').join('')+'<button type="button" data-j="'+(steps.length-1)+'">End</button>';
+  check();
+}
+function check(){
+  const s=steps[k],N=+$('cn').value;
+  if(!Number.isInteger(N)||N<0||N>1000){$('cerr').textContent='Pick a whole number from 0 to 1000.';$('cres').textContent='';return}
+  $('cerr').textContent='';
+  const U=s.p*N+s.q;
+  if(U<s.L-1){$('cres').textContent='With N = '+N+' the upper limit is '+U+', below the lower limit '+s.L+'. Pick a bigger N.';return}
+  let t=0,sh=[];for(let i=s.L;i<=U;i++){t+=s.a*i+s.b;if(sh.length<6)sh.push(s.a*i+s.b)}
+  const f=s.C[0]+s.C[1]*N+s.C[2]*N*N;
+  $('cres').textContent=H[s.tag]+': '+sh.join(' + ')+(U-s.L+1>6?' + …':'')+' = '+t+'   ·   formula '+poly(s.C).replace(/N/g,'N')+' at N = '+N+': '+fr(f)+(Math.abs(f-t)<1e-9?'  ✓':'  ✗');
+}
+$('next').onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('cf').onsubmit=e=>{e.preventDefault();check()};
+const int=v=>/^-?\d+$/.test(String(v).trim())?+v:NaN;
+$('of').onsubmit=e=>{e.preventDefault();
+  const a=int($('oa').value),b=int($('ob').value),L=int($('ol').value),h=$('oh').value.replace(/\s|−/g,m=>m==='−'?'-':'').toUpperCase();
+  let p,q,m;
+  if((m=h.match(/^(-?\d*)N([+-]\d+)?$/))){p=m[1]===''?1:m[1]==='-'?-1:+m[1];q=m[2]?+m[2]:0}
+  else if(/^-?\d+$/.test(h)){p=0;q=+h}
+  if([a,b,L].some(isNaN)||p===undefined||L<0||L>1000||Math.abs(a)>1000||Math.abs(b)>1000||Math.abs(p)>20||Math.abs(q)>5000||(!p&&q<L-1)){$('oerr').textContent='Use whole numbers, low ≥ 0, and a high limit like 3N-5, 2N, N+1 or a number ≥ low.';return}
+  $('oerr').textContent='';steps=solve(a,b,L,p,q,'own','');k=0;draw();window.scrollTo({top:0,behavior:'smooth'})};
+$('exam').onclick=()=>{steps=EX();k=0;draw()};
+draw();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big-O Stepper (Spring 2013 B1)</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool; count the work, then name the order
+   IDEA: the grader counting operations: every unit of work drawn as one cell
+   PICTURE: list walks, quicksort levels, hash chains, and loop grids that fill row by row
+   COLOUR and TYPE: sky band, white/night ground, orange = the work happening now; Outfit + Inter, mono for code
+   LAYOUT: band title, item chips, visual card, step text, controls, size input */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#566a80,#9db0c6);--card:light-dark(#f1f6fb,#122339);--line:light-dark(#d3e0ec,#26405c);--sky:#4fb3e8;--or:#ff7a1a;--done:light-dark(#bfe3f6,#1f4a6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--sky);color:#10223a}
+h1{font:600 clamp(28px,4vw,40px)/1.05 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:62ch}
+h2{font:600 18px/1.2 Outfit,sans-serif;margin:0 0 4px}
+.wrap{max-width:900px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chips button{font-size:14px;min-height:38px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{border:1px solid var(--line);border-radius:10px;padding:14px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 10px}
+pre{margin:0 0 12px;padding:10px;background:var(--card);border-radius:8px;font:14px/1.6 'JetBrains Mono',monospace;overflow-x:auto}
+.vis{min-height:120px}
+.ll{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font:600 15px 'JetBrains Mono',monospace}
+.nd{border:2px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--card)}
+.nd.cur{border-color:var(--or)}.nd.new{background:var(--or);border-color:var(--or);color:#10223a}.nd.seen{opacity:.5}
+.ar{color:var(--mut)}
+.lv{display:flex;align-items:center;gap:8px;margin:4px 0}
+.lv .tag{width:58px;flex:none;font-size:13px;color:var(--mut)}
+.lv .bar{flex:1;display:flex;gap:3px}
+.seg{background:var(--done);border-radius:4px;text-align:center;font:600 12px 'JetBrains Mono',monospace;padding:4px 0;color:var(--ink);overflow:hidden}
+.lv.now .seg{background:var(--or);color:#10223a}
+.lv .w{width:64px;flex:none;text-align:right;font:13px 'JetBrains Mono',monospace;color:var(--mut)}
+.ht{display:grid;gap:3px}
+.bk{display:flex;align-items:center;gap:4px;font:13px 'JetBrains Mono',monospace}
+.bk>b{width:28px;flex:none;color:var(--mut);font-weight:400}
+.bk .k{border:2px solid var(--line);border-radius:5px;padding:1px 7px;background:var(--card)}
+.bk .k.cur{border-color:var(--or)}.bk .k.hit{background:var(--or);border-color:var(--or);color:#10223a}
+.grid .r{display:flex;align-items:center;gap:6px;margin:2px 0}
+.grid .r>b{width:42px;flex:none;font:12px 'JetBrains Mono',monospace;color:var(--mut);font-weight:400}
+.grid .cells{flex:1;display:grid;gap:2px}
+.c{height:14px;border-radius:2px;background:var(--done)}
+.r.now .c{background:var(--or)}
+.grid .r>i{width:34px;flex:none;font:12px 'JetBrains Mono',monospace;color:var(--mut);text-align:right;font-style:normal}
+.tot{margin-top:8px;font:600 15px 'JetBrains Mono',monospace}
+.say{margin-top:14px;border-left:4px solid var(--or);padding:10px 14px;background:var(--card);border-radius:0 8px 8px 0}
+.say .m{font:600 17px/1.4 Inter;margin:0 0 4px}.say .r{margin:0;color:var(--mut)}
+.ans{display:none;margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--sky);color:#10223a;font:600 16px Inter}
+.ans.on{display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input{font:500 16px Inter;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#cnt{color:var(--mut);font-size:14px;margin-left:auto}
+.try{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.try input{width:90px}
+.keys{margin:14px 0 0;padding-left:20px;color:var(--mut);font-size:15px}
+@media(max-width:600px){#cnt{margin-left:0;width:100%}.lv .w{width:48px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Count the work, then name the order</h1>
+<p>Spring 2013 FE, Part B Q1 (10 pts). Each orange piece is work happening now. Pick an item or just press Next through all seven.</p>
+</div></header>
+<main class="band"><div class="wrap">
+<div class="chips" id="chips"></div>
+<section class="panel">
+<h2 id="ttl"></h2><p class="sub" id="pts"></p>
+<pre id="code" hidden></pre>
+<div class="vis" id="vis"></div>
+<div class="ans" id="ans"></div>
+</section>
+<div class="say"><p class="m" id="msg"></p><p class="r" id="rule"></p></div>
+<div class="ctl">
+<button id="back">← Back</button><button id="next" class="pri">Next →</button>
+<span id="cnt"></span>
+</div>
+<div class="try">
+<div class="ctl" style="margin-top:0">
+<label for="nIn">Size n = N:</label><input id="nIn" type="number" min="4" max="12" value="8">
+<button id="run" class="pri">Rebuild</button>
+</div>
+<ul class="keys">
+<li>Constants and lower terms drop: 2N·N and N(N−1)/2 are both O(N²); 10·N is O(N).</li>
+<li>Halving j each time (j = j/2) runs about log₂N times, so N outer × log N inner = O(N log N).</li>
+<li>Quick sort worst case is a bad pivot every time (smallest or largest), e.g. an already sorted array with the first element as pivot.</li>
+<li>Hash table worst case: every key collides into the same bucket, so a lookup walks a chain of n items.</li>
+</ul>
+</div>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+let N=8,steps=[],k=0,items=[];
+const lg=x=>{let c=0;for(let j=x;j>0;j=Math.floor(j/2))c++;return c};
+
+function llVis(vals,cur,seen,nv,pos){
+  const a=vals.map((v,i)=>`<span class="nd${i===cur?' cur':''}${i<seen?' seen':''}">${v}</span>`);
+  if(nv!==undefined)a.splice(pos,0,`<span class="nd new">${nv}</span>`);
+  return `<div class="ll"><span class="ar">head →</span>${a.join('<span class="ar">→</span>')}<span class="ar">→ NULL</span></div>`;
+}
+function qsLevels(n,best){const L=[];let cur=[n];while(cur.some(s=>s>0)){L.push(cur.filter(s=>s>0));const nx=[];for(const s of cur){if(s<=1)continue;if(best){nx.push(Math.floor((s-1)/2),Math.ceil((s-1)/2))}else nx.push(s-1)}cur=nx}return L}
+function qsVis(L,upto,n){return L.slice(0,upto+1).map((row,i)=>`<div class="lv${i===upto?' now':''}"><span class="tag">level ${i}</span><div class="bar">${row.map(s=>`<span class="seg" style="flex:0 0 calc(${s/n*100}% - 3px)">${s}</span>`).join('')}</div><span class="w">work ${row.reduce((a,b)=>a+b,0)}</span></div>`).join('')}
+function htVis(T,chains,curB,curK,hitK){return `<div class="ht">${chains.map((c,b)=>`<div class="bk"><b>[${b}]</b>${c.length?c.map((x,j)=>`<span class="k${b===curB&&j<curK?' cur':''}${b===curB&&j===hitK?' hit':''}">${x}</span>`).join('<span class="ar">→</span>'):'<span class="ar">empty</span>'}</div>`).join('')}</div>`}
+function gridVis(rows,cols,now,lbl){return `<div class="grid">${rows.map((c,i)=>`<div class="r${i===now?' now':''}"><b>${lbl(i)}</b><div class="cells" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${'<span class="c"></span>'.repeat(c)}</div><i>${c}</i></div>`).join('')}</div>`}
+
+function build(){
+  steps=[];items=[];
+  const add=(it,o)=>steps.push({it,...o});
+  const item=(t,pts,code,ans)=>items.push({t,pts,code,ans,first:steps.length});
+  const n=N,vals=Array.from({length:n},(_,i)=>(i+1)*10);
+
+  // (a)(i) sorted linked list insert
+  item('(a)(i) Insert into a sorted linked list','1 pt best + 1 pt worst',null,'best O(1) · worst O(n)');
+  add(0,{vis:llVis(vals,-1,0),msg:`A sorted list of n = ${n} nodes. To insert, walk from the head until you find the first node bigger than the new value.`,rule:'Cost = number of nodes you have to look at.'});
+  add(0,{vis:llVis(vals,0,0),msg:'Best case: insert 5. Compare with the head: 5 < 10.',rule:'The spot is found on the very first comparison.'});
+  add(0,{vis:llVis(vals,-1,0,5,0),msg:'Insert 5 in front of the head. 1 comparison, a few pointer changes.',rule:'Constant work no matter how long the list is → best case O(1).'});
+  const big=n*10+5;
+  for(let i=0;i<n;i++)add(0,{vis:llVis(vals,i,i),msg:`Worst case: insert ${big}. Compare with ${vals[i]}: ${big} > ${vals[i]}, keep walking. (${i+1} comparison${i?'s':''})`,rule:'The new value is bigger than everything, so every node must be checked.'});
+  add(0,{vis:llVis(vals,-1,n,big,n),msg:`Insert ${big} at the tail after ${n} comparisons.`,rule:`Work grows with the list: n comparisons → worst case O(n).`,ans:true});
+
+  // (a)(ii) quick sort
+  item('(a)(ii) Quick sort of n elements','1 pt best + 1 pt worst',null,'best O(n log n) · worst O(n²)');
+  const B=qsLevels(n,true),W=qsLevels(n,false);
+  B.forEach((_,i)=>add(1,{vis:qsVis(B,i,n),msg:i?`Best case, level ${i}: each piece is split around a pivot near the middle.`:`Best case: the pivot always lands in the middle. Partitioning ${n} items costs about ${n}.`,rule:'Each level costs about n in total, and halving gives about log₂n levels.'}));
+  const bw=B.flat().reduce((a,b)=>a+b,0);
+  add(1,{vis:qsVis(B,B.length-1,n),msg:`Best case total ≈ ${bw} with ${B.length} levels. About n per level × log n levels.`,rule:'→ best case O(n log n).'});
+  W.forEach((_,i)=>add(1,{vis:qsVis(W,i,n),msg:i?`Worst case, level ${i}: the pivot is again the smallest, so only 1 item is removed.`:`Worst case: the pivot is the smallest (or largest) every time, e.g. sorted input with the first element as pivot.`,rule:'Pieces shrink by just 1, so there are n levels instead of log n.'}));
+  const ww=W.flat().reduce((a,b)=>a+b,0);
+  add(1,{vis:qsVis(W,W.length-1,n),msg:`Worst case total = ${W.map(r=>r[0]).join(' + ')} = ${ww}, which is about n²/2.`,rule:'→ worst case O(n²).',ans:true});
+
+  // (a)(iii) hash table
+  item('(a)(iii) Access an element in a hash table','1 pt best + 1 pt worst',null,'best O(1) · worst O(n)');
+  const T=13,keys1=Array.from({length:n},(_,i)=>i*3+1),ch1=Array.from({length:T},()=>[]);
+  keys1.forEach(x=>ch1[x%T].push(x));
+  const q=keys1[n-1],qb=q%T;
+  add(2,{vis:htVis(T,ch1,-1,0,-1),msg:`Table of size ${T}, ${n} keys, key % ${T} picks the bucket. Here every key lands in its own bucket.`,rule:'Good hash function, no collisions.'});
+  add(2,{vis:htVis(T,ch1,qb,0,0),msg:`Best case: look up ${q}. ${q} % ${T} = ${qb}, go straight to bucket ${qb}: found on the first check.`,rule:'Hash once, look once, independent of n → best case O(1).'});
+  const keys2=Array.from({length:n},(_,i)=>i*T+4),ch2=Array.from({length:T},()=>[]);
+  keys2.forEach(x=>ch2[x%T].push(x));
+  add(2,{vis:htVis(T,ch2,-1,0,-1),msg:`Worst case: keys ${keys2.slice(0,3).join(', ')}, … all have key % ${T} = 4. Every key collides into bucket 4.`,rule:'The table turns into one linked list of n items.'});
+  const q2=keys2[n-1];
+  add(2,{vis:htVis(T,ch2,4,n-1,n-1),msg:`Look up ${q2}: walk the whole chain, ${n} comparisons.`,rule:'→ worst case O(n).',ans:true});
+
+  // (b) loops
+  const L=[
+    ['(b) Snippet 1: inner j < i','for (i = 0; i < N; i++)\n   for (j = 0; j < i; j++)\n      k += j;',i=>i,Math.max(n-1,1),'O(N²)',`0 + 1 + … + (N−1) = N(N−1)/2`,'the inner loop grows with i: a triangle, half of an N × N square'],
+    ['(b) Snippet 2: inner j < 2*N','for (i = 0; i < N; i++)\n   for (j = 0; j < 2*N; j++)\n      k += j;',()=>2*n,2*n,'O(N²)','N · 2N = 2N²','every row is 2N long: a full rectangle; the 2 is a constant'],
+    ['(b) Snippet 3: inner j < 10','for (i = 0; i < N; i++)\n   for (j = 0; j < 10; j++)\n      k += j;',()=>10,10,'O(N)','N · 10 = 10N','the inner loop is always 10, which does not depend on N'],
+    ['(b) Snippet 4: j = j/2','for (i = 0; i < N; i++)\n   for (j = N; j > 0; j = j/2)\n      k += j;',()=>lg(n),lg(n),'O(N lg N)',`N · (⌊log₂N⌋ + 1)`,'halving j gives about log₂N inner runs per row']];
+  const cnt=[N=>N*(N-1)/2,N=>2*N*N,N=>10*N,N=>N*lg(N)];
+  L.forEach(([t,code,f,cols,ans,form,why],s)=>{
+    item(t,'1 pt',code,ans);
+    const rows=[];let tot=0;
+    for(let i=0;i<n;i++){
+      const c=f(i);rows.push(c);tot+=c;
+      let inner=s===3?`j = ${(()=>{const a=[];for(let j=n;j>0;j=Math.floor(j/2))a.push(j);return a.join(', ')})()}`:`j = 0…${c-1}`;
+      add(3+s,{vis:gridVis(rows,cols,i,x=>'i='+x)+`<div class="tot">k += j has run ${tot} times</div>`,
+        msg:c?`i = ${i}: inner loop runs ${c} time${c>1?'s':''} (${inner}).`:`i = ${i}: inner loop runs 0 times (j < 0 is false right away).`,
+        rule:`Reason: ${why}.`});
+    }
+    const a=cnt[s](n),b=cnt[s](2*n);
+    add(3+s,{vis:gridVis(rows,cols,-1,x=>'i='+x)+`<div class="tot">Total = ${tot} = ${form}</div>`,
+      msg:`Total ${tot} for N = ${n}. Double check: at N = ${2*n} it is ${b}, which is ×${(b/a).toFixed(2)}.`,
+      rule:`×4 when N doubles means N², ×2 means N, a bit over ×2 means N log N. → ${ans}`,ans:true});
+  });
+}
+
+function draw(){
+  const s=steps[k],it=items[s.it];
+  $('#chips').innerHTML=items.map((x,i)=>`<button class="${i===s.it?'on':''}" data-i="${i}">${x.t.split(':')[0].replace('(b) ','(b) ')}</button>`).join('');
+  $('#ttl').textContent=it.t;$('#pts').textContent='Grading: '+it.pts;
+  const c=$('#code');c.hidden=!it.code;c.textContent=it.code||'';
+  $('#vis').innerHTML=s.vis;
+  $('#msg').textContent=s.msg;$('#rule').textContent=s.rule;
+  const an=$('#ans');an.textContent=s.ans?'Answer: '+it.ans:'';an.classList.toggle('on',!!s.ans);
+  $('#cnt').textContent=`Step ${k+1} of ${steps.length}`;
+  $('#back').disabled=k===0;$('#next').disabled=k===steps.length-1;
+}
+function run(){const v=+$('#nIn').value;N=Number.isInteger(v)?Math.min(12,Math.max(4,v)):8;$('#nIn').value=N;const it=steps[k]?steps[k].it:0;build();k=items[it]?items[it].first:0;draw()}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=items[+b.dataset.i].first;draw()}});
+$('#next').addEventListener('click',()=>{if(k<steps.length-1){k++;draw()}});
+$('#back').addEventListener('click',()=>{if(k>0){k--;draw()}});
+$('#run').addEventListener('click',run);
+$('#nIn').addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click()});
+run();
+}
+</script>
+</body>
+</html>

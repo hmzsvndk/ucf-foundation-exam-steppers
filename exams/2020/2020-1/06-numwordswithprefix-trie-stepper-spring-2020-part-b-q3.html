@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>numWordsWithPrefix Trie Stepper (Spring 2020 Part B Q3)</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#ffffff; --ink:#1d1d1b; --mute:#6b6b66; --line:#dddcd5;
+  --acc:#2f6fdb; --accbg:#e8f0fd; --ok:#1f8a4c; --okbg:#e5f5ec;
+  --bad:#c0392b; --badbg:#fbe9e7; --warn:#a86a00; --warnbg:#fff4dc;
+  --code:#f3f2ee; --hl:#fff1b8;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#171716; --card:#21211f; --ink:#ecebe6; --mute:#9a9992; --line:#3a3a36;
+    --acc:#7aa7f5; --accbg:#1f2c45; --ok:#5cc98a; --okbg:#1a3326;
+    --bad:#ef7a6c; --badbg:#3d201c; --warn:#e6b04d; --warnbg:#3a2e12;
+    --code:#1b1b1a; --hl:#4a4119;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+pre.code{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+pre.code div{padding:0 10px;white-space:pre}
+pre.code div.cur{background:var(--hl)}
+pre.code .pts{color:var(--bad);font-weight:700}
+.stepinfo{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.stepinfo .n{color:var(--mute);font-size:13px}
+.title{font-weight:700;font-size:16px}
+.expl{margin:6px 0 0}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--accbg);border-radius:4px;font-size:14px}
+.rule.bad{border-color:var(--bad);background:var(--badbg)}
+.rule.ok{border-color:var(--ok);background:var(--okbg)}
+.score{font-weight:700}
+.score .got{color:var(--ok)}
+.pfx{display:flex;gap:3px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.pc{border:1px solid var(--line);border-radius:5px;min-width:32px;text-align:center;padding:2px 0;font:700 16px ui-monospace,Menlo,Consolas,monospace}
+.pc small{display:block;font:11px system-ui;color:var(--mute)}
+.pc.cur{border:2px solid var(--acc);background:var(--accbg);color:var(--acc)}
+.pc.done{color:var(--ok);border-color:var(--ok)}
+.pc.miss{border:2px solid var(--bad);background:var(--badbg);color:var(--bad)}
+.vars{display:flex;gap:8px;flex-wrap:wrap;margin-left:8px}
+.var{border:1px solid var(--line);border-radius:6px;padding:2px 8px;font:13px ui-monospace,Menlo,Consolas,monospace}
+.var.chg{border-color:var(--acc);background:var(--accbg)}
+svg{width:100%;height:auto;display:block;margin:0 auto}
+svg text{font-family:ui-monospace,Menlo,Consolas,monospace}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.ans{border:2px solid var(--ok);background:var(--okbg);border-radius:8px;padding:10px;margin-top:10px;font-size:14px}
+.ans.zero{border-color:var(--bad);background:var(--badbg)}
+input[type=text]{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1;min-width:180px}
+.small{font-size:13px;color:var(--mute)}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+ul.tip{margin:4px 0 0;padding-left:18px;font-size:14px}
+ul.tip li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>numWordsWithPrefix: walk down a trie</h1>
+  <div class="sub">Spring 2020 Data Structures Exam, Part B, Q3 (10 pts, DSN). Non-recursive. Use Next/Back or the ← → keys.</div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><span class="lbl">Prefix</span><span id="chips" class="row"></span></div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card">
+    <div class="stepinfo">
+      <span class="title" id="title"></span>
+      <span class="n" id="stepn"></span>
+    </div>
+    <p class="expl" id="expl"></p>
+    <div class="rule" id="rule"></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div class="row">
+        <button id="back">◀ Back</button>
+        <button id="next" class="primary">Next ▶</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div class="score" id="score"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="pfx" id="pfx"></div>
+    <svg id="trie"></svg>
+    <div class="legend">The number in each node is <code>numwords</code> (words in that subtree). A green ring means <code>flag = 1</code> (a word ends there). Blue is where <code>root</code> points now.</div>
+    <div id="final"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">What loses points</div>
+    <ul class="tip">
+      <li>Checking <code>root == NULL</code> instead of the <b>child</b>. root is never NULL here. The question is whether the next letter's child exists (3 pts).</li>
+      <li>Forgetting <code>- 'a'</code>: children is indexed 0–25, so 'c' → 2.</li>
+      <li>Counting words by searching the subtree. <code>numwords</code> already stores the answer, so just return it.</li>
+      <li>Returning <code>root->flag</code>: that only says whether the prefix is a word itself.</li>
+      <li>Using recursion: the question says non-recursive. One for loop is all you need.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="lbl" style="margin-bottom:6px">Try your own</div>
+    <div class="row" style="margin-bottom:6px">
+      <span class="small" style="width:70px">Dictionary</span>
+      <input type="text" id="dict" value="car, cart, cat, care, dog, do, dot">
+    </div>
+    <div class="row">
+      <span class="small" style="width:70px">Prefix</span>
+      <input type="text" id="pin" value="ca">
+      <button id="load" class="primary">Load</button>
+    </div>
+    <div class="small" style="margin-top:4px">Lowercase words, comma-separated (up to 12 words of up to 6 letters each).</div>
+  </div>
+</div>
+
+<script>
+var CODE=[
+  {t:"int numWordsWithPrefix(TrieNode* root, char* prefix) {"},
+  {t:"    int i, len = strlen(prefix);", p:"// 1"},
+  {t:"    for (i=0; i<len; i++) {", p:"// 1"},
+  {t:"        if (root->children[prefix[i]-'a'] == NULL)", p:"// 3"},
+  {t:"            return 0;", p:"// 1"},
+  {t:"        root = root->children[prefix[i]-'a'];", p:"// 3"},
+  {t:"    }"},
+  {t:"    return root->numwords;", p:"// 1"},
+  {t:"}"}
+];
+var dict=["car","cart","cat","care","dog","do","dot"], prefix="ca";
+var T=null, all=[], steps=[], cur=0;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+function buildTrie(words){
+  all=[];
+  function mk(p,ch,path){var n={id:all.length,ch:ch,path:path,kids:{},flag:0,num:0,parent:p};all.push(n);return n;}
+  var r=mk(null,"","");
+  words.forEach(function(w){
+    var n=r; n.num++;
+    for(var i=0;i<w.length;i++){
+      var c=w[i]; if(!n.kids[c]) n.kids[c]=mk(n,c,n.path+c);
+      n=n.kids[c]; n.num++;
+    }
+    n.flag=1;
+  });
+  var x=0;
+  function lay(n,d){ n.d=d; var ks=Object.keys(n.kids).sort();
+    if(!ks.length){n.x=x++;return;}
+    ks.forEach(function(k){lay(n.kids[k],d+1);});
+    n.x=(n.kids[ks[0]].x+n.kids[ks[ks.length-1]].x)/2; }
+  lay(r,0);
+  return r;
+}
+
+function simulate(){
+  var out=[], pts=0, node=T, got={};
+  function snap(o){var s={node:node.id,pts:pts};for(var k in o)s[k]=o[k];out.push(s);}
+  var len=prefix.length; pts+=1;
+  snap({lines:[1],i:null,title:"Setup: len = strlen(\""+prefix+"\") = "+len,cp:"start",
+    text:"root starts at the top of the trie. Its numwords = "+T.num+" is the whole dictionary. +1 pt (declarations).",
+    rule:"Plan: walk down one letter at a time. Where you stop, numwords is the answer."});
+  for(var i=0;i<len;i++){
+    var c=prefix[i], idx=c.charCodeAt(0)-97, child=node.kids[c];
+    var add=""; if(!got.loop){got.loop=1;pts+=1;add+=" +1 pt (loop).";}
+    if(!got.nul){got.nul=1;pts+=3;add+=" +3 pts (NULL check).";}
+    if(!child){
+      pts+=1;
+      snap({lines:[2,3,4],i:i,miss:{parent:node.id,ch:c},title:"i = "+i+": children['"+c+"'−'a'] = children["+idx+"] is NULL",cp:"miss",done:true,ans:0,
+        text:"No word in the trie continues \""+node.path+"\" with '"+c+"', so no word starts with \""+prefix+"\". Return 0."+add+" +1 pt (return 0).",
+        rule:"Check the CHILD for NULL before moving to it, or you'd dereference NULL.",rcls:"bad"});
+      out[out.length-1].pts=10;
+      out[out.length-1].text+=" (Return 0 ends the function early, but the full answer key earns 10.)";
+      return out;
+    }
+    snap({lines:[2,3],i:i,look:child.id,title:"i = "+i+": '"+c+"' − 'a' = "+idx+": child exists",cp:i===0?"loop":null,
+      text:"i < len, so the loop runs. children["+idx+"] (letter '"+c+"') is not NULL, so the prefix can keep going."+add,
+      rule:"Index = prefix[i] − 'a'. Lowercase only, so it's always 0–25."});
+    node=child;
+    var add2=""; if(!got.adv){got.adv=1;pts+=3;add2=" +3 pts (advance).";}
+    snap({lines:[5],i:i,title:"root = children["+idx+"]: now at \""+node.path+"\"",cp:i===0?"adv":null,
+      text:"Move root down to the '"+c+"' child. "+node.num+" word"+(node.num===1?"":"s")+" start with \""+node.path+"\"."+add2,
+      rule:"Reusing the root variable as the walking pointer is fine, since it's a local copy."});
+  }
+  pts+=1;
+  snap({lines:[2,7],i:len,title:"return root->numwords = "+node.num,cp:"end",done:true,ans:node.num,
+    text:"i = "+len+" is not < "+len+", so the loop ends. root sits on the node for \""+prefix+"\", and its numwords counts every word in its subtree. +1 pt.",
+    rule:"Answer is numwords at the end of the prefix. No subtree search needed.",rcls:"ok"});
+  if(out[out.length-1].pts<10){out[out.length-1].pts=10; out[out.length-1].text+=" (This prefix never hits return 0, but the full answer key earns 10. Try a prefix not in the trie.)";}
+  return out;
+}
+
+function wordsUnder(n){var o=[];(function go(m){if(m.flag)o.push(m.path);Object.keys(m.kids).sort().forEach(function(k){go(m.kids[k]);});})(n);return o;}
+
+function build(){T=buildTrie(dict);steps=simulate();cur=0;renderChips();renderJumps();render();}
+
+function renderChips(){
+  var opts=[];
+  var r=T; var firsts=Object.keys(r.kids).sort();
+  if(firsts[0]){var a=r.kids[firsts[0]];var k2=Object.keys(a.kids).sort()[0]; if(k2) opts.push(firsts[0]+k2);}
+  opts.push(prefix);
+  var deep=all.filter(function(n){return n.path.length>=3;}).map(function(n){return n.path;}).sort()[0]; if(deep) opts.push(deep);
+  if(firsts[1]) opts.push(firsts[1]);
+  if(opts[0]) { var miss=opts[0]+"z"; var p=opts[0]; var order="pmbslnwzkxqyabcdefghijortuv";for(var c=0;c<26;c++){var ch=order[c]; var nn=T; var ok=true; for(var j=0;j<p.length;j++){nn=nn.kids[p[j]];} if(nn&&!nn.kids[ch]){miss=p+ch;break;}} opts.push(miss); }
+  var seen={}, h='';
+  opts.forEach(function(o){if(!o||seen[o])return;seen[o]=1;h+='<button data-p="'+esc(o)+'" class="'+(o===prefix?'on':'')+'">"'+esc(o)+'"</button>';});
+  var C=document.getElementById("chips"); C.innerHTML=h;
+  C.querySelectorAll("button").forEach(function(b){b.onclick=function(){prefix=b.getAttribute("data-p");document.getElementById("pin").value=prefix;steps=simulate();cur=0;renderChips();renderJumps();render();};});
+}
+
+function renderJumps(){
+  var J=document.getElementById("jumps"),h='<span class="lbl">Jump</span>',names={start:"Setup (1)",loop:"Loop + NULL check (4)",adv:"Advance (3)",miss:"NULL → return 0 (1)",end:"Return numwords (1)"};
+  steps.forEach(function(s,i){if(s.cp)h+='<button data-i="'+i+'">'+names[s.cp]+'</button>';});
+  J.innerHTML=h;
+  J.querySelectorAll("button").forEach(function(b){b.onclick=function(){cur=+b.getAttribute("data-i");render();};});
+}
+
+function drawTrie(s){
+  var svg=document.getElementById("trie");
+  var maxX=0,maxD=0; all.forEach(function(n){if(n.x>maxX)maxX=n.x;if(n.d>maxD)maxD=n.d;});
+  var extra = s.miss?1:0;
+  var dx=56,dy=62,pad=28;
+  var W=(maxX+extra)*dx+pad*2, H=(maxD)*dy+pad*2+20;
+  if(s.miss){var pm=all[s.miss.parent]; if(pm.d+1>maxD) H+=dy;}
+  svg.setAttribute("viewBox","0 0 "+W+" "+H); svg.style.maxWidth=Math.max(W,260)+"px";
+  function X(n){return pad+n.x*dx;} function Y(n){return pad+n.d*dy;}
+  var onPath={}, cn=all[s.node]; for(var m=cn;m;m=m.parent) onPath[m.id]=1;
+  var sub={}; if(s.done&&s.ans>0){(function go(m){sub[m.id]=1;Object.keys(m.kids).forEach(function(k){go(m.kids[k]);});})(cn);}
+  var g='';
+  all.forEach(function(n){
+    Object.keys(n.kids).forEach(function(k){
+      var c=n.kids[k], on=onPath[c.id]&&onPath[n.id], look=s.look===c.id;
+      g+='<line x1="'+X(n)+'" y1="'+Y(n)+'" x2="'+X(c)+'" y2="'+Y(c)+'" stroke="'+(on||look?'var(--acc)':'var(--line)')+'" stroke-width="'+(on||look?3:2)+'"'+(look?' stroke-dasharray="5 3"':'')+'/>';
+      var mx=(X(n)+X(c))/2, my=(Y(n)+Y(c))/2;
+      g+='<rect x="'+(mx-9)+'" y="'+(my-10)+'" width="18" height="18" rx="4" fill="var(--card)"/>';
+      g+='<text x="'+mx+'" y="'+(my+4)+'" text-anchor="middle" font-size="13" font-weight="700" fill="'+(on||look?'var(--acc)':'var(--mute)')+'">'+esc(k)+'</text>';
+    });
+  });
+  if(s.miss){
+    var p=all[s.miss.parent], gx=pad+(maxX+1)*dx, gy=Y(p)+dy;
+    g+='<line x1="'+X(p)+'" y1="'+Y(p)+'" x2="'+gx+'" y2="'+gy+'" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 3"/>';
+    var mx2=(X(p)+gx)/2,my2=(Y(p)+gy)/2;
+    g+='<rect x="'+(mx2-9)+'" y="'+(my2-10)+'" width="18" height="18" rx="4" fill="var(--card)"/><text x="'+mx2+'" y="'+(my2+4)+'" text-anchor="middle" font-size="13" font-weight="700" fill="var(--bad)">'+esc(s.miss.ch)+'</text>';
+    g+='<rect x="'+(gx-22)+'" y="'+(gy-11)+'" width="44" height="22" rx="4" fill="var(--badbg)" stroke="var(--bad)" stroke-dasharray="4 3"/><text x="'+gx+'" y="'+(gy+4)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--bad)">NULL</text>';
+  }
+  all.forEach(function(n){
+    var isCur=n.id===s.node, inSub=sub[n.id]&&!isCur;
+    var fill=isCur?'var(--acc)':inSub?'var(--okbg)':'var(--card)';
+    var stroke=n.flag?'var(--ok)':(isCur||onPath[n.id]?'var(--acc)':'var(--ink)');
+    g+='<circle cx="'+X(n)+'" cy="'+Y(n)+'" r="15" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(n.flag?4:2)+'"/>';
+    g+='<text x="'+X(n)+'" y="'+(Y(n)+5)+'" text-anchor="middle" font-size="13" font-weight="700" fill="'+(isCur?'#fff':'var(--ink)')+'">'+n.num+'</text>';
+    if(n.flag) g+='<text x="'+X(n)+'" y="'+(Y(n)+30)+'" text-anchor="middle" font-size="10.5" fill="var(--ok)">'+esc(n.path)+'</text>';
+    if(n.id===0) g+='<text x="'+(X(n)+22)+'" y="'+(Y(n)+4)+'" font-size="10.5" fill="var(--mute)">root</text>';
+  });
+  svg.innerHTML=g;
+}
+
+function render(){
+  var s=steps[cur], p=cur>0?steps[cur-1]:null;
+  document.getElementById("code").innerHTML=CODE.map(function(l,i){
+    var t=esc(l.t); if(l.p) t+=new Array(Math.max(1,50-l.t.length)+1).join(" ")+'<span class="pts">'+l.p+'</span>';
+    return '<div'+(s.lines.indexOf(i)>=0?' class="cur"':'')+'>'+t+'</div>';}).join("");
+  document.getElementById("title").textContent=s.title;
+  document.getElementById("stepn").textContent="Step "+(cur+1)+" / "+steps.length;
+  document.getElementById("expl").textContent=s.text;
+  var r=document.getElementById("rule");r.textContent=s.rule;r.className="rule"+(s.rcls?" "+s.rcls:"");
+  document.getElementById("score").innerHTML='Points: <span class="got">'+s.pts+'</span> / 10';
+  document.getElementById("back").disabled=cur===0;
+  document.getElementById("next").disabled=cur===steps.length-1;
+
+  var ph='<span class="lbl">prefix</span>';
+  for(var k=0;k<prefix.length;k++){
+    var cls="pc"; if(s.miss&&k===s.i)cls+=" miss"; else if(s.i===k)cls+=" cur"; else if(s.i!==null&&k<s.i)cls+=" done";
+    ph+='<div class="'+cls+'">'+esc(prefix[k])+'<small>'+k+'</small></div>';
+  }
+  ph+='<span class="vars"><span class="var'+(p&&p.i!==s.i?' chg':'')+'">i = '+(s.i===null?'–':s.i)+'</span><span class="var">len = '+prefix.length+'</span><span class="var'+(p&&p.node!==s.node?' chg':'')+'">root → "'+esc(all[s.node].path)+'"</span></span>';
+  document.getElementById("pfx").innerHTML=ph;
+  drawTrie(s);
+  var f='';
+  if(s.done){
+    if(s.ans>0){var ws=wordsUnder(all[s.node]); f='<div class="ans"><b>Returns '+s.ans+'</b>: '+ws.map(esc).join(", ")+' (the green subtree).</div>';}
+    else f='<div class="ans zero"><b>Returns 0</b>: no word starts with "'+esc(prefix)+'".</div>';
+  }
+  document.getElementById("final").innerHTML=f;
+}
+
+document.getElementById("next").onclick=function(){if(cur<steps.length-1){cur++;render();}};
+document.getElementById("back").onclick=function(){if(cur>0){cur--;render();}};
+document.getElementById("reset").onclick=function(){cur=0;render();};
+document.getElementById("load").onclick=function(){
+  var ws=document.getElementById("dict").value.split(",").map(function(x){return x.trim().toLowerCase();}).filter(function(x){return /^[a-z]{1,6}$/.test(x);});
+  var seen={}; ws=ws.filter(function(w){if(seen[w])return false;seen[w]=1;return true;}).slice(0,12);
+  var pf=document.getElementById("pin").value.trim().toLowerCase().replace(/[^a-z]/g,"").slice(0,8);
+  if(ws.length&&pf){dict=ws;prefix=pf;build();}
+};
+["dict","pin"].forEach(function(id){document.getElementById(id).addEventListener("keydown",function(e){if(e.key==="Enter")document.getElementById("load").click();});});
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")document.getElementById("next").click();
+  if(e.key==="ArrowLeft")document.getElementById("back").click();
+});
+build();
+</script>
+</body>
+</html>

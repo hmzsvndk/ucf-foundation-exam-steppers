@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanoi Print Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the real Towers of Hanoi moving in sync with each printf of the 4-line answer
+   PICTURE: three pegs with numbered disks; each printed digit = the disk that just moved
+   COLOUR and TYPE: white paper, blue-black ink, red pen for points and the moving disk; mono code
+   LAYOUT: one narrow column: pegs, output strip, code + call stack, rule card, controls */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--hi:light-dark(#fff4d6,#2c2716);--disk:light-dark(#2c4a8f,#7d9bea);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:14px;box-shadow:0 8px 24px -16px #0004}
+.pegs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;height:180px;align-items:end;border-bottom:4px solid var(--ink);padding:0 4px}
+.peg{position:relative;height:100%;display:flex;flex-direction:column-reverse;align-items:center;gap:3px;padding-bottom:3px}
+.peg::before{content:"";position:absolute;bottom:0;top:12px;left:50%;width:6px;margin-left:-3px;background:var(--rule);border-radius:3px}
+.dk{position:relative;height:24px;border-radius:12px;background:var(--disk);color:#fff;font:700 14px "JetBrains Mono",monospace;display:grid;place-items:center;transition:width .2s}
+.dk.mv{background:var(--red);box-shadow:0 0 0 3px var(--hi)}
+.plab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;font-size:13px;color:var(--mute);margin-top:4px}
+.out{margin-top:12px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;min-height:38px}
+.out b{font-size:13px;color:var(--mute);font-weight:400;margin-right:6px}
+.ch{width:26px;height:32px;border:1.5px solid var(--ink);border-radius:5px;display:grid;place-items:center;font:700 16px "JetBrains Mono",monospace}
+.ch.new{background:var(--hi);border:2.6px solid var(--red);color:var(--red)}
+.ch.ghost{border-style:dashed;color:var(--mute);border-color:var(--rule)}
+.split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.box{background:var(--paper);border-radius:12px;padding:10px 12px}
+.box h3{margin:0 0 6px;font-size:13px;color:var(--mute)}
+pre{margin:0;font:13.5px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+pre>span{display:flex;justify-content:space-between;gap:8px;padding:0 4px;border-radius:4px;opacity:.55}
+pre>span.on{opacity:1;background:var(--hi);font-weight:600}
+pre i{font-style:normal;color:var(--red)}
+.stack div{font:14px/1.5 "JetBrains Mono",monospace;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.stack div:last-child{background:var(--hi);font-weight:600}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red);background:transparent}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0;align-items:end}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+label.cb{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:44px}
+label.cb input{width:22px;height:22px;min-height:0}
+input{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+@media(max-width:600px){.split{grid-template-columns:minmax(0,1fr)}.ch{width:22px;height:28px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.dk{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>hanoi(num): print the disk moved each time</h1>
+  <p class="sub">FE Summer 2008 · Part B · Q4 (8 pts, 2 per line). Each printed digit is the disk that moves.</p>
+
+  <div class="paper">
+    <div class="pegs" id="pegs"></div>
+    <div class="plab"><span>A (start)</span><span>B (spare)</span><span>C (goal)</span></div>
+    <div class="out" id="out"></div>
+  </div>
+
+  <div class="split">
+    <div class="box"><h3>The answer: line running now is lit</h3><pre id="code"></pre></div>
+    <div class="box"><h3>Call stack (top = running now)</h3><div class="stack" id="stack"></div></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>Try your own</summary>
+    <div class="grid">
+      <label>num (1 to 5)<input id="inN" type="number" min="1" max="5"></label>
+      <label class="cb"><input id="in0" type="checkbox">Show the hanoi(0) calls</label>
+    </div>
+    <p class="sub" id="pattern"></p>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=[['','void hanoi(int num) {',''],['if','  if (num > 0) {','2 pts'],['c1','    hanoi(num-1);','2 pts'],['pr','    printf("%d", num);','2 pts'],['c2','    hanoi(num-1);','2 pts'],['','  }',''],['','}','']];
+const PN=['A','B','C'];
+let N=3,show0=false,steps=[],cur=0;
+
+function gen(){
+  const S=[],pegs=[Array.from({length:N},(_,i)=>N-i),[],[]],stack=[];let out='';
+  const snap=()=>({pegs:pegs.map(p=>[...p]),stack:[...stack],out});
+  const rec=(k,f,t,v,how,parent)=>{
+    stack.push(k);
+    const who=how==='top'?'Called from main.':`${how==='c1'?'1st':'2nd'} call inside hanoi(${parent}).`;
+    if(k===0){if(show0)S.push({...snap(),line:'if',t:'hanoi(0): num > 0 is false → return',x:`<p>${who} Nothing to print: this is the base case that stops the recursion.</p>`,tag:'if'});stack.pop();return}
+    S.push({...snap(),line:how==='top'?'if':how,t:`hanoi(${k})`,x:`<p>${who} ${k} &gt; 0, so: first hanoi(${k-1}), then print ${k}, then hanoi(${k-1}) again.</p><p class="sub">In real Hanoi terms: move the top ${k} disk${k>1?'s':''} from ${PN[f]} to ${PN[t]}.</p>`,tag:how==='top'?'if':how});
+    rec(k-1,f,v,t,'c1',k);
+    pegs[t].push(pegs[f].pop());out+=k;
+    S.push({...snap(),line:'pr',mv:k,t:`printf → "${k}"`,x:`<p>Disk <b>${k}</b> moves ${PN[f]} → ${PN[t]}. The ${k-1} smaller disk${k-1===1?' is':'s are'} parked on ${PN[v]}, out of the way.</p><p>Output so far: <span class="mono">${out}</span></p>`,tag:'pr'});
+    rec(k-1,v,t,f,'c2',k);
+    stack.pop();};
+  rec(N,0,2,1,'top');
+  S.push({...snap(),line:'',t:`Done: ${out}`,x:`<p>${out.length} digits = 2<sup>${N}</sup> − 1 moves, all disks on C.</p><p>Pattern: S(${N}) = S(${N-1}) + "${N}" + S(${N-1}). That's exactly the three lines inside the if.</p>`,fin:true});
+  return S;}
+
+function render(){
+  const s=steps[cur],max=N;
+  $('pegs').innerHTML=s.pegs.map(p=>`<div class="peg">${p.map(d=>`<div class="dk ${d===s.mv?'mv':''}" style="width:${28+d/max*68}%">${d}</div>`).join('')}</div>`).join('');
+  const full=(function f(k){return k?f(k-1)+k+f(k-1):''})(N);
+  $('out').innerHTML='<b>printed:</b>'+[...full].map((c,i)=>i<s.out.length?`<div class="ch ${i===s.out.length-1&&s.mv?'new':''}">${c}</div>`:`<div class="ch ghost">·</div>`).join('');
+  $('code').innerHTML=CODE.map(([t,l,p])=>`<span class="${t&&t===s.line?'on':''}"><span>${l.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span><i>${p}</i></span>`).join('');
+  $('stack').innerHTML=s.stack.length?s.stack.map(k=>`<div>hanoi(${k})</div>`).join(''):'<div>(back in main)</div>';
+  $('rule').innerHTML=`<h2>${s.t}</h2>${s.x}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  $('cnt').textContent=`Step ${cur+1} of ${steps.length}`;
+  const want=[['if','if (num > 0)'],['c1','1st hanoi(num-1)'],['pr','printf'],['c2','2nd hanoi(num-1)']];
+  $('jumps').innerHTML=want.map(([t,l])=>{const i=steps.findIndex(x=>x.tag===t);return i<0?'':`<button data-i="${i}" class="${steps[cur].tag===t?'on':''}">${l} (2 pts)</button>`}).join('')+`<button data-i="${steps.length-1}" class="${cur===steps.length-1?'on':''}">Full output</button>`;
+  $('pattern').innerHTML=`num = ${N} prints <span class="mono">${full}</span> (${full.length} digits). Each line = previous line + "${N}" + previous line.`;}
+
+function build(){N=Math.max(1,Math.min(5,parseInt($('inN').value,10)||3));show0=$('in0').checked;steps=gen();cur=0;render()}
+const go=d=>{cur=Math.max(0,Math.min(steps.length-1,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+$('inN').addEventListener('input',()=>{if($('inN').value)build()});$('in0').addEventListener('change',build);
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+$('inN').value=3;build();
+}
+</script>
+</body>
+</html>

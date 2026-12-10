@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>assignHeights stepper (Fall 2023 B1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --ptr:#2357c6; --ptr-bg:#e3ebfb; --done:#1f7f6a; --done-bg:#dff3ee; --garb:#9aa3b2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1100px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+h1 code{font-size:1.35rem}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-left:auto;font-size:.9rem}
+.opts input,.opts select{padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code);max-width:100%}
+.opts input{width:13em}
+.opts .msg{color:var(--red);font-size:.85rem}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.full{grid-column:1/-1}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.err{background:var(--red-bg);color:var(--red);border-radius:8px;padding:8px 12px;font-weight:600;margin-bottom:10px}
+.score{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.chip{font-size:.8rem;border:1px dashed var(--rule);border-radius:999px;padding:2px 9px;color:var(--muted)}
+.chip.got{border:1px solid var(--done);background:var(--done-bg);color:var(--done)}
+.chip.lost{border:1px solid var(--red);background:var(--red-bg);color:var(--red)}
+.total{font-family:"Caveat",cursive;font-size:1.6rem;color:var(--red);margin-left:auto}
+.codebox{overflow-x:auto;background:var(--code);border-radius:8px;padding:8px 0}
+.ln{display:flex;align-items:baseline;gap:10px;padding:1px 12px;white-space:pre;min-width:max-content}
+.ln code{font-size:.84rem}
+.ln.cur{background:var(--hl);color:var(--hl-ink)}
+.ln.bad code{color:var(--red)}
+.mark{font-family:"Caveat",cursive;font-size:1.25rem;color:var(--red);line-height:1}
+.treewrap{overflow-x:auto}
+svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.edge{stroke:var(--rule);stroke-width:2}
+.nedge{stroke:var(--rule);stroke-width:1.5;stroke-dasharray:3 3}
+.nul{font-family:"IBM Plex Mono",monospace;font-size:11px;fill:var(--garb)}
+.nul.act{fill:var(--ptr);font-weight:600}
+.nul.bad{fill:var(--red);font-weight:600}
+.c{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5}
+.c.stk{stroke:var(--ptr);stroke-width:3}
+.c.act{fill:var(--hl);stroke:var(--ptr);stroke-width:3}
+.c.done{fill:var(--done-bg);stroke:var(--done)}
+.c.done.act{fill:var(--hl)}
+.c.bad{fill:var(--red-bg);stroke:var(--red);stroke-width:3}
+.dt{font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.c.act + .dt{fill:var(--hl-ink)}
+.hb{fill:var(--code);stroke:var(--rule)}
+.hb.set{fill:var(--done-bg);stroke:var(--done)}
+.hb.new{fill:var(--hl);stroke:var(--hl)}
+.hb.garb{fill:var(--red-bg);stroke:var(--red)}
+.ht{font-family:"IBM Plex Mono",monospace;font-size:10.5px;fill:var(--muted);text-anchor:middle;dominant-baseline:central}
+.ht.set{fill:var(--done);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.82rem;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid var(--ink)}
+.legend .l1::before{background:var(--hl);border-color:var(--ptr)}
+.legend .l2::before{border-color:var(--ptr)}
+.legend .l3::before{background:var(--done-bg);border-color:var(--done)}
+.frames{display:flex;flex-direction:column-reverse;gap:4px}
+.frame{font-family:"IBM Plex Mono",monospace;font-size:.84rem;border:1px solid var(--rule);border-radius:6px;padding:4px 8px;display:flex;justify-content:space-between;gap:8px}
+.frame.top{border-color:var(--ptr);background:var(--ptr-bg)}
+.frame .bg{color:var(--muted)}
+.empty{color:var(--muted);font-style:italic;font-size:.9rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section B, Q1: <code>assignHeights</code></h1>
+  <p class="sub">Post-order: both children finish first, then the node takes the bigger child height plus 1. Heights in the boxes start as “?” (uninitialized).</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>Insert <input id="valsIn" value="50, 30, 70, 20, 40, 80, 35" aria-label="BST insertion order, comma separated"></label>
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="key">Answer key</option>
+      <option value="pre">Mistake: compute before recursing</option>
+      <option value="nonull">Mistake: no NULL checks</option>
+    </select></label>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel full">
+    <h2>Tree</h2>
+    <div class="treewrap" id="tree"></div>
+    <div class="legend"><span class="l1">current call</span><span class="l2">waiting on the call stack</span><span class="l3">height assigned</span></div>
+  </section>
+  <section class="panel full">
+    <h2>Call stack (top is the running call)</h2>
+    <div class="frames" id="frames"></div>
+  </section>
+</main>
+
+<script>
+const RUB=[{id:'cL',label:'recurse left first',pts:2},{id:'cR',label:'recurse right first',pts:2},{id:'max',label:'take max',pts:2},{id:'null',label:'NULL-safe',pts:2},{id:'set',label:'height = max + 1',pts:2}];
+
+function codeFor(mode){
+  const A=[{id:'sig',t:'void assignHeights(node* root) {'},{id:'if',t:'    if (root != NULL) {'}];
+  const calls=[{id:'cL',t:'        assignHeights(root->left);',m:mode==='pre'?'1 pt':'2 pts'},{id:'cR',t:'        assignHeights(root->right);',m:mode==='pre'?'1 pt':'2 pts'}];
+  const body=mode==='nonull'?[
+    {id:'big',t:'        int big = -1;'},
+    {id:'lc',t:'        big = root->left->height;',bad:true},
+    {id:'rc',t:'        if (root->right->height > big)',bad:true},
+    {id:'rc2',t:'            big = root->right->height;'},
+    {id:'set',t:'        root->height = big + 1;',m:'2 pts'}]:[
+    {id:'big',t:'        int big = -1;'},
+    {id:'lc',t:'        if (root->left != NULL) big = root->left->height;',m:'2 pts'},
+    {id:'rc',t:'        if (root->right != NULL && root->right->height > big)',m:'2 pts'},
+    {id:'rc2',t:'            big = root->right->height;'},
+    {id:'set',t:'        root->height = big + 1;',m:'2 pts'}];
+  const mid=mode==='pre'?body.concat(calls):calls.concat(body);
+  return A.concat(mid,[{id:'c1',t:'    }'},{id:'end',t:'}'}]);
+}
+
+function makeTree(vals){
+  const N=[];let root=null;
+  vals.forEach(v=>{
+    const id=N.length;N.push({data:v,left:null,right:null,depth:0});
+    if(root===null){root=id;return}
+    let c=root,d=0;
+    while(true){d++;const side=v<N[c].data?'left':'right';if(N[c][side]===null){N[c][side]=id;N[id].depth=d;break}c=N[c][side]}
+  });
+  let k=0;(function io(i){if(i===null)return;io(N[i].left);N[i].x=k++;io(N[i].right)})(root);
+  return {N,root};
+}
+function trueH(N,i){if(i===null)return -1;return 1+Math.max(trueH(N,N[i].left),trueH(N,N[i].right))}
+
+function build(vals,mode){
+  const {N,root}=makeTree(vals);
+  const steps=[];const H={};const stack=[];const earned=new Set(),lost=new Set();
+  const push=o=>steps.push(Object.assign({cp:null,err:'',bad:null,newH:null,nullAct:null,badNull:null},o,{H:Object.assign({},H),stack:stack.map(f=>Object.assign({},f)),earned:[...earned],lost:[...lost]}));
+  let stop=false;
+  const D=i=>N[i].data;
+
+  function compute(i,f){
+    const n=N[i];
+    // big = -1 and left
+    f.big=-1;
+    if(mode==='nonull'&&n.left===null){
+      lost.add('null');push({line:'lc',active:i,title:`Crash at ${D(i)}`,text:`root->left is NULL, and the code reads root->left->height anyway. Dereferencing NULL crashes the program at the very first leaf.`,rule:'Check child != NULL before reading child->height.',err:'Segmentation fault: NULL->height.',badNull:{p:i,side:'left'}});
+      stop=true;return;
+    }
+    if(n.left!==null){
+      const lh=H[n.left];
+      if(mode==='pre'){
+        lost.add('cL');lost.add('cR');push({line:'lc',active:i,title:`${D(i)}: reads a height that doesn’t exist yet`,text:`The left child ${D(n.left)} hasn’t been visited, so its height field is still uninitialized garbage. big gets garbage, and so does ${D(i)}’s height.`,rule:'Children must be finished before the parent: recursive calls go BEFORE the height line.',err:'Wrong answer: reading uninitialized heights.',bad:n.left});
+        stop=true;return;
+      }
+      f.big=lh;earned.add('null');
+      push({line:'lc',active:i,title:`${D(i)}: big = -1, then left`,text:`Left child ${D(n.left)} exists and its height is already ${lh} (it finished first). big = ${lh}.`,rule:'Guard every ->height read with a NULL check.',f:'big'});
+    }else{
+      earned.add('null');
+      push({line:'lc',active:i,title:`${D(i)}: big = -1, left is NULL`,text:`No left child, so skip. big stays -1. Reading root->left->height here would crash.`,rule:'Guard every ->height read with a NULL check.',nullAct:{p:i,side:'left'}});
+    }
+    // right
+    if(mode==='nonull'&&n.right===null){
+      lost.add('null');push({line:'rc',active:i,title:`Crash at ${D(i)}`,text:`root->right is NULL, and the code reads root->right->height anyway: crash.`,rule:'Check child != NULL before reading child->height.',err:'Segmentation fault: NULL->height.',badNull:{p:i,side:'right'}});
+      stop=true;return;
+    }
+    if(n.right!==null){
+      const rh=H[n.right];
+      if(rh>f.big){f.big=rh;earned.add('max');
+        push({line:'rc2',active:i,title:`${D(i)}: right height ${rh} > big`,text:`Right child ${D(n.right)} has height ${rh}, bigger than big, so big = ${rh}.`,rule:'big ends up as max(left height, right height), with a missing child counting as -1.'});
+      }else{earned.add('max');
+        push({line:'rc',active:i,title:`${D(i)}: right height ${rh} ≤ big`,text:`Right child ${D(n.right)} has height ${rh}, not bigger than ${f.big}. big stays ${f.big}.`,rule:'big ends up as max(left height, right height), with a missing child counting as -1.'});
+      }
+    }else{
+      earned.add('max');
+      push({line:'rc',active:i,title:`${D(i)}: right is NULL`,text:`root->right != NULL is false, so && stops right there: root->right->height is never read. big stays ${f.big}.`,rule:'Put the NULL check first in the && so short-circuiting protects the read.',nullAct:{p:i,side:'right'}});
+    }
+    H[i]=f.big+1;earned.add('set');
+    push({line:'set',active:i,cp:'h'+i,newH:i,title:`height(${D(i)}) = ${f.big} + 1 = ${H[i]}`,text:f.big===-1?`A leaf: -1 + 1 = 0. That’s exactly why big starts at -1 instead of 0.`:`One more link than its taller child.`,rule:'height = max(child heights) + 1; leaf = 0.'});
+  }
+
+  function rec(i,parent,side){
+    if(stop)return;
+    if(i===null){
+      stack.push({label:'NULL',big:null});
+      push({line:'if',active:null,nullAct:{p:parent,side},title:`assignHeights(NULL)`,text:`${D(parent)}’s ${side} child is NULL. root != NULL is false, so the call does nothing and returns.`,rule:'Base case: NULL means no action.'});
+      stack.pop();return;
+    }
+    const f={label:String(D(i)),big:null};stack.push(f);
+    if(mode==='pre'){
+      push({line:'if',active:i,title:`Call on ${D(i)}`,text:`Not NULL. This version computes the height first, before visiting the children.`,rule:'Post-order: children first, then the node.'});
+      compute(i,f);if(stop)return;
+    }else{
+      push({line:'cL',active:i,title:`Call on ${D(i)}: go left first`,text:N[i].left===null?`${D(i)} is not NULL. Recurse on its left child (NULL).`:`${D(i)} is not NULL. Before ${D(i)} can know its height, the left subtree (rooted at ${D(N[i].left)}) must be finished.`,rule:'Post-order: children first, then the node.'});
+      earned.add('cL');
+    }
+    rec(N[i].left,i,'left');if(stop)return;
+    if(mode!=='pre'){
+      push({line:'cR',active:i,title:`Back at ${D(i)}: go right`,text:N[i].left===null?`Left was NULL. Now recurse right.`:`Left subtree done (height(${D(N[i].left)}) = ${H[N[i].left]}). Now finish the right subtree.`,rule:'Both recursive calls come before the height line.'});
+      earned.add('cR');
+    }
+    rec(N[i].right,i,'right');if(stop)return;
+    if(mode!=='pre'){compute(i,f);if(stop)return;}
+    stack.pop();
+  }
+  rec(root,null,null);
+  if(!stop){
+    const ok=N.every((_,i)=>H[i]===trueH(N,i));
+    push({line:'end',active:null,cp:'done',title:'Done',text:`Every node has its height. ${ok?'Checked against a direct height computation: all correct.':'Mismatch!'} The root ${D(root)} has height ${H[root]}.`,rule:'Pattern: recurse left, recurse right, then use the children’s results.'});
+  }
+  return {steps,N,root};
+}
+
+const $=id=>document.getElementById(id);
+let T={steps:[]},k=0,mode='key';
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function drawTree(s){
+  const {N}=T;const W=Math.max(N.length,2)*58+40;const maxD=Math.max(...N.map(n=>n.depth));const Hh=(maxD+1)*70+60;
+  const X=i=>30+N[i].x*58+20,Y=i=>34+N[i].depth*70;
+  let g='';
+  N.forEach((n,i)=>{['left','right'].forEach(sd=>{
+    if(n[sd]!==null)g+=`<line class="edge" x1="${X(i)}" y1="${Y(i)}" x2="${X(n[sd])}" y2="${Y(n[sd])}"/>`;
+    else{
+      const nx=X(i)+(sd==='left'?-20:20),ny=Y(i)+46;
+      const act=s.nullAct&&s.nullAct.p===i&&s.nullAct.side===sd, bad=s.badNull&&s.badNull.p===i&&s.badNull.side===sd;
+      g+=`<line class="nedge" x1="${X(i)}" y1="${Y(i)+18}" x2="${nx}" y2="${ny-8}"/><text class="nul${act?' act':''}${bad?' bad':''}" x="${nx}" y="${ny+2}" text-anchor="middle">${bad?'NULL!':'∅'}</text>`;
+    }
+  })});
+  const onStack=new Set(s.stack.map(f=>f.label));
+  N.forEach((n,i)=>{
+    let c='c';
+    if(s.H[i]!==undefined)c+=' done';
+    if(onStack.has(String(n.data)))c+=' stk';
+    if(s.active===i)c+=' act';
+    if(s.bad===i)c+=' bad';
+    g+=`<circle class="${c}" cx="${X(i)}" cy="${Y(i)}" r="18"/><text class="dt" x="${X(i)}" y="${Y(i)}">${n.data}</text>`;
+    const set=s.H[i]!==undefined, nw=s.newH===i, gb=s.bad===i;
+    g+=`<rect class="hb${set?' set':''}${nw?' new':''}${gb?' garb':''}" x="${X(i)+12}" y="${Y(i)-34}" width="28" height="16" rx="4"/><text class="ht${set?' set':''}" x="${X(i)+26}" y="${Y(i)-26}">${set?'h='+s.H[i]:'?'}</text>`;
+  });
+  $('tree').innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" width="${W}" role="img" aria-label="Binary search tree with heights">${g}</svg>`;
+}
+
+function render(){
+  const s=T.steps[k];
+  let total=0;s.earned.forEach(id=>{total+=RUB.find(r=>r.id===id).pts});
+  const last=k===T.steps.length-1;
+  const totTxt=mode==='key'?total+' / 10':(last?'about 8 / 10':'');
+  let h=(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'<h3>'+esc(s.title)+'</h3><p>'+esc(s.text)+'</p><div class="rule"><b>Rule</b>'+esc(s.rule)+'</div><div class="score">';
+  RUB.forEach(r=>{const c=s.lost.includes(r.id)?'lost':(s.earned.includes(r.id)?'got':'');h+='<span class="chip '+c+'">'+r.label+' '+(c==='lost'&&mode==='pre'&&(r.id==='cL'||r.id==='cR')?'1/2':r.pts)+'</span>'});
+  h+='<span class="total">'+totTxt+'</span></div>';
+  $('explain').innerHTML=h;
+  $('code').innerHTML=codeFor(mode).map(l=>'<div class="ln'+(l.id===s.line?' cur':'')+(l.bad?' bad':'')+'"><code>'+esc(l.t)+'</code>'+(l.m?'<span class="mark">'+l.m+'</span>':'')+'</div>').join('');
+  drawTree(s);
+  $('frames').innerHTML=s.stack.length?s.stack.map((f,i)=>'<div class="frame'+(i===s.stack.length-1?' top':'')+'"><span>assignHeights('+f.label+')</span><span class="bg">'+(f.big===null?'':'big = '+f.big)+'</span></div>').join(''):'<p class="empty">No calls running.</p>';
+  $('count').textContent=(k+1)+' / '+T.steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===T.steps.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+
+function renderJumps(){
+  const b=[];T.steps.forEach((s,i)=>{if(s.cp)b.push([s.cp==='done'?'Done':'h('+T.N[+s.cp.slice(1)].data+')',i])});
+  if(mode!=='key'){const i=T.steps.length-1;b.push(['Mistake',i])}
+  $('jumps').innerHTML=b.map(([t,i])=>'<button data-i="'+i+'">'+t+'</button>').join('');
+  $('jumps').querySelectorAll('button').forEach(x=>x.onclick=()=>{k=+x.dataset.i;render()});
+}
+
+function rebuild(){
+  const v=$('valsIn').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!v.length||v.length>10||v.some(x=>!Number.isInteger(x))||new Set(v).size!==v.length){$('msg').textContent='Use 1–10 distinct whole numbers.';return}
+  $('msg').textContent='';mode=$('mode').value;T=build(v,mode);k=0;renderJumps();render();
+}
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<T.steps.length-1){k++;render()}};
+$('valsIn').onchange=rebuild;$('mode').onchange=rebuild;
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select'))return;
+  if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('back').click();
+});
+rebuild();
+</script>
+</body>
+</html>

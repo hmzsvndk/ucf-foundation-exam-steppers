@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Spring 2014 A5 – Base Conversion Stepper</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE base-conversion steppers
+     IDEA: the exam's handwritten work: a division ladder, and a place-value expansion
+     PICTURE: (a) ladder with read-up arrow; (b) digit boxes with base^k weights under them
+     COLOUR/TYPE: paper, blue highlight, red answer ink like the key; system UI + mono numbers
+     LAYOUT: one narrow column: tabs+stepper, input, explanation, picture, points */
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#cfcbc1; --line2:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --red:#c62828; --red-soft:#fde7e7;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --red:#ff6b6b; --red-soft:#3a1d1d; color-scheme:dark; }
+  }
+  :root[data-theme=dark]{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --red:#ff6b6b; --red-soft:#3a1d1d; color-scheme:dark; }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:12px;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;min-height:40px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.tab.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  input[type=text]{font-family:var(--mono);font-size:16px;width:120px;padding:5px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--card);color:var(--ink)}
+  select{font:inherit;font-size:14px;padding:5px;border-radius:7px;border:1px solid var(--line2);background:var(--card);color:var(--ink);min-height:40px}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .jump button{font-size:12.5px;padding:3px 8px;min-height:34px}
+  .explain{min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .hint{font-size:12px;color:var(--mute);margin-top:4px}
+  .err{color:var(--red)} .ok{color:var(--good)}
+  .hidden{display:none}
+  .pts{font-size:11px;font-weight:700;color:#fff;background:var(--red);border-radius:10px;padding:0 7px;white-space:nowrap}
+  /* ladder */
+  .ladwrap{display:flex;gap:14px;align-items:stretch}
+  .ladder{display:grid;grid-template-columns:auto auto auto auto;font-family:var(--mono);font-size:17px;row-gap:2px;align-items:center}
+  .ladder div{padding:2px 8px;text-align:right}
+  .ladder .dv{border-right:2px solid var(--ink);color:var(--mute)}
+  .ladder .rm{color:var(--red);font-weight:700;text-align:left;min-width:64px;border-radius:5px}
+  .ladder .on{background:var(--accent-soft)}
+  .ladder .rd{background:var(--red-soft);outline:1.5px solid var(--red)}
+  .ladder .ghost{visibility:hidden}
+  .ladder .p{padding:0}
+  .up{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;color:var(--red);font-size:12px;font-weight:700;min-width:30px}
+  .up .bar{flex:1;width:2px;background:var(--red);position:relative;margin-bottom:4px}
+  .up .bar::before{content:"";position:absolute;top:-2px;left:-5px;border:6px solid transparent;border-bottom:9px solid var(--red);border-top:0}
+  .work{font-family:var(--mono);font-size:13px;color:var(--mute);margin-top:8px;min-height:1.4em}
+  .adigs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-family:var(--mono)}
+  .ad{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ad .b{width:38px;height:40px;border:1.5px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:20px;font-weight:700;color:var(--red)}
+  .ad .b.on{background:var(--red-soft);border-color:var(--red)}
+  .ad small{font-size:11px;color:var(--mute)}
+  .ans{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--red);word-break:break-all}
+  /* expansion */
+  .pv{display:flex;gap:6px;flex-wrap:wrap;font-family:var(--mono)}
+  .pc{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:4px;border-radius:8px;border:1.5px solid transparent}
+  .pc.on{background:var(--accent-soft);border-color:var(--accent)}
+  .pc .d{font-size:22px;font-weight:700}
+  .pc .wgt{font-size:12px;color:var(--mute)}
+  .pc .term{font-size:14px;color:var(--red);font-weight:700;min-height:1.4em}
+  .pc .term.zero{color:var(--mute)}
+  .sum{font-family:var(--mono);font-size:14px;margin-top:10px;line-height:1.8;overflow-x:auto}
+  .sum .hl{background:var(--accent-soft);border-radius:4px;padding:0 3px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  ul.tips li{margin-bottom:4px}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Spring 2014 · Part A Q5 — Base conversion</h1>
+  <div class="sub">(a) 2772<sub>10</sub> → octal = <b>5324<sub>8</sub></b> · (b) 12012<sub>3</sub> → decimal = <b>140</b> · ← / → keys step</div>
+
+  <div class="card sticky">
+    <div class="row" id="tabs">
+      <button class="tab on" data-p="a">(a) Decimal → Octal</button>
+      <button class="tab" data-p="b">(b) Base 3 → Decimal</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="step">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" id="inA">
+      <input id="vA" type="text" value="2772" inputmode="numeric" aria-label="Decimal number"> in base 10 → base <select id="baseA" aria-label="Target base"></select>
+      <button id="loadA" class="primary">Load</button> <button id="resetA">Exam</button>
+    </div>
+    <div class="row hidden" id="inB">
+      <input id="vB" type="text" value="12012" aria-label="Number"> in base <select id="baseB" aria-label="Source base"></select> → base 10
+      <button id="loadB" class="primary">Load</button> <button id="resetB">Exam</button>
+    </div>
+    <div id="verify" class="hint"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card" id="viewA">
+    <div class="lbl">Division ladder (write it exactly like this on the exam)</div>
+    <div class="ladwrap">
+      <div class="ladder" id="ladder"></div>
+      <div class="up" id="up"><div class="bar"></div>read<br>up</div>
+    </div>
+    <div class="work" id="work"></div>
+    <div class="lbl" style="margin-top:12px">Answer digits</div>
+    <div class="adigs" id="adigs"></div>
+  </div>
+
+  <div class="card hidden" id="viewB">
+    <div class="lbl">Each digit × its place value</div>
+    <div class="pv" id="pv"></div>
+    <div class="sum" id="sum"></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the points</summary>
+      <ul class="tips">
+        <li><b>(a)</b> 1 pt per division step. Divide by 8 until the quotient is 0, then read the remainders <b>bottom to top</b>: 5324. Reading them top to bottom gives 4235, which is wrong.</li>
+        <li><b>(b)</b> 1 pt per term, and the 0·3² term counts too. Weights go 3⁴ 3³ 3² 3¹ 3⁰ = 81 27 9 3 1, starting from the <b>leftmost</b> digit. 1 pt off for an addition slip.</li>
+        <li>Check (a) by going backward: 5·512 + 3·64 + 2·8 + 4 = 2772.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+{
+const DIG = "0123456789ABCDEF";
+const $ = id => document.getElementById(id);
+let part = "a", evA = [], evB = [], cur = 0, A = null, B = null, jA = [], jB = [];
+
+function buildA(str, base) {
+  const N = parseInt(str, 10), rows = [];
+  let n = N;
+  if (n === 0) rows.push({ n: 0, q: 0, r: 0 });
+  while (n > 0) { rows.push({ n, q: Math.floor(n / base), r: n % base }); n = Math.floor(n / base); }
+  const digits = rows.map(r => r.r).reverse();
+  const exam = N === 2772 && base === 8;
+  A = { N, base, rows, digits, exam, ans: digits.map(d => DIG[d]).join("") };
+  const ev = []; jA = [];
+  ev.push({ k: -1, read: 0, msg: `Divide <b>${N}</b> by ${base} again and again. Each remainder is one base-${base} digit. The <b>first</b> remainder is the <b>last</b> (rightmost) digit.` });
+  jA.push(["start", 0]);
+  rows.forEach((r, i) => {
+    ev.push({ k: i, read: 0, work: `${base} × ${r.q} = ${base * r.q}, and ${r.n} − ${base * r.q} = ${r.r}`,
+      msg: `${r.n} ÷ ${base} = <b>${r.q}</b> remainder <b>${DIG[r.r]}</b>.` + (exam ? ' <span class="pts">1 pt</span>' : "") + (r.q === 0 ? ` The quotient is 0, so stop dividing.` : ` Bring ${r.q} down to the next row.`) });
+    jA.push([`÷ ${i + 1}`, ev.length - 1]);
+  });
+  const L = rows.length;
+  for (let j = 1; j <= L; j++) {
+    const row = L - j, d = rows[row].r;
+    ev.push({ k: row, read: j, rd: true, msg: `Read up: the remainder in row ${row + 1} is <b>${DIG[d]}</b>, which is answer digit ${j} from the left.` });
+    if (j === 1) jA.push(["read up", ev.length - 1]);
+  }
+  const check = digits.map((d, i) => `${DIG[d]}×${base}<sup>${L - 1 - i}</sup>`).join(" + ");
+  ev.push({ k: -1, read: L, final: true, msg: `${N}<sub>10</sub> = <b>${A.ans}<sub>${base}</sub></b>${exam ? ' <span class="pts">1 pt</span>' : ""}. Check by expanding: ${check} = ${digits.reduce((a, d, i) => a + d * base ** (L - 1 - i), 0)} ✓` });
+  jA.push(["answer", ev.length - 1]);
+  return ev;
+}
+
+function buildB(str, base) {
+  const ds = str.toUpperCase().split("").map(c => DIG.indexOf(c));
+  const L = ds.length, terms = ds.map((d, i) => d * base ** (L - 1 - i));
+  const N = terms.reduce((a, b) => a + b, 0);
+  const exam = str === "12012" && base === 3;
+  B = { str: str.toUpperCase(), base, ds, L, terms, N, exam };
+  const ev = []; jB = [];
+  ev.push({ i: -1, add: false, msg: `The rightmost digit has place value ${base}<sup>0</sup> = 1. Each place to the left is worth ${base}× more. Multiply each digit by its place value, then add.` });
+  jB.push(["start", 0]);
+  ds.forEach((d, i) => {
+    const p = L - 1 - i, w = base ** p;
+    ev.push({ i, add: false, msg: `Digit <b>${DIG[d]}</b> sits at ${base}<sup>${p}</sup> = ${w}: <b>${DIG[d]} × ${w} = ${terms[i]}</b>.` + (d === 0 ? " It's 0, but still write the term." : "") + (exam ? ' <span class="pts">1 pt</span>' : "") });
+    if (i === 0) jB.push(["terms", ev.length - 1]);
+  });
+  ev.push({ i: -1, add: true, final: true, msg: `Add the terms: ${terms.join(" + ")} = <b>${N}</b>. So ${B.str}<sub>${base}</sub> = <b>${N}<sub>10</sub></b>.` });
+  jB.push(["answer", ev.length - 1]);
+  return ev;
+}
+
+function renderA(e) {
+  const R = A.rows, L = R.length, step = evA.indexOf(e);
+  const divided = i => step >= evA.findIndex(x => x.k === i && !x.rd);
+  let h = "";
+  R.forEach((r, i) => {
+    const show = i === 0 || divided(i - 1);
+    const on = e.k === i && !e.rd, rd = e.rd && e.k === i;
+    h += `<div class="dv${show ? "" : " ghost"}">${A.base}</div><div class="${on ? "on" : ""}${show ? "" : " ghost"}">${r.n}</div>` +
+         `<div class="rm${rd ? " rd" : on ? " on" : ""}${divided(i) ? "" : " ghost"}">R ${DIG[r.r]}</div>` +
+         `<div class="p">${A.exam && divided(i) ? '<span class="pts">1 pt</span>' : ""}</div>`;
+  });
+  h += `<div></div><div class="${divided(L - 1) ? "" : "ghost"}">0</div><div></div><div></div>`;
+  $("ladder").innerHTML = h;
+  $("up").style.visibility = e.read > 0 ? "visible" : "hidden";
+  $("work").innerHTML = e.work ? `check: ${e.work}` : "";
+  $("adigs").innerHTML = A.digits.map((d, j) => {
+    const filled = j < e.read, on = j === e.read - 1 && !e.final;
+    return `<div class="ad"><div class="b${on ? " on" : ""}">${filled ? DIG[d] : ""}</div><small>${A.base}<sup>${L - 1 - j}</sup></small></div>`;
+  }).join("") + `<div class="ad"><div class="b" style="border:none;font-size:14px;color:var(--mute)"><sub>${A.base}</sub></div></div>`;
+}
+
+function renderB(e) {
+  const step = evB.indexOf(e);
+  $("pv").innerHTML = B.ds.map((d, i) => {
+    const p = B.L - 1 - i, shown = step >= i + 1, on = e.i === i;
+    return `<div class="pc${on ? " on" : ""}"><span class="d">${DIG[d]}</span><span class="wgt">${B.base}<sup>${p}</sup> = ${B.base ** p}</span>` +
+      `<span class="term${B.terms[i] === 0 ? " zero" : ""}">${shown ? "= " + B.terms[i] : ""}</span>${B.exam ? '<span class="pts">1 pt</span>' : ""}</div>`;
+  }).join("");
+  const done = Math.min(step, B.L);
+  if (done === 0) { $("sum").innerHTML = ""; return; }
+  const l1 = B.ds.slice(0, done).map((d, i) => `<span class="${e.i === i ? "hl" : ""}">(${DIG[d]}·${B.base}<sup>${B.L - 1 - i}</sup>)</span>`).join(" + ");
+  const l2 = B.ds.slice(0, done).map((d, i) => `<span class="${e.i === i ? "hl" : ""}">(${DIG[d]}·${B.base ** (B.L - 1 - i)})</span>`).join(" + ");
+  let h = `${B.str}<sub>${B.base}</sub> = ${l1}<br>= ${l2}`;
+  if (e.add) h += `<br>= ${B.terms.join(" + ")}<br>= <span class="ans">${B.N}</span>`;
+  $("sum").innerHTML = h;
+}
+
+const events = () => part === "a" ? evA : evB;
+function render() {
+  const ev = events(), e = ev[cur];
+  $("counter").textContent = `step ${cur + 1} / ${ev.length}`;
+  $("slider").max = ev.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === ev.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", !!e.final);
+  if (part === "a") renderA(e); else renderB(e);
+  const J = part === "a" ? jA : jB;
+  [...$("jumps").children].forEach((b, j) => b.classList.toggle("on", J[j][1] === cur));
+}
+function setVerify() {
+  if (part === "a") {
+    const native = A.N.toString(A.base).toUpperCase();
+    let m = native === A.ans ? `<span class="ok">✓ matches a direct conversion (${native})</span>` : `<span class="err">✗ direct says ${native}</span>`;
+    if (A.exam) m += ` · <span class="ok">✓ answer key: 5324<sub>8</sub></span>`;
+    $("verify").innerHTML = m;
+  } else {
+    const native = parseInt(B.str, B.base);
+    let m = native === B.N ? `<span class="ok">✓ matches a direct conversion (${native})</span>` : `<span class="err">✗ direct says ${native}</span>`;
+    if (B.exam) m += ` · <span class="ok">✓ answer key: 140</span>`;
+    $("verify").innerHTML = m;
+  }
+}
+function setPart(p) {
+  part = p; cur = 0;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  $("viewA").classList.toggle("hidden", p !== "a"); $("inA").classList.toggle("hidden", p !== "a");
+  $("viewB").classList.toggle("hidden", p !== "b"); $("inB").classList.toggle("hidden", p !== "b");
+  const J = p === "a" ? jA : jB;
+  $("jumps").innerHTML = J.map(([l, i]) => `<button data-i="${i}">${l}</button>`).join("");
+  setVerify(); render();
+}
+function loadA(s, base) {
+  s = s.trim();
+  if (!/^\d{1,7}$/.test(s)) { $("verify").innerHTML = `<span class="err">Use a whole decimal number from 0 to 9999999.</span>`; return; }
+  evA = buildA(s, base);
+  $("tabs").querySelector('[data-p="a"]').textContent = `(a) Decimal → Base ${base}`;
+  setPart("a");
+}
+function loadB(s, base) {
+  s = s.trim().toUpperCase();
+  const ok = s.length >= 1 && s.length <= 10 && [...s].every(c => { const d = DIG.indexOf(c); return d >= 0 && d < base; });
+  if (!ok) { $("verify").innerHTML = `<span class="err">Digits must be 0–${DIG[base - 1]} for base ${base}, up to 10 digits.</span>`; return; }
+  evB = buildB(s, base);
+  $("tabs").querySelector('[data-p="b"]').textContent = `(b) Base ${base} → Decimal`;
+  setPart("b");
+}
+const opts = sel => Array.from({ length: 15 }, (_, i) => i + 2).map(b => `<option${b === sel ? " selected" : ""}>${b}</option>`).join("");
+$("baseA").innerHTML = opts(8); $("baseB").innerHTML = opts(3);
+$("jumps").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { cur = +b.dataset.i; render(); } };
+$("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => setPart(b.dataset.p));
+$("loadA").onclick = () => loadA($("vA").value, +$("baseA").value);
+$("resetA").onclick = () => { $("vA").value = "2772"; $("baseA").value = "8"; loadA("2772", 8); };
+$("loadB").onclick = () => loadB($("vB").value, +$("baseB").value);
+$("resetB").onclick = () => { $("vB").value = "12012"; $("baseB").value = "3"; loadB("12012", 3); };
+$("vA").addEventListener("keydown", ev => { if (ev.key === "Enter") $("loadA").click(); });
+$("vB").addEventListener("keydown", ev => { if (ev.key === "Enter") $("loadB").click(); });
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < events().length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "text") return;
+  if (ev.target.tagName === "SELECT") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+evA = buildA("2772", 8); evB = buildB("12012", 3);
+setPart("a");
+}
+</script>
+</body>
+</html>

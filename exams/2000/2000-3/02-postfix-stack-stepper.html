@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postfix Stack Stepper</title>
+<meta name="claude:search" content="An interactive step-through of a Foundation Exam postfix evaluation question: push digits on a stack, pop two for each operator, and record the stack at marked points A, B and C. Step forward and back one token at a time, watch the stack drawn like the exam's answer boxes, and see whether an expression is valid or invalid. Type your own postfix expression with A, B, C markers to try it. Like a stack calculator or RPN evaluator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study aid, like a marked-up exam sheet
+   IDEA: the exam's own stack boxes, filled in live with a pen
+   PICTURE: the token strip with a cursor, the live stack box, and the A/B/C answer boxes filling as each point is reached
+   COLOUR and TYPE: white paper, ink, ultramarine pen, yellow highlighter; Spectral titles, Inter body, mono tokens
+   LAYOUT: one narrow column; tokens, then stack boxes, then rule; two columns above 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e9e7f2);--mute:light-dark(#5d5a66,#a3a0b4);--line:light-dark(#d9d7e0,#2e2f45);--acc:light-dark(#1d2bd8,#9aa4ff);--acc-t:light-dark(#e6e8ff,#1d2160);--hi:light-dark(#ffe27a,#6b5a12);--panel:light-dark(#f6f6fa,#15172a);--bad:light-dark(#c0262d,#ff8a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:600 clamp(26px,4vw,38px)/1.05 Spectral,Georgia,serif;margin:0 0 6px;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.sub{color:var(--mute);margin:0 0 14px;max-width:62ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.tabs button.on{border-color:var(--acc);background:var(--acc-t);color:var(--acc)}
+.grid{display:grid;gap:18px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px}
+.lbl{font-size:13px;color:var(--mute);margin:0 0 6px}
+.toks{display:flex;flex-wrap:wrap;gap:4px;font:600 18px "JetBrains Mono",monospace}
+.toks span{min-width:30px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:6px;padding:0 4px}
+.toks .past{color:var(--mute)}
+.toks .now{background:var(--acc);color:#fff}
+:root[data-theme=dark] .toks .now{color:#0d0e18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .toks .now{color:#0d0e18}}
+.toks .mk{font:600 13px Inter,sans-serif;color:var(--acc);border:1px dashed var(--acc);height:26px;align-self:center}
+.toks .mk.now{border-style:solid}
+.boxes{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;align-items:flex-end}
+.stk{display:flex;flex-direction:column;align-items:center;gap:4px}
+.stk .col{display:flex;flex-direction:column;border:2px solid var(--ink);width:84px}
+.stk .col div{height:30px;border-top:1px solid var(--ink);display:flex;align-items:center;justify-content:center;font:600 17px "JetBrains Mono",monospace;transition:background .25s}
+.stk .col div:first-child{border-top:0}
+.stk .col .pop{background:var(--acc-t);color:var(--acc);text-decoration:line-through}
+.stk .col .push{background:var(--hi)}
+.stk b{font:600 16px Spectral,Georgia,serif}
+.stk.live .col{border-color:var(--acc);border-width:3px}
+.stk.wait .col div{color:transparent}
+.rule{margin-top:14px;padding:12px 14px;background:var(--panel);border-radius:8px;min-height:84px}
+.rule .trap{display:block;margin-top:6px;color:var(--acc);font-weight:600}
+.ok{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;background:var(--acc-t);color:var(--acc);font-weight:600;font-size:14px}
+.bad{color:var(--bad);font-weight:600}
+</style>
+<h1>FE Aug 2000 Q2: postfix with a stack</h1>
+<p class="sub">Step one token at a time. Blue = popped, yellow = pushed. The A, B, C boxes fill in when the cursor reaches each marker.</p>
+<div class="tabs" id="tabs"></div>
+
+<div class="grid">
+<div>
+ <div class="card">
+  <p class="lbl" id="stepno"></p>
+  <div class="toks" id="toks"></div>
+  <div class="boxes" id="boxes"></div>
+  <div class="rule" id="rule"></div>
+ </div>
+<style>
+.ctl{display:flex;gap:8px;margin-top:14px}
+.ctl button{flex:1;min-height:48px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+.ctl button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:root[data-theme=dark] .ctl button.pri{color:#0d0e18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ctl button.pri{color:#0d0e18}}
+.ctl button:disabled{opacity:.35;cursor:default}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{min-height:44px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px}
+.jumps button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.try{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try input{flex:1 1 220px;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-family:"JetBrains Mono",monospace}
+.try button{min-height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+.err{color:var(--bad);font-size:14px;width:100%;margin:0}
+</style>
+ <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button></div>
+ <div class="jumps" id="jumps"></div>
+ <div class="try">
+  <label class="lbl" for="inp" style="width:100%;margin:0">Try your own: single digits, + - * /, and optional markers A B C</label>
+  <input id="inp" value="9 3 A - 4 2 * B + C" autocomplete="off" spellcheck="false">
+  <button id="run">Trace it</button>
+  <p class="err" id="err"></p>
+ </div>
+</div>
+
+<style>
+.how{background:var(--panel);border-radius:10px;padding:14px 16px;font-size:15px}
+.how h2{font:600 20px Spectral,Georgia,serif;margin:0 0 6px}
+.how ul{margin:0;padding-left:20px}
+.how li{margin-bottom:6px}
+.how b{color:var(--acc)}
+.how code{font-family:"JetBrains Mono",monospace}
+</style>
+<div class="how">
+ <h2>The only rules you need</h2>
+ <ul>
+  <li><b>Digit:</b> push it.</li>
+  <li><b>Operator:</b> pop the top value as <code>R</code>, then pop the next value as <code>L</code>, then push <code>L op R</code>.</li>
+  <li><b>Order matters</b> for <code>-</code> and <code>/</code>: the value that was <i>lower</i> in the stack goes first. <code>7 8 -</code> is 7 − 8 = −1, not 1.</li>
+  <li><b>Marker A/B/C:</b> copy the stack exactly as it is, bottom at the bottom of the box.</li>
+  <li><b>Invalid</b> if an operator finds fewer than 2 values, or if more than 1 value is left at the end.</li>
+  <li><b>Quick validity check:</b> count digits minus operators reading left to right. It must stay ≥ 1 after every operator and end at exactly 1.</li>
+ </ul>
+</div>
+</div>
+</div>
+
+<script>
+{
+const PARTS=[
+ {id:'a',expr:'7 2 1 3 + A * - 5 3 + B * 2 / 6 C *',key:{res:'-24',A:[7,2,4],B:[-1,8],C:[-4,6]}},
+ {id:'b',expr:'3 5 - 8 2 A / 4 6 - 7 2 B - * C + *',key:{res:'12',A:[-2,8,2],B:[-2,4,-2,7,2],C:[-2,4,-10]}},
+ {id:'c',expr:'7 5 3 - + 3 / * 4 2 +',key:{res:'invalid'}},
+ {id:'d',expr:'4 3 - 2 3 * 5 8 - + 4 - * 2 +',key:{res:'valid'}}
+];
+const OPS={'+':(l,r)=>l+r,'-':(l,r)=>l-r,'*':(l,r)=>l*r,'/':(l,r)=>Math.trunc(l/r)};
+const NAME={'+':'+','-':'−','*':'×','/':'÷'};
+
+function tokenize(s){
+ const t=s.replace(/\s+/g,'');if(!t)return null;
+ if(/[^0-9+\-*/ABC]/i.test(t))return null;
+ return t.toUpperCase().split('');
+}
+function trace(toks){
+ const st=[],S=[],marks={};let bad=null;
+ const snap=o=>S.push(Object.assign({pos:-1,st:st.slice(),pop:[],push:false,marks:Object.assign({},marks)},o));
+ snap({msg:'Start with an empty stack. Read the tokens left to right.'});
+ for(let p=0;p<toks.length;p++){
+  const t=toks[p];
+  if(/[0-9]/.test(t)){st.push(+t);snap({pos:p,push:true,msg:`<b>${t}</b> is a digit → push it.`});}
+  else if(/[ABC]/.test(t)){marks[t]=st.slice();snap({pos:p,cp:`Point ${t}`,msg:`Reached point <b>${t}</b>: copy the stack as it is now (bottom → top: ${st.length?st.join(', '):'empty'}).`});}
+  else{
+   if(st.length<2){bad=`Operator <b>${t}</b> needs 2 values but the stack has ${st.length}. Stop here: the expression is <span class="bad">invalid</span>.`;snap({pos:p,msg:bad,cp:'Final',end:'invalid'});return S;}
+   const r=st[st.length-1],l=st[st.length-2];
+   snap({pos:p,pop:[st.length-2,st.length-1],msg:`<b>${t}</b> is an operator → pop R = ${r} (top), then L = ${l}.`});
+   if(t==='/'&&r===0){snap({pos:p,msg:'Division by zero: cannot continue.',cp:'Final',end:'error'});return S;}
+   st.pop();st.pop();const v=OPS[t](l,r);st.push(v);
+   let m=`Push L ${NAME[t]} R = ${l} ${NAME[t]} ${r} = <b>${v}</b>.`;
+   if((t==='-'||t==='/')&&l!==r)m+=`<span class="trap">Lower value first: ${l} ${NAME[t]} ${r}, not ${r} ${NAME[t]} ${l}.</span>`;
+   if(t==='/'&&l%r!==0)m+=`<span class="trap">Integer division truncates toward 0.</span>`;
+   snap({pos:p,push:true,msg:m});
+  }
+ }
+ if(st.length===1)snap({pos:toks.length,cp:'Final',end:'ok',res:st[0],msg:`End of string with exactly one value left → <b>valid</b>. Answer = <b>${st[0]}</b>.`});
+ else snap({pos:toks.length,cp:'Final',end:'invalid',msg:`End of string with ${st.length} values left (${st.join(', ')}) → <span class="bad">invalid</span>. A valid string ends with exactly one.`});
+ return S;
+}
+
+let S=[],cur=0,toks=[],part=null,depth=4;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function box(label,arr,cls,pop,push){
+ const rows=[];for(let k=depth-1;k>=0;k--){let c='';if(arr&&pop&&pop.includes(k))c='pop';else if(arr&&push&&k===arr.length-1)c='push';rows.push(`<div class="${c}">${arr&&k<arr.length?esc(arr[k]):''}</div>`);}
+ return `<div class="stk ${cls}"><div class="col">${rows.join('')}</div><b>${label}</b></div>`;
+}
+function render(){
+ const s=S[cur],fin=cur===S.length-1;
+ $('stepno').textContent=`Step ${cur+1} of ${S.length}`;
+ $('toks').innerHTML=toks.map((t,p)=>{const c=[];if(/[ABC]/.test(t))c.push('mk');if(p<s.pos)c.push('past');if(p===s.pos)c.push('now');return`<span class="${c.join(' ')}">${esc(t==='-'?'−':t)}</span>`}).join('');
+ const shownSt=s.pop.length?S[cur-1].st:s.st;
+ const marksUsed=['A','B','C'].filter(m=>toks.includes(m));
+ $('boxes').innerHTML=box('stack now',s.pop.length?shownSt:s.st,'live',s.pop,s.push)+marksUsed.map(m=>box(m,s.marks[m]||[],s.marks[m]?'':'wait')).join('');
+ let m=s.msg;
+ if(fin&&part){
+  const k=part.key;let ok;
+  if(k.res==='invalid')ok=s.end==='invalid';else if(k.res==='valid')ok=s.end==='ok';
+  else ok=s.end==='ok'&&String(s.res)===k.res&&marksUsed.every(x=>String(s.marks[x])===String(k[x]));
+  const txt=k.res==='invalid'?'Invalid':k.res==='valid'?'Valid':`A, B, C boxes and answer ${k.res}`;
+  m+=`<br><span class="ok">${ok?'✓ Matches the answer key: '+txt:'✗ Does not match the key'}</span>`;
+ }
+ $('rule').innerHTML=m;
+ $('back').disabled=cur===0;$('next').disabled=fin;
+ $('jumps').innerHTML=S.map((t,ix)=>t.cp?`<button data-s="${ix}" class="${ix===cur?'on':''}">${t.cp}</button>`:'').join('');
+}
+function load(expr,p){
+ toks=tokenize(expr);part=p;S=trace(toks);cur=0;
+ depth=Math.max(4,...S.map(s=>s.st.length))+1;
+ $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',p&&b.dataset.p===p.id));
+ render();
+}
+$('tabs').innerHTML=PARTS.map(p=>`<button data-p="${p.id}">Part ${p.id})</button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PARTS.find(x=>x.id===b.dataset.p);$('err').textContent='';load(p.expr,p);});
+$('back').addEventListener('click',()=>{if(cur>0){cur--;render();}});
+$('next').addEventListener('click',()=>{if(cur<S.length-1){cur++;render();}});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.s;render();}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click();});
+$('run').addEventListener('click',()=>{
+ const t=tokenize($('inp').value);
+ if(!t||t.length>40||!t.some(x=>/[0-9]/.test(x))){$('err').textContent='Use single digits, + - * /, and A B C markers only (up to 40 tokens).';return;}
+ $('err').textContent='';
+ const norm=t.join(' ');const p=PARTS.find(x=>x.expr===norm)||null;load(norm,p);
+});
+$('inp').addEventListener('keydown',e=>{if(e.key==='Enter')$('run').click();});
+load(PARTS[0].expr,PARTS[0]);
+}
+</script>
+</body>
+</html>

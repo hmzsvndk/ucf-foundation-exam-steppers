@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grocery List DMA Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: code, step explanation, memory (stack | heap), input file; step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --stack:#a85a06; --heap:#0d7466; --bad:#c0352b; --good:#2a7a3b;
+  --hl:#fff1bd; --codebg:#f8f9fb; --cellbg:#ffffff;
+  --display:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --stack:#f0a552; --heap:#4cc6b3; --bad:#ff7b6f; --good:#72cf86;
+    --hl:#3b3416; --codebg:#131a22; --cellbg:#1d2631;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --stack:#f0a552; --heap:#4cc6b3; --bad:#ff7b6f; --good:#72cf86;
+  --hl:#3b3416; --codebg:#131a22; --cellbg:#1d2631;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--display);font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+code,.mono{font-family:var(--mono)}
+
+/* mode switch */
+.modes{display:flex;flex-wrap:wrap;gap:6px}
+.modes button{font:inherit;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.modes button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.modes button.badmode[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+
+/* code */
+.code{background:var(--codebg);border:1px solid var(--line);border-radius:10px;padding:8px 0;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.65}
+.ln{display:flex;align-items:center;gap:10px;padding:0 12px;white-space:pre;min-width:max-content;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--accent)}
+.ln .badge{font-family:var(--body);font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);line-height:18px}
+.ln .badge.minus{border-color:var(--bad);color:var(--bad)}
+.ln.wrong .t{color:var(--bad)}
+
+/* explanation */
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.bad{border-color:var(--bad);color:var(--bad)}
+
+/* checkpoints */
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.jumps button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+/* memory */
+.mem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px}
+@media (max-width:640px){.mem{grid-template-columns:minmax(0,1fr)}}
+.region{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;transition:opacity .2s}
+.region>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.tag{font-size:11px;font-weight:700;letter-spacing:.08em;padding:1px 7px;border-radius:4px;color:#fff}
+.stack .tag{background:var(--stack)}
+.heap .tag{background:var(--heap)}
+.file .tag{background:var(--muted)}
+.region.gone .var,.region.gone .bufwrap{opacity:.4;text-decoration:line-through;text-decoration-color:var(--bad)}
+.var{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 6px;border-radius:6px;font-family:var(--mono);font-size:13px}
+.var .name{color:var(--muted)}
+.var .val{font-weight:600}
+.ptr{color:var(--accent)}
+.bufwrap{padding:3px 6px;border-radius:6px}
+.bufwrap .name{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.hl{background:var(--hl)}
+.cells{display:flex;flex-wrap:wrap;gap:0;margin-top:4px}
+.cell{min-width:24px;height:28px;padding:0 3px;border:1px solid var(--line);margin:0 -1px -1px 0;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:var(--cellbg)}
+.cell.nul{font-size:11px;color:var(--heap);font-weight:600}
+.cell.junk{color:var(--muted);opacity:.7}
+.cell.unset{color:var(--muted);border-style:dashed}
+.cell.more{border:none;background:none;color:var(--muted);font-size:12px;padding-left:6px}
+.cell.over{border:2px solid var(--bad);color:var(--bad);font-weight:700;margin-left:6px}
+.overlbl{font-size:11px;color:var(--bad);font-weight:600;align-self:center;margin-left:6px}
+.block{border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.block.leaked{border-color:var(--bad);border-style:dashed}
+.bhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.addr{font-family:var(--mono);font-weight:600;color:var(--heap)}
+.slot{display:grid;grid-template-columns:28px 64px minmax(0,1fr);align-items:center;gap:6px;padding:2px 4px;border-radius:6px;font-family:var(--mono);font-size:13px}
+.slot .idx{color:var(--muted)}
+.slot .p{border:1px solid var(--line);background:var(--cellbg);text-align:center;padding:2px 0;color:var(--accent);font-weight:600}
+.slot .p.unset{color:var(--muted);border-style:dashed;font-weight:400}
+.slot .reads{color:var(--ink);overflow-wrap:anywhere}
+.slot .reads.badread{color:var(--bad)}
+.empty{color:var(--muted);font-size:13px;margin:0}
+.caller{font-size:13px;border-top:1px dashed var(--line);padding-top:8px}
+.words{display:flex;flex-wrap:wrap;gap:6px}
+.w{font-family:var(--mono);font-size:13px;padding:2px 8px;border-radius:6px;border:1px solid var(--line)}
+.w.done{color:var(--muted);text-decoration:line-through}
+.w.next{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+/* try your own */
+.try form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try input{flex:1 1 240px;font:inherit;font-family:var(--mono);font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;min-height:1em}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+
+/* answer */
+.answer pre{margin:8px 0 0;background:var(--codebg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6}
+.answer ul{margin:8px 0 0;padding-left:20px}
+.answer li{margin:2px 0}
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* step bar */
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>make_grocery_list, step by step</h1>
+    <p class="sub">Fall 2020 Part A Q1 · Dynamic Memory (10 pts). Use Next/Back or the arrow keys.</p>
+  </div>
+
+  <div>
+    <p class="rowlabel">Version of the code</p>
+    <div class="modes" role="group" aria-label="Code version">
+      <button id="m-correct" data-mode="correct" aria-pressed="true">Answer key (10/10)</button>
+      <button id="m-eq" class="badmode" data-mode="eq" aria-pressed="false">Mistake: = instead of strcpy</button>
+      <button id="m-noplus1" class="badmode" data-mode="noplus1" aria-pressed="false">Mistake: forgot +1</button>
+    </div>
+  </div>
+
+  <div id="code" class="code" aria-label="Code"></div>
+
+  <div>
+    <p class="rowlabel">Jump to a graded line</p>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="mem" id="mem"></div>
+  <div id="file"></div>
+
+  <div class="card try">
+    <h2>Try your own file</h2>
+    <form id="tryForm">
+      <label for="wordsInput" class="sr" style="position:absolute;left:-9999px">Words in the file</label>
+      <input id="wordsInput" value="plates cups napkins balloons" autocomplete="off" spellcheck="false">
+      <button class="btn" type="submit">Load</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="hint">Words separated by spaces, letters only, 1 to 6 words, up to 14 letters each so they fit on screen. numItems becomes the number of words.</p>
+  </div>
+
+  <div class="card answer">
+    <div class="ahead"><h2>What to write (answer key)</h2><button class="btn ghost" id="copyBtn" type="button">Copy code</button></div>
+<pre id="answerCode">list = malloc(sizeof(char *) * numItems);
+
+for (i = 0; i &lt; numItems; i++) {
+    fscanf(ifp, "%s", buffer);
+    list[i] = malloc(sizeof(char) * (strlen(buffer) + 1));
+    strcpy(list[i], buffer);
+}
+
+return list;</pre>
+    <ul>
+      <li><b>2</b> outer malloc · <b>1</b> loop · <b>1</b> fscanf · <b>4</b> inner malloc · <b>1</b> strcpy · <b>1</b> return</li>
+      <li><b>−1</b> for <code>list[i] = buffer</code> instead of strcpy</li>
+      <li><b>−1</b> for forgetting the <code>+ 1</code> in the inner malloc</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var words = ["plates","cups","napkins","balloons"];
+  var mode = "correct";
+  var steps = [];
+  var cur = 0;
+  var BUF = 0x7FF0;
+
+  function hex(n){ return "0x" + n.toString(16).toUpperCase(); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function codeLines(){
+    var L = [
+      {k:"sig", t:"char ** make_grocery_list(FILE *ifp, int numItems) {"},
+      {k:"buf", t:"    char buffer[128];"},
+      {k:"listdecl", t:"    char **list = NULL;"},
+      {k:"idecl", t:"    int i;"},
+      {k:"blank", t:" "},
+      {k:"outer", t:"    list = malloc(sizeof(char *) * numItems);", b:"2 pts"},
+      {k:"for", t:"    for (i = 0; i < numItems; i++) {", b:"1 pt"},
+      {k:"read", t:"        fscanf(ifp, \"%s\", buffer);", b:"1 pt"},
+      {k:"inner", t:"        list[i] = malloc(sizeof(char) * (strlen(buffer) + 1));", b:"4 pts"},
+      {k:"copy", t:"        strcpy(list[i], buffer);", b:"1 pt"},
+      {k:"endfor", t:"    }"},
+      {k:"ret", t:"    return list;", b:"1 pt"},
+      {k:"end", t:"}"}
+    ];
+    if (mode === "noplus1") { L[8] = {k:"inner", t:"        list[i] = malloc(sizeof(char) * strlen(buffer));", b:"−1", bad:true}; }
+    if (mode === "eq") { L[9] = {k:"copy", t:"        list[i] = buffer;", b:"−1", bad:true}; }
+    return L;
+  }
+
+  function build(){
+    var n = words.length;
+    var S = [];
+    var st = {lines:[], i:null, list:null, bufRaw:null, arr:null, blocks:[], cursor:0, returned:false, pts:0, hl:[], title:"", text:"", award:0, lost:0, cp:null};
+    function snap(o){
+      for (var key in o) st[key] = o[key];
+      S.push(JSON.parse(JSON.stringify(st)));
+      st.award = 0; st.lost = 0; st.cp = null; st.hl = [];
+    }
+    var nextAddr = 0x1000;
+    function alloc(bytes){ var a = nextAddr; nextAddr += Math.ceil(bytes/16)*16 + 16; return a; }
+
+    snap({lines:["buf","listdecl","idecl"], title:"Function starts",
+      text:"numItems = " + n + " comes in as a parameter; the file only holds the words. buffer is scratch space on the stack: each word is read into it, then copied out. It disappears when the function returns, so the list can't keep its words there.",
+      cp:"start", hl:["buf","list","i"]});
+
+    var arrBytes = 8 * n;
+    st.arr = {addr: alloc(arrBytes), slots: []};
+    for (var s = 0; s < n; s++) st.arr.slots.push(null);
+    st.list = st.arr.addr; st.pts += 2;
+    snap({lines:["outer"], title:"Allocate the outer array",
+      text:"One slot per item. Each slot will hold the address of a string, so each slot is a char *: sizeof(char *) × numItems = 8 × " + n + " = " + arrBytes + " bytes on a 64-bit machine. Writing sizeof(char) here is wrong: the slots hold pointers, not letters.",
+      award:2, cp:"outer", hl:["arr","list"]});
+
+    for (var k = 0; k < n; k++){
+      var w = words[k];
+      st.i = k;
+      if (k === 0) st.pts += 1;
+      snap({lines:["for"], title: k === 0 ? "Start the loop: i = 0" : "Next item: i = " + k,
+        text: k + " < " + n + ", so the body runs for list[" + k + "]." + (k === 0 ? " The loop runs exactly numItems times, once per word." : ""),
+        award: k === 0 ? 1 : 0, cp: k === 0 ? "loop" : null, hl:["i"]});
+
+      var raw = st.bufRaw ? st.bufRaw.slice() : [];
+      for (var c = 0; c < w.length; c++) raw[c] = w[c];
+      raw[w.length] = "\0";
+      st.bufRaw = raw; st.cursor = k + 1;
+      if (k === 0) st.pts += 1;
+      var leftover = raw.length > w.length + 1;
+      snap({lines:["read"], title:"Read word " + (k+1) + ": \"" + w + "\"",
+        text:"%s reads one word into buffer and puts '\\0' after it. No & because buffer is an array: its name is already an address." + (leftover ? " Letters from the longer word before it are still sitting after the '\\0' (greyed out). They are ignored, because every string function stops at the first '\\0'." : ""),
+        award: k === 0 ? 1 : 0, cp: k === 0 ? "read" : null, hl:["buf","file"]});
+
+      var size = mode === "noplus1" ? w.length : w.length + 1;
+      var addr = alloc(size);
+      st.blocks.push({addr:addr, size:size, chars:null, overflow:false, leaked:false});
+      st.arr.slots[k] = {addr:addr, buf:false};
+      var innerAward = 0, innerLost = 0;
+      if (k === 0){ innerAward = mode === "noplus1" ? 3 : 4; innerLost = mode === "noplus1" ? 1 : 0; st.pts += innerAward; }
+      var innerText = mode === "noplus1"
+        ? "strlen(\"" + w + "\") = " + w.length + ", and without + 1 that is all we ask for: " + size + " bytes. That is one byte short, with no room for the '\\0'. list[" + k + "] now points to the new block."
+        : "strlen(\"" + w + "\") = " + w.length + " counts letters only. Add 1 for the '\\0': malloc " + size + " bytes. list[" + k + "] now holds the address of the new block, which is still empty.";
+      snap({lines:["inner"], title:"Allocate exactly enough for \"" + w + "\"", text:innerText,
+        award:innerAward, lost:innerLost, cp: k === 0 ? "inner" : null, hl:["block"+k, "slot"+k]});
+
+      var copyAward = 0, copyLost = 0, copyText, copyTitle;
+      if (mode === "eq"){
+        st.arr.slots[k] = {addr:BUF, buf:true};
+        st.blocks[k].leaked = true;
+        if (k === 0) copyLost = 1;
+        copyTitle = "list[" + k + "] = buffer copies an address";
+        copyText = "No letters are copied. list[" + k + "] now points at buffer, and the block from malloc is lost (memory leak). Every slot that does this shows whatever buffer holds right now, so after the next fscanf they all change.";
+      } else {
+        st.blocks[k].chars = w;
+        if (mode === "noplus1") st.blocks[k].overflow = true;
+        if (k === 0){ copyAward = 1; st.pts += 1; }
+        copyTitle = "Copy \"" + w + "\" into its own block";
+        copyText = mode === "noplus1"
+          ? "strcpy writes " + (w.length + 1) + " bytes (letters plus '\\0') into a " + w.length + "-byte block. The '\\0' lands past the end of the block: a heap overflow, undefined behavior."
+          : "strcpy copies the letters and the '\\0' from buffer into the new block. list[" + k + "] owns its own copy now, so the next fscanf can overwrite buffer safely.";
+      }
+      snap({lines:["copy"], title:copyTitle, text:copyText, award:copyAward, lost:copyLost,
+        cp: k === 0 ? "copy" : null, hl:["slot"+k, "block"+k, "buf"]});
+    }
+
+    st.i = n;
+    snap({lines:["for"], title:"i = " + n + ": the loop ends",
+      text: n + " < " + n + " is false, so the loop stops. All " + n + " slots are filled.", hl:["i"]});
+
+    st.returned = true; st.pts += 1;
+    snap({lines:["ret"], title:"Return list",
+      text: mode === "eq"
+        ? "The stack frame is gone, buffer included. Every slot still points at buffer's old address: dangling pointers. The caller gets garbage, and the malloc'd blocks are leaked."
+        : "Return the address of the outer array. The stack frame (buffer, i, the local variable list) is gone, but heap memory stays until free() is called, so the caller can use every string. Return type is char **: a pointer to the first char * slot.",
+      award:1, cp:"ret", hl:["ret"]});
+    return S;
+  }
+
+  var CPS = [
+    {id:"start", label:"Start"},
+    {id:"outer", label:"Outer malloc · 2"},
+    {id:"loop", label:"Loop · 1"},
+    {id:"read", label:"fscanf · 1"},
+    {id:"inner", label:"Inner malloc · 4"},
+    {id:"copy", label:"strcpy · 1"},
+    {id:"ret", label:"Return · 1"}
+  ];
+
+  function renderCode(st){
+    var html = codeLines().map(function(l){
+      var on = st.lines.indexOf(l.k) >= 0;
+      var badge = l.b ? '<span class="badge' + (l.bad ? ' minus' : '') + '">' + l.b + '</span>' : '';
+      return '<div class="ln' + (on ? ' on' : '') + (l.bad ? ' wrong' : '') + '"><span class="t">' + esc(l.t) + '</span>' + badge + '</div>';
+    }).join("");
+    document.getElementById("code").innerHTML = html;
+  }
+
+  function cellsForBuf(raw){
+    if (!raw) {
+      var h = ""; for (var i = 0; i < 6; i++) h += '<span class="cell unset">?</span>';
+      return h + '<span class="cell more">… 128 total</span>';
+    }
+    var out = "", seenNul = false;
+    for (var j = 0; j < raw.length; j++){
+      var ch = raw[j];
+      if (ch === "\0"){
+        out += '<span class="cell nul' + (seenNul ? ' junk' : '') + '">\\0</span>';
+        seenNul = true;
+      } else {
+        out += '<span class="cell' + (seenNul ? ' junk' : '') + '">' + esc(ch) + '</span>';
+      }
+    }
+    return out + '<span class="cell more">… 128 total</span>';
+  }
+
+  function bufString(raw){
+    if (!raw) return "";
+    var s = ""; for (var i = 0; i < raw.length && raw[i] !== "\0"; i++) s += raw[i];
+    return s;
+  }
+
+  function renderMem(st){
+    var n = words.length;
+    var hl = function(key){ return st.hl.indexOf(key) >= 0 ? " hl" : ""; };
+    var stack =
+      '<section class="region stack' + (st.returned ? ' gone' : '') + '">' +
+        '<header><span class="tag">STACK</span> locals of make_grocery_list' + (st.returned ? ' <span class="pill bad">frame popped</span>' : '') + '</header>' +
+        '<div class="var"><span class="name">numItems</span><span class="val">' + n + '</span></div>' +
+        '<div class="var' + hl("i") + '"><span class="name">i</span><span class="val">' + (st.i === null ? "?" : st.i) + '</span></div>' +
+        '<div class="var' + hl("list") + '"><span class="name">list</span><span class="val ptr">' + (st.list === null ? "NULL" : hex(st.list)) + '</span></div>' +
+        '<div class="bufwrap' + hl("buf") + '"><span class="name">buffer[128] @ ' + hex(BUF) + '</span><div class="cells">' + cellsForBuf(st.bufRaw) + '</div></div>' +
+      '</section>';
+
+    var heap = '<section class="region heap"><header><span class="tag">HEAP</span> survives the return</header>';
+    if (!st.arr){
+      heap += '<p class="empty">Nothing allocated yet.</p>';
+    } else {
+      heap += '<div class="block' + hl("arr") + '"><div class="bhead"><span class="addr">' + hex(st.arr.addr) + '</span> char *[' + n + '] · ' + (8*n) + ' bytes</div>';
+      for (var k = 0; k < n; k++){
+        var s = st.arr.slots[k];
+        var p, reads, bad = false;
+        if (!s){ p = '<span class="p unset">?</span>'; reads = "uninitialized"; }
+        else if (s.buf){
+          p = '<span class="p">' + hex(s.addr) + '</span>';
+          if (st.returned){ reads = "dangling: buffer is gone"; }
+          else { reads = '→ buffer: "' + esc(bufString(st.bufRaw)) + '"'; }
+          bad = true;
+        } else {
+          p = '<span class="p">' + hex(s.addr) + '</span>';
+          var b = st.blocks[k];
+          reads = b.chars === null ? "→ empty block" : '→ "' + esc(b.chars) + '"';
+        }
+        heap += '<div class="slot' + hl("slot"+k) + '"><span class="idx">[' + k + ']</span>' + p + '<span class="reads' + (bad ? ' badread' : '') + '">' + reads + '</span></div>';
+      }
+      heap += '</div>';
+      st.blocks.forEach(function(b, idx){
+        var cells = "";
+        if (b.chars === null){
+          for (var i = 0; i < b.size; i++) cells += '<span class="cell unset">?</span>';
+        } else {
+          for (var j = 0; j < b.chars.length; j++) cells += '<span class="cell">' + esc(b.chars[j]) + '</span>';
+          if (b.overflow) cells += '<span class="cell over">\\0</span><span class="overlbl">past the end</span>';
+          else cells += '<span class="cell nul">\\0</span>';
+        }
+        heap += '<div class="block' + (b.leaked ? ' leaked' : '') + hl("block"+idx) + '"><div class="bhead"><span class="addr">' + hex(b.addr) + '</span> ' + b.size + ' bytes' +
+          (b.leaked ? ' <span class="pill bad">leaked: nothing points here</span>' : '') +
+          (b.overflow ? ' <span class="pill bad">too small by 1</span>' : '') + '</div><div class="cells">' + cells + '</div></div>';
+      });
+      if (st.returned){
+        heap += '<div class="caller' + hl("ret") + '">Caller receives <span class="mono ptr">' + hex(st.list) + '</span>, the outer array.' +
+          (mode === "eq" ? ' Its slots point into the dead stack frame.' : ' Every string is still here.') + '</div>';
+      }
+    }
+    heap += '</section>';
+    document.getElementById("mem").innerHTML = stack + heap;
+
+    var f = '<section class="region file' + hl("file") + '"><header><span class="tag">FILE</span> what ifp reads from</header><div class="words">';
+    words.forEach(function(w, idx){
+      var cls = idx < st.cursor ? " done" : (idx === st.cursor ? " next" : "");
+      f += '<span class="w' + cls + '">' + esc(w) + '</span>';
+    });
+    f += '</div></section>';
+    document.getElementById("file").innerHTML = f;
+  }
+
+  function renderExplain(st){
+    var total = 10;
+    var pills = '<span class="pill">Points so far: ' + st.pts + ' / ' + total + '</span>';
+    if (st.award) pills += '<span class="pill good">+' + st.award + ' on this line</span>';
+    if (st.lost) pills += '<span class="pill bad">−' + st.lost + ' on this line</span>';
+    document.getElementById("explain").innerHTML = '<h2>' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p><div class="pills">' + pills + '</div>';
+  }
+
+  function renderJumps(){
+    var curCp = null;
+    for (var i = cur; i >= 0; i--){ if (steps[i].cp){ curCp = steps[i].cp; break; } }
+    document.getElementById("jumps").innerHTML = CPS.map(function(c){
+      return '<button type="button" data-cp="' + c.id + '" class="' + (c.id === curCp ? 'cur' : '') + '">' + c.label + '</button>';
+    }).join("");
+  }
+
+  function render(){
+    var st = steps[cur];
+    renderCode(st); renderExplain(st); renderMem(st); renderJumps();
+    document.getElementById("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    document.getElementById("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    document.getElementById("back").disabled = cur === 0;
+    document.getElementById("next").disabled = cur === steps.length - 1;
+  }
+
+  function rebuild(keep){
+    steps = build();
+    if (!keep) cur = 0;
+    if (cur > steps.length - 1) cur = steps.length - 1;
+    render();
+  }
+
+  document.getElementById("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  document.getElementById("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  document.getElementById("jumps").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cp]"); if (!b) return;
+    for (var i = 0; i < steps.length; i++){ if (steps[i].cp === b.getAttribute("data-cp")){ cur = i; render(); return; } }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".modes button"), function(btn){
+    btn.addEventListener("click", function(){
+      mode = btn.getAttribute("data-mode");
+      Array.prototype.forEach.call(document.querySelectorAll(".modes button"), function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      rebuild(true);
+    });
+  });
+  document.getElementById("tryForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var err = document.getElementById("err");
+    var list = document.getElementById("wordsInput").value.trim().split(/\s+/).filter(Boolean);
+    if (list.length < 1 || list.length > 6){ err.textContent = "Enter between 1 and 6 words."; return; }
+    for (var i = 0; i < list.length; i++){
+      if (!/^[A-Za-z]+$/.test(list[i])){ err.textContent = "\"" + list[i] + "\" has a non-letter. The question says items are alphabetic strings."; return; }
+      if (list[i].length > 14){ err.textContent = "\"" + list[i] + "\" is longer than 14 letters. Shorten it so it fits on screen."; return; }
+    }
+    err.textContent = "";
+    words = list;
+    rebuild(false);
+  });
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var btn = this;
+    var txt = document.getElementById("answerCode").textContent;
+    try {
+      navigator.clipboard.writeText(txt).then(function(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy code"; }, 1500); },
+        function(){ btn.textContent = "Select and copy manually"; });
+    } catch(ex){ btn.textContent = "Select and copy manually"; }
+  });
+
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

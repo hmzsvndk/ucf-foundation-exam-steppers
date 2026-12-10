@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doubly Linked Queue Dequeue Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: code, explanation, queue struct + locals, node list drawn top to bottom (front first); step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --queue:#6a3fb0; --node:#0d7466; --bad:#c0352b; --good:#2a7a3b;
+  --hl:#fff1bd; --codebg:#f8f9fb; --cellbg:#ffffff;
+  --display:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --queue:#b591f2; --node:#4cc6b3; --bad:#ff7b6f; --good:#72cf86;
+    --hl:#3b3416; --codebg:#131a22; --cellbg:#1d2631;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --queue:#b591f2; --node:#4cc6b3; --bad:#ff7b6f; --good:#72cf86;
+  --hl:#3b3416; --codebg:#131a22; --cellbg:#1d2631;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--display);font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+code,.mono{font-family:var(--mono)}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+
+.modes{display:flex;flex-wrap:wrap;gap:6px}
+.modes button{font:inherit;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.modes button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.modes button.badmode[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+
+.code{background:var(--codebg);border:1px solid var(--line);border-radius:10px;padding:8px 0;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.65}
+.ln{display:flex;align-items:center;gap:10px;padding:0 12px;white-space:pre;min-width:max-content;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--accent)}
+.ln .badge{font-family:var(--body);font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);line-height:18px}
+.ln .badge.minus{border-color:var(--bad);color:var(--bad)}
+.ln.wrong .t{color:var(--bad)}
+
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.bad{border-color:var(--bad);color:var(--bad)}
+
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.jumps button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}
+@media (max-width:560px){.top{grid-template-columns:minmax(0,1fr)}}
+.region{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.region>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.tag{font-size:11px;font-weight:700;letter-spacing:.08em;padding:1px 7px;border-radius:4px;color:#fff}
+.qtag{background:var(--queue)}
+.ntag{background:var(--node)}
+.ltag{background:var(--muted)}
+.var{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 6px;border-radius:6px;font-family:var(--mono);font-size:13px}
+.var .name{color:var(--muted)}
+.var .val{font-weight:600}
+.ptr{color:var(--accent)}
+.nullv{color:var(--muted)}
+.dang{color:var(--bad)}
+.hl{background:var(--hl)}
+.nullq{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--bad);padding:6px}
+
+.nodes{display:flex;flex-direction:column;gap:0}
+.nwrap{display:flex;flex-direction:column;align-items:stretch}
+.link{font-family:var(--mono);font-size:12px;color:var(--muted);padding:2px 0 2px 120px;line-height:1.2}
+.nrow{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center}
+.labels{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.lbl{font-family:var(--mono);font-size:11px;font-weight:600;padding:0 6px;border-radius:4px;border:1px solid var(--queue);color:var(--queue);white-space:nowrap}
+.lbl.temp{border-color:var(--accent);color:var(--accent)}
+.lbl.stale{border-color:var(--bad);color:var(--bad)}
+.node{border:1.5px solid var(--node);border-radius:8px;padding:6px 8px;background:var(--surface);transition:background .2s}
+.node.freed{border-color:var(--bad);border-style:dashed;opacity:.75}
+.node.leaked{border-color:var(--bad);border-style:dotted}
+.nhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:4px}
+.addr{font-family:var(--mono);font-weight:600;color:var(--node)}
+.fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0}
+.f{border:1px solid var(--line);margin:0 -1px 0 0;padding:2px 4px;text-align:center;font-family:var(--mono);font-size:13px;background:var(--cellbg)}
+.f small{display:block;font-size:10px;color:var(--muted);line-height:1.2}
+.f.data{font-weight:700;font-size:15px}
+.empty{color:var(--muted);font-size:13px;margin:0}
+.out{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.o{font-family:var(--mono);font-size:13px;padding:1px 8px;border-radius:6px;border:1px solid var(--good);color:var(--good);font-weight:600}
+.o.zero{border-color:var(--muted);color:var(--muted)}
+
+.try form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try input{flex:1 1 240px;font:inherit;font-family:var(--mono);font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;min-height:1em}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+
+.answer pre{margin:8px 0 0;background:var(--codebg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6}
+.answer ul{margin:8px 0 0;padding-left:20px}
+.answer li{margin:3px 0}
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>dequeue on a doubly linked queue, step by step</h1>
+    <p class="sub">Fall 2020 Part A Q2 · Linked Lists (10 pts). The run keeps dequeuing until the queue is empty, then tries an empty queue and a NULL queue. Use Next/Back or the arrow keys.</p>
+  </div>
+
+  <div>
+    <p class="rowlabel">Version of the code</p>
+    <div class="modes" role="group" aria-label="Code version">
+      <button data-mode="correct" aria-pressed="true">Answer key</button>
+      <button class="badmode" data-mode="wrongfree" aria-pressed="false">Mistake: free(thisQ-&gt;head)</button>
+      <button class="badmode" data-mode="notail" aria-pressed="false">Mistake: no else tail = NULL</button>
+    </div>
+  </div>
+
+  <div id="code" class="code" aria-label="Code"></div>
+
+  <div>
+    <p class="rowlabel">Jump to</p>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="top" id="top"></div>
+  <section class="region" id="list"></section>
+
+  <div class="card try">
+    <h2>Try your own queue</h2>
+    <form id="tryForm">
+      <label for="valsInput" style="position:absolute;left:-9999px">Queue values, front first</label>
+      <input id="valsInput" value="10 20 30" autocomplete="off" spellcheck="false">
+      <button class="btn" type="submit">Load</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="hint">Integers separated by spaces, front of the queue first, 1 to 6 values.</p>
+  </div>
+
+  <div class="card answer">
+    <div class="ahead"><h2>What to write (answer key)</h2><button class="btn ghost" id="copyBtn" type="button">Copy code</button></div>
+<pre id="answerCode">if (thisQ == NULL)
+    return 0;
+
+if (thisQ-&gt;size == 0)
+    return 0;
+
+int retval = thisQ-&gt;head-&gt;data;
+node *temp = thisQ-&gt;head;
+thisQ-&gt;head = thisQ-&gt;head-&gt;next;
+
+if (thisQ-&gt;size &gt; 1)
+    thisQ-&gt;head-&gt;prev = NULL;
+else
+    thisQ-&gt;tail = NULL;
+
+free(temp);
+thisQ-&gt;size--;
+return retval;</pre>
+    <ul>
+      <li>1 pt each: NULL check, empty check, save data, temp, move head, if/else, size--, return. <b>free(temp) is 2 pts.</b></li>
+      <li>The key prints <code>this-&gt;size &gt; 1</code>. That is a typo: write <code>thisQ-&gt;size</code>.</li>
+      <li>The if uses the old size, because size-- comes after it.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var vals = [10, 20, 30];
+  var mode = "correct";
+  var steps = [], cur = 0;
+
+  function hex(n){ return "0x" + n.toString(16).toUpperCase(); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function codeLines(){
+    var L = [
+      {k:"sig", t:"int dequeue(queue *thisQ) {"},
+      {k:"nullchk", t:"    if (thisQ == NULL)", b:"1 pt"},
+      {k:"nullret", t:"        return 0;"},
+      {k:"sizechk", t:"    if (thisQ->size == 0)", b:"1 pt"},
+      {k:"sizeret", t:"        return 0;"},
+      {k:"blank", t:" "},
+      {k:"retval", t:"    int retval = thisQ->head->data;", b:"1 pt"},
+      {k:"temp", t:"    node *temp = thisQ->head;", b:"1 pt"},
+      {k:"adv", t:"    thisQ->head = thisQ->head->next;", b:"1 pt"},
+      {k:"ifsz", t:"    if (thisQ->size > 1)", b:"1 pt"},
+      {k:"prevnull", t:"        thisQ->head->prev = NULL;"},
+      {k:"else", t:"    else"},
+      {k:"tailnull", t:"        thisQ->tail = NULL;"},
+      {k:"free", t:"    free(temp);", b:"2 pts"},
+      {k:"dec", t:"    thisQ->size--;", b:"1 pt"},
+      {k:"ret", t:"    return retval;", b:"1 pt"},
+      {k:"end", t:"}"}
+    ];
+    if (mode === "wrongfree") L[13] = {k:"free", t:"    free(thisQ->head);", b:"−2", bad:true};
+    if (mode === "notail") {
+      L[9] = {k:"ifsz", t:"    if (thisQ->size > 1)", b:"−1", bad:true};
+      L.splice(11, 2);
+    }
+    return L;
+  }
+
+  function build(){
+    var n = vals.length;
+    var S = [];
+    var st = {
+      nodes: vals.map(function(v, i){ return {id:i, addr:0x2000 + i*0x20, data:v, next: i+1 < n ? i+1 : null, prev: i > 0 ? i-1 : null, freed:false, leaked:false}; }),
+      q: {isNull:false, size:n, head: n ? 0 : null, tail: n ? n-1 : null},
+      loc: {retval:null, temp:null}, inCall:false, out:[], call:0,
+      lines:[], title:"", text:"", pts:0, ptsLabel:"", bad:"", cp:null, hl:[]
+    };
+    function snap(o){
+      for (var key in o) st[key] = o[key];
+      S.push(JSON.parse(JSON.stringify(st)));
+      st.pts = 0; st.ptsLabel = ""; st.bad = ""; st.cp = null; st.hl = [];
+    }
+    function nd(id){ for (var i = 0; i < st.nodes.length; i++) if (st.nodes[i].id === id) return st.nodes[i]; return null; }
+    function cleanup(){
+      st.nodes = st.nodes.filter(function(x){
+        if (!x.freed) return true;
+        var ref = st.q.head === x.id || st.q.tail === x.id;
+        st.nodes.forEach(function(y){ if (!y.freed && (y.next === x.id || y.prev === x.id)) ref = true; });
+        return ref;
+      });
+    }
+
+    snap({lines:[], title:"The queue before any dequeue",
+      text:"head is the front, tail is the end. Each node points both ways: next goes toward the tail, prev goes toward the head. The front node's prev is NULL and the tail node's next is NULL.",
+      cp:"start"});
+
+    var guard = 0;
+    while (guard++ < 20){
+      st.call++;
+      cleanup();
+      st.loc = {retval:"?", temp:"?"}; st.inCall = true;
+      var sz = st.q.size;
+      var cp = st.call === 1 ? "c1" : (sz === 1 ? "last" : (sz === 0 ? "empty" : null));
+      snap({lines:["sig"], title:"Call " + st.call + ": dequeue(thisQ)",
+        text: sz === 0 ? "The queue is empty now. The function must notice that and return 0 without touching anything."
+          : (sz === 1 ? "Only one node is left. This is the case where the else branch runs." : "The queue has " + sz + " nodes, so dequeue will remove the front one."),
+        cp: cp});
+
+      snap({lines:["nullchk"], title:"thisQ is not NULL",
+        text:"Check NULL first. Every later line reads thisQ->something, which would crash on a NULL pointer.",
+        pts:1, cp: st.call === 1 ? "nullchk" : null});
+
+      if (st.q.size === 0){
+        snap({lines:["sizechk","sizeret"], title:"size == 0: return 0",
+          text: "Nothing to remove, so return 0 and change nothing." + (mode === "notail" && st.q.tail !== null ? " Notice tail: it still points at a freed node. The next enqueue would do tail->next = newNode and write into freed memory." : ""),
+          pts:1, bad: mode === "notail" && st.q.tail !== null ? "tail is dangling" : ""});
+        st.out.push({v:0, why:"empty"}); st.inCall = false;
+        break;
+      }
+      snap({lines:["sizechk"], title:"size is " + st.q.size + ", not empty",
+        text:"The queue has at least one node, so head is a real node and it is safe to read head->data.", pts:1});
+
+      var h = nd(st.q.head);
+      st.loc.retval = h.data;
+      snap({lines:["retval"], title:"Save the front value: retval = " + h.data,
+        text:"Save it now. After free, the node's memory is gone and reading head->data would be undefined behavior." + (h.freed ? " Careful: this node was already freed by the previous call, so this read is undefined behavior. It only shows " + h.data + " by luck." : ""),
+        pts:1, hl:["retval","n"+h.id], bad: h.freed ? "reading freed memory" : ""});
+
+      st.loc.temp = h.id;
+      snap({lines:["temp"], title:"temp = head (" + hex(h.addr) + ")",
+        text:"Keep a second pointer to the front node. The next line moves head away, and temp is then the only way left to reach this node and free it.",
+        pts:1, hl:["temp","n"+h.id]});
+
+      st.q.head = h.next;
+      var nh = st.q.head === null ? null : nd(st.q.head);
+      snap({lines:["adv"], title: nh ? "head moves to the next node (" + nh.data + ")" : "head becomes NULL",
+        text: nh ? "head now points at the node holding " + nh.data + ". That node's prev still points back at the old front, which is about to be freed. The next line fixes that."
+                 : "The old front's next was NULL, so head is now NULL. The queue is about to become empty, so tail has to be fixed too.",
+        pts:1, cp: st.call === 1 ? "adv" : null, hl:["head"]});
+
+      if (st.q.size > 1){
+        nh.prev = null;
+        snap({lines:["ifsz","prevnull"], title:"size is " + st.q.size + " > 1: new head's prev = NULL",
+          text:"size is still the old count here, because size-- comes later. A node remains, so cut its prev link to the old front. The front node's prev must always be NULL.",
+          pts:1, cp: st.call === 1 ? "if" : null, hl:["n"+nh.id]});
+      } else {
+        if (mode === "notail"){
+          snap({lines:["ifsz"], title:"size is 1: the if is skipped and nothing else runs",
+            text:"Without the else, tail still points at the node we are about to free. head is NULL but tail is not, so the queue is now inconsistent.",
+            bad:"tail not reset", cp:"else", hl:["tail"]});
+        } else {
+          st.q.tail = null;
+          snap({lines:["ifsz","else","tailnull"], title:"size is 1: else, tail = NULL",
+            text:"This was the last node, so the queue becomes empty and head and tail both have to be NULL. Don't write head->prev here: head is NULL now and that would crash.",
+            pts:1, cp:"else", hl:["tail"]});
+        }
+      }
+
+      if (mode === "wrongfree"){
+        var victim = st.q.head === null ? null : nd(st.q.head);
+        h.leaked = true;
+        if (victim){ victim.freed = true; }
+        snap({lines:["free"], title: victim ? "free(thisQ->head) frees the wrong node" : "free(thisQ->head) is free(NULL)",
+          text: victim ? "head already moved, so this frees the new front (" + victim.data + "), a node that is still in the queue. The old front is never freed: memory leak. The next dequeue reads freed memory."
+                       : "head is NULL, so free does nothing. The old front node is never freed: memory leak.",
+          bad:"−2: wrong node freed", cp: st.call === 1 ? "free" : null, hl: victim ? ["n"+victim.id] : ["n"+h.id]});
+      } else {
+        h.freed = true;
+        snap({lines:["free"], title:"free(temp)",
+          text:"Free the old front through temp. temp still holds its address, even though head no longer does. The required note on the exam is exactly this line.",
+          pts:2, cp: st.call === 1 ? "free" : null, hl:["n"+h.id, "temp"]});
+      }
+
+      st.q.size--;
+      snap({lines:["dec"], title:"size-- (now " + st.q.size + ")",
+        text:"One node fewer. This comes after the if, which is why the if compared against the old size.",
+        pts:1, cp: st.call === 1 ? "dec" : null, hl:["size"]});
+
+      st.out.push({v: st.loc.retval, why:""});
+      snap({lines:["ret"], title:"return " + st.loc.retval,
+        text:"Return the value saved at the start. Returning temp->data here would read freed memory.",
+        pts:1, hl:["out"]});
+      st.inCall = false;
+    }
+
+    st.call++;
+    st.q = {isNull:true, size:0, head:null, tail:null};
+    st.nodes = []; st.loc = {retval:"?", temp:"?"}; st.inCall = true;
+    snap({lines:["sig"], title:"Call " + st.call + ": dequeue(NULL)",
+      text:"Now the caller passes a NULL queue pointer. There is no struct at all to read.", cp:"nullq"});
+    snap({lines:["nullchk","nullret"], title:"thisQ == NULL: return 0",
+      text:"Return 0 right away. This check has to come before the size check, because thisQ->size on a NULL pointer crashes.", pts:1});
+    st.out.push({v:0, why:"NULL"});
+    st.inCall = false;
+    snap({lines:[], title:"Done",
+      text:"Every path is covered: normal removal (if branch), last node (else branch), empty queue, and NULL queue.", hl:["out"]});
+    return S;
+  }
+
+  var CPS = [
+    {id:"start", label:"Start"},
+    {id:"nullchk", label:"NULL check"},
+    {id:"adv", label:"Move head"},
+    {id:"if", label:"if: prev = NULL"},
+    {id:"free", label:"free · 2"},
+    {id:"else", label:"Last node: else"},
+    {id:"empty", label:"Empty queue"},
+    {id:"nullq", label:"NULL queue"}
+  ];
+
+  function renderCode(st){
+    document.getElementById("code").innerHTML = codeLines().map(function(l){
+      var on = st.lines.indexOf(l.k) >= 0;
+      var badge = l.b ? '<span class="badge' + (l.bad ? ' minus' : '') + '">' + l.b + '</span>' : '';
+      return '<div class="ln' + (on ? ' on' : '') + (l.bad ? ' wrong' : '') + '"><span class="t">' + esc(l.t) + '</span>' + badge + '</div>';
+    }).join("");
+  }
+
+  function renderExplain(st){
+    var pills = "";
+    if (st.pts) pills += '<span class="pill good">Grading: ' + st.pts + (st.pts === 1 ? ' pt' : ' pts') + ' for this line</span>';
+    if (st.bad) pills += '<span class="pill bad">' + esc(st.bad) + '</span>';
+    document.getElementById("explain").innerHTML = '<h2>' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p>' + (pills ? '<div class="pills">' + pills + '</div>' : '');
+  }
+
+  function renderState(st){
+    var hl = function(k){ return st.hl.indexOf(k) >= 0 ? " hl" : ""; };
+    var byId = {}; st.nodes.forEach(function(x){ byId[x.id] = x; });
+    function ptr(id){
+      if (id === null || id === undefined) return '<span class="nullv">NULL</span>';
+      var x = byId[id];
+      if (!x || x.freed) return '<span class="dang">' + (x ? hex(x.addr) : "?") + ' (freed)</span>';
+      return '<span class="ptr">' + hex(x.addr) + '</span>';
+    }
+    var qhtml = '<section class="region"><header><span class="tag qtag">QUEUE</span> *thisQ</header>';
+    if (st.q.isNull){
+      qhtml += '<div class="nullq">thisQ = NULL</div>';
+    } else {
+      qhtml += '<div class="var' + hl("size") + '"><span class="name">size</span><span class="val">' + st.q.size + '</span></div>' +
+               '<div class="var' + hl("head") + '"><span class="name">head</span><span class="val">' + ptr(st.q.head) + '</span></div>' +
+               '<div class="var' + hl("tail") + '"><span class="name">tail</span><span class="val">' + ptr(st.q.tail) + '</span></div>';
+    }
+    qhtml += '</section>';
+    var loc = '<section class="region"><header><span class="tag ltag">LOCALS</span> ' + (st.inCall ? 'inside call ' + st.call : 'no call running') + '</header>';
+    if (st.inCall){
+      loc += '<div class="var' + hl("retval") + '"><span class="name">retval</span><span class="val">' + esc(st.loc.retval) + '</span></div>' +
+             '<div class="var' + hl("temp") + '"><span class="name">temp</span><span class="val">' + (st.loc.temp === "?" ? "?" : ptr(st.loc.temp)) + '</span></div>';
+    }
+    loc += '<div class="out' + hl("out") + '"><span class="name" style="color:var(--muted)">returned:</span>' +
+      (st.out.length ? st.out.map(function(o){ return '<span class="o' + (o.why ? ' zero' : '') + '">' + o.v + (o.why ? ' (' + o.why + ')' : '') + '</span>'; }).join("") : '<span class="nullv">nothing yet</span>') + '</div>';
+    loc += '</section>';
+    document.getElementById("top").innerHTML = qhtml + loc;
+
+    var L = '<header><span class="tag ntag">NODES</span> front at the top</header>';
+    if (!st.nodes.length){
+      L += '<p class="empty">' + (st.q.isNull ? 'No queue at all.' : 'No nodes. The queue is empty.') + '</p>';
+    } else {
+      L += '<div class="nodes">';
+      st.nodes.forEach(function(x, i){
+        var labels = "";
+        if (st.q.head === x.id) labels += '<span class="lbl' + (x.freed ? ' stale' : '') + '">head</span>';
+        if (st.q.tail === x.id) labels += '<span class="lbl' + (x.freed ? ' stale' : '') + '">tail</span>';
+        if (st.inCall && st.loc.temp === x.id) labels += '<span class="lbl temp">temp</span>';
+        var tags = x.freed ? ' <span class="pill bad">freed</span>' : (x.leaked ? ' <span class="pill bad">leaked: never freed</span>' : '');
+        if (i > 0) L += '<div class="link">↑ prev &nbsp; ↓ next</div>';
+        L += '<div class="nwrap"><div class="nrow"><div class="labels">' + labels + '</div>' +
+          '<div class="node' + (x.freed ? ' freed' : '') + (x.leaked ? ' leaked' : '') + hl("n"+x.id) + '">' +
+          '<div class="nhead"><span class="addr">' + hex(x.addr) + '</span>' + tags + '</div>' +
+          '<div class="fields"><div class="f"><small>prev</small>' + ptr(x.prev) + '</div><div class="f data"><small>data</small>' + x.data + '</div><div class="f"><small>next</small>' + ptr(x.next) + '</div></div>' +
+          '</div></div></div>';
+      });
+      L += '</div>';
+    }
+    document.getElementById("list").innerHTML = L;
+  }
+
+  function renderJumps(){
+    var curCp = null;
+    for (var i = cur; i >= 0; i--){ if (steps[i].cp){ curCp = steps[i].cp; break; } }
+    var have = {}; steps.forEach(function(s){ if (s.cp) have[s.cp] = true; });
+    document.getElementById("jumps").innerHTML = CPS.filter(function(c){ return have[c.id]; }).map(function(c){
+      return '<button type="button" data-cp="' + c.id + '" class="' + (c.id === curCp ? 'cur' : '') + '">' + c.label + '</button>';
+    }).join("");
+  }
+
+  function render(){
+    var st = steps[cur];
+    renderCode(st); renderExplain(st); renderState(st); renderJumps();
+    document.getElementById("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    document.getElementById("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    document.getElementById("back").disabled = cur === 0;
+    document.getElementById("next").disabled = cur === steps.length - 1;
+  }
+  function rebuild(keep){ steps = build(); if (!keep) cur = 0; if (cur > steps.length - 1) cur = steps.length - 1; render(); }
+
+  document.getElementById("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  document.getElementById("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  document.getElementById("jumps").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cp]"); if (!b) return;
+    for (var i = 0; i < steps.length; i++){ if (steps[i].cp === b.getAttribute("data-cp")){ cur = i; render(); return; } }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".modes button"), function(btn){
+    btn.addEventListener("click", function(){
+      mode = btn.getAttribute("data-mode");
+      Array.prototype.forEach.call(document.querySelectorAll(".modes button"), function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      rebuild(false);
+    });
+  });
+  document.getElementById("tryForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var err = document.getElementById("err");
+    var parts = document.getElementById("valsInput").value.trim().split(/[\s,]+/).filter(Boolean);
+    if (parts.length < 1 || parts.length > 6){ err.textContent = "Enter between 1 and 6 values."; return; }
+    var out = [];
+    for (var i = 0; i < parts.length; i++){
+      if (!/^-?\d{1,6}$/.test(parts[i])){ err.textContent = "\"" + parts[i] + "\" is not a whole number (up to 6 digits)."; return; }
+      out.push(parseInt(parts[i], 10));
+    }
+    err.textContent = ""; vals = out; rebuild(false);
+  });
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var btn = this, txt = document.getElementById("answerCode").textContent;
+    try {
+      navigator.clipboard.writeText(txt).then(function(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy code"; }, 1500); },
+        function(){ btn.textContent = "Select and copy manually"; });
+    } catch(ex){ btn.textContent = "Select and copy manually"; }
+  });
+
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

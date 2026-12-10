@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timing Ratio Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: two stopwatch runs of the same algorithm on an exam page, red-pen points in the margin
+   PICTURE: Run 1 and Run 2 cards (N, f(N), time) with the unknown as "?" until solved
+   COLOUR and TYPE: white ruled paper, blue-black ink, red pen accent; STIX math, Atkinson UI
+   LAYOUT: one narrow column: runs, work lines, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--ok:light-dark(#137a3f,#4fd18a);--hi:light-dark(#fff4d6,#2c2716);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.on,button.pri{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:16px 16px 10px;box-shadow:0 8px 24px -16px #0004;
+background-image:repeating-linear-gradient(to bottom,transparent 0 47px,var(--rule) 47px 48px);background-position:0 30px}
+.q{margin:0 0 12px;font-size:15px}
+.runs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch;margin-bottom:12px}
+.run{border:1.5px solid var(--ink);border-radius:10px;background:var(--paper);padding:8px 10px}
+.run h3{margin:0 0 4px;font-size:13px;color:var(--mute);font-weight:700}
+.run dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font:17px/1.35 "STIX Two Text",serif}
+.run dt{color:var(--mute)}.run dd{margin:0;text-align:right;white-space:nowrap}
+.unk{color:var(--red);font-weight:600}
+.eq{align-self:center;font:15px "STIX Two Text",serif;color:var(--mute);text-align:center;max-width:110px}
+.eq b{display:block;color:var(--ink);font-size:18px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px;border-radius:8px;margin:2px -8px;transition:background .25s}
+.line.cur{background:var(--hi)}
+.ex{font:19px/1.4 "STIX Two Text",serif;overflow-x:auto;white-space:nowrap;padding:4px 0}
+.pt{color:var(--red);font-size:13px;white-space:nowrap;text-align:right}
+.final .ex{outline:2px solid var(--red);outline-offset:4px;border-radius:4px;display:inline-block;padding:4px 8px;justify-self:start}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 3px}
+.fr>span:first-child{border-bottom:1.2px solid currentColor;padding:0 3px}
+.fr>span{font-size:.85em;line-height:1.3;white-space:nowrap}
+sup,sub{font-size:.65em}
+.card{margin-top:14px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 4px}
+.card p{margin:6px 0}.card .m{font:18px/1.45 "STIX Two Text",serif;overflow-x:auto;white-space:nowrap}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red)}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input,select{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.ref{font:17px/1.9 "STIX Two Text",serif}
+@media(max-width:520px){.runs{grid-template-columns:minmax(0,1fr)}.eq{max-width:none}}
+@media(prefers-reduced-motion:reduce){.line{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Timing questions: one ratio, four points</h1>
+  <p class="sub">FE Summer 2008 · Part A · Q2 (8 pts). Red marks = where the key gives points.</p>
+  <div class="tabs">
+    <button id="tabA" class="on">a) O(lg N) → find N</button>
+    <button id="tabB">b) O(N² lg N) → find time</button>
+  </div>
+
+  <div class="paper">
+    <p class="q" id="q"></p>
+    <div class="runs" id="runs"></div>
+    <div id="work"></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>Try your own version</summary>
+    <div class="grid" id="params"></div>
+    <button id="reset">Reset to exam question</button>
+  </details>
+
+  <details>
+    <summary>Logs you should know cold</summary>
+    <div class="ref">lg 2 = 1 · lg 4 = 2 · lg 8 = 3 · lg 16 = 4<br>lg 32 = 5 · lg 64 = 6 · lg 128 = 7 · lg 256 = 8<br>lg 1024 = 10 &nbsp;(lg x = k ⇔ x = 2<sup>k</sup>)</div>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const nice=x=>{if(!Number.isFinite(x))return '—';const r=Math.round(x*1000)/1000;return String(r).replace(/-/g,'−')};
+const fr=(n,d)=>`<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+const lg=Math.log2;
+const F={
+ lg:{name:'O(lg N)',s:v=>`lg ${v}`,f:N=>lg(N),e:N=>nice(lg(N)),why:N=>`lg ${N} = ${nice(lg(N))}`+(Number.isInteger(lg(N))?` (2<sup>${lg(N)}</sup> = ${N})`:'')},
+ N:{name:'O(N)',s:v=>v,f:N=>N,e:N=>nice(N),why:N=>`${N} = ${N}`},
+ NlgN:{name:'O(N lg N)',s:v=>`${v} lg ${v}`,f:N=>N*lg(N),e:N=>`${N} · ${nice(lg(N))}`,why:N=>`lg ${N} = ${nice(lg(N))}`},
+ N2:{name:'O(N²)',s:v=>`${v}<sup>2</sup>`,f:N=>N*N,e:N=>nice(N*N),why:N=>`${N}<sup>2</sup> = ${N*N}`},
+ N2lg:{name:'O(N² lg N)',s:v=>`${v}<sup>2</sup> lg ${v}`,f:N=>N*N*lg(N),e:N=>`${N*N} · ${nice(lg(N))}`,why:N=>`${N}<sup>2</sup> = ${N*N}, lg ${N} = ${nice(lg(N))}`},
+ N3:{name:'O(N³)',s:v=>`${v}<sup>3</sup>`,f:N=>N**3,e:N=>nice(N**3),why:N=>`${N}<sup>3</sup> = ${N**3}`},
+ E:{name:'O(2ᴺ)',s:v=>`2<sup>${v}</sup>`,f:N=>2**N,e:N=>nice(2**N),why:N=>`2<sup>${N}</sup> = ${2**N}`}
+};
+const inv={
+ lg:T=>[2**T,`N<sub>2</sub> = 2<sup>${nice(T)}</sup>`,'Undo lg: lg x = k means x = 2<sup>k</sup>.'],
+ N:T=>[T,`N<sub>2</sub>`,'Linear: nothing to undo.'],
+ N2:T=>[Math.sqrt(T),`N<sub>2</sub> = √${nice(T)}`,'Undo the square: take the square root.'],
+ N3:T=>[Math.cbrt(T),`N<sub>2</sub> = ∛${nice(T)}`,'Undo the cube: take the cube root.'],
+ E:T=>[lg(T),`N<sub>2</sub> = lg ${nice(T)}`,'Undo 2<sup>N</sup>: take lg.']
+};
+const bis=(f,T)=>{let lo=1,hi=1e9;for(let i=0;i<200;i++){const m=(lo+hi)/2;f(m)<T?lo=m:hi=m}return lo};
+
+const DEF={a:{fn:'lg',mode:'N',N1:32,t1:10,N2:64,t2:14},b:{fn:'N2lg',mode:'t',N1:4,t1:6,N2:8,t2:10}};
+const S={part:'a',step:{a:0,b:0},P:JSON.parse(JSON.stringify(DEF))};
+const s1='N<sub>1</sub>',s2='N<sub>2</sub>',T1='t<sub>1</sub>',T2='t<sub>2</sub>';
+
+function solve(P){const c=F[P.fn];
+  if(P.mode==='t')return {t2:P.t1*c.f(P.N2)/c.f(P.N1)};
+  const T=c.f(P.N1)*P.t2/P.t1;
+  if(inv[P.fn]){const [N,txt,why]=inv[P.fn](T);return {T,N,txt,why}}
+  const N=bis(c.f,T);return {T,N,txt:`try powers of 2: ${s2}`,why:`No algebra trick for ${c.s('N')}: test N = 2, 4, 8, 16, … until ${c.s('N')} hits ${nice(T)}.`};
+}
+
+function steps(P){
+  const c=F[P.fn],R=solve(P),fN=P.mode==='N',ms=x=>`${x} ms`;
+  const right2=fN?fr(c.s(s2),ms(P.t2)):fr(c.s(P.N2),T2);
+  const right3=fN?fr(c.s(s2),ms(P.t2)):fr(c.e(P.N2),T2);
+  const k=c.f(P.N1)/P.t1;
+  return [
+   {t:'Set up the ratio',pts:0,
+    ex:`${fr(c.s(s1),T1)} = ${fr(c.s(s2),T2)}`,
+    rule:`<p>Same algorithm ⇒ time = c · ${c.s('N')}. So <b>${c.s('N')} ÷ time is the same for both runs</b>. Write it for each run and set equal.</p>`},
+   {t:'Plug in the numbers',pts:1,
+    ex:`${fr(c.s(P.N1),ms(P.t1))} = ${right2}`,
+    rule:`<p>Run 1 is fully known. Run 2 has one unknown: ${fN?s2:T2}.</p>`},
+   {t:'Evaluate the known values',pts:1,
+    ex:`${fr(c.e(P.N1),ms(P.t1))} = ${right3}`,
+    rule:`<p class="m">${c.why(P.N1)}${fN?'':` &nbsp;·&nbsp; ${c.why(P.N2)}`}</p>`},
+   {t:'Isolate the unknown',pts:1,
+    ex:fN?`${c.s(s2)} = ${fr(`${c.e(P.N1)} · ${ms(P.t2)}`,ms(P.t1))} = ${nice(R.T)}`
+         :`${T2} = ${fr(`${c.e(P.N2)} · ${ms(P.t1)}`,c.e(P.N1))}`,
+    rule:`<p>Cross-multiply, then divide. ms cancels top and bottom${fN?'':', except the one you keep for the answer'}.</p>`},
+   {t:fN?'Undo the function':'Compute the time',pts:1,final:true,
+    ex:fN?`${R.txt} = ${nice(R.N)}`:`${T2} = ${nice(R.t2)} ms`,
+    rule:`${fN?`<p>${R.why}</p>`:''}<p>Check: Run 1 gives ${nice(k)} per ms; Run 2 gives ${fN?`${c.e(nice(R.N)).replace('NaN','—')} ÷ ${P.t2}`:`${c.e(P.N2)} ÷ ${nice(R.t2)}`} = ${nice(fN?c.f(R.N)/P.t2:c.f(P.N2)/R.t2)} per ms ✓</p>`}
+  ];
+}
+
+function render(){
+  const pt=S.part,P=S.P[pt],c=F[P.fn],st=steps(P),k=S.step[pt],R=solve(P),fN=P.mode==='N',done=k===st.length-1;
+  $('tabA').classList.toggle('on',pt==='a');$('tabB').classList.toggle('on',pt==='b');
+  $('q').innerHTML=fN?`An ${c.name} algorithm runs ${P.t1} ms when N = ${P.N1}. What N makes it run ${P.t2} ms?`
+                     :`An ${c.name} algorithm runs ${P.t1} ms when N = ${P.N1}. How long when N = ${P.N2}?`;
+  const run=(h,N,t,uN,uT)=>`<div class="run"><h3>${h}</h3><dl><dt>N</dt><dd class="${uN?'unk':''}">${uN?(done?nice(N):'?'):N}</dd>
+    <dt>${c.s('N')}</dt><dd>${uN&&!done?'?':k>=2||!uN&&!uT?c.e(uN?nice(N):N):c.s(N)}</dd>
+    <dt>time</dt><dd class="${uT?'unk':''}">${uT?(done?nice(t)+' ms':'?'):t+' ms'}</dd></dl></div>`;
+  $('runs').innerHTML=run('Run 1',P.N1,P.t1,0,0)+
+    `<div class="eq">same<b>${c.s('N')} ÷ t</b>${k>=2?nice(c.f(P.N1)/P.t1)+' per ms':''}</div>`+
+    run('Run 2',fN?R.N:P.N2,fN?P.t2:R.t2,fN,!fN);
+  $('work').innerHTML=st.slice(0,k+1).map((s,i)=>`<div class="line${i===k?' cur':''}${s.final?' final':''}"><div class="ex">${s.ex}</div><div class="pt">${s.pts?'(1 point)':''}</div></div>`).join('');
+  $('rule').innerHTML=`<h2>${st[k].t}</h2>${st[k].rule}`;
+  $('back').disabled=k===0;$('next').disabled=done;
+  $('cnt').textContent=`Step ${k+1} of ${st.length}`;
+  let n=0;$('jumps').innerHTML=st.map((x,i)=>x.pts?`<button data-i="${i}" class="${i===k?'on':''}">${++n} pt: ${x.t}</button>`:'').join('');
+  if(!$('params').contains(document.activeElement)){
+    const opt=Object.entries(F).map(([v,o])=>`<option value="${v}"${v===P.fn?' selected':''}>${o.name}</option>`).join('');
+    $('params').innerHTML=`<label>Algorithm<select data-p="fn">${opt}</select></label>
+     <label>Find<select data-p="mode"><option value="N"${fN?' selected':''}>input size N₂</option><option value="t"${fN?'':' selected'}>time t₂</option></select></label>
+     <label>N₁<input data-p="N1" type="number" min="2" max="100000" value="${P.N1}"></label>
+     <label>t₁ (ms)<input data-p="t1" type="number" min="1" max="100000" value="${P.t1}"></label>
+     ${fN?`<label>t₂ (ms)<input data-p="t2" type="number" min="1" max="100000" value="${P.t2}"></label>`
+         :`<label>N₂<input data-p="N2" type="number" min="2" max="100000" value="${P.N2}"></label>`}`;
+  }
+}
+
+const go=d=>{S.step[S.part]=Math.max(0,Math.min(4,S.step[S.part]+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('tabA').onclick=()=>{S.part='a';render()};$('tabB').onclick=()=>{S.part='b';render()};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){S.step[S.part]=+b.dataset.i;render()}};
+const upd=e=>{const i=e.target.dataset.p;if(!i)return;const P=S.P[S.part];
+  if(e.target.tagName==='SELECT'){P[i]=e.target.value;$('params').innerHTML='';render();return}
+  let v=parseFloat(e.target.value);if(!Number.isFinite(v))return;v=Math.max(+e.target.min,Math.min(+e.target.max,v));P[i]=v;render()};
+$('params').addEventListener('input',upd);$('params').addEventListener('change',e=>{if(e.target.tagName==='SELECT')upd(e)});
+$('reset').onclick=()=>{S.P[S.part]=JSON.parse(JSON.stringify(DEF[S.part]));$('params').innerHTML='';document.activeElement.blur();render()};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+render();
+}
+</script>
+</body>
+</html>

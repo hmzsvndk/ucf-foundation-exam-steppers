@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recursive rsum call-stack stepper (Q3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,pre,.c,.pl,.fr{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.arr{display:flex;flex-wrap:wrap;row-gap:6px}
+.cell{display:flex;flex-direction:column;align-items:center}
+.c{min-width:34px;height:32px;border:1.5px solid var(--ink);margin-right:-1.5px;display:grid;place-items:center;font-size:.88rem;padding:0 3px}
+.c.out{color:var(--garb);border-color:var(--rule)}
+.c.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.c.wait{background:var(--ptr-bg);color:var(--ptr)}
+.c.sum{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.ix{font-size:.68rem;color:var(--muted);height:14px;line-height:14px}
+.pl{font-size:.66rem;font-weight:600;color:var(--ptr);height:15px;line-height:15px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.78rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--rule)}
+.stack{display:flex;flex-direction:column-reverse;gap:4px;min-height:40px}
+.fr{border:1.5px solid var(--rule);border-radius:8px;padding:5px 10px;font-size:.8rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fr.top{border-color:var(--ink);box-shadow:inset 3px 0 0 var(--amber)}
+.fr.main{border-style:dashed}
+.fr .ret{color:var(--muted)}
+.fr .ret b{color:var(--teal)}
+.fr.gone{opacity:.35;text-decoration:line-through}
+.depth{font-size:.8rem;color:var(--muted);margin-top:6px}
+pre{margin:0;overflow-x:auto;font-size:.8rem;line-height:1.55;background:var(--code);border-radius:8px;padding:8px 0}
+pre span{display:block;padding:0 10px;white-space:pre}
+pre span.on{background:var(--hl);font-weight:600}
+pre span.cm{color:var(--muted)}
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.badge.bad{background:var(--no-bg);color:var(--no)}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.own .f{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:8px;font-size:.95rem}
+.own input{font-family:"JetBrains Mono",monospace;font-size:16px;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+#aIn{flex:1 1 240px}
+#fIn,#lIn{width:70px}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Recursion, one call at a time</h1>
+  <p class="sub">Q3 (8 pts). <code>rsum(list, 2, 7)</code> adds list[2] through list[7]. Each call handles one element and hands the rest to a smaller call, until only one element is left.</p>
+
+  <section class="sheet">
+    <p class="lbl">The array</p>
+    <div class="arr" id="arr"></div>
+    <div class="legend">
+      <span><i style="background:var(--amber)"></i>A[first] of the call running now</span>
+      <span><i style="background:var(--ptr-bg)"></i>waiting to be added</span>
+      <span><i style="background:var(--teal-bg)"></i>already added into a returned sum</span>
+    </div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">Call stack (newest call on top)</p>
+    <div class="stack" id="stack"></div>
+    <div class="depth" id="depth"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">Code (yellow = line running now)</p>
+    <pre id="code"></pre>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet own">
+    <p class="lbl">Try your own array and range (up to 12 numbers, 0 ≤ first ≤ last)</p>
+    <div class="f"><input id="aIn" value="10, 6, 4, 6, 3, 15, 11, 9, 8, 7" aria-label="array values"></div>
+    <div class="f">first <input id="fIn" type="number" value="2" inputmode="numeric"> last <input id="lIn" type="number" value="7" inputmode="numeric"> <button id="load">Load</button></div>
+    <div class="err" id="err" role="alert"></div>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const CODE = [
+  '/* in main */',
+  'result = rsum(list, 2, 7);',
+  '',
+  'int rsum(int A[], int first, int last)',
+  '{',
+  '    if (first == last)',
+  '        return A[first];',
+  '    return (A[first] + rsum(A, first+1, last));',
+  '}'
+];
+const LN = {call:1, head:3, iff:5, base:6, rec:7};
+
+let A = [10, 6, 4, 6, 3, 15, 11, 9, 8, 7], FIRST = 2, LAST = 7, S = [], cur = 0, jumps = [];
+
+function build(){
+  $('code').innerHTML = CODE.map((l, i) => `<span class="${l.startsWith('/*') ? 'cm' : ''}">${(i === 1 ? `result = rsum(list, ${FIRST}, ${LAST});` : l) || ' '}</span>`).join('');
+  S = []; jumps = [];
+  const stack = [];                 // frames: {first, got (returned value from child) , ret}
+  const gone = [];                  // frames just popped (shown faded for one step)
+  let summedFrom = null, result = null;
+  const snap = (line, msg, rule, o = {}) => S.push(Object.assign({line, msg, rule,
+    stack: stack.map(f => Object.assign({}, f)), summedFrom, result}, o));
+
+  snap(LN.call, `main calls <code>rsum(list, ${FIRST}, ${LAST})</code>: add A[${FIRST}] through A[${LAST}].`,
+    '<b>Rule:</b> recursion = base case (the smallest problem, answered directly) + recursive case (do one piece, let a smaller call do the rest).');
+  jumps.push(['Start', 0]);
+
+  for (let f = FIRST; f <= LAST; f++){
+    stack.push({first: f});
+    snap(LN.head, `New call: <code>rsum(A, ${f}, ${LAST})</code>. It gets its own copy of first = ${f}.`,
+      f === FIRST ? '<b>Rule:</b> every call gets its own first and last. Nothing is shared except the array.' : `<b>Rule:</b> the problem shrank by one: ${LAST - f + 1} element${LAST - f ? 's' : ''} left.`, {top: f});
+    if (f < LAST){
+      snap(LN.iff, `<code>first == last</code>? ${f} == ${LAST} → false.`, '<b>Rule:</b> more than one element left → recursive case.', {top: f});
+      stack[stack.length - 1].pend = true;
+      snap(LN.rec, `Needs <code>A[${f}] + rsum(A, ${f + 1}, ${LAST})</code> = <code>${A[f]} + ?</code>. It can't finish until the inner call returns, so it waits.`,
+        '<b>Rule:</b> pass <code>first+1</code>, not <code>first++</code> or the same first. The call must get closer to the base case.', {top: f});
+    } else {
+      snap(LN.iff, `<code>first == last</code>? ${f} == ${LAST} → <b>true</b>. Base case.`, '<b>Rule:</b> one element left: the sum is just that element.', {top: f});
+      stack[stack.length - 1].ret = A[f];
+      summedFrom = f;
+      snap(LN.base, `<code>return A[${f}]</code> → returns <b>${A[f]}</b>. Now the calls start finishing, newest first.`,
+        '<b>Rule:</b> without a base case the calls never stop (stack overflow).', {top: f});
+      jumps.push(['Base case', S.length - 1]);
+    }
+  }
+  // unwind
+  while (stack.length){
+    const done = stack.pop();
+    const v = done.ret;
+    if (!stack.length){
+      result = v;
+      snap(LN.call, `<code>rsum(A, ${FIRST}, ${LAST})</code> returns ${v} to main → <code>result = ${v}</code>.`,
+        '<b>Rule:</b> the first call made is the last one to finish.', {fin: true, popped: done.first});
+      jumps.push(['Result', S.length - 1]);
+      break;
+    }
+    const p = stack[stack.length - 1];
+    p.got = v; p.ret = A[p.first] + v; p.pend = false;
+    summedFrom = p.first;
+    snap(LN.rec, `<code>rsum(A, ${done.first}, ${LAST})</code> returned ${v}. The call below it finishes: <code>${A[p.first]} + ${v} = ${p.ret}</code>.`,
+      '<b>Rule:</b> the + happens on the way back down, after the inner call returns.', {top: p.first, popped: done.first});
+    if (done.first === LAST) jumps.push(['1st return', S.length - 1]);
+  }
+  $('jumps').innerHTML = jumps.map(([t, k]) => `<button data-k="${k}">${t}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+  go(0);
+}
+
+function render(){
+  const s = S[cur];
+  const top = s.stack.length ? s.stack[s.stack.length - 1].first : null;
+  const active = new Set(s.stack.map(f => f.first));
+  $('arr').innerHTML = A.map((v, i) => {
+    const tags = [];
+    if (i === FIRST) tags.push('first');
+    if (i === LAST) tags.push('last');
+    let c = 'c';
+    if (i < FIRST || i > LAST) c += ' out';
+    else if (s.summedFrom !== null && i >= s.summedFrom) c += ' sum';
+    else if (i === top) c += ' now';
+    else if (active.has(i)) c += ' wait';
+    return `<span class="cell"><span class="pl">${tags.join(',')}</span><span class="${c}">${v}</span><span class="ix">${i}</span></span>`;
+  }).join('');
+
+  let h = `<div class="fr main"><span>main</span><span class="ret">result = ${s.result === null ? '?' : `<b>${s.result}</b>`}</span></div>`;
+  s.stack.forEach((f, k) => {
+    const isTop = k === s.stack.length - 1;
+    let r;
+    if (f.ret !== undefined && f.got === undefined) r = `returns <b>${f.ret}</b>`;
+    else if (f.ret !== undefined) r = `${A[f.first]} + ${f.got} = <b>${f.ret}</b>`;
+    else if (f.pend) r = `waiting: ${A[f.first]} + ?`;
+    else r = 'checking…';
+    h += `<div class="fr${isTop ? ' top' : ''}"><span>rsum(A, ${f.first}, ${LAST})</span><span class="ret">${r}</span></div>`;
+  });
+  if (s.popped !== undefined) h += `<div class="fr gone"><span>rsum(A, ${s.popped}, ${LAST})</span><span>finished</span></div>`;
+  $('stack').innerHTML = h;
+  $('depth').textContent = `${s.stack.length} rsum call${s.stack.length === 1 ? '' : 's'} on the stack (most at once: ${LAST - FIRST + 1}).`;
+
+  document.querySelectorAll('#code span').forEach((sp, i) => sp.classList.toggle('on', i === s.line));
+  $('what').innerHTML = s.msg;
+  $('rule').innerHTML = s.rule;
+  const bd = $('badge'); bd.classList.remove('bad');
+  if (s.fin){
+    const loop = A.slice(FIRST, LAST + 1).reduce((a, b) => a + b, 0);
+    const ok = loop === s.result;
+    bd.textContent = ok ? `result = ${s.result} = ${A.slice(FIRST, LAST + 1).join(' + ')} ✓ (same as a plain loop)` : 'Mismatch with a plain loop!';
+    if (!ok) bd.classList.add('bad');
+    bd.classList.add('on');
+  } else bd.classList.remove('on');
+  $('count').textContent = `Step ${cur + 1} of ${S.length}`;
+  $('back').disabled = cur === 0;
+  $('next').disabled = cur === S.length - 1;
+  const here = jumps.filter(j => j[1] <= cur).length - 1;
+  $('jumps').querySelectorAll('button').forEach((b, i) => b.classList.toggle('here', i === here));
+}
+function go(k){ cur = Math.max(0, Math.min(S.length - 1, k)); render(); }
+$('back').onclick = () => go(cur - 1);
+$('next').onclick = () => go(cur + 1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+function load(){
+  const raw = $('aIn').value.trim().split(/[\s,]+/).filter(Boolean);
+  const f = Math.round(+$('fIn').value), l = Math.round(+$('lIn').value);
+  if (!raw.length || raw.length > 12 || raw.some(x => !/^-?\d{1,4}$/.test(x))){ $('err').textContent = 'Use 1 to 12 whole numbers (up to 4 digits).'; return; }
+  if (!(f >= 0 && l < raw.length && Number.isInteger(f) && Number.isInteger(l))){ $('err').textContent = `first and last must be indexes from 0 to ${raw.length - 1}.`; return; }
+  if (f > l){ $('err').textContent = 'first > last never reaches first == last, so this rsum would recurse forever. Use first ≤ last.'; return; }
+  $('err').textContent = '';
+  A = raw.map(Number); FIRST = f; LAST = l; build();
+}
+$('load').onclick = load;
+build();
+}
+</script>
+</body>
+</html>

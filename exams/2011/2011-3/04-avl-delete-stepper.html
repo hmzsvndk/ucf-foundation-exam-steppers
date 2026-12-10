@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Delete Stepper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the exam's tree drawing, re-inked after every move, with A/B/C written in red like the key
+   PICTURE: the AVL tree (circles, heights, A/B/C and T0–T3 tags) filling the sea panel
+   COLOUR and TYPE: land #fbfbf2, sea panel, magenta for the walk-up path, brown for imbalance; Overpass + Overpass Mono
+   LAYOUT: tree on top, controls + rule under it, then the checklist | try your own, stacked on phones */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --red:light-dark(#d4241b,#ff6b5f);--mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);
+ --node:light-dark(#ffffff,#16303c);--ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.map{background:var(--sea);border-radius:14px;padding:12px;margin-top:16px}
+.stage{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600;font-size:14px;padding:2px 6px 6px}
+.stage .tagp{background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 10px;font-size:13px}
+.scroll{overflow-x:auto}
+svg{display:block;margin:0 auto}
+svg text{font-family:Overpass,sans-serif}
+.edge{stroke:var(--ink);stroke-width:1.6}
+.nc{fill:var(--node);stroke:var(--ink);stroke-width:1.8}
+.nk{fill:var(--ink);font:600 15px 'Overpass Mono',monospace}
+.nh{fill:var(--mute);font-size:11px;paint-order:stroke;stroke:var(--sea);stroke-width:4px;stroke-linejoin:round}
+.path .nc{stroke:var(--mag);stroke-width:3}
+.imb .nc{stroke:var(--brown);stroke-width:3.4;fill:color-mix(in srgb,var(--brown) 18%,var(--node))}
+.del .nc{stroke:var(--red);stroke-dasharray:4 3}
+.new .nc{stroke:var(--ok);stroke-width:3}
+.xm{stroke:var(--red);stroke-width:2.6}
+.lab{fill:var(--red);font-weight:800;font-size:16px}
+.tt{fill:var(--brown);font-weight:600;font-size:12px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line)}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:920px}
+.explain.warn{border-color:var(--brown)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:22px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:19px;margin:0 0 8px}
+ol.rules{margin:0;padding-left:1.3em}ol.rules li{margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:2.5px solid}
+label{font-size:14px;font-weight:600;display:grid;gap:4px;margin-top:8px}
+input,select{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.err{color:var(--brown);font-weight:600;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>AVL delete: two restructures</h1>
+  <p class="sub">Fall 2011, Part A Q4 (10 pts). Delete, then walk back up to the root checking heights. Every unbalanced node gets a trinode restructure, and a delete can need more than one.</p>
+
+  <div class="map">
+    <div class="stage"><span id="stage"></span><span class="tagp" id="tagp"></span></div>
+    <div class="scroll"><svg id="pic" role="img" aria-label="AVL tree"></svg></div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="legend">
+    <span><i style="border-color:var(--mag)"></i>checking on the way up</span>
+    <span><i style="border-color:var(--brown);background:color-mix(in srgb,var(--brown) 18%,transparent)"></i>unbalanced (heights differ by 2)</span>
+    <span><i style="border-color:var(--ok)"></i>just inserted</span>
+    <span>small number = height (leaf 0, empty −1)</span>
+  </div>
+
+  <div class="grid">
+    <div>
+      <h2>The rule each step uses</h2>
+      <ol class="rules">
+        <li><b>Delete like a BST.</b> Leaf: remove it. One child: the child moves up. Two children: swap in the max of the left subtree (or the min of the right).</li>
+        <li><b>Walk up</b> from where a node was really removed, all the way to the root. At each node compare left and right heights.</li>
+        <li><b>Differ by 2?</b> z = that node, y = its taller child, x = y's taller child. If y's children are tied, pick x on the same side as y (single rotation).</li>
+        <li><b>Label A, B, C</b> = x, y, z in sorted order. B becomes the subtree root, A goes left, C goes right. T0–T3 hang back on in left-to-right order.</li>
+        <li><b>Keep walking up.</b> Unlike insert, a delete can make the tree shorter higher up, so another node may now be unbalanced.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Try your own</h2>
+      <label>Starting tree (keys inserted as a plain BST in this order; must be a valid AVL tree)<input id="keys" value="40 30 50 15 35 45 80 6 41 48 75 46"></label>
+      <label>Operations (e.g. "delete 35" or "insert 20, delete 6")<input id="ops" value="delete 35"></label>
+      <label>Two-children delete uses<select id="mode"><option value="pred">max of left subtree</option><option value="succ">min of right subtree</option></select></label>
+      <div class="row"><button id="load" class="pri">Load</button><button id="exam">Exam question</button></div>
+      <div class="err" id="err"></div>
+      <p class="note">Tip: keys listed in level order (top row first) rebuild the exact picture from an exam.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+/*LOGIC*/
+const H=n=>n?1+Math.max(H(n.l),H(n.r)):-1;
+const clone=n=>n?{k:n.k,l:clone(n.l),r:clone(n.r)}:null;
+function bstInsert(root,k){const nn={k,l:null,r:null};if(!root)return nn;let p=root;for(;;){if(k===p.k)throw Error(`Duplicate key ${k}`);const s=k<p.k?'l':'r';if(!p[s]){p[s]=nn;return root;}p=p[s];}}
+function isAVL(n){if(!n)return true;return Math.abs(H(n.l)-H(n.r))<=1&&isAVL(n.l)&&isAVL(n.r);}
+function sim(keys,ops,mode){
+  let root=null;for(const k of keys)root=bstInsert(root,k);
+  if(!isAVL(root))throw Error('That starting tree is not a valid AVL tree.');
+  const steps=[],marks={};let rc=0;
+  const snap=(text,ann={},stage='',tag='',mark,warn)=>{steps.push({t:clone(root),text,ann,stage,tag,warn});if(mark&&!(mark in marks))marks[mark]=steps.length-1;};
+  snap('Starting tree. It is a valid AVL tree: at every node the left and right heights differ by at most 1.',{},'Start');
+  const setChild=(path,i,nn)=>{if(i===0)root=nn;else{const p=path[i-1];if(p.l===path[i])p.l=nn;else p.r=nn;}};
+  function walk(path,stage,isIns){
+    for(let i=path.length-1;i>=0;i--){
+      const z=path[i],hl=H(z.l),hr=H(z.r),pa={};path.slice(0,i+1).forEach(n=>pa[n.k]={c:'path'});
+      if(Math.abs(hl-hr)<=1){snap(`Check ${z.k}: left height ${hl}, right height ${hr}. Differ by ${Math.abs(hl-hr)} → balanced, keep going up.`,{[z.k]:{c:'path'}},stage);continue;}
+      rc++;
+      const y=hl>hr?z.l:z.r,yl=H(y.l),yr=H(y.r);
+      let x;if(yl!==yr)x=yl>yr?y.l:y.r;else x=(y===z.l)?y.l:y.r;
+      const sideY=y===z.l?'left':'right',sideX=x===y.l?'left':'right';
+      const [a,b,c]=[x,y,z].sort((p,q)=>p.k-q.k);
+      let T;
+      if(b===y){T=sideY==='left'?[x.l,x.r,y.r,z.r]:[z.l,y.l,x.l,x.r];}
+      else{T=sideY==='left'?[y.l,x.l,x.r,z.r]:[z.l,x.l,x.r,y.r];}
+      const ann={[a.k]:{lab:'A'},[b.k]:{lab:'B'},[c.k]:{lab:'C'}};ann[z.k].c='imb';
+      T.forEach((t,j)=>{if(t)ann[t.k]={...(ann[t.k]||{}),T:'T'+j};});
+      const kind=sideY===sideX?`${sideY}-${sideX}: same side → single rotation`:`${sideY}-${sideX}: zig-zag → double rotation`;
+      snap(`Check ${z.k}: left height ${hl}, right height ${hr}. They differ by 2 → UNBALANCED. z = ${z.k}, taller child y = ${y.k}, its taller child x = ${x.k}${yl===yr?' (tie, so same side as y)':''} (${kind}). Sorted: A = ${a.k}, B = ${b.k}, C = ${c.k}.`,ann,stage,`Imbalance ${rc}`,'imb'+rc,true);
+      b.l=a;b.r=c;a.l=T[0];a.r=T[1];c.l=T[2];c.r=T[3];
+      setChild(path,i,b);path[i]=b;
+      const ann2={[a.k]:{lab:'A'},[b.k]:{lab:'B'},[c.k]:{lab:'C'}};
+      snap(`Restructure: B = ${b.k} moves up to where ${z.k} was. A = ${a.k} is its left child, C = ${c.k} its right child. T0–T3 reattach left to right${T.every(t=>!t)?' (all empty here)':''}.${isIns?' After an insert, one restructure is always enough.':' Keep walking up: a delete can unbalance more nodes.'}`,ann2,stage,`After rebalance ${rc}`,'reb'+rc);
+      if(isIns)return;
+    }
+  }
+  for(const op of ops){
+    const stage=`${op.t} ${op.k}`;
+    if(op.t==='delete'){
+      const path=[];let n=root;while(n&&n.k!==op.k){path.push(n);n=op.k<n.k?n.l:n.r;}
+      if(!n){snap(`${op.k} is not in the tree, nothing to delete.`,{},stage,'','',true);continue;}
+      const pa={};path.forEach(p=>pa[p.k]={c:'path'});pa[n.k]={c:'del'};
+      snap(`Find ${op.k}: go left if smaller, right if bigger. Found it.`,pa,stage,'','del'+op.k);
+      const ci=path.length;path.push(n);
+      if(n.l&&n.r){
+        const side=mode==='pred'?'l':'r';let m=n[side];const sp=[];while(m[side==='l'?'r':'l']){sp.push(m);m=m[side==='l'?'r':'l'];}
+        const old=n.k;
+        snap(`${old} has two children. Replace it with the ${mode==='pred'?'max of its left subtree':'min of its right subtree'}: ${m.k}. Then delete ${m.k} from where it was.`,{[old]:{c:'del'},[m.k]:{c:'path'}},stage);
+        n.k=m.k;path.push(...sp);
+        const par=sp.length?sp[sp.length-1]:n,child=m.l||m.r;
+        if(par===n)n[side]=child;else par[side==='l'?'r':'l']=child;
+        snap(`Copied ${m.k} into ${old}'s spot and removed the old ${m.k} node.`,{[m.k]:{c:'path'}},stage,'Removed','rm'+op.k);
+      }else{
+        const child=n.l||n.r;path.pop();
+        if(ci===0)root=child;else{const p=path[ci-1];if(p.l===n)p.l=child;else p.r=child;}
+        snap(child?`${op.k} has one child (${child.k}), which moves up into its place.`:`${op.k} is a leaf: just remove it. Now walk up from its parent${path.length?' ('+path[path.length-1].k+')':''}.`,{},stage,'Removed','rm'+op.k);
+      }
+      walk(path,stage,false);
+    }else{
+      const path=[];let n=root;while(n){if(n.k===op.k)break;path.push(n);n=op.k<n.k?n.l:n.r;}
+      if(n){snap(`${op.k} is already in the tree.`,{},stage,'','',true);continue;}
+      const nn={k:op.k,l:null,r:null};if(!path.length)root=nn;else{const p=path[path.length-1];if(op.k<p.k)p.l=nn;else p.r=nn;}
+      snap(`Insert ${op.k} as a new leaf where the BST search ends.`,{[op.k]:{c:'new'}},stage,'Inserted','ins'+op.k);
+      walk(path,stage,true);
+    }
+  }
+  snap(`Done. Final tree is a valid AVL tree${isAVL(root)?' ✓':' ✗'}: every node's left and right heights differ by at most 1.`,{},'Final','Final','end');
+  return{steps,marks,root};
+}
+function levelOrder(r){const o=[],q=r?[r]:[];while(q.length){const n=q.shift();o.push(n.k);if(n.l)q.push(n.l);if(n.r)q.push(n.r);}return o;}
+/*ENDLOGIC*/
+
+const $=id=>document.getElementById(id);
+let R,i=0;
+function layout(t){const pos={};let x=0,maxd=0;const go=(n,d)=>{if(!n)return;go(n.l,d+1);pos[n.k]={x:x++,d};maxd=Math.max(maxd,d);go(n.r,d+1);};go(t,0);return{pos,count:x,maxd};}
+function draw(s){
+  const {pos,count,maxd}=layout(s.t),PAD=window.innerWidth<520?12:24,avail=$('pic').parentNode.clientWidth-PAD*2-4,DX=Math.max(28,Math.min(50,Math.floor(avail/Math.max(count,1)))),RAD=Math.min(18,Math.round(DX*.4)),DY=62,W=Math.max(count*DX+PAD*2,300),Ht=(maxd+1)*DY+44;
+  const svg=$('pic');svg.setAttribute('width',W);svg.setAttribute('height',Ht);svg.setAttribute('viewBox',`0 0 ${W} ${Ht}`);
+  const X=k=>PAD+DX/2+pos[k].x*DX,Y=k=>34+pos[k].d*DY;
+  let e='',nd='';
+  const go=n=>{if(!n)return;for(const c of [n.l,n.r])if(c)e+=`<line class="edge" x1="${X(n.k)}" y1="${Y(n.k)}" x2="${X(c.k)}" y2="${Y(c.k)}"/>`;
+    const a=s.ann[n.k]||{},x=X(n.k),y=Y(n.k);
+    nd+=`<g class="${a.c||''}"><circle class="nc" cx="${x}" cy="${y}" r="${RAD}"/><text class="nk" x="${x}" y="${y+5}" style="font-size:${RAD<13?12:RAD<16?13:15}px" text-anchor="middle">${n.k}</text></g><text class="nh" x="${x+RAD+2}" y="${y+4}">${H(n)}</text>`;
+    if(a.c==='del')nd+=`<path class="xm" d="M${x-RAD} ${y-RAD}L${x+RAD} ${y+RAD}M${x+RAD} ${y-RAD}L${x-RAD} ${y+RAD}"/>`;
+    if(a.lab)nd+=`<text class="lab" x="${x-RAD-4}" y="${y-RAD+6}" text-anchor="end">${a.lab}</text>`;
+    if(a.T)nd+=`<text class="tt" x="${x}" y="${y+RAD+14}" text-anchor="middle">${a.T}</text>`;
+    go(n.l);go(n.r);};
+  go(s.t);
+  svg.innerHTML=s.t?e+nd:`<text x="${W/2}" y="40" text-anchor="middle" class="nh" style="font-size:15px">empty tree</text>`;
+}
+function render(){
+  const s=R.steps[i];draw(s);
+  $('stage').textContent=s.stage;$('tagp').textContent=s.tag||'';$('tagp').style.visibility=s.tag?'visible':'hidden';
+  const ex=$('explain');ex.textContent=s.text;ex.classList.toggle('warn',!!s.warn);
+  $('count').textContent=`Step ${i+1} / ${R.steps.length}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===R.steps.length-1;
+  const J=[['Start',0]];
+  for(const [m,k] of Object.entries(R.marks).sort((a,b)=>a[1]-b[1])){
+    if(m.startsWith('rm'))J.push([`Delete ${m.slice(2)}`,k]);
+    else if(m.startsWith('ins'))J.push([`Insert ${m.slice(3)}`,k]);
+    else if(m.startsWith('imb'))J.push([`Imbalance ${m.slice(3)}`,k]);
+    else if(m.startsWith('reb'))J.push([`After rebalance ${m.slice(3)}${R.exam?' = ('+'ab'[+m.slice(3)-1]+')':''}`,k]);
+    else if(m==='end')J.push(['Final',k]);
+  }
+  $('jumps').innerHTML=J.map(([l,k])=>`<button data-j="${k}" class="${k===i?'cur':''}">${l}</button>`).join('');
+}
+function load(){
+  $('err').textContent='';
+  try{
+    const keys=$('keys').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    if(keys.some(k=>!Number.isFinite(k)))throw Error('Starting keys must be numbers.');
+    if(keys.length>31)throw Error('Use at most 31 keys.');
+    const ops=[...$('ops').value.matchAll(/(del(?:ete)?|ins(?:ert)?|-|\+)\s*(-?\d+(?:\.\d+)?)/gi)].map(m=>({t:/^(del|-)/i.test(m[1])?'delete':'insert',k:+m[2]}));
+    R=sim(keys,ops,$('mode').value);
+    R.exam=$('keys').value.trim()==='40 30 50 15 35 45 80 6 41 48 75 46'&&/^\s*delete 35\s*$/i.test($('ops').value);
+    i=0;render();
+  }catch(e){$('err').textContent=e.message;}
+}
+$('nextb').onclick=()=>{if(i<R.steps.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('load').onclick=load;$('mode').onchange=load;
+for(const id of ['keys','ops'])$(id).onkeydown=e=>{if(e.key==='Enter')load();};
+$('exam').onclick=()=>{$('keys').value='40 30 50 15 35 45 80 6 41 48 75 46';$('ops').value='delete 35';load();};
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+load();
+const ro=new ResizeObserver(()=>{if(R)draw(R.steps[i]);});ro.observe($('pic').parentNode);
+}
+</script>
+</body>
+</html>

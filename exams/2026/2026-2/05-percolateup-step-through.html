@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>percolateUp — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#fff;
+    --cur:#f59e0b; --par:#2563eb; --climb:#10b981; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8; --stop:#ef4444;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --par:#60a5fa; --climb:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --stop:#f87171;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --par:#60a5fa; --climb:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --stop:#f87171;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:660px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input[type=text]{flex:1 1 150px; min-width:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  .inrow input.small{flex:0 0 68px; width:68px;}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.73rem; line-height:1.55;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--cur);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;}
+
+  .treewrap{overflow-x:auto; padding:2px;}
+  svg{display:block; margin:0 auto;}
+  svg .edge{stroke:var(--cell-line); stroke-width:2; fill:none;}
+  svg .nrect{fill:var(--cell); stroke:var(--cell-line); stroke-width:1.5;}
+  svg .nrect.cur{stroke:var(--cur); stroke-width:3;}
+  svg .nrect.par{stroke:var(--par); stroke-width:2.4;}
+  svg .climbring{fill:none; stroke:var(--climb); stroke-width:2.2;}
+  svg .nval{fill:var(--ink); font:700 13px ui-monospace,monospace; text-anchor:middle;}
+  svg .nidx{fill:var(--muted); font:9px ui-monospace,monospace; text-anchor:middle;}
+
+  .arr{display:flex; gap:4px; overflow-x:auto; padding-bottom:2px;}
+  .acell{display:flex; flex-direction:column; align-items:center; flex:0 0 auto;}
+  .acell .ai{font-size:.6rem; color:var(--muted); font-family:ui-monospace,monospace; margin-bottom:2px;}
+  .acell .ab{width:34px; height:32px; display:flex; align-items:center; justify-content:center; border:1.5px solid var(--cell-line); border-radius:7px; background:var(--cell); font-family:ui-monospace,monospace; font-size:.8rem; font-weight:600;}
+  .acell.cur .ab{border-color:var(--cur); box-shadow:0 0 0 2px color-mix(in srgb,var(--cur) 28%,transparent);}
+  .acell.par .ab{border-color:var(--par);}
+  .acell.climb .ab{background:color-mix(in srgb,var(--climb) 18%,var(--cell));}
+
+  .vars{display:grid; grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); gap:7px; margin-top:10px;}
+  .vbox{background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:6px 6px; text-align:center;}
+  .vbox .vk{font-size:.62rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .vbox .vv{font-size:.98rem; font-weight:700; font-family:ui-monospace,monospace; min-height:1.3em;}
+
+  .legend{display:flex; gap:12px; flex-wrap:wrap; margin-top:9px; font-size:.68rem; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:4px;}
+  .dot{width:10px; height:10px; border-radius:3px; border:2px solid;}
+  .dot.c{border-color:var(--cur);} .dot.p{border-color:var(--par);} .dot.g{border-color:var(--climb);}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .phasetag.stop{color:var(--stop);}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>percolateUp — Step-Through</h1>
+  <p class="sub">Summer 2026 · Section B · Heap (DSN). Min-heap, root at <b>index 1</b>, parent of <code>index</code> is <code>index/2</code>. The inserted value climbs toward the root.</p>
+
+  <div class="panel">
+    <h2>Heap (level order, root first) &amp; value to insert</h2>
+    <div class="inrow">
+      <label>heap</label>
+      <input id="inpHeap" type="text" value="10 30 15 40 35 18 20" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="inrow">
+      <label>insert</label>
+      <input id="inpIns" class="small" type="text" value="12" autocomplete="off" spellcheck="false">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <div class="presets">
+      <button class="chip" data-h="10 30 15 40 35 18 20" data-i="12">Two swaps</button>
+      <button class="chip" data-h="10 30 15 40 35 18 20" data-i="5">Climb to root</button>
+      <button class="chip" data-h="10 30 15 40 35 18 20" data-i="50">No move</button>
+    </div>
+    <p class="hint">The insert value is placed at the last index (<code>curSize</code>), then <code>percolateUp</code> runs from there — exactly how it’s called on insertion.</p>
+  </div>
+
+  <div class="panel"><pre class="code" id="code"></pre></div>
+
+  <div class="panel">
+    <h2>Heap tree (value, [index])</h2>
+    <div class="treewrap"><div id="tree"></div></div>
+    <div class="legend">
+      <span><span class="dot c"></span> index (executing here)</span>
+      <span><span class="dot p"></span> parent = index/2</span>
+      <span><span class="dot g"></span> the inserted value</span>
+    </div>
+    <h2 style="margin-top:14px">heaparray</h2>
+    <div class="arr" id="arr"></div>
+    <div class="vars" id="vars"></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const CODE=[
+    [[], '<span class="tok-t">void</span> <span class="tok-f">percolateUp</span>(<span class="tok-t">HeapStruct</span>* heapPtr, <span class="tok-t">int</span> index) {'],
+    [['base1'], '    <span class="tok-k">if</span> (index == <span class="tok-n">1</span>)'],
+    [['base1'], '        <span class="tok-k">return</span>;'],
+    [['base2'], '    <span class="tok-k">if</span> (<span class="tok-f">compare</span>(heaparray[index], heaparray[index/2]) >= <span class="tok-n">0</span>)'],
+    [['base2'], '        <span class="tok-k">return</span>;'],
+    [['swap'], '    <span class="tok-t">MysteryStruct</span>* tmp = heaparray[index];'],
+    [['swap'], '    heaparray[index] = heaparray[index/2];'],
+    [['swap'], '    heaparray[index/2] = tmp;'],
+    [['recurse'], '    <span class="tok-f">percolateUp</span>(heapPtr, index/2);'],
+    [[], '}']
+  ];
+  function renderCode(key){
+    return CODE.map(([keys,html])=>{
+      const on=keys.includes(key)?' on':'';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  // layout the implicit heap tree by index (in-order x)
+  function layoutHeap(n){
+    const pos={}; let col=0, maxD=0;
+    (function io(i,d){ if(i>n) return; io(2*i,d+1); pos[i]={col:col++, depth:d}; maxD=Math.max(maxD,d); io(2*i+1,d+1); })(1,0);
+    return {pos, cols:col, maxD};
+  }
+
+  function simulate(arr, start){
+    const steps=[]; const snap=()=>arr.slice();
+    let fb1=true, fb2=true, fsw=true, frc=true;
+    let i=start;
+    while(true){
+      const p=Math.floor(i/2);
+      if(i===1){
+        steps.push({key:'base1', phase:'Base case', stop:true, index:i, parent:0, arr:snap(),
+          explain:`<code>percolateUp(index=1)</code>: <code>index == 1</code> → we’re at the <b>root</b>. Nothing sits above it, so there is nothing left to swap. <b>return</b>.`,
+          badge: fb1?'2 pts — base case: index == 1':null});
+        break;
+      }
+      steps.push({key:'base1', phase:'Check root', index:i, parent:p, arr:snap(),
+        explain:`<code>percolateUp(index=${i})</code>: is <code>index == 1</code>? No — the parent lives at <code>index/2 = ${i}/2 = ${p}</code>. Continue.`,
+        badge: fb1?'2 pts — base case: index == 1':null});
+      fb1=false;
+      const vi=arr[i], vp=arr[p];
+      if(vi - vp >= 0){
+        steps.push({key:'base2', phase:'Base case', stop:true, index:i, parent:p, pair:[i,p], arr:snap(),
+          explain:`<code>compare(heaparray[${i}]=${vi}, heaparray[${p}]=${vp})</code> → ${vi} ≥ ${vp}, so the result is <b>≥ 0</b>. The child is <b>not smaller</b> than its parent, so the min-heap order already holds. <b>return</b> — the value settles at index ${i}.`,
+          badge: fb2?'3 pts — base case: compare(child, parent) >= 0':null});
+        fb2=false;
+        break;
+      }
+      steps.push({key:'base2', phase:'Compare', index:i, parent:p, pair:[i,p], arr:snap(),
+        explain:`<code>compare(heaparray[${i}]=${vi}, heaparray[${p}]=${vp})</code> → ${vi} &lt; ${vp}, result <b>&lt; 0</b>. Child is <b>smaller</b> than its parent → the min-heap is violated → swap them.`,
+        badge: fb2?'3 pts — base case: compare(child, parent) >= 0':null});
+      fb2=false;
+      const t=arr[i]; arr[i]=arr[p]; arr[p]=t;
+      steps.push({key:'swap', phase:'Swap', index:i, parent:p, pair:[i,p], arr:snap(),
+        explain:`Swap via <code>tmp</code>: <code>heaparray[${i}]</code> ↔ <code>heaparray[${p}]</code>. Now <b>${t}</b> is at index ${p}, and ${vp} drops to index ${i}.`,
+        badge: fsw?'3 pts — swap child with parent using tmp':null});
+      fsw=false;
+      steps.push({key:'recurse', phase:'Recurse up', index:i, parent:p, nextIndex:p, arr:snap(),
+        explain:`<code>percolateUp(heapPtr, index/2)</code> → <code>percolateUp(${p})</code>. Keep bubbling <b>${t}</b> up from its new index ${p}.`,
+        badge: frc?'2 pts — recursive call percolateUp(heapPtr, index/2)':null});
+      frc=false;
+      i=p;
+    }
+    steps.push({key:'done', phase:'Done', stop:true, index:null, parent:0, arr:snap(),
+      explain:`Done — the min-heap property is restored. <code>percolateUp</code> only ever compares with the <b>parent</b> and recurses to <code>index/2</code>, so it walks a single path from the insert point up to (at most) the root: <b>O(log n)</b>. An iterative version does the same work but caps at 5/10 on this exam — recursion is required for full credit.`,
+      badge:null});
+    return {steps};
+  }
+
+  let n=0, L=null, model=null, idx=0, insertVal=null, startIdx=1;
+  const $=id=>document.getElementById(id);
+  const $code=$('code'),$tree=$('tree'),$arr=$('arr'),$vars=$('vars'),$phase=$('phase'),$explain=$('explain'),
+        $badge=$('badge'),$counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  const COLW=50, ROWH=66, PADX=24, PADY=24, NW=40, NH=40;
+
+  function renderTree(step){
+    const W=PADX*2 + Math.max(0,L.cols-1)*COLW + NW;
+    const H=PADY*2 + L.maxD*ROWH + NH;
+    const cx=i=>PADX + L.pos[i].col*COLW + NW/2;
+    const cy=i=>PADY + L.pos[i].depth*ROWH + NH/2;
+    let s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg">';
+    for(let i=2;i<=n;i++){ const p=Math.floor(i/2);
+      s+='<line class="edge" x1="'+cx(p)+'" y1="'+cy(p)+'" x2="'+cx(i)+'" y2="'+cy(i)+'"/>'; }
+    for(let i=1;i<=n;i++){
+      const x=PADX + L.pos[i].col*COLW, y=PADY + L.pos[i].depth*ROWH;
+      let rc='nrect';
+      if(step.index===i) rc+=' cur'; else if(step.parent===i && step.parent>0) rc+=' par';
+      if(step.arr[i]===insertVal) s+='<rect class="climbring" x="'+(x-3)+'" y="'+(y-3)+'" width="'+(NW+6)+'" height="'+(NH+6)+'" rx="9"/>';
+      s+='<rect class="'+rc+'" x="'+x+'" y="'+y+'" width="'+NW+'" height="'+NH+'" rx="8"/>';
+      s+='<text class="nval" x="'+(x+NW/2)+'" y="'+(y+NH/2-1)+'">'+step.arr[i]+'</text>';
+      s+='<text class="nidx" x="'+(x+NW/2)+'" y="'+(y+NH-7)+'">['+i+']</text>';
+    }
+    s+='</svg>';
+    return s;
+  }
+
+  function renderArr(step){
+    let s='';
+    for(let i=1;i<=n;i++){
+      let cls='acell';
+      if(step.index===i) cls+=' cur'; else if(step.parent===i && step.parent>0) cls+=' par';
+      if(step.arr[i]===insertVal) cls+=' climb';
+      s+='<div class="'+cls+'"><div class="ai">'+i+'</div><div class="ab">'+step.arr[i]+'</div></div>';
+    }
+    return s;
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $code.innerHTML=renderCode(s.key);
+    const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    $tree.innerHTML=renderTree(s);
+    $arr.innerHTML=renderArr(s);
+    const p = s.parent>0 ? s.parent : '—';
+    const vb=[['index', s.index===null?'—':s.index], ['index/2', p],
+      ['arr[index]', s.index===null||s.index>n?'—':s.arr[s.index]],
+      ['arr[index/2]', s.parent>0?s.arr[s.parent]:'—']];
+    $vars.innerHTML=vb.map(([k,v])=>'<div class="vbox"><div class="vk">'+k+'</div><div class="vv">'+v+'</div></div>').join('');
+    $phase.textContent=s.phase;
+    $phase.className='phasetag'+(s.stop?' stop':'');
+    $explain.innerHTML=s.explain;
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    [...$cps.children].forEach(el=>el.classList.toggle('active', +el.dataset.at===idx));
+  }
+
+  function buildCps(){
+    const steps=model.steps;
+    const firstCmp=steps.findIndex(s=>s.key==='base2');
+    const firstSwap=steps.findIndex(s=>s.key==='swap');
+    const list=[['Start',0]];
+    if(firstCmp>=0) list.push(['First compare', firstCmp]);
+    if(firstSwap>=0) list.push(['First swap', firstSwap]);
+    list.push(['Done', steps.length-1]);
+    $cps.innerHTML='';
+    list.forEach(([label,at])=>{ const b=document.createElement('button'); b.className='cp'; b.dataset.at=at; b.textContent=label;
+      b.onclick=()=>{ idx=at; render(); }; $cps.appendChild(b); });
+  }
+
+  function nums(str){ return str.split(/[\s,]+/).map(x=>x.trim()).filter(x=>x.length).map(Number).filter(x=>Number.isFinite(x)).map(x=>Math.trunc(x)); }
+
+  function load(){
+    const vals=nums($('inpHeap').value);
+    const insArr=nums($('inpIns').value);
+    const arr=[null, ...vals];
+    if(insArr.length){ arr.push(insArr[0]); }
+    if(arr.length<2) return;
+    n=arr.length-1; startIdx=n; insertVal=arr[n];
+    L=layoutHeap(n);
+    model=simulate(arr.slice(), startIdx); idx=0;
+    buildCps(); render();
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=load;
+  ['inpHeap','inpIns'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter') load(); }));
+  document.querySelectorAll('.chip').forEach(c=>{ c.onclick=()=>{ $('inpHeap').value=c.dataset.h; $('inpIns').value=c.dataset.i; load(); }; });
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  load();
+})();
+</script>
+</body>
+</html>

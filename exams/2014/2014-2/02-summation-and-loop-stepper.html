@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summation and Loop Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-key precision
+   IDEA: the exam's worked answer, revealed one line at a time and checked with real numbers
+   PICTURE: (a) the derivation lines with a live value column; (b) i hopping along a number line toward n²
+   COLOUR and TYPE: ice ground, ink text, hot pink for the active step; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: tabs for (a) and (b); picture, rule, controls, checkpoints, then trace/code */
+:root{color-scheme:light dark;
+ --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f3f8);--card:light-dark(#fff,#0c3242);
+ --mute:light-dark(#4d6872,#9bbac6);--line:light-dark(#b9d6e0,#1d4a5c);--pink:#ff2e7e;
+ --soft:light-dark(#c9e7ff,#174a6b);--ok:light-dark(#0f8a4a,#4fd68d);--bad:light-dark(#d01a3c,#ff6b85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,38px)/1.05 "Space Grotesk",sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 16px;max-width:68ch}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{font-weight:600}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font:700 17px "Space Grotesk",sans-serif;margin:0 0 10px}
+button,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.rule{margin-top:14px;padding:12px 14px;border-left:4px solid var(--pink);background:color-mix(in srgb,var(--pink) 8%,transparent);border-radius:0 10px 10px 0;min-height:4.6em}
+.rule b{font-family:"Space Grotesk",sans-serif}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.cnt{color:var(--mute);font-size:14px;margin-left:auto;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{min-height:38px;padding:0 10px;font-size:13px}
+.jumps button.on{border-color:var(--pink);color:var(--pink)}
+.nrow{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
+.nrow label{display:flex;flex-direction:column;font-size:13px;color:var(--mute)}
+.nrow input{min-height:44px;width:90px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card)}
+.err{color:var(--bad);font-size:14px;margin:0;width:100%}
+/* (a) derivation */
+.der{display:flex;flex-direction:column;gap:4px}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:4px 10px;border-radius:10px;border:2px solid transparent;transition:opacity .2s}
+.dl .m{overflow-x:auto;overflow-y:hidden}
+.dl .v{font:600 14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap;text-align:right}
+.dl .pt{display:block;font:12px Inter,sans-serif;color:var(--pink)}
+@media(max-width:600px){.dl{grid-template-columns:minmax(0,1fr);gap:0}.dl .m mjx-container{font-size:88%!important}.dl .v{margin-top:-6px}}
+.dl.hid{display:none}.dl.past{opacity:.55}
+.dl.on{border-color:var(--pink);background:color-mix(in srgb,var(--pink) 6%,transparent)}
+.dl.on .v{color:var(--ink)}
+.terms{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.term{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:13px "JetBrains Mono",monospace;text-align:center;background:var(--soft)}
+.term small{display:block;color:var(--mute);font-size:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:14px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+/* (b) */
+.fig{position:relative;height:150px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font:14px "JetBrains Mono",monospace}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;white-space:nowrap}
+th{font:600 12px Inter,sans-serif;color:var(--mute)}
+tr.on td{background:color-mix(in srgb,var(--pink) 12%,transparent)}
+td.no{color:var(--bad);font-weight:600}td.yes{color:var(--ok);font-weight:600}
+pre{margin:0;overflow-x:auto;font:13px/1.65 "JetBrains Mono",monospace}
+.ln{padding:0 6px;border-radius:6px;white-space:pre;width:max-content;min-width:100%}
+.ln.on{background:var(--pink);color:#fff}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.dl{transition:none}}
+</style>
+<script>window.MathJax={svg:{fontCache:'global'},startup:{typeset:true}};</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+</head>
+<body>
+<div class="band">
+ <h1>Summations and loop analysis, step by step</h1>
+ <p class="sub">Summer 2014, Part A Q2 (10 pts). Part (a) works the sum line by line and plugs in a real n so you can see every line gives the same number. Part (b) traces the loop to show why it runs exactly n times.</p>
+ <div class="tabs" role="tablist">
+  <button id="tabA" role="tab" aria-selected="true">(a) Summation · 5 pts</button>
+  <button id="tabB" role="tab" aria-selected="false">(b) Loop run time · 5 pts</button>
+ </div>
+
+ <section id="partA">
+  <div class="card">
+   <form class="nrow" id="formA">
+    <label>Check with n =<input id="nA" type="number" min="1" max="30" value="4"></label>
+    <button type="submit">Use this n</button>
+    <p class="err" id="errA"></p>
+   </form>
+   <div class="der" id="der">
+    <div class="dl"><div class="m">\[\sum_{i=n+1}^{2n}(3i-2)\]</div><div class="v"></div></div>
+    <div class="dl"><div class="m">\[=3\sum_{i=n+1}^{2n} i\;-\;\sum_{i=n+1}^{2n} 2\]</div><div class="v"></div></div>
+    <div class="dl"><div class="m">\[=3\left(\sum_{i=1}^{2n} i-\sum_{i=1}^{n} i\right)-2n\]</div><div class="v"></div></div>
+    <div class="dl"><div class="m">\[=3\left(\frac{2n(2n+1)}{2}-\frac{n(n+1)}{2}\right)-2n\]</div><div class="v"></div></div>
+    <div class="dl"><div class="m">\[=3\left(\frac{4n^2+2n-n^2-n}{2}\right)-\frac{4n}{2}\]</div><div class="v"></div></div>
+    <div class="dl"><div class="m">\[=\frac{9n^2-n}{2}\]</div><div class="v"></div></div>
+    <div class="dl"><div class="m">\[=\frac{n(9n-1)}{2}\]</div><div class="v"></div></div>
+   </div>
+   <div class="rule" id="ruleA"></div>
+   <div class="ctl">
+    <button id="backA">Back</button><button id="nextA" class="pri">Next</button>
+    <button id="startA">Start</button><span class="cnt" id="cntA"></span>
+   </div>
+   <div class="jumps" id="jumpsA"></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+   <h2 id="termsH"></h2>
+   <div class="terms" id="terms"></div>
+   <p class="note">The value column on each line is that line computed for your n. If one line ever gives a different number, that's where an algebra slip happened.</p>
+  </div>
+ </section>
+
+ <section id="partB" hidden>
+  <div class="card">
+   <form class="nrow" id="formB">
+    <label>Trace with n =<input id="nB" type="number" min="1" max="12" value="5"></label>
+    <button type="submit">Use this n</button>
+    <p class="err" id="errB"></p>
+   </form>
+   <div class="fig"><svg id="line" role="img" aria-label="Values of i on a number line up to n squared"></svg></div>
+   <div class="rule" id="ruleB"></div>
+   <div class="ctl">
+    <button id="backB">Back</button><button id="nextB" class="pri">Next</button>
+    <button id="startB">Start</button><button id="endB">Answer</button><span class="cnt" id="cntB"></span>
+   </div>
+   <div class="jumps" id="jumpsB"></div>
+  </div>
+  <div class="grid">
+   <div class="card">
+    <h2>Trace table</h2>
+    <div class="scroll"><table><thead><tr><th>iter</th><th>i (start)</th><th>i &lt; n²?</th><th>total</th><th>step</th><th>i (after)</th></tr></thead><tbody id="tb"></tbody></table></div>
+   </div>
+   <div class="card">
+    <h2>Code</h2>
+    <pre id="code"></pre>
+    <p class="note">Order matters: the body runs (step += 2) before the update i += step. So the jumps are 3, 5, 7, 9… not 1, 3, 5…</p>
+   </div>
+  </div>
+ </section>
+</div>
+
+<script id="logic">
+function sumA(n){
+ let direct=0;const terms=[];
+ for(let i=n+1;i<=2*n;i++){terms.push([i,3*i-2]);direct+=3*i-2}
+ const S=k=>k*(k+1)/2,si=S(2*n)-S(n);
+ return {terms,vals:[direct,3*si-2*n,3*(S(2*n)-S(n))-2*n,3*(2*n*(2*n+1)/2-n*(n+1)/2)-2*n,3*((4*n*n+2*n-n*n-n)/2)-4*n/2,(9*n*n-n)/2,n*(9*n-1)/2]};
+}
+function traceB(n){
+ const rows=[];let i=0,step=1,total=1,k=0;
+ while(i<n*n){k++;const st=i;total++;step+=2;i+=step;rows.push({k,st,total,step,after:i})}
+ return {rows,exitI:i,iters:k};
+}
+if(typeof module!=='undefined')module.exports={sumA,traceB};
+</script>
+<script>
+{
+ const $=id=>document.getElementById(id);
+ /* ---------- tabs ---------- */
+ let active='A';
+ function tab(t){active=t;$('partA').hidden=t!=='A';$('partB').hidden=t!=='B';
+  $('tabA').setAttribute('aria-selected',t==='A');$('tabB').setAttribute('aria-selected',t==='B');if(t==='B')drawLine()}
+ $('tabA').onclick=()=>tab('A');$('tabB').onclick=()=>tab('B');
+
+ /* ---------- part (a) ---------- */
+ const A=[
+  {pt:'',cp:'Question',msg:n=>`<b>The question.</b> Add 3i − 2 for every i from n+1 up to 2n. With n = ${n} that's i = ${n+1} … ${2*n}, which is <b>${n} terms</b> (2n − (n+1) + 1 = n).`},
+  {pt:'1 pt',cp:'First split',msg:()=>`<b>First split.</b> A sum of a difference splits into two sums, and the constant 3 factors out: Σ(3i − 2) = 3Σi − Σ2.`},
+  {pt:'1 pt',cp:'Second split',msg:n=>`<b>Second split.</b> Σ from n+1 to 2n = (Σ from 1 to 2n) − (Σ from 1 to n), because subtracting removes the first n terms. Separately, Σ2 adds 2 once per term, and there are n terms, so it's <b>2n</b>.`},
+  {pt:'2 pts',cp:'Evaluate Σi',msg:()=>`<b>Evaluate both sums with Σ<sub>i=1</sub><sup>k</sup> i = k(k+1)/2.</b> Use k = 2n for the first sum (giving 2n(2n+1)/2) and k = n for the second (giving n(n+1)/2).`},
+  {pt:'',cp:'',msg:()=>`<b>Algebra.</b> Expand 2n(2n+1) = 4n² + 2n and subtract n(n+1) = n² + n over the common denominator 2. Also write 2n as 4n/2 so everything ends up over 2.`},
+  {pt:'',cp:'',msg:()=>`<b>Simplify.</b> Inside the brackets is (3n² + n)/2. Multiplying by 3 gives (9n² + 3n)/2, and subtracting 4n/2 leaves (9n² − n)/2.`},
+  {pt:'1 pt',cp:'Final answer',msg:n=>`<b>Final answer:</b> factor out n to get n(9n − 1)/2. Check: with n = ${n}, ${n}(${9*n-1})/2 = ${n*(9*n-1)/2}, the same as adding the terms directly.`}];
+ let kA=0,nA=4,dataA=sumA(4);
+ const dls=[...document.querySelectorAll('.dl')];
+ function loadA(n){nA=n;dataA=sumA(n);
+  $('termsH').textContent=`The ${n} terms when n = ${n}`;
+  $('terms').innerHTML=dataA.terms.map(([i,v])=>`<div class="term"><small>i = ${i}</small>${v}</div>`).join('')+`<div class="term" style="background:none"><small>total</small><b>${dataA.vals[0]}</b></div>`;
+  drawA()}
+ function drawA(){
+  dls.forEach((d,i)=>{d.className='dl'+(i>kA?' hid':i<kA?' past':' on');
+   d.querySelector('.v').innerHTML=`= ${dataA.vals[i]}`+(A[i].pt?`<span class="pt">${A[i].pt}</span>`:'')});
+  $('ruleA').innerHTML=A[kA].msg(nA);
+  $('cntA').textContent=`Step ${kA+1} / ${A.length}`;
+  $('backA').disabled=kA===0;$('nextA').disabled=kA===A.length-1;
+  $('jumpsA').innerHTML=A.map((s,i)=>s.cp?`<button data-k="${i}" class="${i===kA?'on':''}">${s.cp}${s.pt?' · '+s.pt:''}</button>`:'').join('');
+ }
+ const goA=k=>{kA=Math.max(0,Math.min(A.length-1,k));drawA()};
+ $('nextA').onclick=()=>goA(kA+1);$('backA').onclick=()=>goA(kA-1);$('startA').onclick=()=>goA(0);
+ $('jumpsA').onclick=e=>{const b=e.target.closest('button');if(b)goA(+b.dataset.k)};
+ $('formA').onsubmit=e=>{e.preventDefault();const n=parseInt($('nA').value,10);
+  if(!(n>=1&&n<=30)){$('errA').textContent='Pick n from 1 to 30.';return}$('errA').textContent='';loadA(n)};
+
+ /* ---------- part (b) ---------- */
+ const CODE=['int n;','scanf("%d", &n);','int i, step = 1, total = 1;','','for (i=0; i<n*n; i+= step) {','    total++;','    step += 2;','}'];
+ let nB=5,tr=traceB(5),stepsB=[],kB=0;
+ function buildB(){
+  const n=nB,sq=n*n;stepsB=[{line:[2],rows:0,cp:'Start',msg:`<b>Setup.</b> n = ${n}, so the loop runs while i &lt; n² = ${sq}. i starts at 0, step = 1, total = 1.`}];
+  tr.rows.forEach((r,ix)=>stepsB.push({line:[4,5,6],rows:ix+1,cp:(ix===0||ix===n-1)?`Iteration ${r.k}`:'',msg:
+   `<b>Iteration ${r.k}.</b> i = ${r.st} = ${r.k}² − 1, and ${r.st} &lt; ${sq}, so the body runs. total → ${r.total}, step → ${r.step}, then i += ${r.step} gives i = ${r.after} = ${r.k+1}² − 1.`+(r.k===n?` That's the n-th iteration: it started at n² − 1 = ${r.st}, which is still under ${sq}.`:'')}));
+  stepsB.push({line:[4],rows:tr.rows.length,exit:1,cp:'Loop exits',msg:`<b>Check fails.</b> i = ${tr.exitI} = (n+1)² − 1, and ${tr.exitI} ≥ ${sq}, so the loop stops. It ran <b>${tr.iters}</b> times, and n = ${n}.`});
+  stepsB.push({line:[],rows:tr.rows.length,exit:1,cp:'Θ(n)',msg:`<b>Why it's Θ(n).</b> The jumps are 3, 5, 7, … (consecutive odd numbers), and 1 + 3 + 5 + … + (2k − 1) = k². So after k iterations, i = k² − 1. The loop stops at the first k with k² − 1 ≥ n², which is k = n. Exactly n iterations, each O(1), so the run time is <b>Θ(n)</b>, not Θ(n²).`});
+ }
+ function loadB(n){nB=n;tr=traceB(n);buildB();kB=0;drawB()}
+ function drawB(){
+  const st=stepsB[kB];
+  $('tb').innerHTML=tr.rows.slice(0,st.rows).map((r,i)=>`<tr class="${i===st.rows-1&&!st.exit?'on':''}"><td>${r.k}</td><td>${r.st}</td><td class="yes">yes</td><td>${r.total}</td><td>${r.step}</td><td>${r.after}</td></tr>`).join('')
+   +(st.exit?`<tr class="${kB===stepsB.length-2?'on':''}"><td>–</td><td>${tr.exitI}</td><td class="no">no, exit</td><td></td><td></td><td></td></tr>`:'');
+  $('code').innerHTML=CODE.map((t,i)=>`<div class="ln${st.line.includes(i)?' on':''}">${t.replace(/</g,'&lt;')||' '}</div>`).join('');
+  $('ruleB').innerHTML=st.msg;
+  $('cntB').textContent=`Step ${kB+1} / ${stepsB.length}`;
+  $('backB').disabled=kB===0;$('nextB').disabled=kB===stepsB.length-1;
+  let cur=0;stepsB.forEach((s,i)=>{if(s.cp&&i<=kB)cur=i});
+  $('jumpsB').innerHTML=stepsB.map((s,i)=>s.cp?`<button data-k="${i}" class="${i===cur?'on':''}">${s.cp}</button>`:'').join('');
+  drawLine();
+ }
+ const svg=$('line');
+ function drawLine(){
+  if($('partB').hidden)return;
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const st=stepsB[kB],sq=nB*nB,max=tr.exitI,pad=22,y=H-44;
+  const X=v=>pad+(W-2*pad)*v/max;
+  const shown=[0,...tr.rows.slice(0,st.rows).map(r=>r.after)];
+  let s=`<line x1="${pad}" x2="${W-pad}" y1="${y}" y2="${y}" stroke="currentColor" stroke-width="2"/>`;
+  s+=`<rect x="${X(sq)}" y="${y-70}" width="${W-pad-X(sq)}" height="70" fill="var(--bad)" opacity=".1"/>`;
+  s+=`<line x1="${X(sq)}" x2="${X(sq)}" y1="${y-74}" y2="${y+8}" stroke="var(--pink)" stroke-width="2" stroke-dasharray="4 3"/>`;
+  s+=`<text x="${X(sq)}" y="${y+26}" text-anchor="middle" font-size="13" fill="var(--pink)" font-weight="600">n² = ${sq}</text>`;
+  for(let a=1;a<shown.length;a++){const x1=X(shown[a-1]),x2=X(shown[a]),h=Math.min(56,(x2-x1)*.6+8);
+   s+=`<path d="M${x1},${y} Q${(x1+x2)/2},${y-h*2} ${x2},${y}" fill="none" stroke="${a===shown.length-1?'var(--pink)':'var(--mute)'}" stroke-width="2"/>`}
+  let lastLab=-99;
+  shown.forEach((v,ix)=>{const x=X(v),cur=ix===shown.length-1;
+   s+=`<circle cx="${x}" cy="${y}" r="${cur?7:5}" fill="${cur?'var(--pink)':'var(--ink)'}"/>`;
+   if((x-lastLab>24||cur)&&Math.abs(x-X(sq))>30){s+=`<text x="${x}" y="${y+26}" text-anchor="middle" font-size="13" fill="currentColor" font-family="JetBrains Mono,monospace">${v}</text>`;lastLab=x}});
+  svg.innerHTML=s;
+ }
+ const ro=new ResizeObserver(drawLine);ro.observe(svg);
+ const goB=k=>{kB=Math.max(0,Math.min(stepsB.length-1,k));drawB()};
+ $('nextB').onclick=()=>goB(kB+1);$('backB').onclick=()=>goB(kB-1);$('startB').onclick=()=>goB(0);$('endB').onclick=()=>goB(stepsB.length-1);
+ $('jumpsB').onclick=e=>{const b=e.target.closest('button');if(b)goB(+b.dataset.k)};
+ $('formB').onsubmit=e=>{e.preventDefault();const n=parseInt($('nB').value,10);
+  if(!(n>=1&&n<=12)){$('errB').textContent='Pick n from 1 to 12.';return}$('errB').textContent='';loadB(n)};
+
+ document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')active==='A'?goA(kA+1):goB(kB+1);if(e.key==='ArrowLeft')active==='A'?goA(kA-1):goB(kB-1)});
+ loadA(4);loadB(5);
+}
+</script>
+</body>
+</html>

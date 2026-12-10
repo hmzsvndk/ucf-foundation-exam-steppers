@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queue and Stack Tracer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper precise
+   IDEA: a hand trace on scratch paper: queue drawn left to right, stack drawn upward, output written into the exam's box
+   PICTURE: the queue row and stack column with what just left (struck red) and what just arrived (green)
+   COLOUR and TYPE: exam-blue band, paper white, green in / red out; IBM Plex Sans + Mono
+   LAYOUT: structures + output + explanation + controls left; code and your-own-code right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#333845);
+--blue:light-dark(#1f5fd6,#78a3ff);--wait:light-dark(#dbe6ff,#243659);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#d9f1e3,#163826);
+--bad:light-dark(#c5302a,#ff6c63);--badbg:light-dark(#fbdfdc,#4a1e1c);
+--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 0;color:#c9d6f2;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.presets span{color:var(--mut);font-size:14px;margin-right:4px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.side{display:grid;gap:16px}
+.ds{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+@media(max-width:520px){.ds{grid-template-columns:minmax(0,1fr)}}
+.lab{font-size:14px;font-weight:600;color:var(--mut);margin-bottom:6px}
+.lab b{color:var(--ink)}
+.qrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:64px}
+.end{font:600 13px "IBM Plex Sans",sans-serif;color:var(--mut)}
+.cell{width:48px;height:48px;display:grid;place-items:center;font:600 18px "IBM Plex Mono",monospace;border:2px solid var(--ink);border-radius:8px;background:var(--card)}
+.cell.new{border-color:var(--ok);background:var(--okbg)}
+.cell.gone{border-color:var(--bad);background:var(--badbg);color:var(--bad);text-decoration:line-through;border-style:dashed}
+.cell.ph{border-style:dashed;border-color:var(--line);color:var(--mut);font:13px "IBM Plex Sans",sans-serif;width:auto;padding:0 10px}
+.arrow{color:var(--mut);font-size:18px}
+.scol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.scol .well{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid var(--line);border-top:none;border-radius:0 0 10px 10px;min-width:64px;align-items:center}
+.ival{display:inline-block;font:600 16px "IBM Plex Mono",monospace;padding:4px 12px;border-radius:99px;background:var(--wait);color:var(--ink)}
+.outbox{margin-top:16px}
+.ans{border:2px solid var(--ink);padding:10px 14px;min-height:52px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font:700 18px "IBM Plex Mono",monospace}
+.ans span.new{background:var(--hl);outline:2px solid var(--blue);border-radius:4px;padding:0 4px}
+.ans .empty{font:14px "IBM Plex Sans",sans-serif;color:var(--mut)}
+.key{font-size:14px;margin:6px 0 0;color:var(--mut)}.key.y{color:var(--ok);font-weight:600}
+.why{margin-top:14px;min-height:120px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--blue);min-height:44px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;padding:0 12px}
+pre{overflow-x:auto;margin:0;font:14px/1.6 "IBM Plex Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 0}
+.ln{display:block;padding:0 12px;border-left:4px solid transparent;white-space:pre}
+.ln.on{background:var(--hl);border-left-color:var(--blue)}
+textarea{width:100%;min-height:230px;font:15px/1.5 "IBM Plex Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:1em}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>What gets printed? Queue vs stack</h1>
+  <p>FE Summer 2011 · Part A, Q3 · Queues 'n Stacks (10 pts, 1 per number) — traced one line at a time</p>
+</header>
+<div class="wrap">
+  <div class="presets" id="presets"><span>Examples:</span></div>
+  <div class="main">
+    <div>
+      <section class="card">
+        <div class="ds">
+          <div>
+            <div class="lab">Queue <b>q</b> — FIFO: in at the rear, out at the front</div>
+            <div class="qrow" id="q"></div>
+          </div>
+          <div class="scol">
+            <div class="lab">Stack <b>s</b> — LIFO</div>
+            <div id="s"></div>
+          </div>
+        </div>
+        <div style="margin-top:12px"><span class="ival" id="ival"></span></div>
+        <div class="outbox">
+          <div class="lab">Answer box (what printf has printed so far)</div>
+          <div class="ans" id="out"></div>
+          <p class="key" id="key"></p>
+        </div>
+      </section>
+      <section class="card why" aria-live="polite">
+        <p class="msg" id="msg"></p>
+        <p class="rule" id="rule"></p>
+      </section>
+      <div class="ctl">
+        <button id="first" aria-label="First step">⏮</button>
+        <button id="back">◀ Back</button>
+        <button id="next" class="on">Next ▶</button>
+        <span class="cnt" id="cnt"></span>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+    <div class="side">
+      <section class="card"><h2>Code (the line running now is highlighted)</h2><pre id="code"></pre></section>
+      <section class="card">
+        <h2>Try your own code</h2>
+        <textarea id="src" spellcheck="false" aria-label="Code"></textarea>
+        <div class="ctl" style="margin-top:8px"><button id="run" class="on">Trace it</button></div>
+        <p class="err" id="err"></p>
+        <p class="note">One statement per line. Works with enqueue(q, x), push(s, x), dequeue(q), pop(s), printf("%d ", dequeue(q)) or pop(s), and one for loop over i. x can use numbers, i, + − * / % and brackets.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const EXAM=`enqueue(q, 8);
+enqueue(q, 3);
+push(s, 7);
+push(s, 9);
+for(i = 0; i < 5; i++){
+     printf("%d  ", dequeue(q));
+     printf("%d  ", pop(s));
+     enqueue(q, i);
+     push(s, i+5);
+}`;
+const KEY='8 9 3 5 0 6 1 7 2 8';
+const PRESETS=[{name:'Exam question',code:EXAM},{name:'Variant',code:`push(s, 4);
+enqueue(q, 6);
+enqueue(q, 2);
+push(s, 1);
+for(i = 1; i <= 4; i++){
+     printf("%d  ", pop(s));
+     push(s, i*3);
+     push(s, i);
+     printf("%d  ", dequeue(q));
+     enqueue(q, i+10);
+}`}];
+let steps=[],cur=0,lines=[],isExam=true;
+
+function evalExpr(src,i){
+  const t=src.match(/\d+|i|[-+*/%()]|\S/g)||[];let p=0;
+  const peek=()=>t[p],eat=()=>t[p++];
+  function prim(){const x=eat();
+    if(x===undefined) throw 'incomplete expression';
+    if(/^\d+$/.test(x)) return parseInt(x,10);
+    if(x==='i'){if(i===null) throw 'i is used before the loop sets it';return i}
+    if(x==='-') return -prim();
+    if(x==='('){const v=add();if(eat()!==')') throw 'missing )';return v}
+    throw `can't read "${x}"`}
+  function mul(){let v=prim();while(['*','/','%'].includes(peek())){const o=eat(),r=prim();
+    if(o!=='*'&&r===0) throw 'division by zero';v=o==='*'?v*r:o==='/'?Math.trunc(v/r):v%r}return v}
+  function add(){let v=mul();while(['+','-'].includes(peek())){const o=eat(),r=mul();v=o==='+'?v+r:v-r}return v}
+  const v=add();if(p<t.length) throw `unexpected "${t[p]}"`;return v;
+}
+function parse(code){
+  const L=code.replace(/\r/g,'').split('\n');const pre=[],body=[];let loop=null,inLoop=false,done=false;
+  const stmt=(s,ln)=>{
+    let m;
+    if(m=s.match(/^enqueue\s*\(\s*q\s*,(.+)\)\s*;$/)) return {op:'enq',e:m[1].trim(),ln};
+    if(m=s.match(/^push\s*\(\s*s\s*,(.+)\)\s*;$/)) return {op:'push',e:m[1].trim(),ln};
+    if(/^printf\s*\(\s*"[^"]*"\s*,\s*dequeue\s*\(\s*q\s*\)\s*\)\s*;$/.test(s)) return {op:'deq',print:true,ln};
+    if(/^printf\s*\(\s*"[^"]*"\s*,\s*pop\s*\(\s*s\s*\)\s*\)\s*;$/.test(s)) return {op:'pop',print:true,ln};
+    if(/^dequeue\s*\(\s*q\s*\)\s*;$/.test(s)) return {op:'deq',ln};
+    if(/^pop\s*\(\s*s\s*\)\s*;$/.test(s)) return {op:'pop',ln};
+    throw `Line ${ln+1}: can't read "${s}"`;
+  };
+  L.forEach((raw,ln)=>{
+    const s=raw.replace(/\/\/.*$/,'').trim();
+    if(!s||/^int\s+i\s*;$/.test(s)) return;
+    let m;
+    if(m=s.match(/^for\s*\(\s*(?:int\s+)?i\s*=([^;]+);\s*i\s*(<=|<|>=|>|!=)([^;]+);\s*i\s*(\+\+|--)\s*\)\s*(\{?)$/)){
+      if(loop) throw 'Only one for loop is supported';
+      loop={init:m[1].trim(),cmp:m[2],lim:m[3].trim(),inc:m[4]==='++'?1:-1,ln};inLoop=!!m[5]||'wait';return}
+    if(s==='{'&&inLoop==='wait'){inLoop=true;return}
+    if(s==='}'&&inLoop===true){inLoop=false;done=true;return}
+    if(inLoop==='wait'){body.push(stmt(s,ln));inLoop=false;done=true;return}
+    if(inLoop===true) body.push(stmt(s,ln));
+    else if(done) throw `Line ${ln+1}: code after the loop isn't supported`;
+    else pre.push(stmt(s,ln));
+  });
+  if(inLoop===true) throw 'The loop is missing its closing }';
+  return {pre,body,loop,lines:L};
+}
+function run(prog){
+  const q=[],s=[],out=[],S=[];let i=null;
+  const snap=o=>S.push(Object.assign({q:q.slice(),s:s.slice(),out:out.slice(),i},o));
+  const exec=st=>{
+    if(st.op==='enq'){const v=evalExpr(st.e,i);q.push(v);
+      snap({line:st.ln,hq:'new',msg:`enqueue(q, ${esc(st.e)})${st.e!==String(v)?` → ${esc(st.e)} = ${v}`:''}: <b>${v}</b> joins the <b>rear</b> of the queue.`,rule:'<b>Queue (FIFO):</b> new items wait at the back of the line.'})}
+    else if(st.op==='push'){const v=evalExpr(st.e,i);s.push(v);
+      snap({line:st.ln,hs:'new',msg:`push(s, ${esc(st.e)})${st.e!==String(v)?` → ${esc(st.e)} = ${v}`:''}: <b>${v}</b> goes on <b>top</b> of the stack.`,rule:'<b>Stack (LIFO):</b> the newest item is always on top, and it is the next one out.'})}
+    else if(st.op==='deq'){if(!q.length) throw `dequeue on an empty queue (line ${st.ln+1})`;const v=q.shift();if(st.print) out.push(v);
+      snap({line:st.ln,gq:v,newOut:st.print,msg:`dequeue(q) removes the <b>front</b>: <b>${v}</b>${st.print?' — printed.':'.'}`,rule:'<b>Queue:</b> whatever has waited longest leaves first.'})}
+    else{if(!s.length) throw `pop on an empty stack (line ${st.ln+1})`;const v=s.pop();if(st.print) out.push(v);
+      snap({line:st.ln,gs:v,newOut:st.print,msg:`pop(s) removes the <b>top</b>: <b>${v}</b>${st.print?' — printed.':'.'}`,rule:'<b>Stack:</b> the most recent push comes off first; older items stay buried.'})}
+    if(S.length>400) throw 'Too many steps; shorten the loop';
+  };
+  snap({line:-1,msg:'Start: q and s are both empty.',rule:'Draw both before you start: a queue as a row (front on the left), a stack as a column (top up).'});
+  prog.pre.forEach(exec);
+  if(prog.loop){
+    const L=prog.loop,test=()=>{const b=evalExpr(L.lim,i);return L.cmp==='<'?i<b:L.cmp==='<='?i<=b:L.cmp==='>'?i>b:L.cmp==='>='?i>=b:i!==b};
+    i=evalExpr(L.init,null);let n=0,first=true;
+    while(true){
+      const ok=test(),lim=evalExpr(L.lim,i);
+      snap({line:L.ln,tag:ok?'it':null,ti:i,msg:`${first?`i = ${L.init} → i = ${i}`:`i${L.inc>0?'++':'--'} → i = ${i}`}. Is ${i} ${L.cmp} ${lim}? <b>${ok?'Yes':'No'}</b> — ${ok?'run the loop body.':'the loop ends.'}`,rule:ok?`<b>Iteration with i = ${i}.</b> Note the value of i: the body uses it.`:'<b>Loop over.</b> Nothing else prints.'});
+      first=false;if(!ok) break;
+      prog.body.forEach(exec);
+      i+=L.inc;if(++n>50) throw 'Loop runs more than 50 times; shorten it';
+    }
+  }
+  snap({line:-1,tag:'final',final:true,msg:`Final answer: <b>${out.join(' ')||'(nothing printed)'}</b>`,rule:'<b>Grading:</b> 1 point per correct number, in order. Leftovers in q and s are never printed.'});
+  return S;
+}
+function render(){
+  const st=steps[cur];
+  // queue: front on the left
+  let qh='<span class="end">front →</span>';
+  if(st.gq!==undefined) qh+=`<div class="cell gone" title="just dequeued">${st.gq}</div><span class="arrow">←</span>`;
+  qh+=st.q.length?st.q.map((v,k)=>`<div class="cell ${st.hq&&k===st.q.length-1?'new':''}">${v}</div>`).join(''):'<div class="cell ph">empty</div>';
+  qh+='<span class="end">← rear</span>';$('q').innerHTML=qh;
+  // stack: top drawn first
+  const sv=st.s.slice().reverse().map((v,k)=>`<div class="cell ${st.hs&&k===0?'new':''}">${v}</div>`).join('');
+  $('s').innerHTML=`<div class="scol">${st.gs!==undefined?`<div class="cell gone">${st.gs}</div><span class="arrow">↑ popped</span>`:''}<span class="end">top</span><div class="well">${sv||'<div class="cell ph">empty</div>'}</div></div>`;
+  $('ival').textContent=st.i===null?'i not set yet':`i = ${st.i}`;
+  $('out').innerHTML=st.out.length?st.out.map((v,k)=>`<span class="${st.newOut&&k===st.out.length-1?'new':''}">${v}</span>`).join(''):'<span class="empty">nothing printed yet</span>';
+  const k=$('key');
+  if(st.final&&isExam){const ok=st.out.join(' ')===KEY;k.className='key'+(ok?' y':'');k.textContent=ok?'✓ Matches the answer key: '+KEY:'Answer key: '+KEY}
+  else{k.className='key';k.textContent=''}
+  $('msg').innerHTML=st.msg;$('rule').innerHTML=st.rule;
+  $('code').innerHTML=lines.map((l,n)=>`<span class="ln${n===st.line?' on':''}">${esc(l)||' '}</span>`).join('');
+  $('cnt').textContent=`Step ${cur+1} / ${steps.length}`;$('scrub').value=cur;
+  $('back').disabled=$('first').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+}
+function jumps(){
+  const b=[];const firstLoop=steps.findIndex(x=>x.tag==='it');
+  if(firstLoop>0) b.push(`<button data-k="${firstLoop}">Before loop</button>`);
+  steps.forEach((x,k)=>{if(x.tag==='it') b.push(`<button data-k="${k}">i = ${x.ti}</button>`)});
+  b.push(`<button data-k="${steps.length-1}">Answer</button>`);
+  $('jumps').innerHTML=b.join('');
+}
+function load(code,pi){
+  let prog,S;
+  try{prog=parse(code);S=run(prog)}catch(e){$('err').textContent=String(e);return}
+  $('err').textContent='';$('src').value=code;lines=prog.lines;
+  isExam=code.replace(/\s+/g,'')===EXAM.replace(/\s+/g,'');
+  steps=S;cur=0;$('scrub').max=S.length-1;
+  document.querySelectorAll('#presets button').forEach((x,i)=>x.classList.toggle('on',i===pi));
+  jumps();render();
+}
+$('presets').insertAdjacentHTML('beforeend',PRESETS.map((p,i)=>`<button data-i="${i}">${esc(p.name)}</button>`).join(''));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b) load(PRESETS[+b.dataset.i].code,+b.dataset.i)});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.k;render()}});
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('first').onclick=()=>{cur=0;render()};
+$('scrub').oninput=e=>{cur=+e.target.value;render()};
+$('run').onclick=()=>load($('src').value,-1);
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='TEXTAREA'||(e.target.tagName==='INPUT'&&e.target.type!=='range'))return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}
+});
+load(EXAM,0);
+}
+</script>
+</body>
+</html>

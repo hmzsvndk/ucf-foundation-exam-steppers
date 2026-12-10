@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summation Closed-Form Stepper</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, the answer key's work lines and nothing else
+   IDEA: the exam's worked solution written line by line, points in the margin like the grader's notes
+   PICTURE: the actual terms as tiles (kept vs subtracted) above the growing work lines
+   COLOUR and TYPE: sky band, white/night ground, orange = current line and subtracted terms; Outfit + Inter, STIX for math
+   LAYOUT: band title, tiles, ledger of work lines, step text, controls, try-your-own; one column, narrow-safe */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#566a80,#9db0c6);--card:light-dark(#f1f6fb,#122339);--line:light-dark(#d3e0ec,#26405c);--sky:#4fb3e8;--or:#ff7a1a;--ok:light-dark(#d9effb,#173f5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--sky);color:#10223a}
+h1{font:600 clamp(28px,4vw,40px)/1.05 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:62ch}
+h2{font:600 17px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.wrap{max-width:900px;margin:0 auto}
+.tiles{display:flex;flex-wrap:wrap;gap:6px}
+.t{border:2px solid var(--line);border-radius:6px;padding:4px 8px;text-align:center;background:var(--card);min-width:56px;transition:opacity .2s,border-color .2s}
+.t small{display:block;font-size:13px;color:var(--mut)}.t b{font:600 18px 'STIX Two Text',serif}
+.t.out{opacity:.35;border-style:dashed}
+.t.cut{border-color:var(--or);background:color-mix(in srgb,var(--or) 14%,var(--bg))}
+.t.in{border-color:var(--sky)}
+.cap{margin:8px 0 0;color:var(--mut);font-size:15px}
+.ledger{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:8px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:8px 14px;align-items:center}
+.row.on{background:color-mix(in srgb,var(--or) 16%,transparent)}
+.eq{font:20px/1.3 'STIX Two Text',serif;overflow-x:auto;white-space:nowrap;padding:2px 0}
+.pts{font:600 13px Inter;color:var(--mut);white-space:nowrap}
+.row.on .pts{color:var(--or)}
+.note{grid-column:1/-1;font:15px/1.4 'STIX Two Text',serif;color:var(--mut)}
+.sg{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 2px}
+.sg small{font-size:12px}.sg b{font-size:28px;font-weight:400;line-height:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.85em;line-height:1.15;margin:0 2px}
+.frac span+span{border-top:1px solid currentColor}
+.say{margin-top:16px;border-left:4px solid var(--or);padding:10px 14px;background:var(--card);border-radius:0 8px 8px 0}
+.say .m{font:600 17px/1.4 Inter;margin:0 0 4px}.say .r{margin:0;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input{font:500 16px Inter;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.jmp{font-size:14px;min-height:38px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#cnt{color:var(--mut);font-size:14px;margin-left:auto}
+.try{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+label{font-size:14px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+label input{width:100%}
+.nrow{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px}
+.nrow input{flex:1;min-height:auto;padding:0;accent-color:var(--or)}
+#warn{color:var(--or);font-size:14px;margin:6px 0 0;min-height:1em}
+.keys{margin:18px 0 0;padding-left:20px;color:var(--mut);font-size:15px}
+@media(max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}#cnt{margin-left:0;width:100%}.eq{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.t{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Σ (4k − 2), k = 3 to n+1, in closed form</h1>
+<p>Spring 2013 FE, Part A Q2 (10 pts). Each Next writes one more line of the answer key, with the grader's points in the margin.</p>
+</div></header>
+<main class="band"><div class="wrap">
+<h2 id="th">The actual terms</h2>
+<div class="tiles" id="tiles"></div>
+<p class="cap" id="cap"></p>
+<div class="ledger" id="ledger"></div>
+<div class="say"><p class="m" id="msg"></p><p class="r" id="rule"></p></div>
+<div class="ctl">
+<button id="back">← Back</button><button id="next" class="pri">Next →</button>
+<span id="cnt"></span>
+</div>
+<div class="ctl" id="jumps"></div>
+<div class="try">
+<h2>Try your own: Σ (c·k − d), k = a to n+b</h2>
+<div class="fields">
+<label>c<input id="fc" type="number" min="1" max="20" value="4"></label>
+<label>d<input id="fd" type="number" min="0" max="20" value="2"></label>
+<label>a (start)<input id="fa" type="number" min="1" max="6" value="3"></label>
+<label>b (end = n+b)<input id="fb" type="number" min="0" max="5" value="1"></label>
+</div>
+<div class="ctl"><button id="run" class="pri">Run</button><button id="reset">Exam question</button></div>
+<p id="warn"></p>
+<div class="nrow"><span>n for the tiles and check:</span><input id="nn" type="range" min="1" max="8" value="4" aria-label="n"><b id="nv">4</b></div>
+<ul class="keys">
+<li>Formulas start at k = 1, so subtract the missing front terms first.</li>
+<li>A constant d summed from 1 to m is d·m, not d.</li>
+<li>Σk from 1 to m is m(m+1)/2; here m = n+1, so (n+1)(n+2)/2.</li>
+<li>Plug in a small n at the end to check against the real terms.</li>
+</ul>
+</div>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+let P={c:4,d:2,a:3,b:1},N=4,steps=[],k=0;
+const sg=(t,b)=>`<span class="sg"><small>${t}</small><b>Σ</b><small>${b}</small></span>`;
+const fr=(n,d)=>`<span class="frac"><span>${n}</span><span>${d}</span></span>`;
+const sub=x=>x<0?` + ${-x}`:x>0?` − ${x}`:'';
+const cf=h=>h%2===0?String(h/2):`${h}/2`;
+function seq(ts){let s='';for(const[h,p]of ts){if(!h)continue;const neg=h<0,a=Math.abs(h);
+  let c=cf(a);if(p&&c==='1')c='';const v=c+(p===2?'n²':p===1?'n':'');
+  s+=s?(neg?' − ':' + ')+v:(neg?'−':'')+v}return s||'0'}
+function build(){
+  const{c,d,a,b}=P,lo=a-1,U=b?`n+${b}`:'n',Up=b?`(n+${b})`:'n',Up1=`(n+${b+1})`;
+  const cs=c===1?'':c,term=`${cs}k${sub(d)}`;
+  const L=c*lo*a/2-d*lo;
+  const A2=c,B2=c*(2*b+1)-2*d,C2=c*b*(b+1)-2*d*b-2*L;
+  const fin=seq([[A2,2],[B2,1],[C2,0]]);
+  const full=`${sg(U,'k=1')}(${term})`;
+  steps=[
+  {eq:`${sg(U,'k='+a)}(${term})`,pts:0,tl:'out',msg:'Start: the sum as given.',rule:'Closed form means no Σ left, only n. Your formulas all start at k = 1, so the lower limit must become 1.'},
+  {eq:a>1?`= [${full}] − [${sg(lo,'k=1')}(${term})]`:`= ${full}`,pts:2,tag:'Change limits',tl:'cut',
+   msg:a>1?`Change limits: sum from 1, then subtract k = 1…${lo}.`:'Lower limit is already 1: nothing to subtract.',
+   rule:a>1?`Summing from 1 adds ${lo} extra term${lo>1?'s':''} at the front (orange). Subtract them so the value is unchanged.`:'Keep the sum as is.'},
+  {eq:`= [${full}] − [${cs}${sg(lo,'k=1')}k − ${sg(lo,'k=1')}${d}]`,pts:0,tl:'cut',skip:a===1,
+   msg:'Split the small sum into a k-part and a constant part.',rule:'Σ(ck − d) = c·Σk − Σd. Pull the constant c out front.'},
+  {eq:`= [${full}]${sub(L)}`,pts:3,tag:`Reduce to ${L}`,tl:'cut',skip:a===1,
+   note:`${cs}·${fr(`${lo}·${a}`,2)} − ${d}·${lo} = ${c*lo*a/2} − ${d*lo} = ${L}`,
+   msg:`The small sum is just a number: ${L}.`,rule:`Σk from 1 to ${lo} = ${lo}·${a}/2, and the constant ${d} is added ${lo} time${lo>1?'s':''}. Check: the orange tiles add up to ${L}.`},
+  {eq:`= [${cs}${sg(U,'k=1')}k − ${sg(U,'k=1')}${d}]${sub(L)}`,pts:2,tag:'Separate constants',tl:'cut',
+   msg:'Separate the big sum the same way.',rule:'Now each Σ matches a formula you know: Σk and Σ(constant).'},
+  {eq:`= [${cs}${sg(U,'k=1')}k − ${d}${Up}]${sub(L)}`,pts:1,tag:`Times ${U}`,tl:'cut',
+   msg:`Σ of the constant ${d} from 1 to ${U} = ${d}${Up}.`,rule:`k runs 1…${U}, that is ${U} terms, each equal to ${d}. Not just ${d}.`},
+  {eq:`= ${cs}${fr(Up+Up1,2)} − ${d}${Up}${sub(L)}`,pts:1,tag:'Sub m(m+1)/2',tl:'cut',
+   msg:`Σk from 1 to ${U} = ${Up}${Up1}/2.`,rule:`Use Σk = m(m+1)/2 with m = ${U}, so m+1 = ${b+1===1?'n+1':'n+'+(b+1)}.`},
+  {eq:`= ${seq([[c,2],[c*(2*b+1),1],[c*b*(b+1),0],[-2*d,1],[-2*d*b,0],[-2*L,0]])}`,pts:0,tl:'cut',
+   note:`${cf(c)}·(${seq([[2,2],[2*(2*b+1),1],[2*b*(b+1),0]])}) − ${d}${Up}${sub(L)}`,
+   msg:'Multiply everything out.',rule:`Expand ${Up}${Up1} first, then multiply by ${cf(c)}; distribute the minus sign over ${d}${Up}.`},
+  {eq:`= ${fin}`,pts:1,tag:'Simplify',tl:'cut',msg:`Final answer: ${fin}`,rule:'Combine like terms. This is the closed form the answer key expects.'},
+  {eq:'',pts:0,tl:'chk',tag:'Check',check:true,msg:'Check with a small n.',rule:'Plug one n into your answer and add the real terms. If they differ, you have a sign or limit slip.'}
+  ].filter(s=>!s.skip);
+  steps.fin=[A2,B2,C2];
+}
+function vals(){const{c,d,a,b}=P,m=N+b;let full=0,cut=0,ts=[];
+  for(let i=1;i<=m;i++){const v=c*i-d;full+=v;if(i<a)cut+=v;ts.push([i,v])}
+  const[A2,B2,C2]=steps.fin;return{ts,full,cut,br:full-cut,fv:(A2*N*N+B2*N+C2)/2}}
+function jumps(){$('#jumps').innerHTML=steps.map((s,i)=>s.tag?`<button class="jmp" data-j="${i}">${s.tag}${s.pts?' ('+s.pts+')':''}</button>`:'').join('')}
+function draw(){
+  const s=steps[k],v=vals(),{a,b}=P;
+  $('#tiles').innerHTML=v.ts.map(([i,x])=>{const c=i<a?(s.tl==='out'?'out':'cut'):'in';
+    return `<div class="t ${c}"><small>k=${i}</small><b>${x}</b></div>`}).join('');
+  $('#th').textContent=`The actual terms for n = ${N} (k = 1 to ${N+b})`;
+  $('#cap').textContent=s.tl==='out'?`Terms in the sum (k = ${a} to ${N+b}) add to ${v.br}.`
+    :s.check?`Your answer at n = ${N}: ${v.fv}. Real terms: ${v.br}. ${v.fv===v.br?'Match ✓':'Mismatch ✗'}`
+    :a>1?`Full sum k = 1…${N+b} is ${v.full}; minus orange ${v.cut} = ${v.br}.`:`Sum = ${v.br}.`;
+  let earned=0;
+  $('#ledger').innerHTML=steps.slice(0,k+1).map((t,i)=>{earned+=t.pts;
+    const eq=t.check?`n = ${N}: ${v.fv} = ${v.br} ${v.fv===v.br?'✓':'✗'}`:t.eq;
+    return `<div class="row${i===k?' on':''}"><div class="eq">${eq}</div><div class="pts">${t.pts?'+'+t.pts+' pt'+(t.pts>1?'s':''):''}</div>${t.note?`<div class="note">${t.note}</div>`:''}</div>`}).join('');
+  $('#msg').textContent=s.msg;$('#rule').textContent=s.rule;
+  $('#cnt').textContent=`Step ${k+1} of ${steps.length} · points so far ${earned} / 10`;
+  $('#back').disabled=k===0;$('#next').disabled=k===steps.length-1;
+}
+function setN(){const mn=Math.max(1,P.a-P.b),r=$('#nn');r.min=mn;r.max=mn+7;if(N<mn)N=mn;if(N>mn+7)N=mn+7;r.value=N;$('#nv').textContent=N}
+function run(){
+  const g=id=>Number($(id).value),c=g('#fc'),d=g('#fd'),a=g('#fa'),b=g('#fb');
+  const ok=[c,d,a,b].every(Number.isInteger)&&c>=1&&c<=20&&d>=0&&d<=20&&a>=1&&a<=6&&b>=0&&b<=5;
+  if(!ok){$('#warn').textContent='Use whole numbers: c 1–20, d 0–20, a 1–6, b 0–5.';return}
+  $('#warn').textContent='';P={c,d,a,b};
+  $('h1').textContent=`Σ (${c===1?'':c}k${sub(d)}), k = ${a} to ${b?'n+'+b:'n'}, in closed form`;
+  build();k=0;setN();jumps();draw();
+}
+$('#next').addEventListener('click',()=>{if(k<steps.length-1){k++;draw()}});
+$('#back').addEventListener('click',()=>{if(k>0){k--;draw()}});
+$('#jumps').addEventListener('click',e=>{const t=e.target.closest('button');if(t){k=+t.dataset.j;draw()}});
+$('#run').addEventListener('click',run);
+$('#reset').addEventListener('click',()=>{$('#fc').value=4;$('#fd').value=2;$('#fa').value=3;$('#fb').value=1;run()});
+$('#nn').addEventListener('input',e=>{N=+e.target.value;$('#nv').textContent=N;draw()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click()});
+run();
+}
+</script>
+</body>
+</html>

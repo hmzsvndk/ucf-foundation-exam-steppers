@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadratic probing stepper (Summer 2021 B2)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea; --code:#f4f3ef; --blue:#2f6fd6; --bluebg:#e8f0fd;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --code:#2b2b29; --bluebg:#1c2a42;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.score{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+.table{display:flex;flex-wrap:wrap;gap:3px}
+.slot{display:flex;flex-direction:column;align-items:center;width:74px}
+.box{width:100%;height:40px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font:600 12px ui-monospace,Menlo,monospace;background:var(--panel);overflow:hidden}
+.box.full{border-color:var(--ink)}
+.box.probe-bad{border-color:var(--bad);background:var(--badbg)}
+.box.probe-ok{border-color:var(--ok);background:var(--okbg)}
+.box.home{outline:2px dashed var(--blue);outline-offset:2px}
+.idx{font-size:12px;color:var(--mute)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;font:13px ui-monospace,Menlo,monospace}
+.key{padding:3px 8px;border:1px solid var(--line);border-radius:6px}
+.key.now{background:var(--hlbg);border-color:var(--hl);font-weight:700}
+.key.done{color:var(--mute)}
+.probes{font:13px ui-monospace,Menlo,monospace;margin-top:8px;line-height:1.8}
+.probes .bad{color:var(--bad)} .probes .ok{color:var(--ok);font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input,textarea,select{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+textarea{width:220px;height:110px}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.res{margin-top:8px;font-size:14px}
+.vals{font:12px ui-monospace,Menlo,monospace;color:var(--mute);margin-top:6px;word-spacing:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hash table: quadratic probing, step by step</h1>
+  <div class="sub">Summer 2021 · Part B · Q2 (10 pts). Table size <b>11</b>. Probe sequence: <code>(home + i²) % 11</code>, i = 0, 1, 2, …</div>
+
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Table <span class="score" id="score"></span></h2>
+    <div class="table" id="table"></div>
+    <div class="probes" id="probes"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Insert order</h2>
+    <div class="keys" id="keys"></div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Part b checker: try a value of h</h2>
+    <div class="row">
+      <label>h (100 to 500)<input id="hIn" type="number" value="106" style="width:110px"></label>
+      <button id="hCheck" class="primary">Check</button>
+    </div>
+    <div class="res" id="hRes"></div>
+    <div class="vals" id="hVals"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own keys</h2>
+    <div class="row">
+      <label>one per line: name=hash<textarea id="kIn">squiggle=301
+giggle=174
+haggle=431
+gaggle=263
+straggle=361</textarea></label>
+      <label>table size<input id="sIn" type="number" value="11" min="2" max="20" style="width:80px"></label>
+      <label>probing<select id="mIn"><option value="q">quadratic</option><option value="l">linear</option></select></label>
+      <button id="run" class="primary">Run</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const EXAM = {keys:[['squiggle',301],['giggle',174],['haggle',431],['gaggle',263],['straggle',361]], size:11, mode:'q'};
+const KEY = {2:'haggle',4:'squiggle',7:'straggle',9:'giggle',10:'gaggle'};
+const $ = id => document.getElementById(id);
+let cfg, steps = [], cur = 0, isExam = true, finalTable = [];
+
+function build(c){
+  cfg = c; const N = c.size, table = Array(N).fill(null);
+  steps = [];
+  const push = o => steps.push(Object.assign({table: table.slice()}, o));
+  push({ki:-1, probes:[], cp:'Start', title:'Start: empty table',
+    html:`<p>Table size <b>${N}</b>. For each key: home = hash % ${N}. If taken, try ${c.mode==='q' ? 'home + 1², home + 4², home + 9², …' : 'home + 1, home + 2, …'} (always % ${N}).</p>
+          <div class="rule">Quadratic adds <b>i²</b> to the <b>home</b> index, not to the last slot you tried.</div>`});
+  c.keys.forEach(([name,h], ki) => {
+    const home = h % N, q = Math.floor(h / N);
+    const probes = [];
+    push({ki, home, probes:probes.slice(), cp:name, title:`Insert "${name}": compute home`,
+      html:`<p>${h} % ${N}: ${h} = ${N} × ${q} + <b>${home}</b>, so home = <b>${home}</b>.</p>`});
+    let placed = false;
+    for (let i = 0; i < N; i++){
+      const off = c.mode === 'q' ? i*i : i;
+      const idx = (home + off) % N;
+      const free = table[idx] === null;
+      probes.push({i, off, idx, free});
+      const calc = `(${home} + ${c.mode==='q' ? `${i}²` : i}) % ${N} = ${home+off} % ${N} = <b>${idx}</b>`;
+      if (free){
+        table[idx] = name;
+        push({ki, home, probes:probes.slice(), placed:idx, title:`"${name}": i = ${i} → slot ${idx} is free`,
+          html:`<p>${calc}. Empty, so <b>${name}</b> goes in slot <b>${idx}</b>.</p>`});
+        placed = true; break;
+      }
+      push({ki, home, probes:probes.slice(), title:`"${name}": i = ${i} → slot ${idx} taken`,
+        html:`<p>${calc}. Slot ${idx} holds <b>${table[idx]}</b>, a collision. Try i = ${i+1}.</p>`});
+    }
+    if (!placed) push({ki, home, probes:probes.slice(), title:`"${name}" can't be placed`,
+      html:`<div class="trap">After ${N} probes no free slot was found. Quadratic probing can miss empty slots.</div>`});
+  });
+  finalTable = table.slice();
+  push({ki:c.keys.length, probes:[], cp:'Final', title:'Final table', html: isExam
+    ? `<div class="ok">✔ 2 haggle · 4 squiggle · 7 straggle · 9 giggle · 10 gaggle. Matches the answer key. 7/7.</div>
+       <p>The 3-point part is straggle: home 9 → 10 → 2 → <b>7</b>.</p>`
+    : `<p>Done. ${table.filter(Boolean).length} of ${c.keys.length} keys placed.</p>`});
+  cur = 0; render();
+}
+
+function score(t){
+  if (!isExam) return '';
+  let p = 0;
+  for (const [i,n] of Object.entries(KEY)) if (t[i] === n) p += n === 'straggle' ? 3 : 1;
+  return `${p} / 7`;
+}
+
+function render(){
+  const s = steps[cur], N = cfg.size;
+  const last = s.probes[s.probes.length-1];
+  $('table').innerHTML = s.table.map((v,i) => {
+    let cls = 'box' + (v ? ' full' : '');
+    if (last && last.idx === i) cls += last.free ? ' probe-ok' : ' probe-bad';
+    if (s.home === i && s.ki >= 0 && s.ki < cfg.keys.length) cls += ' home';
+    return `<div class="slot"><div class="${cls}">${v || ''}</div><div class="idx">${i}</div></div>`;
+  }).join('');
+  $('probes').innerHTML = s.probes.length ? 'probes: ' + s.probes.map(p => `<span class="${p.free?'ok':'bad'}">i=${p.i}→${p.idx}${p.free?' ✓':' ✗'}</span>`).join(' &nbsp; ') : '';
+  $('keys').innerHTML = cfg.keys.map(([n,h],k) => `<span class="key ${k===s.ki?'now':k<s.ki?'done':''}">${n} = ${h}</span>`).join('');
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('score').textContent = score(s.table);
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+// Part b (always about the exam table)
+const EX_HOMES = EXAM.keys.map(([,h]) => h % 11);           // 4, 9, 2, 10, 9
+const EX_FULL = Object.keys(KEY).map(Number);                // 2, 4, 7, 9, 10
+function checkH(){
+  const h = +$('hIn').value, m = h % 11;
+  let out;
+  if (!Number.isInteger(h) || h < 100 || h > 500) out = `<div class="trap">h must be an integer from 100 to 500.</div>`;
+  else if (EX_HOMES.includes(m)) out = `<div class="trap">${h} % 11 = ${m}, which is the home index of ${EXAM.keys.filter(([,x]) => x % 11 === m).map(([n]) => n).join(' and ')}. That breaks a restriction. 0 pts.</div>`;
+  else if (!EX_FULL.includes(m)) out = `<div class="trap">${h} % 11 = ${m}. Slot ${m} is empty in the final table, so there's no collision. 0 pts.</div>`;
+  else out = `<div class="ok">✔ ${h} % 11 = ${m}. Slot 7 is taken (by straggle) and 7 is nobody's home index. 3/3.</div>`;
+  $('hRes').innerHTML = out;
+}
+const valid = []; for (let h = 100; h <= 500; h++) if (h % 11 === 7) valid.push(h);
+$('hVals').textContent = `All ${valid.length} valid answers: ${valid.join(' ')}`;
+$('hCheck').onclick = checkH;
+$('hIn').addEventListener('keydown', e => { if (e.key === 'Enter') checkH(); });
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+$('run').onclick = () => {
+  const lines = $('kIn').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const keys = [];
+  for (const l of lines){
+    const m = l.match(/^(.+?)\s*[=:]\s*(\d+)$/);
+    if (!m) { $('err').textContent = `Can't read "${l}". Use name=hash.`; return; }
+    keys.push([m[1].replace(/["“”]/g,'').trim(), +m[2]]);
+  }
+  const size = +$('sIn').value;
+  if (!keys.length) { $('err').textContent = 'Add at least one key.'; return; }
+  if (!Number.isInteger(size) || size < 2 || size > 20) { $('err').textContent = 'Table size: 2 to 20.'; return; }
+  if (keys.length > size) { $('err').textContent = 'More keys than slots.'; return; }
+  $('err').textContent = '';
+  const mode = $('mIn').value;
+  isExam = JSON.stringify(keys) === JSON.stringify(EXAM.keys) && size === 11 && mode === 'q';
+  build({keys, size, mode});
+};
+$('reset').onclick = () => {
+  $('kIn').value = EXAM.keys.map(([n,h]) => `${n}=${h}`).join('\n'); $('sIn').value = 11; $('mIn').value = 'q'; $('err').textContent = '';
+  isExam = true; build(EXAM);
+};
+
+build(EXAM); checkH();
+</script>
+</body>
+</html>

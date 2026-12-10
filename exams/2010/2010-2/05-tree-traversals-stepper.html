@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Traversals Stepper</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-practice tool, exact, calm
+   IDEA: an engineering datasheet: the exam's tree with the recursion path lit and the answer line filling in
+   PICTURE: the tree (SVG), current node cobalt, path from root orange, written nodes green; a flag dot on the side where the node gets written
+   COLOUR and TYPE: cobalt strip, white, pale cobalt zones; Space Grotesk + Inter + mono
+   LAYOUT: strip, tabs, tree | rule, answer line, controls, try-your-own; stacks under 760px */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mute:light-dark(#5b6378,#9aa3bb);
+--zone:light-dark(#eef2ff,#131a30);--line:light-dark(#cfd8f5,#26304f);--cob:#1240e0;--cobt:light-dark(#1240e0,#7d9bff);
+--card:light-dark(#fff,#0f1426);--mv:light-dark(#1240e0,#7d9bff);--mvbg:light-dark(#dfe7ff,#1b2a5c);
+--pa:light-dark(#c2410c,#fb923c);--ok:light-dark(#0a7a3d,#4fd58a);--okbg:light-dark(#e2f6ea,#123323);--bad:light-dark(#d1263b,#ff6b7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.strip{background:var(--cob);color:#fff;padding:18px max(5vw,16px)}
+.strip h1{font:600 clamp(24px,3.4vw,34px)/1.05 'Space Grotesk',sans-serif;margin:0;text-wrap:balance}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 40px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font:600 15px 'Space Grotesk',sans-serif;margin:0 0 10px;color:var(--cobt)}
+svg.tree{width:100%;height:auto;display:block}
+svg .e{stroke:var(--ink);stroke-width:1.6}svg .e.path{stroke:var(--pa);stroke-width:3.5}
+svg circle.c{fill:var(--card);stroke:var(--ink);stroke-width:2}
+svg .n.path circle.c{stroke:var(--pa);stroke-width:3}
+svg .n.done circle.c{fill:var(--okbg);stroke:var(--ok)}
+svg .n.cur circle.c{fill:var(--mvbg);stroke:var(--mv);stroke-width:4}
+svg .n.bad circle.c{stroke:var(--bad);stroke-width:4}
+svg circle.flag{fill:var(--ok)}
+svg text{font:700 15px 'JetBrains Mono',monospace;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+svg text.h{font:600 11px Inter,sans-serif;fill:var(--cobt)}
+.out{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;min-height:44px}
+.out .lab{font:600 14px 'Space Grotesk',sans-serif;margin-right:4px}
+.out b{min-width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--ok);background:var(--okbg);color:var(--ok);border-radius:6px;font:700 15px 'JetBrains Mono',monospace;padding:0 4px}
+.out b.last{border-color:var(--mv);background:var(--mvbg);color:var(--mv)}
+.out i{min-width:34px;height:34px;border:2px dashed var(--line);border-radius:6px}
+.legend{font-size:13px;color:var(--mute);margin-top:6px}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:170px}
+.msg .st{font:600 13px 'Space Grotesk',sans-serif;color:var(--cobt);margin-bottom:4px}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--bad);font-weight:600}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri,button.on{background:var(--cob);color:#fff;border-color:var(--cob)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cobt);outline-offset:2px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap}.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.cnt{color:var(--mute);font-size:14px;margin-left:auto}
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.try label{font-size:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1 1 320px}
+.try input{font:16px 'JetBrains Mono',monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1 1 220px}
+.err{color:var(--bad);font-size:14px;flex-basis:100%}
+.hint{font-size:13px;color:var(--mute);flex-basis:100%;margin:0}
+.notes{margin-top:22px}.notes ul{margin:0;padding-left:18px}.notes li{margin:3px 0}
+</style>
+</head>
+<body>
+<header class="strip">
+<h1>Tree traversals: preorder, inorder, postorder</h1>
+<p>One written node per step, with the recursion path from the root lit up.</p>
+</header>
+<main class="wrap">
+<div class="tabs" id="tabs">
+  <button type="button" data-m="pre">Preorder</button><button type="button" data-m="in">Inorder</button><button type="button" data-m="post">Postorder</button><button type="button" data-m="avl">Why not AVL?</button>
+</div>
+<div class="grid">
+  <section class="panel"><h2 id="th">Tree</h2><svg class="tree" id="tree" role="img" aria-label="Binary tree"></svg>
+  <div class="legend" id="lg"></div></section>
+  <section class="panel"><h2>Rule applied</h2><div class="msg" id="msg" aria-live="polite"></div></section>
+</div>
+<div class="out" id="out"></div>
+<div class="ctl">
+  <button id="back" type="button">← Back</button>
+  <button id="next" type="button" class="pri">Next →</button>
+  <div class="jumps" id="jumps"></div>
+  <span class="cnt" id="cnt"></span>
+</div>
+<form class="try" id="try">
+  <label for="inp">Your tree: values inserted into a BST in this order</label>
+  <input id="inp" autocomplete="off" spellcheck="false">
+  <button type="submit">Run</button>
+  <button type="button" id="rst">Exam tree</button>
+  <p class="hint">Up to 15 distinct whole numbers. Typing a tree's preorder rebuilds that exact BST (the exam tree is 8 3 2 1 6 4 5 7 10 9 11).</p>
+  <span class="err" id="err"></span>
+</form>
+<section class="panel notes"><h2>Rules and the shortcut</h2>
+<ul>
+<li><b>Pre</b>: node, left, right. <b>In</b>: left, node, right. <b>Post</b>: left, right, node.</li>
+<li>Shortcut: trace around the tree counter-clockwise, starting left of the root. Write a node when you pass its <b>left side</b> (pre), its <b>bottom</b> (in) or its <b>right side</b> (post). The green dot shows that spot.</li>
+<li>Inorder of a BST always comes out sorted: a free self-check.</li>
+<li>Preorder always starts with the root; postorder always ends with it.</li>
+<li>AVL: at <b>every</b> node, the left and right subtree heights differ by at most 1.</li>
+</ul></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const EX=[8,3,2,1,6,4,5,7,10,9,11];
+const KEY={pre:[8,3,2,1,6,4,5,7,10,9,11],in:[1,2,3,4,5,6,7,8,9,10,11],post:[1,2,5,4,7,6,3,9,11,10,8]};
+const NAME={pre:'Preorder',in:'Inorder',post:'Postorder'};
+let vals=EX.slice(),root=null,mode='pre',S=[],i=0,isEx=true;
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function build(v){root=null;for(const x of v){const nd={v:x,l:null,r:null};if(!root){root=nd;continue}
+  let c=root;while(true){if(x<c.v){if(!c.l){c.l=nd;break}c=c.l}else{if(!c.r){c.r=nd;break}c=c.r}}}
+  let k=0;const lay=(n,d)=>{if(!n)return;lay(n.l,d+1);n.x=k++;n.d=d;lay(n.r,d+1)};lay(root,0);
+  const ht=n=>n?(n.h=1+Math.max(ht(n.l),ht(n.r))):-1;ht(root)}
+const H=n=>n?n.h:-1;
+
+function trav(m){const st=[],out=[];
+  const go=(n,path)=>{if(!n)return;const p=path.concat(n);
+    const w=why=>{out.push(n.v);st.push({cur:n,path:p,out:out.slice(),t:`Write ${n.v}`,h:why})};
+    const L=n.l?`left subtree (rooted at ${n.l.v})`:'left subtree (empty)',R=n.r?`right subtree (rooted at ${n.r.v})`:'right subtree (empty)';
+    if(m==='pre')w(`Preorder writes a node the moment you <b>arrive</b>. Arrived at ${n.v} → write it.<br>Next: its ${L}, then its ${R}.`);
+    go(n.l,p);
+    if(m==='in')w(`Inorder writes a node <b>after its left subtree</b>. ${n.v}'s ${L} is ${n.l?'finished':'nothing to do'} → write ${n.v}.<br>Next: its ${R}.`);
+    go(n.r,p);
+    if(m==='post')w(`Postorder writes a node <b>after both subtrees</b>. ${n.v}'s ${L} and ${R} are both done → write ${n.v}.`)};
+  go(root,[]);
+  const L=st[st.length-1];L.final=true;
+  L.h+=`<br><br><b>${NAME[m]}: ${out.join(', ')}</b> `+(isEx?(String(out)===String(KEY[m])?'<span class="ok">✓ matches the answer key (3 pts)</span>':'✗'):'');
+  if(m==='in')L.h+=` ${out.every((x,k)=>!k||out[k-1]<x)?'<span class="ok">sorted ✓</span>':''}`;
+  return st}
+
+function avl(){const st=[],all=[];const walk=n=>{if(!n)return;walk(n.l);all.push(n);walk(n.r)};walk(root);
+  st.push({heights:true,t:'Step 1: height of every node',h:'Height = number of edges on the longest path down to a leaf. A leaf has height 0, an empty subtree counts as −1. Heights are shown in blue above each node.',out:[]});
+  const bad=all.filter(n=>Math.abs(H(n.l)-H(n.r))>1);
+  const okN=all.filter(n=>n.l||n.r);
+  st.push({heights:true,bf:true,t:'Step 2: compare left and right at every node',h:'Balance = height(left) − height(right). AVL needs it to be −1, 0 or 1 at <b>every</b> node.<br>'+okN.map(n=>`${n.v}: ${H(n.l)} − ${H(n.r)} = ${H(n.l)-H(n.r)}`+(Math.abs(H(n.l)-H(n.r))>1?' <span class="warn">✗</span>':'')).join('<br>'),out:[]});
+  if(bad.length){const b=bad[0];
+    st.push({heights:true,bad:bad,final:true,t:'Answer: not an AVL tree',out:[],
+      h:`At node <b>${b.v}</b>: left subtree${b.l?` (rooted at ${b.l.v})`:''} has height ${H(b.l)}, right subtree${b.r?` (rooted at ${b.r.v})`:''} has height ${H(b.r)}. They differ by ${Math.abs(H(b.l)-H(b.r))} > 1.<br><br>Exam answer: <i>"The subtrees rooted at ${b.l?b.l.v:'∅'} and ${b.r?b.r.v:'∅'} differ in height by more than 1."</i>`+(isEx?' <span class="ok">✓ matches the key (1 pt)</span>':'')})}
+  else st.push({heights:true,final:true,t:'Answer: this is an AVL tree',h:'Every node has balance −1, 0 or 1.',out:[]});
+  return st}
+
+function draw(){
+  const s=S[i],nodes=[];const walk=n=>{if(!n)return;nodes.push(n);walk(n.l);walk(n.r)};walk(root);
+  const n=nodes.length,D=Math.max(...nodes.map(x=>x.d)),W=480,step=W/n,X=nd=>(nd.x+.5)*step,Y=nd=>30+nd.d*66+(s.heights?8:0);
+  const r=Math.min(16,step*.42),onPath=new Set(s.path||[]),done=new Set(s.out||[]),bad=new Set(s.bad||[]);
+  $('tree').setAttribute('viewBox',`0 0 ${W} ${48+D*66+(s.heights?8:0)}`);
+  let e='',g='';
+  for(const nd of nodes)for(const c of [nd.l,nd.r])if(c)e+=`<line class="e ${onPath.has(c)&&onPath.has(nd)?'path':''}" x1="${X(nd)}" y1="${Y(nd)}" x2="${X(c)}" y2="${Y(c)}"/>`;
+  for(const nd of nodes){const cl=['n',onPath.has(nd)?'path':'',done.has(nd.v)?'done':'',s.cur===nd?'cur':'',bad.has(nd)?'bad':''].join(' ');
+    let f='';if(mode!=='avl'&&s.cur===nd){const fx=mode==='pre'?X(nd)-r-5:mode==='post'?X(nd)+r+5:X(nd),fy=mode==='in'?Y(nd)+r+5:Y(nd);f=`<circle class="flag" cx="${fx}" cy="${fy}" r="5"/>`}
+    const hb=s.heights?`<text class="h" x="${X(nd)}" y="${Y(nd)-r-9}">h=${nd.h}</text>`:'';
+    g+=`<g class="${cl}"><circle class="c" cx="${X(nd)}" cy="${Y(nd)}" r="${r}"/><text x="${X(nd)}" y="${Y(nd)}" style="font-size:${Math.min(15,r*.95)}px">${esc(nd.v)}</text>${f}${hb}</g>`}
+  $('tree').innerHTML=e+g;
+  if(mode==='avl'){$('out').innerHTML='';$('th').textContent='Tree with heights';$('lg').innerHTML='<span style="color:var(--bad)">●</span> node where the AVL rule breaks.'}
+  else{const total=n;$('out').innerHTML=`<span class="lab">${NAME[mode]}:</span>`+s.out.map((v,k)=>`<b class="${k===s.out.length-1?'last':''}">${esc(v)}</b>`).join('')+'<i></i>'.repeat(total-s.out.length);
+    $('th').textContent='Tree';$('lg').innerHTML='<span style="color:var(--mv)">●</span> node being written &nbsp;<span style="color:var(--pa)">●</span> recursion path from root &nbsp;<span style="color:var(--ok)">●</span> already written; green dot = shortcut side'}
+  $('msg').innerHTML=`<div class="st">${esc(s.t)}</div>${s.h}`;
+  $('cnt').textContent=`Step ${i+1} of ${S.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===S.length-1}
+
+function go(m){mode=m;S=m==='avl'?avl():trav(m);i=0;
+  for(const b of $('tabs').children)b.className=b.dataset.m===m?'on':'';
+  const J=m==='avl'?[['Heights',0],['Balance check',1],['Answer',S.length-1]]
+    :[['Start',0],['Halfway',Math.floor((S.length-1)/2)],['Full answer',S.length-1]];
+  if(m==='in'&&root){const ri=S.findIndex(s=>s.cur===root);J.splice(1,1,['Root written',ri])}
+  $('jumps').innerHTML=J.map(([l,x])=>`<button type="button" data-x="${x}">${l}</button>`).join('');draw()}
+
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.m)};
+$('next').onclick=()=>{if(i<S.length-1){i++;draw()}};
+$('back').onclick=()=>{if(i>0){i--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.x;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('try').addEventListener('submit',e=>{e.preventDefault();const er=$('err');
+  const v=$('inp').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!v.length||v.length>15||!v.every(Number.isInteger)){er.textContent='Enter 1 to 15 whole numbers.';return}
+  if(new Set(v).size!==v.length){er.textContent='Values must be distinct.';return}
+  er.textContent='';vals=v;isEx=String(v)===String(EX);build(vals);go(mode)});
+$('rst').onclick=()=>{vals=EX.slice();isEx=true;$('inp').value=EX.join(' ');$('err').textContent='';build(vals);go(mode)};
+$('inp').value=EX.join(' ');build(vals);go('pre');
+}
+</script>
+</body>
+</html>

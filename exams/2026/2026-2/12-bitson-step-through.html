@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bitsOn — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#fff;
+    --cur:#f59e0b; --on:#10b981; --off:#9aa4b2; --mask:#a855f7; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8; --write:#10b981;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --on:#34d399; --off:#6b7482; --mask:#c084fc; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --write:#34d399;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --on:#34d399; --off:#6b7482; --mask:#c084fc; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --write:#34d399;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:640px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input{flex:0 0 110px; width:110px; font-family:ui-monospace,monospace; font-size:.86rem; padding:7px 9px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.73rem; line-height:1.5;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--cur);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;}
+
+  .bitsline{font-family:ui-monospace,monospace; font-size:.7rem; color:var(--muted); margin-bottom:4px;}
+  .bitrow{display:flex; gap:3px; overflow-x:auto; padding-bottom:4px;}
+  .bit{display:flex; flex-direction:column; align-items:center; flex:0 0 auto;}
+  .bit .bi{font-size:.55rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .bit .bb{width:19px; height:26px; display:flex; align-items:center; justify-content:center; border:1.3px solid var(--cell-line); border-radius:4px; background:var(--cell); font-family:ui-monospace,monospace; font-size:.76rem; font-weight:700;}
+  .bit.one .bb{color:var(--on); border-color:color-mix(in srgb,var(--on) 45%,var(--cell-line));}
+  .bit.zero .bb{color:var(--off);}
+  .bit.cur .bb{border-color:var(--cur); border-width:2px; box-shadow:0 0 0 2px color-mix(in srgb,var(--cur) 28%,transparent);}
+  .bit.masktest .bb{box-shadow:0 0 0 2px color-mix(in srgb,var(--mask) 40%,transparent); border-color:var(--mask);}
+
+  .maskviz{font-family:ui-monospace,monospace; font-size:.8rem; background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:8px 10px; margin-top:10px; overflow-x:auto; white-space:nowrap;}
+  .maskviz .g{color:var(--on);} .maskviz .m{color:var(--mask);} .maskviz .r{color:var(--cur); font-weight:700;}
+
+  .arrwrap{margin-top:10px;}
+  .arrlabel{font-size:.72rem; color:var(--muted); font-family:ui-monospace,monospace; margin-bottom:4px;}
+  .cells{display:flex; gap:4px; flex-wrap:wrap;}
+  .acell{display:flex; flex-direction:column; align-items:center;}
+  .acell .ai{font-size:.56rem; color:var(--muted); font-family:ui-monospace,monospace; margin-bottom:2px;}
+  .acell .ab{min-width:26px; height:28px; padding:0 4px; display:flex; align-items:center; justify-content:center; border:1.3px solid var(--cell-line); border-radius:6px; background:var(--cell); font-family:ui-monospace,monospace; font-size:.78rem; font-weight:600;}
+  .acell.filled .ab{background:color-mix(in srgb,var(--write) 14%,var(--cell)); border-color:color-mix(in srgb,var(--write) 40%,var(--cell-line));}
+  .acell.write .ab{border-color:var(--write); box-shadow:0 0 0 2px color-mix(in srgb,var(--write) 30%,transparent);}
+  .acell.ghost .ab{opacity:.35; border-style:dashed;}
+  .acell.cut .ab{opacity:.25; text-decoration:line-through;}
+
+  .vars{display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); gap:7px; margin-top:10px;}
+  .vbox{background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:6px 6px; text-align:center;}
+  .vbox .vk{font-size:.62rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .vbox .vv{font-size:.98rem; font-weight:700; font-family:ui-monospace,monospace; min-height:1.3em;}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .phasetag.hit{color:var(--write);}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  .warnbox{background:color-mix(in srgb,var(--cur) 14%,transparent); border:1px solid var(--cur); border-radius:8px; padding:8px 10px; margin-top:8px; font-size:.83rem;}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>bitsOn(n) — Step-Through</h1>
+  <p class="sub">Summer 2026 · Section D · Bitwise. Over-allocate 31 slots, test each bit with <code>n &amp; (1&lt;&lt;i)</code>, store the ON positions, then realloc down to the real count.</p>
+
+  <div class="panel">
+    <h2>The integer n</h2>
+    <div class="inrow">
+      <label>n =</label><input id="inp" value="37" inputmode="numeric">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <div class="presets">
+      <button class="chip" data-v="37">37 → {0,2,5}</button>
+      <button class="chip" data-v="1">1 → {0}</button>
+      <button class="chip" data-v="8">8 → {3}</button>
+      <button class="chip" data-v="255">255 → {0..7}</button>
+    </div>
+    <p class="hint">Bit i is “on” when <code>n &amp; (1&lt;&lt;i)</code> is nonzero. The result lists the on positions, smallest first.</p>
+  </div>
+
+  <div class="panel"><pre class="code" id="code"></pre></div>
+
+  <div class="panel">
+    <h2>Binary of n (bit 0 = rightmost = least significant)</h2>
+    <div class="bitrow" id="bits"></div>
+    <div class="maskviz" id="maskviz"></div>
+    <div class="arrwrap">
+      <div class="arrlabel" id="arrlabel">res[] — allocated 31, filled with on-positions</div>
+      <div class="cells" id="arr"></div>
+    </div>
+    <div class="vars" id="vars"></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="warn"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const CODE=[
+    [[], '<span class="tok-t">int</span>* <span class="tok-f">bitsOn</span>(<span class="tok-t">int</span> n, <span class="tok-t">int</span>* ptrSize) {'],
+    [['alloc'], '    <span class="tok-t">int</span>* res = <span class="tok-f">calloc</span>(<span class="tok-n">31</span>, <span class="tok-k">sizeof</span>(<span class="tok-t">int</span>));'],
+    [['idx'], '    <span class="tok-t">int</span> idx = <span class="tok-n">0</span>;'],
+    [['loop'], '    <span class="tok-k">for</span> (<span class="tok-t">int</span> i=0; i&lt;31; i++)'],
+    [['test'], '        <span class="tok-k">if</span> (n &amp; (<span class="tok-n">1</span>&lt;&lt;i))'],
+    [['store'], '            res[idx++] = i;'],
+    [['realloc'], '    res = <span class="tok-f">realloc</span>(res, idx*<span class="tok-k">sizeof</span>(<span class="tok-t">int</span>));'],
+    [['size'], '    *ptrSize = idx;'],
+    [['ret'], '    <span class="tok-k">return</span> res;'],
+    [[], '}']
+  ];
+  function renderCode(key){
+    return CODE.map(([keys,html])=>{
+      const on=keys.includes(key)?' on':'';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  const NB=8; // bits to display (enough for examples; positions 0..30 exist logically)
+  function displayBits(n){ return Math.max(NB, (n.toString(2).length)); }
+
+  function simulate(n){
+    const steps=[]; const res=[]; let idx=0;
+    const nb=Math.min(31, Math.max(8, n.toString(2).length));
+
+    steps.push({phase:'Allocate', region:'alloc', i:null, mask:null, res:[], idx:0,
+      explain:`<code>calloc(31, sizeof(int))</code> over-allocates <b>31 slots</b> — the max possible on-bits for a positive int. You don’t know the real count yet, so reserve the worst case and trim later. <code>calloc</code> also zeroes them.`,
+      badge:'1 pt — allocate 31 ints'});
+    steps.push({phase:'Init index', region:'idx', i:null, mask:null, res:[], idx:0,
+      explain:`<code>idx = 0</code> — the write position into <code>res</code>. It only advances when a bit is on, so it ends up equal to the number of on-bits.`,
+      badge:'1 pt — init write index'});
+
+    for(let i=0;i<nb;i++){
+      const bit=(n>>i)&1;
+      steps.push({phase:'Test bit '+i, region:'test', i, mask:i, res:res.slice(), idx,
+        explain:`<code>n &amp; (1&lt;&lt;${i})</code>: shift 1 left ${i} to build the mask <code>${(1<<i)}</code>, then AND with n. Bit ${i} of n is <b>${bit}</b> → result is <b>${bit?'nonzero (ON)':'0 (off)'}</b>.`,
+        badge: i===0?'1 pt — loop 0..30  ·  1 pt — test n & (1<<i)':null});
+      if(bit){
+        res.push(i); idx++;
+        steps.push({phase:'Store', region:'store', i, mask:i, res:res.slice(), idx, justWrote:idx-1, hit:true,
+          explain:`Bit ${i} is on → <code>res[${idx-1}] = ${i}</code>, then <code>idx++</code> → idx = <b>${idx}</b>. Store the <b>position</b> i, not the bit value.`,
+          badge: res.length===1?'2 pts — store the bit position, bump idx':null});
+      }
+    }
+
+    steps.push({phase:'Realloc down', region:'realloc', i:null, mask:null, res:res.slice(), idx, realloc:true,
+      explain:`All 31 bits checked. <code>realloc(res, idx*sizeof(int))</code> shrinks the block from 31 to <b>${idx}</b> ints — the exact count. The ${31-idx} unused slots are freed.`,
+      badge:'2 pts — realloc down to idx elements'});
+    steps.push({phase:'Set size', region:'size', i:null, mask:null, res:res.slice(), idx,
+      explain:`<code>*ptrSize = idx</code> → the caller learns the array holds <b>${idx}</b> element${idx===1?'':'s'}. Without this the caller can’t know how long the returned array is.`,
+      badge:'1 pt — *ptrSize = idx'});
+    steps.push({phase:'Return', region:'ret', i:null, mask:null, res:res.slice(), idx, done:true,
+      explain:`<code>return res</code>. Final array = <b>{${res.join(', ')}}</b>, size <b>${idx}</b>. ${n===37?'Matches the exam: 37 = 100101₂ = 2⁵+2²+2⁰ → {0,2,5}. ✓':''}`,
+      badge:'1 pt — return res',
+      warn:`<b>Two things graders look for:</b> store <code>i</code> (the <b>position</b>), not the bit or <code>1&lt;&lt;i</code>; and <code>idx</code> must be the <b>write</b> index (advance only on a hit) — using <code>i</code> as the index would leave gaps for every off-bit.`});
+
+    return {steps, res, idx, n, nb};
+  }
+
+  let model=null, step=0;
+  const $=id=>document.getElementById(id);
+  const $code=$('code'),$bits=$('bits'),$maskviz=$('maskviz'),$arr=$('arr'),$arrlabel=$('arrlabel'),
+        $vars=$('vars'),$phase=$('phase'),$explain=$('explain'),$warn=$('warn'),$badge=$('badge'),
+        $counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  function renderBits(s){
+    const n=model.n, nb=model.nb;
+    let html='';
+    for(let i=nb-1;i>=0;i--){
+      const bit=(n>>i)&1;
+      let cls='bit '+(bit?'one':'zero');
+      if(s.mask===i) cls+=' masktest';
+      if(s.i===i) cls+=' cur';
+      html+='<div class="'+cls+'"><div class="bi">'+i+'</div><div class="bb">'+bit+'</div></div>';
+    }
+    return html;
+  }
+
+  function renderMask(s){
+    if(s.mask===null) return '<span style="color:var(--muted)">the mask n &amp; (1&lt;&lt;i) is shown here while testing each bit</span>';
+    const i=s.mask, n=model.n, nb=model.nb;
+    const nbin=n.toString(2).padStart(nb,'0');
+    const mbin=(1<<i).toString(2).padStart(nb,'0');
+    const rbin=(n&(1<<i)).toString(2).padStart(nb,'0');
+    const bit=(n>>i)&1;
+    return `n        = <span class="g">${nbin}</span>  (${n})<br>`+
+           `1&lt;&lt;${i}`.padEnd(8,' ').replace(/ /g,'&nbsp;')+`= <span class="m">${mbin}</span>  (${1<<i})<br>`+
+           `n &amp; mask = <span class="r">${rbin}</span>  → ${bit?'<b style="color:var(--on)">ON</b>':'off'}`;
+  }
+
+  function renderArr(s){
+    // show allocated slots: 31 conceptually, but display up to a sensible window
+    const showN = s.realloc||s.done ? Math.max(s.idx,1) : 31;
+    let html='';
+    const limit = (s.realloc||s.done) ? s.idx : 31;
+    for(let k=0;k<limit;k++){
+      let cls='acell';
+      const has = k<s.res.length;
+      if(has) cls+=' filled';
+      else cls+=' ghost';
+      if(s.justWrote===k) cls+=' write';
+      const val = has ? s.res[k] : '0';
+      html+='<div class="'+cls+'"><div class="ai">'+k+'</div><div class="ab">'+val+'</div></div>';
+    }
+    if(!(s.realloc||s.done) && 31>12){
+      // compact: only show first 12 slots to avoid clutter
+    }
+    return html;
+  }
+
+  function render(){
+    const s=model.steps[step];
+    $code.innerHTML=renderCode(s.region);
+    const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    $bits.innerHTML=renderBits(s);
+    $maskviz.innerHTML=renderMask(s);
+    $arrlabel.innerHTML = (s.realloc||s.done) ? `res[] — realloc’d down to ${s.idx}` : 'res[] — allocated 31 (showing first 12), filled with on-positions';
+    // render array, capped to 12 slots pre-realloc
+    let arrHtml='';
+    const limit = (s.realloc||s.done) ? Math.max(s.idx,0) : 12;
+    for(let k=0;k<limit;k++){
+      let cls='acell'; const has=k<s.res.length;
+      cls += has?' filled':' ghost';
+      if(s.justWrote===k) cls+=' write';
+      const val=has?s.res[k]:'0';
+      arrHtml+='<div class="'+cls+'"><div class="ai">'+k+'</div><div class="ab">'+val+'</div></div>';
+    }
+    if(!(s.realloc||s.done)) arrHtml+='<div class="acell ghost"><div class="ai">…</div><div class="ab">30</div></div>';
+    $arr.innerHTML=arrHtml;
+
+    const vb=[['i', s.i===null?'—':s.i], ['idx', s.idx], ['on so far', '{'+s.res.join(',')+'}']];
+    $vars.innerHTML=vb.map(([k,v])=>'<div class="vbox"><div class="vk">'+k+'</div><div class="vv">'+v+'</div></div>').join('');
+
+    $phase.textContent=s.phase;
+    $phase.className='phasetag'+(s.hit?' hit':'');
+    $explain.innerHTML=s.explain;
+    $warn.innerHTML=s.warn?'<div class="warnbox">'+s.warn+'</div>':'';
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(step+1)+' / '+model.steps.length;
+    $bar.style.width=(step/(model.steps.length-1)*100)+'%';
+    $back.disabled=(step===0); $next.disabled=(step===model.steps.length-1);
+    [...$cps.children].forEach(el=>el.classList.toggle('active', +el.dataset.at===step));
+  }
+
+  function buildCps(){
+    const steps=model.steps;
+    const allocAt=0;
+    const loopAt=steps.findIndex(s=>s.region==='test');
+    const reallocAt=steps.findIndex(s=>s.realloc);
+    const doneAt=steps.length-1;
+    const list=[['Allocate',allocAt],['Bit loop',loopAt<0?0:loopAt],['Realloc',reallocAt<0?0:reallocAt],['Return',doneAt]];
+    $cps.innerHTML='';
+    list.forEach(([label,at])=>{ const b=document.createElement('button'); b.className='cp'; b.dataset.at=at; b.textContent=label;
+      b.onclick=()=>{ step=at; render(); }; $cps.appendChild(b); });
+  }
+
+  function load(str){
+    let n=Math.trunc(Number((str||'').trim()));
+    if(!Number.isFinite(n)||n<1) n=37;
+    if(n>2147483647) n=2147483647;
+    model=simulate(n); step=0; buildCps(); render();
+  }
+
+  $next.onclick=()=>{ if(step<model.steps.length-1){step++; render();} };
+  $back.onclick=()=>{ if(step>0){step--; render();} };
+  $('load').onclick=()=>load($('inp').value);
+  $('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') load(e.target.value); });
+  document.querySelectorAll('.chip').forEach(c=>{ c.onclick=()=>{ $('inp').value=c.dataset.v; load(c.dataset.v); }; });
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  load($('inp').value);
+})();
+</script>
+</body>
+</html>

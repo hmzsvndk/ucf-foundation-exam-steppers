@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic Light: Stack vs Queue (DSN Summer 2018)</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a65; --line:#dedbd2;
+    --acc:#2f6fdb; --accbg:#e6efff; --ok:#1f8a4c; --okbg:#e3f5ea;
+    --warn:#b26a00; --warnbg:#fff1d6; --hl:#fff6c2; --code:#f3f1ea;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222226; --ink:#ececea; --mute:#a3a29d; --line:#38383d;
+      --acc:#7aa7ff; --accbg:#22314d; --ok:#5cd08e; --okbg:#1d3427;
+      --warn:#f0b04a; --warnbg:#3a2d14; --hl:#3b3720; --code:#1c1c20;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+  h1{font-size:19px;margin:0 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+  code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font-size:13px;overflow-x:auto}
+  pre .ln{display:block;padding:1px 10px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.on{background:var(--hl);border-left-color:var(--acc)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=text]{flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+       background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,monospace}
+  button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;
+         padding:7px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;border-radius:0;font-weight:500;font-size:13px}
+  .seg button.on{background:var(--accbg);color:var(--acc);font-weight:700}
+  .err{color:#d33;font-size:13px;margin-top:6px;min-height:0}
+  .nav{display:flex;align-items:center;gap:8px}
+  .nav .count{flex:1;text-align:center;color:var(--mute);font-size:13px}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:5px 8px;font-weight:600}
+  .jumps button.here{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+  /* points */
+  .pts{display:flex;gap:4px;margin-top:4px}
+  .pt{flex:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:11px;
+      color:var(--mute);text-align:center;transition:.2s}
+  .pt.got{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .total{font-weight:700;font-size:13px;float:right;color:var(--ok)}
+  /* memory */
+  .vars{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+  .var b{font-family:ui-monospace,Menlo,monospace}
+  .cells{display:flex;flex-wrap:wrap;gap:0}
+  .cell{width:26px;height:26px;border:1px solid var(--mute);margin-left:-1px;display:flex;align-items:center;
+        justify-content:center;font:12px ui-monospace,Menlo,monospace;background:var(--card)}
+  .cell:first-child{margin-left:0}
+  .cell.cur{background:var(--hl);border-color:var(--acc);position:relative;z-index:1}
+  .cell.z{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .cell.g{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+  .more{font-size:11px;color:var(--mute);align-self:center;margin-left:6px;white-space:nowrap}
+  .idx{font-size:10px;color:var(--mute);display:flex}
+  .idx span{width:26px;text-align:center;margin-left:-1px}
+  .idx span:first-child{margin-left:0}
+  .sec{margin-top:10px}
+  .ptr{display:flex;align-items:center;gap:6px;font:13px ui-monospace,Menlo,monospace}
+  .slotgrid{margin-top:6px;border-left:2px solid var(--line);padding-left:8px}
+  .slot{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;min-height:32px}
+  .slot.cur{background:var(--hl)}
+  .slot .k{width:32px;font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-align:right}
+  .pbox{width:30px;height:26px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+        font:13px ui-monospace,Menlo,monospace;flex:none;background:var(--card)}
+  .pbox.g{border-color:var(--warn);color:var(--warn);background:var(--warnbg)}
+  .arrow{color:var(--acc);font-weight:700;flex:none}
+  .na{color:var(--mute);font-size:13px;font-style:italic}
+  /* explain */
+  .ttl{font-weight:700;font-size:16px;margin-bottom:4px}
+  .rule{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accbg);font-size:14px}
+  .rule b{color:var(--acc)}
+  .earn{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:700;font-size:13px}
+  ul.trap{margin:4px 0 0;padding-left:18px;font-size:14px}
+  ul.trap li{margin:3px 0}
+  .legend{font-size:12px;color:var(--mute);margin-top:8px}
+  .sw{display:inline-block;width:11px;height:11px;border:1px solid;vertical-align:-1px;margin:0 3px 0 8px}
+</style>
+</head>
+<body>
+<style>
+  .lane{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .light{width:22px;height:46px;border-radius:6px;background:#333;display:flex;flex-direction:column;justify-content:space-around;align-items:center;flex:none}
+  .light i{width:13px;height:13px;border-radius:50%;background:#555;display:block}
+  .light.red i.r{background:#e5484d;box-shadow:0 0 6px #e5484d}
+  .light.green i.g{background:#30a46c;box-shadow:0 0 6px #30a46c}
+  .car{min-width:34px;height:30px;border-radius:7px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+       font:700 13px ui-monospace,Menlo,monospace;background:var(--card)}
+  .car.next{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
+  .car.new{border-style:dashed}
+  .road{flex:1;display:flex;gap:4px;align-items:center;min-height:38px;padding:4px 6px;border-radius:8px;background:var(--code);flex-wrap:wrap}
+  .tag{font-size:11px;color:var(--mute)}
+  .stackbox{display:flex;flex-direction:column-reverse;gap:4px;width:70px;min-height:60px;border:2px solid var(--ink);border-top:none;
+            border-radius:0 0 8px 8px;padding:6px;align-items:center}
+  .out{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:13px}
+  .verdict{font-weight:700;font-size:13px;margin-top:6px}
+  .verdict.ok{color:var(--ok)} .verdict.bad{color:#d33}
+  .two{display:grid;grid-template-columns:1fr;gap:12px}
+  .sub2{font-weight:700;font-size:14px;margin-bottom:6px}
+</style>
+
+<div class="wrap">
+  <h1>Traffic light: stack or queue?</h1>
+  <div class="sub">DSN Summer 2018, Part A #3 (5 pts) · Stacks / Queues</div>
+
+  <div class="card">
+    <div class="lbl">Cars, in arrival order</div>
+    <div class="row">
+      <input id="inp" type="text" value="A, B, C, D" aria-label="cars">
+      <button class="pri" id="run">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">◀ Back</button>
+      <div class="count" id="count"></div>
+      <button class="pri" id="next">Next ▶</button>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Points <span class="total" id="total"></span></div>
+    <div class="pts" id="pts"></div>
+  </div>
+
+  <div class="card" id="explain"></div>
+
+  <div class="card two">
+    <div>
+      <div class="sub2">Queue (FIFO): the right model</div>
+      <div class="lane">
+        <span class="tag">back</span>
+        <div class="road" id="qroad"></div>
+        <span class="tag">front</span>
+        <div class="light" id="ql1"><i class="r"></i><i class="g"></i></div>
+      </div>
+      <div class="out" id="qout"></div>
+      <div class="verdict" id="qv"></div>
+    </div>
+    <div>
+      <div class="sub2">Stack (LIFO): wrong</div>
+      <div class="row" style="align-items:flex-end">
+        <div>
+          <div class="tag" style="text-align:center">top ↓</div>
+          <div class="stackbox" id="sbox"></div>
+        </div>
+        <div class="light" id="ql2"><i class="r"></i><i class="g"></i></div>
+      </div>
+      <div class="out" id="sout"></div>
+      <div class="verdict" id="sv"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Full-credit answer (write this)</div>
+    <div style="font-size:15px"><b>Queue.</b> At a traffic light, the car that arrives first goes through first. That is first-in, first-out, which is exactly how a queue works. A stack would let the last car to arrive leave first.</div>
+    <div style="font-size:12px;color:var(--mute);margin-top:6px">Answering "stack" = 0 pts, even with a good explanation.</div>
+  </div>
+</div>
+
+<script>
+const PTS = [{k:"queue", label:"says queue", p:2},{k:"why", label:"FIFO explanation", p:3}];
+const JUMPS = [{cp:"arrive",t:"① cars arrive"},{cp:"green",t:"② light turns green"},{cp:"first",t:"③ first car leaves"},{cp:"end",t:"④ compare"}];
+let cars = ["A","B","C","D"], steps = [], cur = 0;
+
+function build(){
+  const S = []; let q = [], st = [], qo = [], so = [], light = "red"; const earned = [];
+  const snap = o => S.push(Object.assign({q:q.slice(), st:st.slice(), qo:qo.slice(), so:so.slice(), light, earned:earned.slice()}, o));
+  snap({title:"Light is red", text:"No cars yet. Both structures are empty.",
+        rule:"<b>Question:</b> which structure gives cars out in the order a real light does?"});
+  cars.forEach((c,i) => {
+    q.push(c); st.push(c);
+    snap({cp: i===0 ? "arrive" : null, newc:c,
+      title:`Car ${c} arrives`,
+      text:`Queue: <code>enqueue(${c})</code> adds it at the <b>back</b>. Stack: <code>push(${c})</code> puts it on the <b>top</b>.`,
+      rule: i===0 ? "<b>Rule:</b> both store cars in arrival order. The difference shows up when cars <i>leave</i>."
+                  : `<b>Notice:</b> in the stack, ${c} is now on top, ahead of ${cars[0]} who has been waiting longest.`});
+  });
+  light = "green";
+  snap({cp:"green", title:"Light turns green",
+    text:`Now cars leave one at a time. Queue removes from the <b>front</b>; stack removes from the <b>top</b>.`,
+    rule:"<b>Real life:</b> the car at the front of the line (the one that got there first) goes first."});
+  for (let i = 0; i < cars.length; i++){
+    const a = q.shift(), b = st.pop(); qo.push(a); so.push(b);
+    const first = i === 0;
+    if (first) earned.push("queue");
+    snap({cp: first ? "first" : null,
+      title: first ? "First car leaves" : `Car #${i+1} leaves`,
+      text:`Queue <code>dequeue()</code> → <b>${a}</b>. Stack <code>pop()</code> → <b>${b}</b>.`,
+      rule: first ? `<b>Key point:</b> the queue sends ${a} (arrived first). The stack sends ${b} (arrived <i>last</i>): ${b} cut the whole line.`
+                  : `<b>Rule:</b> queue = first in, first out. Stack = last in, first out.`,
+      pts: first ? "+2: answer is queue" : null});
+  }
+  earned.push("why");
+  snap({cp:"end", title:"Compare the departure orders",
+    text:`Queue: ${qo.join(" → ")} (same as arrival). Stack: ${so.join(" → ")} (reversed).`,
+    rule:"<b>Explanation for 3 pts:</b> first car to arrive is first to go = <b>FIFO</b> = queue.",
+    pts:"+3: explanation. Total 5/5"});
+  steps = S; cur = 0; render();
+}
+
+function carHTML(c, cls){ return `<div class="car${cls?' '+cls:''}">${c}</div>`; }
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  const J = document.getElementById("jumps"); J.innerHTML = "";
+  JUMPS.forEach(j => {
+    const idx = steps.findIndex(x => x.cp === j.cp); if (idx < 0) return;
+    const b = document.createElement("button"); b.textContent = j.t;
+    if (idx === cur) b.className = "here"; b.onclick = () => { cur = idx; render(); }; J.appendChild(b);
+  });
+  let tot = 0;
+  document.getElementById("pts").innerHTML = PTS.map(P => {
+    const g = s.earned.includes(P.k); if (g) tot += P.p;
+    return `<div class="pt${g?' got':''}" style="--w:${P.p}">${P.label}<br>${P.p} pts</div>`;
+  }).join("");
+  document.getElementById("total").textContent = `${tot} / 5`;
+  document.getElementById("explain").innerHTML =
+    `<div class="lbl">What happens</div><div class="ttl">${s.title}</div><div>${s.text}</div>
+     <div class="rule">${s.rule}</div>${s.pts ? `<div class="earn">${s.pts}</div>` : ""}`;
+
+  ["ql1","ql2"].forEach(id => document.getElementById(id).className = "light " + s.light);
+  const green = s.light === "green";
+  // queue: render back ... front (front at right next to light)
+  document.getElementById("qroad").innerHTML = s.q.length
+    ? s.q.slice().reverse().map((c,i,arr) => carHTML(c, c===s.newc ? "new" : (green && i===arr.length-1) ? "next" : "")).join("")
+    : `<span class="na">empty</span>`;
+  document.getElementById("sbox").innerHTML = s.st.length
+    ? s.st.map((c,i) => carHTML(c, c===s.newc ? "new" : (green && i===s.st.length-1) ? "next" : "")).join("")
+    : `<span class="na">empty</span>`;
+  const outRow = (arr) => arr.length ? `<span class="tag">went through:</span> ${arr.map(c => carHTML(c)).join("")}` : "";
+  document.getElementById("qout").innerHTML = outRow(s.qo);
+  document.getElementById("sout").innerHTML = outRow(s.so);
+  const done = s.qo.length === cars.length;
+  const qv = document.getElementById("qv"), sv = document.getElementById("sv");
+  if (s.qo.length){
+    qv.className = "verdict ok"; qv.textContent = "✓ fair: matches arrival order";
+    const fair = s.so.every((c,i) => c === cars[i]);
+    sv.className = "verdict " + (fair ? "ok" : "bad");
+    sv.textContent = fair ? "" : `✗ unfair: ${s.so[0]} arrived last but left first`;
+  } else { qv.textContent = ""; sv.textContent = ""; }
+}
+
+function parse(){
+  const v = document.getElementById("inp").value.split(/[\s,]+/).filter(Boolean), err = document.getElementById("err");
+  if (v.length < 2 || v.length > 8 || v.some(x => x.length > 3)){ err.textContent = "Enter 2–8 short car names, like A, B, C, D."; return false; }
+  if (new Set(v).size !== v.length){ err.textContent = "Use different names for each car."; return false; }
+  err.textContent = ""; cars = v; return true;
+}
+document.getElementById("run").onclick = () => { if (parse()) build(); };
+document.getElementById("inp").addEventListener("keydown", e => { if (e.key === "Enter" && parse()) build(); });
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+build();
+</script>
+
+</body>
+</html>

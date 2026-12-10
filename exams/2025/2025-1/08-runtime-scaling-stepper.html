@@ -1,0 +1,214 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Runtime Scaling Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: controls + narration + rubric on the left; the exam-style derivation, building line by line, on the right */
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#18202d; --muted:#5b6577; --line:#d8dde6; --code:#eef1f6;
+  --accent:#2453d1; --accent-soft:#e2e9ff; --good:#1d7a3e; --good-soft:#dff3e5; --key:#c42b2b; --hl:#fff3d6;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+  --f-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --f-math:"IBM Plex Serif",Georgia,"Times New Roman",serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --good:#5bd38a; --good-soft:#15301f; --key:#ff6e6e; --hl:#2e2612; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --good:#5bd38a; --good-soft:#15301f; --key:#ff6e6e; --hl:#2e2612; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--f-head);font-size:1.6rem;margin:0;text-wrap:balance}
+h2{font-family:var(--f-head);font-size:1.05rem;margin:0 0 8px;letter-spacing:.02em}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sub{color:var(--muted);margin:4px 0 0;max-width:74ch}
+code,.mono{font-family:var(--f-mono);font-size:.9em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:920px){.grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.btn,.cp{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 10px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.counter{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.cps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cp{font-family:var(--f-mono);font-size:.75rem;padding:4px 8px;color:var(--muted)}
+.cp.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.narr .ttl{font-family:var(--f-head);font-weight:700;font-size:1.05rem}
+.narr p{margin:8px 0 0;max-width:66ch}
+.rule{margin-top:10px;background:var(--code);border-radius:7px;padding:8px 10px;font-size:.88rem}
+.rule b{font-family:var(--f-head)}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:5px;padding:2px 7px;margin-top:8px}
+.tag.pt{background:var(--good-soft);color:var(--good)}
+/* derivation */
+.deriv{display:flex;flex-direction:column;gap:6px;overflow-x:auto}
+.ln{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:7px;border-left:3px solid transparent;min-width:max-content}
+.ln .no{font-family:var(--f-mono);font-size:.7rem;color:var(--muted);width:18px}
+.ln .m{font-family:var(--f-math);font-style:italic;font-size:1.08rem;color:var(--key);display:block;white-space:nowrap;line-height:2.4}
+.ln .m .u{font-style:italic}
+.ln.now{background:var(--hl);border-left-color:var(--key)}
+.ln.future{opacity:0;visibility:hidden;height:0;padding:0;margin:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
+.frac>span{padding:0 3px;line-height:1.25}
+.frac>span:first-child{border-bottom:1.3px solid currentColor}
+.final{font-weight:700;font-style:normal}
+.box{border:2px solid var(--key);border-radius:4px;padding:0 6px}
+.rub{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.86rem}
+.rub li{display:flex;gap:8px;align-items:baseline;color:var(--muted)}
+.rub li .ck{width:16px;text-align:center;font-weight:700}
+.rub li .pt{margin-left:auto;font-family:var(--f-mono)}
+.rub li.got{color:var(--ink)}.rub li.got .ck{color:var(--good)}
+.rub li.cur{color:var(--accent)}.rub li.cur .ck{color:var(--accent)}
+.short{font-family:var(--f-math);font-size:1.02rem;display:block;line-height:2.6;color:var(--ink)}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.fld{display:flex;flex-direction:column;gap:3px;min-width:0}
+.fld label{font-size:.75rem;color:var(--muted)}
+.fld input,.fld select{font:inherit;font-family:var(--f-mono);font-size:.88rem;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-width:0}
+.pair{display:flex;gap:6px;align-items:center}
+.pair input{width:100%;min-width:0}
+.pair select{flex:0 0 auto;width:auto}
+.hint{font-size:.8rem;color:var(--muted)}
+.err{color:var(--key);font-size:.8rem}
+.tips{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:75ch}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Spring 2025 · Section C · Q2 · ANL · 10 pts</div>
+    <h1>How long does Shanille's run take?</h1>
+    <p class="sub">Model the run time as <i>T</i> = <i>k</i>·R·lg C, use Fred's run to find <i>k</i>, then plug in Shanille's grid. The derivation on the right builds one exam line per step.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <div class="nav">
+          <button class="btn" id="back">← Back</button>
+          <button class="btn primary" id="next">Next →</button>
+          <button class="btn" id="reset">Restart</button>
+          <span class="counter" id="counter"></span>
+        </div>
+        <div class="cps" id="cps"></div>
+      </div>
+      <div class="panel narr" id="narr" aria-live="polite"></div>
+      <div class="panel" id="rubric"></div>
+      <div class="panel">
+        <h2>Shortcut to check your answer</h2>
+        <div id="short"></div>
+        <p class="hint" style="margin:8px 0 0">Same math without solving for k: new time = old time × (new work ÷ old work). The k and the lg 10 cancel.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h2>Your work</h2>
+        <div class="deriv" id="deriv"></div>
+      </div>
+      <div class="panel">
+        <h2>Try your own numbers</h2>
+        <form id="tryf" class="form">
+          <div class="fld"><label for="model">Run time</label><select id="model"><option value="RlgC">O(R lg C)</option><option value="ClgR">O(C lg R)</option><option value="RC">O(R C)</option><option value="R2C">O(R² C)</option><option value="RlgRC">O(R C lg R)</option></select></div>
+          <div class="fld"><label for="base">Grid sizes are powers of</label><select id="base"><option>10</option><option>2</option></select></div>
+          <div class="fld"><label>Run 1: R, C exponents</label><div class="pair"><input id="r1" value="6" inputmode="numeric" aria-label="Run 1 R exponent"><input id="c1" value="2" inputmode="numeric" aria-label="Run 1 C exponent"></div></div>
+          <div class="fld"><label>Run 1 time</label><div class="pair"><input id="t1" value="3" inputmode="decimal" aria-label="Run 1 time"><select id="u1" aria-label="Run 1 unit"><option value="3600">hours</option><option value="60">minutes</option><option value="1">seconds</option></select></div></div>
+          <div class="fld"><label>Run 2: R, C exponents</label><div class="pair"><input id="r2" value="2" inputmode="numeric" aria-label="Run 2 R exponent"><input id="c2" value="6" inputmode="numeric" aria-label="Run 2 C exponent"></div></div>
+          <div class="fld"><label for="u2">Answer in</label><select id="u2"><option value="1">seconds</option><option value="60">minutes</option><option value="3600">hours</option></select></div>
+          <div class="nav" style="grid-column:1/-1"><button class="btn" type="submit">Load</button><button class="btn" type="button" id="exam">Exam numbers</button><span class="err" id="err"></span></div>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>What earns the points</h2>
+        <ul class="tips">
+          <li>Write the equation with k for Fred's run (1 pt) and solve for k without simplifying (2 pts).</li>
+          <li>Write Shanille's equation with that k (2 pts).</li>
+          <li>Use lg(10<sup>a</sup>) = a·lg 10 (1 pt). The lg 10 cancels, so you never need its value.</li>
+          <li>Simplify the powers of 10 (2 pts) and convert hours → seconds with × 3600 (2 pts). Give 2 decimal places.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const MODELS={
+  RlgC:{txt:"R · lg C",f:[["R",1],["lgC",1]]},
+  ClgR:{txt:"C · lg R",f:[["C",1],["lgR",1]]},
+  RC:{txt:"R · C",f:[["R",1],["C",1]]},
+  R2C:{txt:"R<sup>2</sup> · C",f:[["R",2],["C",1]]},
+  RlgRC:{txt:"R · C · lg R",f:[["R",1],["C",1],["lgR",1]]}
+};
+const UNIT={3600:"hours",60:"minutes",1:"seconds"},UNIT1={3600:"hour",60:"min",1:"sec"};
+let P={model:"RlgC",B:10,r1:6,c1:2,t1:3,u1:3600,r2:2,c2:6,u2:1},steps=[],cur=0,isExam=true;
+
+const pw=(B,e)=>e===1?`${B}`:`${B}<sup>${e}</sup>`;
+const fr=(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+const fmt=x=>{if(Number.isInteger(x))return String(x);return String(+x.toPrecision(6))};
+const LG=B=>B===2?"":`lg ${B}`;
+
+function analyze(r,c){ // returns raw plug string, simplified parts
+  const m=MODELS[P.model],B=P.B;let raw=[],coef=1,exp=0,L=0;
+  for(const [k,p] of m.f){const e=k==="R"||k==="lgR"?r:c;
+    if(k==="R"||k==="C"){raw.push(p===1?pw(B,e):`(${pw(B,e)})<sup>${p}</sup>`);exp+=e*p}
+    else{raw.push(`lg(${pw(B,e)})`);coef*=Math.pow(e,p);if(B===10)L+=p}}
+  const hasLog=m.f.some(f=>f[0].startsWith("lg"));
+  const simp=[];if(hasLog&&coef!==1)simp.push(fmt(coef));simp.push(pw(B,exp));if(L)simp.push(LG(B));
+  return{raw:raw.join(" · "),simp:simp.join(" · "),coef,exp,L,hasLog};
+}
+
+function build(){
+  const B=P.B,a1=analyze(P.r1,P.c1),a2=analyze(P.r2,P.c2),U1=UNIT[P.u1],U2=UNIT[P.u2];
+  const ratioCoef=a2.coef/a1.coef,dexp=a2.exp-a1.exp;
+  const inU1=P.t1*ratioCoef*Math.pow(B,dexp);
+  const ans=inU1*P.u1/P.u2;
+  const lines=[];const S=[];
+  const push=(line,o)=>{lines.push(line);S.push({...o,n:lines.length})};
+  S.push({kind:"start",n:0,cp:"Start"});
+  push(`T(R, C) = k · ${MODELS[P.model].txt}`,{title:"Model the run time",body:`Big-O hides a constant. Write it in: run time = k × the formula, with the actual grid sizes plugged in. One unknown, k.`,rule:"Turn O(f) into T = k·f."});
+  push(`T(${pw(B,P.r1)}, ${pw(B,P.c1)}) = k · ${a1.raw} = ${fmt(P.t1)} ${U1}`,{title:"Plug in Fred's run",body:`Fred's grid: R = ${pw(B,P.r1)}, C = ${pw(B,P.c1)}, and it took ${fmt(P.t1)} ${U1}. Put those in. This is the 1 pt "equation for k".`,rub:"eqk",cp:"Fred's equation"});
+  if(a1.hasLog)push(`k · ${a1.simp} = ${fmt(P.t1)} ${U1}`,{title:"Simplify the log",body:B===10?`Log rule: lg(10<sup>a</sup>) = a · lg 10. Don't try to compute lg 10 (≈ 3.32): it will cancel later.`:`lg(2<sup>a</sup>) = a, since lg is log base 2.`,rule:B===10?"lg(10<sup>a</sup>) = a · lg 10":"lg(2<sup>a</sup>) = a",rub:"log"});
+  push(`k = ${fr(`${fmt(P.t1)} ${U1}`,a1.simp.replace(/ · /g," × "))}`,{title:"Solve for k",body:`Divide both sides. Leave it unsimplified, exactly like the key; that earns the 2 pts.`,rub:"solvek",cp:"k found"});
+  push(`T(${pw(B,P.r2)}, ${pw(B,P.c2)}) = k · ${a2.raw} = ${fr(`${fmt(P.t1)} ${U1}`,a1.simp.replace(/ · /g," × "))} · ${a2.simp}`,{title:"Shanille's equation",body:`Same k, new grid: R = ${pw(B,P.r2)}, C = ${pw(B,P.c2)}. ${a2.hasLog?"Simplify her log the same way.":""}`,rub:"eqs",cp:"Shanille's equation"});
+  push(`= ${fr(`${fmt(P.t1*a2.coef)} ${U1}`,`${a1.coef!==1?fmt(a1.coef)+" × ":""}${pw(B,a1.exp)}`)} × ${pw(B,a2.exp)}`,{title:a1.L?"Cancel lg 10":"Combine",body:a1.L?`lg ${B} appears on top and bottom, so it cancels. What's left is plain numbers and powers of ${B}.`:`Multiply out the numbers.`,rub:"rest"});
+  push(`= ${fmt(P.t1*ratioCoef)} ${U1} × ${pw(B,dexp)} = ${fmt(inU1)} ${U1}`,{title:"Powers of "+B,body:`${pw(B,a2.exp)} ÷ ${pw(B,a1.exp)} = ${pw(B,dexp)} (subtract exponents). ${fmt(P.t1)} × ${fmt(ratioCoef)} = ${fmt(P.t1*ratioCoef)}.`,rule:`${B}<sup>a</sup> ÷ ${B}<sup>b</sup> = ${B}<sup>a−b</sup>`,rub:"rest",cp:"in "+U1});
+  if(P.u1!==P.u2)push(`= ${fmt(inU1)} ${U1} × ${fr(`${P.u1/P.u2>=1?fmt(P.u1/P.u2):1} ${UNIT1[P.u2]}`,`${P.u1/P.u2>=1?1:fmt(P.u2/P.u1)} ${UNIT1[P.u1]}`)} = <span class="final box">${ans.toFixed(2)} ${U2}</span>`,{title:"Convert units",body:`1 ${UNIT1[P.u1]} = ${fmt(P.u1/P.u2>=1?P.u1/P.u2:1/(P.u2/P.u1))} ${U2}. ${fmt(inU1)} × ${fmt(P.u1/P.u2)} = ${fmt(ans)}. Two decimal places: <b>${ans.toFixed(2)}</b>.`,rule:"1 hour = 60 min × 60 sec = 3600 seconds",rub:"conv",cp:"Answer"});
+  else lines[lines.length-1]=lines[lines.length-1].replace(/= ([^=]+)$/,`= <span class="final box">${ans.toFixed(2)} ${U2}</span>`);
+  S.push({kind:"end",n:lines.length,cp:"End",title:"Done",body:`Shanille's run: <b>${ans.toFixed(2)} ${U2}</b>${isExam?", matching the key (3.24 seconds)":""}. Same algorithm, but swapping which dimension sits inside the log made it about ${fmt(+(1/(ratioCoef*Math.pow(B,dexp))).toPrecision(4))}× faster.`});
+  steps=S;window._lines=lines;window._calc={a1,a2,ratioCoef,dexp,inU1,ans};cur=0;
+}
+
+function render(){
+  const s=steps[cur],lines=window._lines;
+  $("#counter").textContent=`Step ${cur} / ${steps.length-1}`;$("#back").disabled=cur===0;$("#next").disabled=cur===steps.length-1;
+  $("#deriv").innerHTML=lines.map((l,i)=>`<div class="ln ${i+1===s.n&&s.kind!=="end"?"now":i+1>s.n?"future":""}"><span class="no">${i+1}</span><span class="m">${l}</span></div>`).join("")+(s.n===0?`<p class="hint" style="margin:0">Press Next to write the first line.</p>`:"");
+  const pts={eqk:1,solvek:2,eqs:2,log:1,rest:2,conv:2};
+  if(s.kind==="start")$("#narr").innerHTML=`<div class="ttl">Setup</div><p>Fred: R = ${pw(P.B,P.r1)}, C = ${pw(P.B,P.c1)}, ${fmt(P.t1)} ${UNIT[P.u1]}. Shanille swaps to R = ${pw(P.B,P.r2)}, C = ${pw(P.B,P.c2)}. Find her time in ${UNIT[P.u2]}.</p>`;
+  else $("#narr").innerHTML=`<div class="ttl">${s.title}</div><p>${s.body}</p>${s.rule?`<div class="rule"><b>Rule:</b> ${s.rule}</div>`:""}${s.rub&&isExam?`<span class="tag pt">${pts[s.rub]} pt${pts[s.rub]>1?"s":""}</span>`:""}`;
+  const items=[["eqk","Set up the equation for k",1],["solvek","Solve for k (no simplifying)",2],["eqs","Set up Shanille's equation",2],["conv","Convert hours to seconds",2],["log","Log simplification",1],["rest","Rest of the simplification",2]];
+  const seen=new Set(steps.slice(0,cur+1).map(x=>x.rub).filter(Boolean));
+  $("#rubric").innerHTML=`<h2>Rubric (10 pts)</h2><ul class="rub">`+items.map(it=>{const c=s.rub===it[0]?"cur":seen.has(it[0])?"got":"";return`<li class="${c}"><span class="ck">${c==="cur"?"▸":c?"✓":"·"}</span><span>${it[1]}</span><span class="pt">${it[2]} pt${it[2]>1?"s":""}</span></li>`}).join("")+`</ul>`;
+  const c=window._calc,B=P.B;
+  $("#short").innerHTML=`<div class="short">T<sub>2</sub> = ${fmt(P.t1)} ${UNIT[P.u1]} × ${fr(c.a2.simp,c.a1.simp)} = ${fmt(P.t1)} × ${fmt(c.ratioCoef)} × ${pw(B,c.dexp)} ${UNIT[P.u1]} = ${fmt(c.inU1)} ${UNIT[P.u1]} = <b>${c.ans.toFixed(2)} ${UNIT[P.u2]}</b></div>`;
+  document.querySelectorAll(".cp").forEach(b=>b.classList.toggle("on",+b.dataset.i===cur));
+}
+function buildCps(){$("#cps").innerHTML=steps.map((s,i)=>s.cp?`<button class="cp" data-i="${i}">${s.cp}</button>`:"").join("")}
+function load(){build();buildCps();render()}
+function readForm(){const g=id=>$("#"+id).value.trim();const ints=["r1","c1","r2","c2"];
+  for(const id of ints)if(!/^\d+$/.test(g(id))||+g(id)<1||+g(id)>30)return"Exponents must be whole numbers from 1 to 30.";
+  if(!/^\d*\.?\d+$/.test(g("t1"))||+g("t1")<=0)return"Run 1 time must be a positive number.";
+  P={model:g("model"),B:+g("base"),r1:+g("r1"),c1:+g("c1"),t1:+g("t1"),u1:+g("u1"),r2:+g("r2"),c2:+g("c2"),u2:+g("u2")};
+  isExam=JSON.stringify(P)===JSON.stringify({model:"RlgC",B:10,r1:6,c1:2,t1:3,u1:3600,r2:2,c2:6,u2:1});return null}
+$("#tryf").addEventListener("submit",e=>{e.preventDefault();const er=readForm();$("#err").textContent=er||"";if(!er)load()});
+$("#exam").onclick=()=>{[["model","RlgC"],["base","10"],["r1","6"],["c1","2"],["t1","3"],["u1","3600"],["r2","2"],["c2","6"],["u2","1"]].forEach(([k,v])=>$("#"+k).value=v);readForm();$("#err").textContent="";load()};
+$("#next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("#back").onclick=()=>{if(cur>0){cur--;render()}};
+$("#reset").onclick=()=>{cur=0;render()};
+$("#cps").onclick=e=>{const b=e.target.closest(".cp");if(b){cur=+b.dataset.i;render()}};
+document.addEventListener("keydown",e=>{if(["INPUT","SELECT"].includes(e.target.tagName))return;if(e.key==="ArrowRight")$("#next").click();if(e.key==="ArrowLeft")$("#back").click()});
+load();
+</script>
+
+</body></html>

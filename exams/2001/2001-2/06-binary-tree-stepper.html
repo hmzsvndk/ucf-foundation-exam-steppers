@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Tree Stepper</title>
+<meta name="claude:search" content="An interactive step-through for an exam binary tree question: checking whether the tree is a valid binary search tree using allowed ranges, listing a postorder traversal, and tracing a recursive procedure that visits right then left and prints nodes below a changing key. The tree is drawn with highlights, range or key labels, a call stack and answer boxes. You can type your own tree and starting key.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, direct, no filler
+   IDEA: the exam's own square-node tree, annotated like pencil notes beside each box
+   PICTURE: the tree large, current node outlined, range/key labels above nodes, answer boxes below
+   COLOUR and TYPE: sky #4fb3e8 current, orange #ff7a1a labels and problems, green done; Outfit + Inter
+   LAYOUT: tabs a/b/c, stage (tree + boxes + message), controls, stack, rule, try your own */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--soft:light-dark(#5a6b80,#9fb3c8);--line:light-dark(#d5e1ec,#22364f);--card:light-dark(#f3f8fc,#112238);--sky:#4fb3e8;--skyb:light-dark(#dff1fb,#123a55);--org:#ff7a1a;--orgb:light-dark(#fff0e4,#4a2a12);--ok:light-dark(#127a46,#5fd49a);--okb:light-dark(#e2f6ea,#143a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,14px)}
+.mono,code{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.main{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+h1{font-size:clamp(28px,5vw,40px)}
+.head p{margin:8px 0 0;color:var(--soft)}
+.tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tabs button[aria-selected=true]{border-color:var(--sky);background:var(--skyb)}
+</style>
+<header class="head">
+  <h1>Question 6, step by step</h1>
+  <p id="sub">Use Next / Back or the ← → keys.</p>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="a" aria-selected="true">a) Valid BST?</button>
+    <button role="tab" data-t="b" aria-selected="false">b) Postorder</button>
+    <button role="tab" data-t="c" aria-selected="false">c) Procedure P6</button>
+  </div>
+</header>
+
+<style>
+.stage{margin-top:16px;padding:14px 10px 16px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+.q{margin:0 6px 8px;font-weight:600}
+svg.tree{display:block;width:100%;height:auto}
+.edge{stroke:var(--ink);stroke-width:2}
+.nd rect{fill:var(--bg);stroke:var(--ink);stroke-width:2;rx:4}
+.nd text{fill:var(--ink);font:700 17px Outfit,sans-serif;text-anchor:middle;dominant-baseline:central}
+.nd.ok rect{fill:var(--okb);stroke:var(--ok)}
+.nd.bad rect{fill:var(--orgb);stroke:var(--org);stroke-width:3.5}
+.nd.no rect{opacity:.5}
+.nd.cur rect{stroke:var(--sky);stroke-width:4;fill:var(--skyb)}
+.lab{fill:var(--org);font:600 12px "JetBrains Mono",monospace;text-anchor:middle}
+.ord{fill:var(--ok);font:700 12px "JetBrains Mono",monospace;text-anchor:middle}
+.boxes{display:grid;border:2px solid var(--ink);margin:10px 6px 0}
+.boxes div{height:40px;display:grid;place-items:center;border-right:1.5px solid var(--ink);font:700 clamp(13px,3.2vw,18px) Outfit,sans-serif}
+.boxes div:last-child{border-right:0}.boxes div.new{color:var(--ok);background:var(--okb)}
+.msg{margin:12px 6px 0;font-size:17px;font-weight:500;min-height:3.2em}
+.check{margin:10px 6px 0;padding:10px 14px;border-radius:10px;border:2px solid var(--ok);color:var(--ok);font-weight:600}
+.check.bad{border-color:var(--org);color:var(--org)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .count{margin-left:auto;color:var(--soft);font-size:14px;white-space:nowrap}
+.stack{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:13px "JetBrains Mono",monospace}
+.stack span{padding:4px 8px;border-radius:7px;border:1.5px solid var(--line);background:var(--bg)}
+.stack span:last-child{border-color:var(--sky);background:var(--skyb);font-weight:600}
+.stack em{font:500 13px Inter,sans-serif;color:var(--soft);font-style:normal}
+</style>
+<section class="stage" aria-live="polite">
+  <p class="q" id="q"></p>
+  <svg class="tree" id="tree" role="img" aria-label="Binary tree"></svg>
+  <div class="boxes" id="boxes"></div>
+  <p class="msg" id="msg"></p>
+  <div class="check" id="check" hidden></div>
+</section>
+<div class="ctl"><button id="back">← Back</button><button id="next" class="main">Next →</button><button id="reset">Restart</button><button id="end">Jump to end</button><span class="count" id="count"></span></div>
+<div class="stack" id="stack"></div>
+
+<style>
+.rule{margin-top:22px;padding:16px 18px;border-left:5px solid var(--sky);background:var(--card);border-radius:0 12px 12px 0}
+.rule h2{font-size:20px;margin-bottom:6px}.rule ul{margin:0;padding-left:20px}.rule li{margin:4px 0}
+</style>
+<section class="rule" id="rule"></section>
+
+<style>
+.try{margin-top:22px;padding:16px 18px;border-radius:12px;border:1.5px dashed var(--line)}
+.try h2{font-size:20px;margin-bottom:6px}.try p{margin:0 0 10px;color:var(--soft);font-size:15px}
+.fields{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:8px}
+.fields label{font-size:13px;color:var(--soft);display:grid;gap:3px}
+.fields input{min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px;font-family:"JetBrains Mono",monospace}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.err{color:var(--org);font-size:14px;margin-top:6px;min-height:1.2em}
+@media(max-width:600px){.fields{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="try">
+  <h2>Try your own tree</h2>
+  <p>Write each node as value(left,right). Leave a side empty for NULL. The exam tree is below.</p>
+  <form id="form">
+    <div class="fields">
+      <label>Tree<input id="iT" value="30(14(8(,12),29),65(46(,44),89(83,)))"></label>
+      <label>P6 starting key<input id="iK" inputmode="numeric" value="80"></label>
+    </div>
+    <div class="btns"><button class="main" type="submit">Trace it</button><button type="button" id="exam">Back to exam</button></div>
+  </form>
+  <div class="err" id="err"></div>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const EXAM="30(14(8(,12),29),65(46(,44),89(83,)))",EKEY=80;
+const KEY={b:"12 8 29 14 44 46 83 89 65 30",c:"44 46 65 29 12 8 14 30"};
+let root=null,nodes=[],KEYV=EKEY,isExam=true,tabNow="a",steps={},cur={a:0,b:0,c:0};
+
+function parse(s){
+  s=s.replace(/\s+/g,"");let p=0,id=0;const all=[];
+  function node(){
+    if(p>=s.length||s[p]===","||s[p]===")")return null;
+    const m=s.slice(p).match(/^-?\d+/);if(!m)throw "expected a number at position "+(p+1);
+    p+=m[0].length;const n={v:+m[0],l:null,r:null,id:id++};all.push(n);
+    if(s[p]==="("){p++;n.l=node();if(s[p]!==",")throw "expected a comma";p++;n.r=node();if(s[p]!==")")throw "expected )";p++;}
+    return n;}
+  const r=node();if(p!==s.length)throw "extra text at position "+(p+1);if(!r)throw "empty tree";
+  if(all.length>15)throw "at most 15 nodes";return {r,all};}
+
+function layout(){let x=0;const walk=(n,d)=>{if(!n)return;walk(n.l,d+1);n.x=x++;n.d=d;walk(n.r,d+1);};walk(root,0);}
+
+function snapFn(list){return (o)=>list.push({hl:o.hl??null,marks:{...o.marks},labels:{...o.labels},ord:{...o.ord},out:o.out.slice(),stack:o.stack.slice(),msg:o.msg,end:o.end||null,neu:!!o.neu});}
+
+function genA(){
+  const L=[],st={marks:{},labels:{},ord:{},out:[],stack:[]},snap=snapFn(L);const f=v=>v===-Infinity?"−∞":v===Infinity?"∞":v;let bad=[];
+  snap({...st,msg:"Every node must sit inside the range set by its ancestors: left subtree smaller, right subtree larger. Check each node against its range."});
+  const rec=(n,lo,hi)=>{if(!n)return;const ok=n.v>lo&&n.v<hi;st.labels[n.id]=`(${f(lo)}, ${f(hi)})`;st.marks[n.id]=ok?"ok":"bad";if(!ok)bad.push(n);
+    snap({...st,hl:n.id,msg:`${n.v} must be between ${f(lo)} and ${f(hi)}. ${ok?"It is → OK.":`${n.v} ${n.v<=lo?"≤ "+f(lo):"≥ "+f(hi)} → this breaks the BST rule.`}`});
+    rec(n.l,lo,n.v);rec(n.r,n.v,hi);};
+  rec(root,-Infinity,Infinity);
+  const ans=bad.length?"NO":"YES";
+  snap({...st,msg:bad.length?`${bad.map(b=>b.v).join(", ")} ${bad.length>1?"are":"is"} out of range, so this is NOT a valid BST.`:"Every node is inside its range, so it IS a valid BST.",end:{ok:!isExam||ans==="NO",t:isExam?`Answer: NO. 44 is the right child of 46, but a right child must be larger than 46.`:`Answer: ${ans}`}});
+  return L;}
+
+function genB(){
+  const L=[],st={marks:{},labels:{},ord:{},out:[],stack:[]},snap=snapFn(L);
+  snap({...st,msg:"Postorder = left subtree, right subtree, then the node itself. Start at the root."});
+  const rec=n=>{if(!n)return;st.stack.push(String(n.v));
+    snap({...st,hl:n.id,msg:`At ${n.v}: finish its left (${n.l?n.l.v:"NULL"}) and right (${n.r?n.r.v:"NULL"}) first.`});
+    rec(n.l);rec(n.r);st.out.push(n.v);st.ord[n.id]=st.out.length;st.marks[n.id]="ok";
+    snap({...st,hl:n.id,neu:true,msg:`Both sides of ${n.v} are done → visit ${n.v} (#${st.out.length}).`});st.stack.pop();};
+  rec(root);
+  const got=st.out.join(" ");
+  snap({...st,msg:"Root is always last in postorder.",end:{ok:!isExam||got===KEY.b,t:isExam?`Matches your answer: ${got} ✓`:got}});
+  return L;}
+
+function genC(){
+  const L=[],st={marks:{},labels:{},ord:{},out:[],stack:[]},snap=snapFn(L);
+  snap({...st,msg:`Initial call P6(root, ${KEYV}). Each call: right child with key − 10, then left child with key + 10, then print the node if data < key.`});
+  const rec=(n,k)=>{if(!n)return;st.labels[n.id]=`key ${k}`;st.stack.push(`P6(${n.v}, ${k})`);
+    snap({...st,hl:n.id,msg:`P6(${n.v}, ${k}): first P6(right = ${n.r?n.r.v:"NULL"}, ${k-10})${n.r?".":" → NULL, nothing happens."}`});
+    rec(n.r,k-10);
+    snap({...st,hl:n.id,msg:`Back in P6(${n.v}, ${k}): now P6(left = ${n.l?n.l.v:"NULL"}, ${k+10})${n.l?".":" → NULL, nothing happens."}`});
+    rec(n.l,k+10);
+    const yes=n.v<k;if(yes){st.out.push(n.v);st.ord[n.id]=st.out.length;}st.marks[n.id]=yes?"ok":"no";
+    snap({...st,hl:n.id,neu:yes,msg:`Both calls done. Is ${n.v} < ${k}? ${yes?`Yes → print ${n.v}.`:"No → no print."}`});
+    st.stack.pop();};
+  rec(root,KEYV);
+  const got=st.out.join(" ");
+  snap({...st,msg:"Unused spaces stay blank.",end:{ok:!isExam||got===KEY.c,t:isExam?`Correct output: ${got}. Your sheet had 29 12 8 14 (the left side only).`:got||"nothing printed"}});
+  return L;}
+
+function build(){layout();steps={a:genA(),b:genB(),c:genC()};cur={a:0,b:0,c:0};render();}
+
+const Q={a:"a) Is this a valid Binary Search Tree?",b:"b) List the nodes in postorder.",c:()=>`c) Output of P6(root, ${KEYV}).`};
+const RULES={
+ a:["<b>Range check:</b> every node in a left subtree must be smaller than the ancestor, and every node in a right subtree larger, not just the direct parent.","<b>Quick scan:</b> look at each child's side. A right child smaller than its parent (44 under 46) or a left child larger is an instant NO.","Also check deeper nodes against grandparents, e.g. a node in 14's right subtree must stay below 30."],
+ b:["<b>Postorder:</b> left, right, node. A node is written only after everything under it.","<b>Trick:</b> trace around the outside of the tree counter-clockwise from the root, and write each node when you pass its right side going up.","The root is always last; the first node is the deepest leftmost leaf (12 here, since 8 has no left child)."],
+ c:["<b>Order inside P6:</b> right call, then left call, then the print check. So printing happens after both children, going right side first.","<b>Key changes per call:</b> going right subtracts 10, going left adds 10. Write the key beside each node as you go.","<b>Print rule:</b> data &lt; key. Check every node; don't stop after one subtree."]};
+
+function render(){
+  const L=steps[tabNow],c=cur[tabNow],s=L[c];
+  $("q").textContent=typeof Q[tabNow]==="function"?Q[tabNow]():Q[tabNow];
+  const n=nodes.length,maxD=Math.max(...nodes.map(x=>x.d)),SX=66,SY=86,W=(n)*SX+20,H=(maxD+1)*SY+20;
+  const X=x=>10+SX/2+x*SX,Y=d=>34+d*SY;
+  let g="";
+  for(const a of nodes)for(const b of[a.l,a.r])if(b)g+=`<line class="edge" x1="${X(a.x)}" y1="${Y(a.d)+20}" x2="${X(b.x)}" y2="${Y(b.d)-20}"/>`;
+  for(const a of nodes){const cls=["nd",s.marks[a.id]||"",s.hl===a.id?"cur":""].join(" ");
+    g+=`<g class="${cls}"><rect x="${X(a.x)-20}" y="${Y(a.d)-20}" width="40" height="40"/><text x="${X(a.x)}" y="${Y(a.d)}">${a.v}</text></g>`;
+    if(s.labels[a.id])g+=`<text class="lab" x="${X(a.x)}" y="${Y(a.d)-26}">${esc(s.labels[a.id])}</text>`;
+    if(s.ord[a.id])g+=`<text class="ord" x="${X(a.x)+28}" y="${Y(a.d)+30}">#${s.ord[a.id]}</text>`;}
+  const t=$("tree");t.setAttribute("viewBox",`0 0 ${W} ${H}`);t.style.maxHeight=Math.max(260,H*1.3)+"px";t.innerHTML=g;
+  const nb=tabNow==="a"?0:tabNow==="c"&&isExam?12:n;
+  $("boxes").hidden=!nb;$("boxes").style.gridTemplateColumns=`repeat(${nb},minmax(0,1fr))`;
+  $("boxes").innerHTML=Array.from({length:nb},(_,x)=>`<div class="${s.neu&&x===s.out.length-1?"new":""}">${x<s.out.length?s.out[x]:""}</div>`).join("");
+  $("msg").textContent=s.msg;
+  const ck=$("check");ck.hidden=!s.end;if(s.end){ck.textContent=s.end.t;ck.classList.toggle("bad",!s.end.ok||(isExam&&tabNow!=="b"));}
+  $("stack").innerHTML=tabNow==="a"?"":s.stack.length?`<em>${tabNow==="c"?"Call stack:":"Path:"}</em>`+s.stack.map(x=>`<span>${esc(x)}</span>`).join(""):"";
+  $("count").textContent=`Step ${c+1} of ${L.length}`;
+  $("back").disabled=c===0;$("next").disabled=c===L.length-1;$("end").disabled=c===L.length-1;
+  $("rule").innerHTML=`<h2>The rule that gets the points</h2><ul>${RULES[tabNow].map(x=>`<li>${x}</li>`).join("")}</ul>`;
+}
+const go=x=>{cur[tabNow]=Math.max(0,Math.min(steps[tabNow].length-1,x));render();};
+$("next").onclick=()=>go(cur[tabNow]+1);$("back").onclick=()=>go(cur[tabNow]-1);$("reset").onclick=()=>go(0);$("end").onclick=()=>go(1e9);
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;tabNow=b.dataset.t;for(const x of $("tabs").children)x.setAttribute("aria-selected",x===b);render();};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur[tabNow]+1);if(e.key==="ArrowLeft")go(cur[tabNow]-1);});
+function load(txt,k){const p=parse(txt);root=p.r;nodes=p.all;KEYV=k;isExam=txt.replace(/\s+/g,"")===EXAM&&k===EKEY;
+  $("sub").textContent=isExam?"Exam tree. Use Next / Back or the ← → keys.":"Your tree. Press “Back to exam” to return.";build();}
+$("form").onsubmit=e=>{e.preventDefault();const k=Number($("iK").value);
+  if(!Number.isInteger(k)){$("err").textContent="Key must be a whole number.";return;}
+  try{load($("iT").value,k);$("err").textContent="";}catch(x){$("err").textContent="Tree: "+x+".";}};
+$("exam").onclick=()=>{$("iT").value=EXAM;$("iK").value=EKEY;$("err").textContent="";load(EXAM,EKEY);};
+load(EXAM,EKEY);
+}
+</script>
+</body>
+</html>

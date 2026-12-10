@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorting: Partition, Recurrence, Insertion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper precise
+   IDEA: the exam's own index/value tables, filled in and colour-checked one step at a time
+   PICTURE: (a) the array with every cell ticked or crossed against the candidate; (c) the working array with the key lifted out, and the iteration table growing beneath
+   COLOUR and TYPE: exam-blue band, paper white, green = fits, red = breaks it, ochre = key; IBM Plex Sans + Mono
+   LAYOUT: three tabs, one per part; picture, explanation, controls; stacks naturally on a phone */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#3a3f4c);
+--blue:light-dark(#1f5fd6,#78a3ff);--wait:light-dark(#dbe6ff,#243659);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#d9f1e3,#163826);
+--bad:light-dark(#c5302a,#ff6c63);--badbg:light-dark(#fbdfdc,#4a1e1c);
+--key:light-dark(#a86a00,#f0b440);--keybg:light-dark(#fdf0d2,#3d3017);
+--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 0}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 14px;color:#c9d6f2;font-size:15px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border-radius:10px 10px 0 0;border:none;background:#1d3d7a;color:#dbe5fb;min-height:44px}
+.tabs button.on{background:var(--bg);color:var(--ink)}
+.wrap{max-width:1100px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+button,select{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.q{font-size:15px;color:var(--mut);margin:0 0 12px}
+.q b{color:var(--ink)}
+.panel[hidden]{display:none}
+.arr{display:flex;flex-wrap:wrap;gap:4px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.cell small{font:12px "IBM Plex Mono",monospace;color:var(--mut)}
+.box{width:46px;height:46px;display:grid;place-items:center;font:600 17px "IBM Plex Mono",monospace;border:2px solid var(--ink);border-radius:8px;background:var(--card)}
+.box.ok{background:var(--okbg);border-color:var(--ok)}
+.box.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.box.piv{background:var(--wait);border-color:var(--blue);border-width:3px}
+.box.win{background:var(--blue);border-color:var(--blue);color:#fff}
+.box.hole{border-style:dashed;border-color:var(--key);background:transparent}
+.box.cmp{outline:3px solid var(--blue);outline-offset:2px}
+.box.shift{background:var(--hl)}
+.box.keyb{background:var(--keybg);border-color:var(--key);color:var(--key)}
+.keyrow{display:flex;gap:4px;min-height:52px;margin-bottom:6px}
+.keyrow .cell .box{border-color:var(--key)}
+.ghost{width:46px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.why{min-height:110px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:2px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--blue);min-height:44px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;padding:0 12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font:15px "IBM Plex Mono",monospace;margin-top:4px}
+th,td{border:1px solid var(--ink);padding:4px 8px;text-align:right;white-space:nowrap}
+th{font:600 13px "IBM Plex Sans",sans-serif;background:var(--bg)}
+td.it{text-align:left;color:var(--mut)}
+tr.now td{background:var(--hl)}
+td.chg{font-weight:700;color:var(--blue)}
+td.sorted{border-bottom-width:1px}
+.verdict{font-size:14px;margin:8px 0 0;font-weight:600}
+.verdict.y{color:var(--ok)}
+.own{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.own label{flex:1 1 240px;font-size:14px;font-weight:600}
+input{display:block;width:100%;font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+.err{color:var(--bad);font-size:14px;margin:6px 0 0;min-height:1em}
+pre.tree{font:15px/1.7 "IBM Plex Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 12px;overflow-x:auto;margin:0}
+.map{display:grid;gap:8px;margin-top:12px}
+.map div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 10px;border-radius:8px;background:var(--bg)}
+.map b{font:700 17px "IBM Plex Mono",monospace;color:var(--blue)}
+.rec{font:700 clamp(20px,4vw,28px) "IBM Plex Mono",monospace;margin:4px 0 6px}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Sorting: partition, merge sort recurrence, insertion sort</h1>
+  <p>FE Summer 2011 · Part B, Q5 · ALG (10 pts) — (a) 3 pts, (b) 3 pts, (c) 4 pts</p>
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="a">(a) Partition</button>
+    <button data-tab="b">(b) Recurrence</button>
+    <button data-tab="c">(c) Insertion sort</button>
+  </div>
+</header>
+<div class="wrap">
+  <section class="panel" id="pa">
+    <p class="q">After one Quick Sort partition, which element was the partition element? <b>Test every index:</b> it must have only smaller values to its left and only bigger values to its right.</p>
+    <div class="card"><div class="arr" id="aArr"></div><p class="verdict" id="aVer"></p></div>
+    <div class="card why" aria-live="polite"><p class="msg" id="aMsg"></p><p class="rule" id="aRule"></p></div>
+    <div class="ctl" id="aCtl"></div>
+    <div class="jumps" id="aJumps"></div>
+    <div class="card" style="margin-top:14px">
+      <h2>Try your own array</h2>
+      <form class="own" id="aForm"><label>Values, index 0 first<input id="aIn" autocomplete="off" spellcheck="false"></label><button class="on" type="submit">Check</button></form>
+      <p class="err" id="aErr"></p>
+    </div>
+  </section>
+
+  <section class="panel" id="pb" hidden>
+    <p class="q">Write a recurrence for T(n), the run-time of Merge Sort on n elements.</p>
+    <div class="card">
+      <div class="rec">T(n) = 2T(n/2) + O(n)</div>
+      <div class="map">
+        <div><b>2</b><span>Merge Sort calls itself <b>twice</b>: once for each half. (1 pt)</span></div>
+        <div><b>T(n/2)</b><span>Each of those calls sorts <b>half</b> the elements. (1 pt)</span></div>
+        <div><b>O(n)</b><span>Then the two sorted halves are <b>merged</b>, touching every element once. (1 pt)</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Where each piece comes from: the split tree for 8 elements (merge order in #)</h2>
+<pre class="tree">sort [8]             merge #7: 8 elements
+  sort [4]           merge #3: 4
+    sort [2]         merge #1: 2
+      [1] [1]
+    sort [2]         merge #2: 2
+      [1] [1]
+  sort [4]           merge #6: 4
+    sort [2]         merge #4: 2
+      [1] [1]
+    sort [2]         merge #5: 2
+      [1] [1]</pre>
+      <p class="rule">Every line "sort [k]" is one call: it makes <b>2</b> calls on <b>k/2</b>, then does <b>one merge of size k</b>. That one line is the recurrence. Each level of the tree merges n elements in total, and there are log₂n levels, so it solves to <b>O(n log n)</b> (not asked here, but good to know).</p>
+    </div>
+  </section>
+
+  <section class="panel" id="pc" hidden>
+    <p class="q">Show the array after each iteration of insertion sort. <b>Iteration i</b> takes the value at index i and slides it left into the sorted part.</p>
+    <div class="card">
+      <div class="keyrow" id="cKey"></div>
+      <div class="arr" id="cArr"></div>
+    </div>
+    <div class="card why" aria-live="polite"><p class="msg" id="cMsg"></p><p class="rule" id="cRule"></p></div>
+    <div class="ctl" id="cCtl"></div>
+    <div class="jumps" id="cJumps"></div>
+    <div class="card" style="margin-top:14px">
+      <h2>Answer table (½ pt per completely correct row)</h2>
+      <div class="scroll"><table id="cTab"></table></div>
+      <p class="verdict" id="cVer"></p>
+    </div>
+    <div class="card">
+      <h2>Try your own array</h2>
+      <form class="own" id="cForm"><label>Values, index 0 first (up to 10)<input id="cIn" autocomplete="off" spellcheck="false"></label><button class="on" type="submit">Sort it</button></form>
+      <p class="err" id="cErr"></p>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const A_EXAM=[12,14,10,16,27,23,45,19,18,66,33,25,31];
+const C_EXAM=[12,3,8,14,7,6,9,2,10];
+const C_KEY=[[12,3,8,14,7,6,9,2,10],[3,12,8,14,7,6,9,2,10],[3,8,12,14,7,6,9,2,10],[3,8,12,14,7,6,9,2,10],[3,7,8,12,14,6,9,2,10],[3,6,7,8,12,14,9,2,10],[3,6,7,8,9,12,14,2,10],[2,3,6,7,8,9,12,14,10],[2,3,6,7,8,9,10,12,14]];
+const parseNums=(s,max)=>{const t=s.split(/[\s,]+/).filter(Boolean);if(t.length<2) throw 'Enter at least 2 numbers';if(t.length>max) throw `Up to ${max} numbers`;for(const x of t) if(!/^-?\d{1,3}$/.test(x)) throw `"${x}" isn't a whole number (up to 3 digits)`;return t.map(Number)};
+
+// generic stepper controls
+function stepper(prefix,onRender){
+  const o={S:[],cur:0};
+  $(prefix+'Ctl').innerHTML=`<button data-a="first" aria-label="First step">⏮</button><button data-a="back">◀ Back</button><button data-a="next" class="on">Next ▶</button><span class="cnt"></span><input type="range" min="0" value="0" aria-label="Step">`;
+  const c=$(prefix+'Ctl'),rng=c.querySelector('input'),cnt=c.querySelector('.cnt');
+  o.go=k=>{o.cur=Math.max(0,Math.min(o.S.length-1,k));onRender(o.S[o.cur],o);cnt.textContent=`Step ${o.cur+1} / ${o.S.length}`;rng.value=o.cur;
+    c.querySelector('[data-a=back]').disabled=c.querySelector('[data-a=first]').disabled=o.cur===0;c.querySelector('[data-a=next]').disabled=o.cur===o.S.length-1;
+    $(prefix+'Jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.k===o.cur))};
+  o.set=(S,J)=>{o.S=S;rng.max=S.length-1;$(prefix+'Jumps').innerHTML=J.map(([l,k])=>`<button data-k="${k}">${l}</button>`).join('');o.go(0)};
+  c.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;o.go(a==='first'?0:a==='back'?o.cur-1:o.cur+1)});
+  rng.oninput=()=>o.go(+rng.value);
+  $(prefix+'Jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)o.go(+b.dataset.k)});
+  return o;
+}
+
+// ---- (a) partition ----
+let aV=A_EXAM,aExam=true;
+const A=stepper('a',s=>{
+  $('aArr').innerHTML=aV.map((v,i)=>{let c='';
+    if(s.final) c=s.good.includes(i)?'win':'';
+    else if(s.k!==undefined){c=i===s.k?'piv':(i<s.k?(v<aV[s.k]?'ok':'bad'):(v>aV[s.k]?'ok':'bad'))}
+    return `<div class="cell"><small>${i}</small><div class="box ${c}">${v}</div></div>`}).join('');
+  $('aMsg').innerHTML=s.msg;$('aRule').innerHTML=s.rule;
+  $('aVer').className='verdict'+(s.final&&aExam?' y':'');
+  $('aVer').textContent=s.final&&aExam?'✓ Matches the key: 16, the element at index 3 (1 pt + 2 pts for the justification).':'';
+});
+function aBuild(v){
+  const S=[],good=[];
+  S.push({msg:'After one partition, the partition element sits in its <b>final sorted spot</b>: every value to its left is smaller, every value to its right is bigger.',rule:'<b>Plan:</b> test each index. Green = on the correct side, red = breaks the rule.'});
+  v.forEach((x,k)=>{
+    const badL=v.slice(0,k).map((y,i)=>[y,i]).filter(([y])=>y>=x),badR=v.slice(k+1).map((y,i)=>[y,i+k+1]).filter(([y])=>y<=x);
+    const ok=!badL.length&&!badR.length;if(ok) good.push(k);
+    let why=ok?`Everything left of it (${k?v.slice(0,k).join(', '):'nothing'}) is smaller and everything right (${k<v.length-1?v.slice(k+1).join(', '):'nothing'}) is bigger. <b>✓ It works.</b>`
+      :[badL.length?`${badL.map(([y,i])=>`${y} (index ${i})`).join(', ')} ${badL.length>1?'are':'is'} on the left but not smaller`:'',badR.length?`${badR.map(([y,i])=>`${y} (index ${i})`).join(', ')} ${badR.length>1?'are':'is'} on the right but not bigger`:''].filter(Boolean).join('; ')+'. ✗';
+    S.push({k,msg:`Index ${k}, value <b>${x}</b>: ${why}`,rule:ok?'<b>Justification to write:</b> indexes 0 to '+(k-1)+' hold values less than '+x+', indexes '+(k+1)+' to '+(v.length-1)+' hold values greater than '+x+', and no other element has this property.':'One wrong-side value is enough to rule it out.'});
+  });
+  S.push({final:true,good,msg:good.length===1?`Only index ${good[0]} (<b>${v[good[0]]}</b>) works, so it is the partition element.`:good.length?`Indexes ${good.join(', ')} all work, so any of them could have been the partition element.`:'No index works, so this array cannot be the result of one partition.',
+    rule:good.length===1?'<b>2 pts:</b> say both halves: smaller on the left, bigger on the right, <b>and</b> that no other element has this property.':'The exam picks an array where exactly one index works.'});
+  return {S,J:[['Partition element',good.length?1+good[0]:S.length-1],['Answer',S.length-1]]};
+}
+function aLoad(v){aV=v;aExam=v.join()===A_EXAM.join();$('aIn').value=v.join(', ');const r=aBuild(v);A.set(r.S,r.J)}
+$('aForm').addEventListener('submit',e=>{e.preventDefault();try{aLoad(parseNums($('aIn').value,14));$('aErr').textContent=''}catch(m){$('aErr').textContent=m}});
+
+// ---- (c) insertion sort ----
+let cV=C_EXAM,cExam=true,rows=[];
+const C=stepper('c',s=>{
+  const n=s.arr.length;
+  $('cKey').innerHTML=Array.from({length:n},(_,i)=>i===s.hole&&s.key!==null?`<div class="cell"><small>key</small><div class="box keyb">${s.key}</div></div>`:'<div class="ghost"></div>').join('');
+  $('cArr').innerHTML=s.arr.map((v,i)=>{let c='';
+    if(i===s.hole&&s.key!==null) c='hole';else if(i===s.cmp) c='cmp';
+    if(i===s.shifted) c+=' shift';if(i===s.placed) c+=' keyb';
+    return `<div class="cell"><small>${i}</small><div class="box ${c}">${i===s.hole&&s.key!==null?'':v}</div></div>`}).join('');
+  $('cMsg').innerHTML=s.msg;$('cRule').innerHTML=s.rule;
+  const R=rows.slice(0,s.rowsDone+1);
+  $('cTab').innerHTML=`<tr><th>Iteration</th>${cV.map((_,i)=>`<th>Index ${i}</th>`).join('')}</tr>`+
+    R.map((r,it)=>`<tr class="${it===s.rowsDone&&s.rowDoneNow?'now':''}"><td class="it">${it}</td>${r.map((v,i)=>`<td class="${it>0&&v!==R[it-1][i]?'chg':''}">${v}</td>`).join('')}</tr>`).join('');
+  const all=s.rowsDone===cV.length-1&&cExam;
+  $('cVer').className='verdict'+(all?' y':'');
+  $('cVer').textContent=all?(rows.every((r,i)=>r.join()===C_KEY[i].join())?'✓ All 9 rows match the answer key.':'✗ Differs from the key'):'';
+});
+function cBuild(v){
+  const a=v.slice(),S=[],J=[];rows=[a.slice()];
+  S.push({arr:a.slice(),hole:-1,key:null,rowsDone:0,msg:'Iteration 0 is the array as given. Index 0 alone counts as sorted.',rule:'<b>Insertion sort:</b> the left part is always sorted; each iteration grows it by one.'});
+  for(let i=1;i<a.length;i++){
+    const key=a[i];let j=i-1;
+    S.push({arr:a.slice(),hole:i,key,cmp:j,rowsDone:i-1,msg:`<b>Iteration ${i}:</b> lift out key = a[${i}] = <b>${key}</b>. Indexes 0 to ${i-1} are already sorted.`,rule:'Compare the key with the values to its left, moving right to left.'});
+    while(j>=0&&a[j]>key){
+      a[j+1]=a[j];
+      S.push({arr:a.slice(),hole:j,key,shifted:j+1,cmp:j-1,rowsDone:i-1,msg:`${a[j]} &gt; ${key}, so ${a[j]} slides right into index ${j+1}.`,rule:'Bigger values shift one place right to open a gap.'});
+      j--;
+    }
+    a[j+1]=key;rows.push(a.slice());
+    const stop=j<0?`reached the front of the array`:`${a[j]} ≤ ${key}, so stop`;
+    S.push({arr:a.slice(),hole:-1,key:null,placed:j+1,rowsDone:i,rowDoneNow:true,msg:`${j+1===i?`${a[j]} ≤ ${key} right away: ${key} stays where it is.`:`Stop (${stop}). Drop ${key} into index ${j+1}.`} Row ${i} of the table is done.`,rule:j+1===i?'<b>Nothing moved,</b> but this iteration still gets its own row: copy the previous row.':`<b>Check:</b> indexes 0 to ${i} are now sorted; indexes ${i+1} and up have not been touched.`});
+    J.push([`Row ${i}`,S.length-1]);
+  }
+  return {S,J};
+}
+function cLoad(v){cV=v;cExam=v.join()===C_EXAM.join();$('cIn').value=v.join(', ');const r=cBuild(v);C.set(r.S,r.J)}
+$('cForm').addEventListener('submit',e=>{e.preventDefault();try{cLoad(parseNums($('cIn').value,10));$('cErr').textContent=''}catch(m){$('cErr').textContent=m}});
+
+// tabs
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  for(const t of ['a','b','c']) $('p'+t).hidden=t!==b.dataset.tab;});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;
+  const o=!$('pa').hidden?A:!$('pc').hidden?C:null;if(!o)return;
+  if(e.key==='ArrowRight'){e.preventDefault();o.go(o.cur+1)}
+  if(e.key==='ArrowLeft'){e.preventDefault();o.go(o.cur-1)}
+});
+aLoad(A_EXAM);cLoad(C_EXAM);
+}
+</script>
+</body>
+</html>

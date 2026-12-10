@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fsl Find Smallest Leaf Stepper (Spring 2020 Part B Q1)</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#ffffff; --ink:#1d1d1b; --mute:#6b6b66; --line:#dddcd5;
+  --acc:#2f6fdb; --accbg:#e8f0fd; --ok:#1f8a4c; --okbg:#e5f5ec;
+  --bad:#c0392b; --badbg:#fbe9e7; --warn:#a86a00; --warnbg:#fff4dc;
+  --code:#f3f2ee; --hl:#fff1b8; --gold:#d79b00;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#171716; --card:#21211f; --ink:#ecebe6; --mute:#9a9992; --line:#3a3a36;
+    --acc:#7aa7f5; --accbg:#1f2c45; --ok:#5cc98a; --okbg:#1a3326;
+    --bad:#ef7a6c; --badbg:#3d201c; --warn:#e6b04d; --warnbg:#3a2e12;
+    --code:#1b1b1a; --hl:#4a4119; --gold:#f0c040;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+pre.code{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+pre.code div{padding:0 10px;white-space:pre}
+pre.code div.cur{background:var(--hl)}
+pre.code .pts{color:var(--bad);font-weight:700}
+.stepinfo{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.stepinfo .n{color:var(--mute);font-size:13px}
+.title{font-weight:700;font-size:16px}
+.expl{margin:6px 0 0}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--accbg);border-radius:4px;font-size:14px}
+.rule.bad{border-color:var(--bad);background:var(--badbg)}
+.rule.ok{border-color:var(--ok);background:var(--okbg)}
+.score{font-weight:700}
+.score .got{color:var(--ok)}
+.viz{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:640px){.viz{grid-template-columns:1fr 210px}}
+svg{width:100%;height:auto;display:block}
+svg text{font-family:ui-monospace,Menlo,Consolas,monospace}
+.stk h4{margin:0 0 6px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.frame{border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin-bottom:5px;font:12.5px ui-monospace,Menlo,Consolas,monospace}
+.frame.top{border-color:var(--acc);background:var(--accbg)}
+.frame .fn{font-weight:700}
+.frame .vv{color:var(--mute)}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.ans{border:2px solid var(--ok);background:var(--okbg);border-radius:8px;padding:10px;margin-top:10px;font-size:14px}
+input[type=text]{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1;min-width:200px}
+.small{font-size:13px;color:var(--mute)}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+ul.tip{margin:4px 0 0;padding-left:18px;font-size:14px}
+ul.tip li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>fsl: find the smallest leaf (recursion)</h1>
+  <div class="sub">Spring 2020 Data Structures Exam, Part B, Q1 (10 pts, DSN). Not a BST. Use Next/Back or the ← → keys.</div>
+
+  <div class="card"><div class="row" id="jumps"></div></div>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card">
+    <div class="stepinfo">
+      <span class="title" id="title"></span>
+      <span class="n" id="stepn"></span>
+    </div>
+    <p class="expl" id="expl"></p>
+    <div class="rule" id="rule"></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div class="row">
+        <button id="back">◀ Back</button>
+        <button id="next" class="primary">Next ▶</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div class="score" id="score"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="viz">
+      <div>
+        <svg id="tree"></svg>
+        <div class="legend">Blue: current call. Blue ring: waiting on the call stack. Green number: the value that call returned. Dashed box: a NULL child that does get called.</div>
+      </div>
+      <div class="stk">
+        <h4>Call stack (top = running)</h4>
+        <div id="stack"></div>
+      </div>
+    </div>
+    <div id="final"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">What loses points</div>
+    <ul class="tip">
+      <li>Using <code>root->data</code> for a node that isn't a leaf. In the example, 1 is the smallest value overall, but it isn't a leaf, so the answer is 3.</li>
+      <li>Checking for a leaf <b>before</b> checking NULL: <code>root->left</code> on a NULL root crashes.</li>
+      <li>Returning 0 for NULL instead of <code>INT_MAX</code>: then min() would pick 0. INT_MAX can never win a min, so a missing child is ignored.</li>
+      <li>Only going left because "smallest is leftmost": that's only true in a BST, and this tree isn't one. You must search both sides (only 1 pt with one recursive call).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="lbl" style="margin-bottom:6px">Try your own tree</div>
+    <div class="row">
+      <input type="text" id="own" value="10, 1, 15, 9, 7, null, 3">
+      <button id="load" class="primary">Load</button>
+    </div>
+    <div class="small" style="margin-top:4px">Level order, left to right, with <code>null</code> for missing children (up to 15 values). Example: <code>8, 6, 2, null, 4, 5</code>.</div>
+  </div>
+</div>
+
+<script>
+var INF = 2147483647;
+var CODE = [
+  {t:"int fsl(node *root) {"},
+  {t:"    int l_min;"},
+  {t:"    int r_min;"},
+  {t:"    if (root == NULL)", p:"// 2"},
+  {t:"        return INT_MAX;", p:"// 1"},
+  {t:"    if (root->left == NULL && root->right == NULL)", p:"// 2"},
+  {t:"        return root->data;", p:"// 1"},
+  {t:"    l_min = fsl(root->left);", p:"// 2 (both calls)"},
+  {t:"    r_min = fsl(root->right);"},
+  {t:"    return (l_min < r_min) ? l_min : r_min;", p:"// 2"},
+  {t:"}"}
+];
+var input = "10, 1, 15, 9, 7, null, 3";
+var nodes=[], root=null, steps=[], cur=0;
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function show(v){return v===INF?"INT_MAX":String(v);}
+
+function parseTree(str){
+  var toks=str.split(",").map(function(x){return x.trim();}).filter(function(x){return x!=="";}).slice(0,15);
+  nodes=[];
+  function mk(d,isNull){var n={id:nodes.length,data:d,left:null,right:null,isNull:!!isNull};nodes.push(n);return n;}
+  if(!toks.length || /^null$/i.test(toks[0]) || isNaN(parseInt(toks[0],10))) return null;
+  var r=mk(parseInt(toks[0],10)), q=[r], i=1;
+  while(q.length && i<toks.length){
+    var p=q.shift();
+    for(var side=0;side<2 && i<toks.length;side++,i++){
+      var t=toks[i];
+      if(/^null$/i.test(t)||isNaN(parseInt(t,10))) continue;
+      var c=mk(parseInt(t,10)); if(side===0)p.left=c; else p.right=c; q.push(c);
+    }
+  }
+  // ghost NULL children for internal nodes with one child
+  nodes.slice().forEach(function(n){
+    if(n.isNull) return;
+    if(n.left||n.right){
+      if(!n.left) n.left=mk("NULL",true);
+      if(!n.right) n.right=mk("NULL",true);
+    }
+  });
+  return r;
+}
+
+function layout(r){
+  var x=0;
+  function walk(n,d){ if(!n) return; walk(n.left,d+1); n.x=x++; n.d=d; walk(n.right,d+1); }
+  walk(r,0);
+}
+
+function simulate(){
+  var out=[], frames=[], ret={}, pts=0, got={nul:false,leaf:false,calls:false,min:false};
+  function snap(o){
+    var s={frames:JSON.parse(JSON.stringify(frames)), ret:JSON.parse(JSON.stringify(ret)), pts:pts};
+    for(var k in o) s[k]=o[k]; out.push(s);
+  }
+  if(!root){
+    pts=10;
+    snap({lines:[3,4],active:null,title:"fsl(NULL) → INT_MAX",text:"The tree is empty, so root == NULL and we return INT_MAX, as the question requires. (Only the first check runs, but the full answer key earns 10.)",rule:"Base case 1: NULL → INT_MAX.",rcls:"ok",done:true,ans:INF});
+    return out;
+  }
+  function run(n){
+    if(n.isNull){
+      frames.push({id:n.id,name:"NULL",l:null,r:null});
+      ret[n.id]=INF;
+      var cp=null; if(!got.nul){got.nul=true;pts+=3;cp="nul";}
+      snap({lines:[3,4],active:n.id,cp:cp,title:"fsl(NULL) → INT_MAX",
+        text:"This child pointer is NULL, so the first check fires and returns INT_MAX. That's the biggest possible int, so it can never win a min()."+(cp?" +3 pts (NULL check + return).":""),
+        rule:"Base case 1: NULL → INT_MAX. Check this FIRST, before touching root->left.",rcls:"ok"});
+      frames.pop(); return INF;
+    }
+    frames.push({id:n.id,name:String(n.data),l:null,r:null});
+    if(!n.left && !n.right){
+      ret[n.id]=n.data;
+      var cp2=null; if(!got.leaf){got.leaf=true;pts+=3;cp2="leaf";}
+      snap({lines:[3,5,6],active:n.id,cp:cp2,title:"fsl("+n.data+"): leaf → return "+n.data,
+        text:"Not NULL. Both children are NULL, so this is a leaf: return its data, "+n.data+". We never call fsl on a leaf's NULL children."+(cp2?" +3 pts (leaf check + return).":""),
+        rule:"Base case 2: a leaf returns root->data.",rcls:"ok"});
+      frames.pop(); return n.data;
+    }
+    snap({lines:[3,5,7],active:n.id,title:"fsl("+n.data+"): not a leaf → go left",
+      text:"Not NULL and not a leaf, so "+n.data+" itself is NOT a candidate. Call fsl on the left child first.",
+      rule:"Internal nodes never return their own data, even if it's small."});
+    var l=run(n.left);
+    frames[frames.length-1].l=l;
+    snap({lines:[7,8],active:n.id,title:"back in fsl("+n.data+"): l_min = "+show(l),
+      text:"The left call returned "+show(l)+". Now call fsl on the right child.",
+      rule:"Not a BST, so the smallest leaf could be on either side. You must check both."});
+    var r=run(n.right);
+    frames[frames.length-1].r=r;
+    var m=l<r?l:r; ret[n.id]=m;
+    var cp3=null, extra="";
+    if(!got.calls){got.calls=true;pts+=2;cp3="calls";extra+=" +2 pts (both recursive calls).";}
+    if(!got.min){got.min=true;pts+=2;extra+=" +2 pts (return the min).";}
+    snap({lines:[8,9],active:n.id,cp:cp3,title:"fsl("+n.data+"): min("+show(l)+", "+show(r)+") = "+show(m),
+      text:"r_min = "+show(r)+". Return the smaller of l_min and r_min: "+show(m)+"."+extra,
+      rule:"Each call hands its parent the smallest leaf in its own subtree."});
+    frames.pop(); return m;
+  }
+  var a=run(root);
+  var s=out[out.length-1];
+  snap({lines:[9],active:null,title:"Answer: "+show(a),done:true,ans:a,cp:"end",
+    text:"The root call returns "+show(a)+", the smallest leaf in the whole tree."+(pts<10?" (This tree never hits every line, but the full answer key earns 10.)":""),
+    rule:"10 / 10: NULL → INT_MAX, leaf → data, recurse both sides, return the min.",rcls:"ok"});
+  out[out.length-1].pts=10;
+  return out;
+}
+
+function build(){root=parseTree(input); if(root) layout(root); steps=simulate(); cur=0; renderJumps(); render();}
+
+function renderJumps(){
+  var J=document.getElementById("jumps"),h='<span class="lbl">Jump</span>';
+  var names={nul:"NULL → INT_MAX (3)",leaf:"Leaf → data (3)",calls:"Both calls + min (4)",end:"Final answer"};
+  ["nul","leaf","calls","end"].forEach(function(c){
+    for(var i=0;i<steps.length;i++) if(steps[i].cp===c){h+='<button data-i="'+i+'">'+names[c]+'</button>';break;}
+  });
+  J.innerHTML=h;
+  J.querySelectorAll("button").forEach(function(b){b.onclick=function(){cur=+b.getAttribute("data-i");render();};});
+}
+
+function drawTree(s){
+  var svg=document.getElementById("tree");
+  if(!root){svg.setAttribute("viewBox","0 0 200 60");svg.innerHTML='<text x="100" y="35" text-anchor="middle" fill="var(--mute)" font-size="14">root = NULL</text>';return;}
+  var maxX=0,maxD=0; nodes.forEach(function(n){if(n.x>maxX)maxX=n.x;if(n.d>maxD)maxD=n.d;});
+  var dx=52, dy=72, pad=30;
+  var W=(maxX)*dx+pad*2, H=maxD*dy+pad*2+16;
+  svg.setAttribute("viewBox","0 0 "+W+" "+H);
+  svg.style.maxWidth=Math.max(W,240)+"px";
+  function X(n){return pad+n.x*dx;} function Y(n){return pad+n.d*dy;}
+  var onStack={}; s.frames.forEach(function(f){onStack[f.id]=1;});
+  var g='';
+  nodes.forEach(function(n){
+    [n.left,n.right].forEach(function(c){ if(c) g+='<line x1="'+X(n)+'" y1="'+Y(n)+'" x2="'+X(c)+'" y2="'+Y(c)+'" stroke="var(--line)" stroke-width="2"/>'; });
+  });
+  nodes.forEach(function(n){
+    var act=s.active===n.id, stk=onStack[n.id]&&!act, has=(n.id in s.ret);
+    var isLeaf=!n.isNull && !n.left && !n.right;
+    var win = s.done && isLeaf && n.data===s.ans;
+    if(n.isNull){
+      g+='<rect x="'+(X(n)-20)+'" y="'+(Y(n)-11)+'" width="40" height="22" rx="4" fill="'+(act?'var(--acc)':'var(--card)')+'" stroke="'+(act?'var(--acc)':'var(--mute)')+'" stroke-dasharray="4 3" stroke-width="1.5"/>';
+      g+='<text x="'+X(n)+'" y="'+(Y(n)+4)+'" text-anchor="middle" font-size="10" fill="'+(act?'#fff':'var(--mute)')+'">NULL</text>';
+    } else {
+      var fill = act?'var(--acc)': win?'var(--gold)':'var(--card)';
+      var stroke = act||stk?'var(--acc)': win?'var(--gold)': isLeaf?'var(--ok)':'var(--ink)';
+      g+='<circle cx="'+X(n)+'" cy="'+Y(n)+'" r="17" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(stk?4:2)+'"/>';
+      g+='<text x="'+X(n)+'" y="'+(Y(n)+5)+'" text-anchor="middle" font-size="14" font-weight="700" fill="'+(act||win?'#fff':'var(--ink)')+'">'+esc(n.data)+'</text>';
+    }
+    if(has){
+      var v=s.ret[n.id];
+      g+='<text x="'+X(n)+'" y="'+(Y(n)+(n.isNull?26:33))+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok)">↑'+(v===INF?'MAX':v)+'</text>';
+    }
+  });
+  svg.innerHTML=g;
+}
+
+function render(){
+  var s=steps[cur];
+  document.getElementById("code").innerHTML=CODE.map(function(l,i){
+    var t=esc(l.t); if(l.p){t+=new Array(Math.max(1,50-l.t.length)+1).join(" ")+'<span class="pts">'+esc(l.p)+'</span>';}
+    return '<div'+(s.lines.indexOf(i)>=0?' class="cur"':'')+'>'+t+'</div>';}).join("");
+  document.getElementById("title").textContent=s.title;
+  document.getElementById("stepn").textContent="Step "+(cur+1)+" / "+steps.length;
+  document.getElementById("expl").textContent=s.text;
+  var r=document.getElementById("rule");r.textContent=s.rule;r.className="rule"+(s.rcls?" "+s.rcls:"");
+  document.getElementById("score").innerHTML='Points: <span class="got">'+s.pts+'</span> / 10';
+  document.getElementById("back").disabled=cur===0;
+  document.getElementById("next").disabled=cur===steps.length-1;
+  drawTree(s);
+  var fr=s.frames.slice().reverse();
+  document.getElementById("stack").innerHTML = fr.length ? fr.map(function(f,i){
+    return '<div class="frame'+(i===0?' top':'')+'"><span class="fn">fsl('+esc(f.name)+')</span>'+
+      (f.name==="NULL"?'':'<br><span class="vv">l_min='+(f.l===null?'?':show(f.l))+' r_min='+(f.r===null?'?':show(f.r))+'</span>')+'</div>';
+  }).join("") : '<div class="small">(empty: all calls returned)</div>';
+  document.getElementById("final").innerHTML = s.done ? '<div class="ans"><b>fsl(root) returns '+show(s.ans)+'</b>'+(root?': the gold node.':'.')+'</div>' : '';
+}
+
+document.getElementById("next").onclick=function(){if(cur<steps.length-1){cur++;render();}};
+document.getElementById("back").onclick=function(){if(cur>0){cur--;render();}};
+document.getElementById("reset").onclick=function(){cur=0;render();};
+document.getElementById("load").onclick=function(){input=document.getElementById("own").value;build();};
+document.getElementById("own").addEventListener("keydown",function(e){if(e.key==="Enter")document.getElementById("load").click();});
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")document.getElementById("next").click();
+  if(e.key==="ArrowLeft")document.getElementById("back").click();
+});
+build();
+</script>
+</body>
+</html>

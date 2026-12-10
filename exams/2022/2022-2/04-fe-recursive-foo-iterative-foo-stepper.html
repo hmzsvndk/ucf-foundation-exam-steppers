@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE – Recursive foo → iterative_foo Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e4e2dc;--hl:#fff1b8;--ok:#1f7a4d;--okbg:#e6f4ec;--err:#b42318;--errbg:#fdecea;--acc:#2f5bd3;--accbg:#e8eefc;--org:#c2570c;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#ecebe6;--mute:#9a9992;--line:#34332f;--hl:#4a4220;--ok:#5cc58d;--okbg:#17321f;--err:#ff7b6e;--errbg:#3a1a17;--acc:#7f9cff;--accbg:#232b45;--org:#f59e5b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.35;cursor:default}
+input[type=text]{font:inherit;font-size:13px;font-family:var(--mono);border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:5px 8px;width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 6px}
+svg{display:block;width:100%;max-height:340px}
+.vars{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.var{border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-family:var(--mono);font-size:14px}
+.var b{color:var(--mute);font-weight:400;margin-right:6px}
+.var.chg{background:var(--hl)}
+.rec{margin-top:10px;font-family:var(--mono);font-size:14px;padding:6px 10px;border-radius:7px;background:var(--bg);border:1px solid var(--line);overflow-x:auto;white-space:nowrap}
+.rec .r{color:var(--mute)}
+.code{font-family:var(--mono);font-size:12.5px;overflow-x:auto}
+.ln{display:flex;gap:8px;padding:1px 6px;border-radius:5px;white-space:pre;width:max-content;min-width:100%}
+.ln .n{color:var(--mute);width:18px;text-align:right;flex:none}
+.ln.cur{background:var(--hl)}
+.ln.cnd{background:var(--accbg)}
+.verdict{font-weight:700;margin-bottom:4px}
+.ctrl{justify-content:space-between;margin-top:10px}
+.cnt{color:var(--mute);font-size:13px}
+.banner{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:600;font-size:14px}
+.banner.bad{background:var(--errbg);color:var(--err)}
+.msg{color:var(--err);font-size:13px;margin-top:6px}
+.map{width:100%;border-collapse:collapse;font-size:13px}
+.map td,.map th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+.map th{font-size:12px;color:var(--mute);font-weight:500}
+.map tr.on td{background:var(--hl);font-weight:600}
+.map td.m{font-family:var(--mono)}
+.rb{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 6px;border-radius:5px}
+.rb b{white-space:nowrap}
+.rb.on{background:var(--hl);font-weight:600}
+.pit{margin:8px 0 0;padding-left:18px;font-size:13px}
+.pit li{margin-bottom:3px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>foo → iterative_foo</h1>
+  <div class="sub">Each recursive case is "k × foo(one child)". There's only one call per level, so the loop just multiplies by k and moves to that child. ← / → keys work too.</div>
+
+  <div class="card">
+    <div class="lbl">Tree (level order, <code>null</code> = no child)</div>
+    <input type="text" id="inT" value="">
+    <div class="row" style="margin-top:8px">
+      <button id="run" class="on">Run</button>
+      <span class="cnt">Presets:</span>
+      <div class="row" id="presets"></div>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <svg id="tree"></svg>
+    <div class="legend">
+      <span><span class="dot" style="border-color:var(--acc);background:var(--accbg)"></span>temp</span>
+      <span><span class="dot" style="border-color:var(--org)"></span>children being compared</span>
+      <span><span class="dot" style="border-color:var(--ok);background:var(--okbg)"></span>already visited</span>
+    </div>
+    <div class="vars" id="vars"></div>
+    <div class="rec" id="rec"></div>
+    <div class="row" style="margin-top:12px">
+      <span class="cnt">Jump:</span>
+      <div class="row" id="jumps"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="verdict" id="verdict"></div>
+    <div id="expl"></div>
+    <div class="row ctrl">
+      <button id="back">◀ Back</button>
+      <span class="cnt" id="cnt"></span>
+      <button id="next">Next ▶</button>
+    </div>
+    <div id="banner"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Grading (10 pts) · lit = earned by this step</div>
+    <div id="rubric"></div>
+    <div class="lbl" style="margin-top:12px">Ways to lose points</div>
+    <ul class="pit">
+      <li><b>result = 0</b> wipes out every multiplication (−1).</li>
+      <li><b>temp not declared, or not set to root</b> loses the loop-condition point (−1). Using <code>root</code> itself to walk is fine, since it's a local copy.</li>
+      <li><b>Mixing temp and root</b>, e.g. <code>temp = root-&gt;right</code> or <code>if (root-&gt;left …)</code>, loses the structure points.</li>
+      <li><b>Missing else's.</b> In the recursive version, return stops the later ifs. In a loop they keep running on the moved temp, so several cases fire and it can segfault on NULL.</li>
+      <li><b>Checking temp == NULL inside the loop</b> is useless, because the while condition already guarantees temp != NULL.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Recursive case → loop branch</div>
+    <table class="map" id="map"></table>
+  </div>
+
+  <div class="card">
+    <div class="lbl">iterative_foo (answer key)</div>
+    <div class="code" id="code"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Original recursive foo</div>
+    <div class="code" id="rcode"></div>
+  </div>
+</div>
+
+<script>
+const ITER=["int iterative_foo(node *root) {","    int result = 1;","    node *temp = root;","    while (temp != NULL) {","        if (temp->left == NULL && temp->right == NULL) {","            result *= 2;","            temp = NULL;","        }","        else if (temp->left == NULL) {","            result *= 3;","            temp = temp->right;","        }","        else if (temp->right == NULL) {","            result *= 4;","            temp = temp->left;","        }","        else if (temp->right->data > temp->left->data) {","            result *= 5;","            temp = temp->right;","        }","        else {","            result *= 6;","            temp = temp->left;","        }","    }","    return result;","}"];
+const REC=["int foo(node *root) {","    if (root == NULL) return 1;","    if (root->left == NULL && root->right == NULL) return 2;","    if (root->left == NULL) return 3 * foo(root->right);","    if (root->right == NULL) return 4 * foo(root->left);","    if (root->right->data > root->left->data) return 5 * foo(root->right);","    return 6 * foo(root->left);","}"];
+// case k -> {cond line, body lines, rec line, desc, move}
+const CASES={
+ 2:{c:5,b:[6,7],r:3,d:"Leaf (no children)",mv:"temp = NULL (ends the loop, no break)"},
+ 3:{c:9,b:[10,11],r:4,d:"No left child",mv:"go right"},
+ 4:{c:13,b:[14,15],r:5,d:"No right child",mv:"go left"},
+ 5:{c:17,b:[18,19],r:6,d:"Both children, right > left",mv:"go right"},
+ 6:{c:21,b:[22,23],r:7,d:"Both children, right ≤ left",mv:"go left"}
+};
+const RUBRIC=[
+ {id:"res",t:"Create a result variable",p:"1"},
+ {id:"init",t:"Initialize result to 1 (not 0)",p:"1"},
+ {id:"loop",t:"Loop condition (temp declared + set to root)",p:"1"},
+ {id:"move",t:"Move pointer left/right correctly in all cases",p:"2"},
+ {id:"mult",t:"Multiply by the right integer in all cases",p:"2"},
+ {id:"struct",t:"Structure: while + if/else-if chain, uses temp",p:"2"},
+ {id:"term",t:"Terminate at a leaf (temp = NULL or return)",p:"1"}
+];
+const PRESETS=[
+ {n:"Every case once",t:"10, 20, 5, 15, 30, null, null, null, null, 25, null, null, 27"},
+ {n:"Tie (right == left)",t:"4, 7, 7, 1, null"},
+ {n:"Right chain",t:"1, null, 2, null, 3"},
+ {n:"Single node",t:"9"},
+ {n:"Empty tree",t:""}
+];
+let steps=[],k=0,T=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function parse(txt){
+  const tok=txt.split(/[\s,]+/).filter(Boolean);
+  if(!tok.length||/^null$/i.test(tok[0]))return {root:null,nodes:[]};
+  const nodes=[];let id=0;
+  const mk=v=>{const n={id:id++,data:v,left:null,right:null};nodes.push(n);return n;};
+  for(const t of tok)if(!/^null$/i.test(t)&&!/^-?\d+$/.test(t))throw "Use integers or null.";
+  const root=mk(+tok[0]);const q=[root];let i=1;
+  while(q.length&&i<tok.length){
+    const p=q.shift();
+    if(i<tok.length){const t=tok[i++];if(!/^null$/i.test(t)){p.left=mk(+t);q.push(p.left);}}
+    if(i<tok.length){const t=tok[i++];if(!/^null$/i.test(t)){p.right=mk(+t);q.push(p.right);}}
+  }
+  if(i<tok.length)throw "Extra values: some have no parent node.";
+  if(nodes.length>20)throw "Keep it to 20 nodes or fewer.";
+  return {root,nodes};
+}
+function layout(t){
+  let x=0,maxD=0;
+  (function walk(n,d){if(!n)return;walk(n.left,d+1);n.x=x++;n.d=d;maxD=Math.max(maxD,d);walk(n.right,d+1);})(t.root,0);
+  t.w=Math.max(x,1);t.h=maxD+1;
+}
+function recFoo(n){
+  if(!n)return 1;
+  if(!n.left&&!n.right)return 2;
+  if(!n.left)return 3*recFoo(n.right);
+  if(!n.right)return 4*recFoo(n.left);
+  if(n.right.data>n.left.data)return 5*recFoo(n.right);
+  return 6*recFoo(n.left);
+}
+function simulate(t){
+  const S=[];let result=1,temp=t.root;const visited=[],factors=[];
+  const snap=o=>S.push(Object.assign({result,temp:temp?temp.id:null,visited:[...visited],factors:[...factors]},o));
+  snap({lines:[2,3],r:["res","init","loop"],v:"result = 1, temp = root",t:"result = 1 plays the role of foo(NULL) = 1, the value the recursion bottoms out at. temp walks down the tree in place of the recursive calls.",chg:["result","temp"]});
+  while(temp){
+    let kcase,nxt;
+    if(!temp.left&&!temp.right){kcase=2;nxt=null;}
+    else if(!temp.left){kcase=3;nxt=temp.right;}
+    else if(!temp.right){kcase=4;nxt=temp.left;}
+    else if(temp.right.data>temp.left.data){kcase=5;nxt=temp.right;}
+    else{kcase=6;nxt=temp.left;}
+    const C=CASES[kcase],cur=temp;
+    let why="";
+    if(kcase===5)why=` (${cur.right.data} > ${cur.left.data})`;
+    if(kcase===6)why=` (${cur.right.data} > ${cur.left.data} is false)`;
+    const cmp=(kcase>=5)?[cur.left.id,cur.right.id]:[];
+    result*=kcase;factors.push(kcase);visited.push(cur.id);temp=nxt;
+    snap({lines:[C.c,...C.b],cond:C.c,r:kcase===2?["mult","term","struct"]:["mult","move","struct"],rec:C.r,kcase,cmp,at:cur.id,
+      v:`Node ${cur.data}: ${C.d}${why} → result *= ${kcase}`,
+      t:kcase===2?`The recursive version returns 2 and stops here. The loop multiplies result by 2 and does: ${C.mv}.`:`The recursive version returns ${kcase} * foo(${kcase===3||kcase===5?"right":"left"}) here. The loop multiplies result by ${kcase} and does: ${C.mv}.`,
+      cp:"×"+kcase,chg:["result","temp"]});
+  }
+  snap({lines:[4,26],r:["loop"],v:`temp == NULL → loop ends, return ${result}`,t:t.root?"The leaf branch set temp = NULL, so the while condition fails. No break needed.":"The tree is empty, so the loop never runs. result stays 1, the same as foo(NULL) = 1.",cp:"return",end:true,chg:[]});
+  return S;
+}
+function start(txt){
+  $("msg").textContent="";
+  try{T=parse(txt);}catch(e){$("msg").textContent=e;return;}
+  layout(T);steps=simulate(T);k=0;render();
+}
+function drawTree(s){
+  const sv=$("tree");
+  if(!T.root){sv.setAttribute("viewBox","0 0 200 50");sv.innerHTML=`<text x="100" y="30" text-anchor="middle" font-size="14" fill="var(--mute)">root = NULL</text>`;return;}
+  const W=T.w*52+20,H=T.h*62+14;
+  sv.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const px=n=>n.x*52+36,py=n=>n.d*62+30;
+  const vis=new Set(s.visited),cmp=new Set(s.cmp||[]);
+  const path=new Set();s.visited.forEach((id,i)=>{const nx=i+1<s.visited.length?s.visited[i+1]:s.temp;if(nx!==null&&nx!==undefined)path.add(id+">"+nx);});
+  let e="",nd="";
+  T.nodes.forEach(n=>{[n.left,n.right].forEach(c=>{if(!c)return;const on=path.has(n.id+">"+c.id);
+    e+=`<line x1="${px(n)}" y1="${py(n)}" x2="${px(c)}" y2="${py(c)}" stroke="${on?"var(--ok)":"var(--line)"}" stroke-width="${on?3:2}"/>`;});});
+  T.nodes.forEach(n=>{
+    let stroke="var(--ink)",fill="var(--card)",sw=2;
+    if(vis.has(n.id)){stroke="var(--ok)";fill="var(--okbg)";}
+    if(cmp.has(n.id)){stroke="var(--org)";sw=3;}
+    if(n.id===s.temp){stroke="var(--acc)";fill="var(--accbg)";sw=3;}
+    nd+=`<circle cx="${px(n)}" cy="${py(n)}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/><text x="${px(n)}" y="${py(n)+5}" text-anchor="middle" font-size="14" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="var(--ink)">${n.data}</text>`;
+    if(n.id===s.temp)nd+=`<text x="${px(n)}" y="${py(n)-23}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--acc)">temp</text>`;
+  });
+  sv.innerHTML=e+nd;
+}
+function render(){
+  const s=steps[k];
+  $("presets").innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}">${p.n}</button>`).join("");
+  drawTree(s);
+  const tempTxt=s.temp===null?"NULL":"→ "+T.nodes[s.temp].data;
+  $("vars").innerHTML=`<div class="var ${s.chg.includes("result")?"chg":""}"><b>result</b>${s.result}${s.factors.length?` <span style="color:var(--mute)">(${s.factors.join("×")})</span>`:""}</div><div class="var ${s.chg.includes("temp")?"chg":""}"><b>temp</b>${tempTxt}</div>`;
+  const fx=s.factors.join(" × ");
+  let rec;
+  if(!T.root)rec="foo(NULL) = 1";
+  else if(s.temp!==null)rec=`foo(${T.root.data}) = ${fx?fx+" × ":""}<span class="r">foo(${T.nodes[s.temp].data})</span>`;
+  else rec=s.factors.length>1?`foo(${T.root.data}) = ${fx} = ${s.result}`:`foo(${T.root.data}) = ${s.result}`;
+  $("rec").innerHTML=`<span class="cnt" style="font-family:system-ui">Recursive view: </span>${rec}`;
+  $("jumps").innerHTML=`<button data-j="0">Start</button>`+steps.map((x,i)=>x.cp?`<button data-j="${i}">${x.cp}</button>`:"").join("");
+  $("verdict").textContent=s.v;
+  $("expl").textContent=s.t;
+  $("cnt").textContent=`Step ${k+1} / ${steps.length}`;
+  $("back").disabled=k===0;$("next").disabled=k===steps.length-1;
+  $("code").innerHTML=ITER.map((c,i)=>{const l=i+1;let cls="ln";if(s.lines.includes(l))cls+=l===s.cond?" cnd":" cur";return `<div class="${cls}"><span class="n">${l}</span>${esc(c)}</div>`;}).join("");
+  $("rcode").innerHTML=REC.map((c,i)=>{const l=i+1;let cls="ln";if(l===s.rec||(s.end&&!T.root&&l===2))cls+=" cur";return `<div class="${cls}"><span class="n">${l}</span>${esc(c)}</div>`;}).join("");
+  $("map").innerHTML=`<tr><th>Case</th><th>Recursive</th><th>Loop body</th></tr>`+
+    `<tr class="${s.end&&!T.root?"on":""}"><td>root == NULL</td><td class="m">return 1</td><td class="m">result starts at 1</td></tr>`+
+    Object.entries(CASES).map(([kk,C])=>`<tr class="${s.kcase==kk?"on":""}"><td>${C.d}</td><td class="m">${kk==2?"return 2":kk+" * foo("+(kk==3||kk==5?"right":"left")+")"}</td><td class="m">result *= ${kk}; ${kk==2?"temp = NULL":kk==3||kk==5?"temp = right":"temp = left"}</td></tr>`).join("");
+  $("rubric").innerHTML=RUBRIC.map(r=>`<div class="rb${s.r.includes(r.id)?" on":""}"><span>${r.t}</span><b>${r.p} pt${r.p==="1"?"":"s"}</b></div>`).join("");
+  if(s.end){
+    const r=recFoo(T.root),ok=r===s.result;
+    $("banner").innerHTML=`<div class="banner ${ok?"":"bad"}">iterative_foo = ${s.result} · recursive foo = ${r} ${ok?"✓ match":"✗ mismatch"}</div>`;
+  } else $("banner").innerHTML="";
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.j!==undefined){k=+t.dataset.j;render();return;}
+  if(t.dataset.p!==undefined){$("inT").value=PRESETS[+t.dataset.p].t;start($("inT").value);return;}
+  if(t.id==="next"&&k<steps.length-1){k++;render();}
+  if(t.id==="back"&&k>0){k--;render();}
+  if(t.id==="run")start($("inT").value);
+});
+$("inT").addEventListener("keydown",e=>{if(e.key==="Enter")start($("inT").value);});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<steps.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+$("inT").value=PRESETS[0].t;start(PRESETS[0].t);
+</script>
+</body>
+</html>

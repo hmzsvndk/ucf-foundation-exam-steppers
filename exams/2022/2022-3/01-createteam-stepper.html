@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>createTeam Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --file:#A3501A; --file-soft:#FBE6D6;
+  --hl:#FFE9A8; --garbage:#9A2F2F; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --file:#F2A365; --file-soft:#3A2617;
+    --hl:#3D3616; --garbage:#FF8A8A; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --file:#F2A365; --file-soft:#3A2617;
+  --hl:#3D3616; --garbage:#FF8A8A; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+
+/* rubric strip = score + checkpoints */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:96px;text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.chunk .pips{display:flex;gap:3px;margin-top:4px}
+.chunk .pip{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk[aria-current="step"]{border-color:var(--ink)}
+.chunk:focus-visible,.btn:focus-visible,textarea:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"explain" "code" "memory" "file"}
+@media (min-width:880px){
+  .grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+    grid-template-areas:"explain memory" "code memory" "file memory";align-items:start}
+  .memory{position:sticky;top:150px}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel > h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.explain{grid-area:explain}.code{grid-area:code}.memory{grid-area:memory}.file{grid-area:file}
+
+.explain h2{font-size:1.05rem}
+.explain .what{margin:0 0 10px}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+.gain{display:inline-block;margin-top:10px;font-weight:600;color:var(--heap);font-size:.9rem}
+code{background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+
+.scroll{overflow-x:auto}
+.src{margin:0;font-size:12.5px;line-height:1.65}
+.src .ln{display:block;padding:0 8px 0 0;white-space:pre;border-radius:4px}
+.src .ln.on{background:var(--hl)}
+.src .no{display:inline-block;width:2.2em;color:var(--na);user-select:none}
+
+.filetext{margin:0;font-size:12.5px;line-height:1.7;white-space:pre}
+.filetext .done{color:var(--na)}
+.filetext .just{background:var(--file-soft);color:var(--file);font-weight:600;border-radius:3px}
+.caret{display:inline-block;width:2px;height:1.2em;background:var(--file);vertical-align:-3px;margin:0 1px}
+.legend{font-size:.8rem;color:var(--muted);margin:8px 0 0}
+
+/* memory */
+.mem h3{font-size:.85rem;margin:0 0 6px;font-weight:600}
+.frame{border:2px solid var(--stack);border-radius:8px;padding:8px 10px;margin-bottom:12px;transition:opacity .25s}
+.frame h3{color:var(--stack)}
+.frame.popped{opacity:.4;border-style:dashed}
+.var{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:6px;align-items:center;margin:4px 0}
+.var .nm{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.85rem;font-weight:600}
+.cell{border:1.5px solid var(--line);border-radius:5px;padding:2px 8px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.82rem;min-height:1.9em;display:flex;align-items:center;overflow-wrap:anywhere}
+.changed{background:var(--hl);border-color:var(--ink)}
+.addr{color:var(--heap);font-weight:600}
+.na{color:var(--na);font-family:"IBM Plex Sans",system-ui,sans-serif;font-style:italic}
+.garbage{color:var(--garbage);font-weight:600}
+.heapbox{border:2px solid var(--heap);border-radius:8px;padding:8px 10px;margin-top:8px}
+.heapbox h3{color:var(--heap)}
+.heapbox h3 .sub{color:var(--muted);font-weight:400}
+.empty{color:var(--muted);font-style:italic;margin:4px 0}
+table.arr{border-collapse:collapse;width:100%;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.8rem}
+table.arr th{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;text-align:left;color:var(--muted);font-size:.75rem;padding:2px 6px}
+table.arr td{border:1.5px solid var(--line);padding:3px 6px;white-space:nowrap}
+table.arr td.ix{color:var(--muted);border:none;width:2em;text-align:right}
+table.arr tr.cur td:not(.ix){border-color:var(--stack)}
+table.arr tr.changed td:not(.ix){background:var(--hl)}
+.caller{margin-top:10px;font-size:.88rem}
+
+/* custom input */
+.own{margin-top:16px}
+.own textarea{width:100%;min-height:150px;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:8px}
+.own .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.err{color:var(--garbage);font-weight:600;margin:8px 0 0;min-height:1.2em}
+.ok{color:var(--heap);font-weight:600;margin:8px 0 0}
+@media (prefers-reduced-motion: reduce){.frame{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>createTeam: reading a file into a dynamically allocated Team</h1>
+    <p>Foundation Exam, DSN question 1 (10 pts). Use Next/Back or the arrow keys. Tap a rubric block to jump to it.</p>
+  </header>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel explain" aria-live="polite">
+      <h2 id="title"></h2>
+      <p class="what" id="what"></p>
+      <div class="rule" id="rule"></div>
+      <div class="gain" id="gain"></div>
+    </section>
+
+    <section class="panel code">
+      <h2>Answer-key code</h2>
+      <div class="scroll"><pre class="src" id="src"></pre></div>
+    </section>
+
+    <section class="panel memory">
+      <h2>Memory</h2>
+      <div class="mem" id="mem"></div>
+    </section>
+
+    <section class="panel file">
+      <h2>Input file (fp)</h2>
+      <div class="scroll"><pre class="filetext" id="filetext"></pre></div>
+      <p class="legend">Grey: already read. Orange: read by this step. Bar: where fscanf continues next.</p>
+    </section>
+  </div>
+
+  <section class="panel own">
+    <h2>Try your own file</h2>
+    <textarea id="input" spellcheck="false" aria-label="Your own input file"></textarea>
+    <div class="row">
+      <button class="btn" id="loadBtn">Load file</button>
+      <button class="btn ghost" id="resetBtn">Back to exam sample</button>
+    </div>
+    <p class="err" id="msg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const SAMPLE = "NewKnights 5\nHannan USA 22\nMabel India 21\nSamarina Bangladesh 21\nTamsen USA 21\nSusan Mexico 22";
+const CODE = [
+  "Team *createTeam (FILE *fp) {",
+  "    Team* res = malloc(sizeof(Team));",
+  "    fscanf(fp, \"%s%d\", res->tname, &(res->numPlayers));",
+  "    res->players = calloc(res->numPlayers, sizeof(Player));",
+  "    int i;",
+  "    for (i=0; i<res->numPlayers; i++)",
+  "        fscanf(fp, \"%s%s%d\", res->players[i].pname,",
+  "               res->players[i].country, &(res->players[i].age));",
+  "    return res;",
+  "}"
+];
+const CHUNKS = [
+  {id:"malloc", label:"malloc Team", pts:1},
+  {id:"header", label:"Read name + count", pts:2},
+  {id:"calloc", label:"calloc players", pts:2},
+  {id:"loop",   label:"Loop + 3 fields", pts:4},
+  {id:"return", label:"return res", pts:1}
+];
+const TEAM_ADDR = "0x5000", ARR_ADDR = "0x6000";
+
+let text = SAMPLE, steps = [], cur = 0;
+
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function tokenize(t){const out=[],re=/\S+/g;let m;while((m=re.exec(t))){out.push({t:m[0],s:m.index,e:m.index+m[0].length});}return out;}
+const isInt = s => /^[+-]?\d+$/.test(s);
+
+function validate(t){
+  const k = tokenize(t);
+  if(k.length===0) return "The file is empty. Line 1 needs a team name and a player count.";
+  if(k.length<2 || !isInt(k[1].t)) return "Line 1 must be a team name, a space, then a whole number (e.g. NewKnights 5).";
+  const n = parseInt(k[1].t,10);
+  if(n<0) return "The player count can’t be negative.";
+  if(n>12) return "Use 12 players or fewer so the array fits on screen.";
+  for(const tok of k.slice(0,2+3*n)){
+    if(tok.t.length>49) return "“"+tok.t+"” is longer than 49 characters and would overflow a 50-char array.";
+  }
+  for(let p=0;p<n;p++){
+    const base=2+3*p;
+    if(k.length<base+3) return "Expected "+n+" player lines (name country age), but the file runs out at player "+p+".";
+    if(!isInt(k[base+2].t)) return "Player "+p+"’s age “"+k[base+2].t+"” isn’t a whole number, so %d would fail here.";
+  }
+  return null;
+}
+
+function build(t){
+  const k = tokenize(t), n = parseInt(k[1].t,10);
+  const S = {res:null, team:null, arr:null, i:null, cursor:0, read:null, returned:false, earned:[]};
+  const out = [];
+  const push = (o) => out.push(Object.assign({}, o, {state: JSON.parse(JSON.stringify(S))}));
+
+  push({lines:[0], title:"Start: the file is open, nothing is allocated",
+    what:"<code>fp</code> already points at the first character of the file. The heap is empty; the function hasn’t created anything yet.",
+    rule:"Read the file in the order it’s written: line 1 (name + count) first, then the N players.",
+    changed:[], cp:null});
+
+  S.res = TEAM_ADDR; S.team = {tname:null, players:null, numPlayers:null}; S.earned.push("malloc");
+  push({lines:[1], title:"malloc the Team struct",
+    what:"<code>malloc(sizeof(Team))</code> reserves one Team on the heap and <code>res</code> stores its address. Every field is garbage (<span class=\"garbage\">?</span>) until we write it.",
+    rule:"Returning a struct pointer → malloc it. Use <code>sizeof(Team)</code>, not <code>sizeof(Team*)</code>.",
+    changed:["res","team"], cp:"malloc", gain:1});
+
+  S.team.tname = k[0].t; S.team.numPlayers = parseInt(k[1].t,10);
+  S.read = [k[0].s, k[1].e]; S.cursor = k[1].e; S.earned.push("header");
+  push({lines:[2], title:"Read the team name and player count",
+    what:"<code>%s</code> reads “"+esc(k[0].t)+"” into <code>tname</code>; <code>%d</code> reads "+n+" into <code>numPlayers</code>. fscanf stops right after the number.",
+    rule:"<code>tname</code> is a char array → no &amp;. <code>numPlayers</code> is an int → needs &amp;.",
+    changed:["tname","numPlayers"], cp:"header", gain:2});
+
+  S.team.players = ARR_ADDR; S.arr = Array.from({length:n}, () => ({pname:"", country:"", age:0}));
+  S.read = null; S.earned.push("calloc");
+  push({lines:[3], title:"calloc the players array",
+    what:"Now that we know N = "+n+", <code>calloc("+n+", sizeof(Player))</code> reserves "+n+" Players in one block and zeroes them. <code>res->players</code> stores that address.",
+    rule:"Allocate an array only after reading its length. <code>calloc(count, size)</code>, with <code>sizeof(Player)</code> (the struct, not a pointer).",
+    changed:["players","arr"], cp:"calloc", gain:2});
+
+  for(let p=0;p<n;p++){
+    const b = 2+3*p;
+    S.i = p;
+    S.arr[p] = {pname:k[b].t, country:k[b+1].t, age:parseInt(k[b+2].t,10)};
+    S.read = [k[b].s, k[b+2].e]; S.cursor = k[b+2].e;
+    const first = p===0;
+    if(first) S.earned.push("loop");
+    push({lines: first?[4,5,6,7]:[5,6,7],
+      title:"i = "+p+": read player "+p,
+      what:(first?"<code>int i;</code> then <code>i = 0</code>. ":"")+p+" &lt; "+n+" is true, so fscanf reads “"+esc(k[b].t)+" "+esc(k[b+1].t)+" "+esc(k[b+2].t)+"” into <code>res->players["+p+"]</code>.",
+      rule:"<code>res->players[i].field</code>: arrow because <code>res</code> is a pointer, dot because <code>players[i]</code> is a struct. Only <code>age</code> gets &amp;.",
+      changed:["i","row"+p], cp:first?"loop":null, gain:first?4:0,
+      gainNote:first?"+4 pts (loop 1, plus 1 for each of the three fields)":null});
+  }
+
+  S.i = n; S.read = null;
+  push({lines:[5], title:"i = "+n+": loop ends",
+    what:n+" &lt; "+n+" is false, so the loop stops. All "+n+" players are filled and the file cursor sits after the last age.",
+    rule:"Loop exactly <code>numPlayers</code> times: <code>i &lt; res->numPlayers</code>, not <code>&lt;=</code>.",
+    changed:["i"], cp:null});
+
+  S.returned = true; S.earned.push("return");
+  push({lines:[8], title:"return res",
+    what:"The function hands back <code>"+TEAM_ADDR+"</code>. The stack frame (<code>res</code>, <code>i</code>) disappears, but both heap blocks stay alive until the caller frees them.",
+    rule:"Return the pointer. Heap memory outlives the function; a local struct would not.",
+    changed:["caller"], cp:"return", gain:1});
+  return out;
+}
+
+function renderRubric(){
+  const st = steps[cur].state;
+  const r = document.getElementById("rubric");
+  r.innerHTML = CHUNKS.map(c => {
+    const earned = st.earned.includes(c.id);
+    const here = steps[cur].cp === c.id;
+    const pips = Array.from({length:c.pts}, () => '<span class="pip"></span>').join("");
+    return '<button class="chunk'+(earned?' earned':'')+'" data-cp="'+c.id+'"'+(here?' aria-current="step"':'')+
+      ' aria-label="Jump to '+c.label+', '+c.pts+' points">'+c.label+'<span class="pips">'+pips+'</span></button>';
+  }).join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => {
+    const idx = steps.findIndex(s => s.cp === b.dataset.cp);
+    if(idx>=0){cur = idx; render();}
+  });
+  const pts = CHUNKS.filter(c => st.earned.includes(c.id)).reduce((a,c) => a+c.pts, 0);
+  document.getElementById("score").textContent = pts+" / 10 pts";
+}
+
+function renderCode(lines){
+  document.getElementById("src").innerHTML = CODE.map((l,i) =>
+    '<span class="ln'+(lines.includes(i)?' on':'')+'"><span class="no">'+(i+1)+'</span>'+esc(l)+'</span>').join("");
+}
+
+function renderFile(st){
+  const c = st.cursor; let h = "";
+  if(st.read){
+    h += '<span class="done">'+esc(text.slice(0, st.read[0]))+'</span>';
+    h += '<span class="just">'+esc(text.slice(st.read[0], c))+'</span>';
+  } else {
+    h += '<span class="done">'+esc(text.slice(0, c))+'</span>';
+  }
+  h += '<span class="caret" aria-hidden="true"></span>' + esc(text.slice(c));
+  document.getElementById("filetext").innerHTML = h;
+}
+
+function cell(html, changed){return '<span class="cell'+(changed?' changed':'')+'">'+html+'</span>';}
+function strVal(v){return v===null?'<span class="garbage">?</span>':'"'+esc(v)+'"';}
+
+function renderMem(step){
+  const st = step.state, ch = step.changed;
+  const na = '<span class="na">not declared yet</span>';
+  let h = '<section class="frame'+(st.returned?' popped':'')+'"><h3>Stack frame: createTeam'+(st.returned?' (gone after return)':'')+'</h3>';
+  h += '<div class="var"><span class="nm">fp</span>'+cell('FILE* → the open file')+'</div>';
+  h += '<div class="var"><span class="nm">res</span>'+cell(st.res?'<span class="addr">'+st.res+'</span>':na, ch.includes("res"))+'</div>';
+  h += '<div class="var"><span class="nm">i</span>'+cell(st.i===null?na:st.i, ch.includes("i"))+'</div>';
+  h += '</section><h3>Heap</h3>';
+  if(!st.team){
+    h += '<p class="empty">Empty: nothing allocated yet.</p>';
+  } else {
+    const t = st.team;
+    h += '<div class="heapbox"><h3>Team @ '+TEAM_ADDR+' <span class="sub">(malloc)</span></h3>';
+    h += '<div class="var"><span class="nm">tname</span>'+cell(strVal(t.tname), ch.includes("tname")||ch.includes("team"))+'</div>';
+    h += '<div class="var"><span class="nm">players</span>'+cell(t.players?'<span class="addr">'+t.players+'</span>':'<span class="garbage">?</span>', ch.includes("players")||ch.includes("team"))+'</div>';
+    h += '<div class="var"><span class="nm">numPlayers</span>'+cell(t.numPlayers===null?'<span class="garbage">?</span>':t.numPlayers, ch.includes("numPlayers")||ch.includes("team"))+'</div>';
+    h += '</div>';
+  }
+  if(st.arr){
+    h += '<div class="heapbox"><h3>Player['+st.arr.length+'] @ '+ARR_ADDR+' <span class="sub">(calloc, starts zeroed)</span></h3>';
+    if(st.arr.length===0){
+      h += '<p class="empty">Zero players: the loop never runs.</p>';
+    } else {
+      h += '<div class="scroll"><table class="arr"><tr><th></th><th>pname</th><th>country</th><th>age</th></tr>';
+      st.arr.forEach((p,ix) => {
+        const cls = [];
+        if(ch.includes("row"+ix) || ch.includes("arr")) cls.push("changed");
+        if(st.i===ix && !st.returned) cls.push("cur");
+        h += '<tr class="'+cls.join(" ")+'"><td class="ix">['+ix+']</td><td>"'+esc(p.pname)+'"</td><td>"'+esc(p.country)+'"</td><td>'+p.age+'</td></tr>';
+      });
+      h += '</table></div>';
+    }
+    h += '</div>';
+  }
+  if(st.returned) h += '<p class="caller">Caller receives <span class="addr mono">'+TEAM_ADDR+'</span> and owns both blocks (free <code>players</code> first, then the Team).</p>';
+  document.getElementById("mem").innerHTML = h;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("what").innerHTML = s.what;
+  document.getElementById("rule").innerHTML = "<strong>Rule:</strong> "+s.rule;
+  document.getElementById("gain").textContent = s.gain ? (s.gainNote || "+"+s.gain+(s.gain===1?" pt":" pts")) : "";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+steps.length;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===steps.length-1;
+  renderRubric(); renderCode(s.lines); renderFile(s.state); renderMem(s);
+}
+
+function load(t){
+  const err = validate(t), msg = document.getElementById("msg");
+  if(err){msg.className="err"; msg.textContent = err; return false;}
+  text = t; steps = build(t); cur = 0; render();
+  msg.className="ok"; msg.textContent = t===SAMPLE ? "" : "Loaded. Stepping through your file from the start.";
+  return true;
+}
+
+document.getElementById("nextBtn").onclick = () => {if(cur<steps.length-1){cur++; render();}};
+document.getElementById("backBtn").onclick = () => {if(cur>0){cur--; render();}};
+document.getElementById("startBtn").onclick = () => {cur=0; render();};
+document.getElementById("loadBtn").onclick = () => load(document.getElementById("input").value);
+document.getElementById("resetBtn").onclick = () => {document.getElementById("input").value = SAMPLE; load(SAMPLE);};
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="TEXTAREA") return;
+  if(e.key==="ArrowRight"){document.getElementById("nextBtn").click();}
+  if(e.key==="ArrowLeft"){document.getElementById("backBtn").click();}
+});
+document.getElementById("input").value = SAMPLE;
+load(SAMPLE);
+</script>
+</body>
+</html>

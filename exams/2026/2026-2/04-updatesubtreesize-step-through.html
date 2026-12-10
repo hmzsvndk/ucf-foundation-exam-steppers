@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>updateSubtreeSize — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#fff;
+    --active:#f59e0b; --stk:#2563eb; --enq:#10b981; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --active:#f59e0b; --stk:#60a5fa; --enq:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --active:#f59e0b; --stk:#60a5fa; --enq:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:660px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input[type=text]{flex:1 1 180px; min-width:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.76rem; line-height:1.55;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--active);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;}
+
+  .treewrap{overflow-x:auto; padding:2px;}
+  svg{display:block; margin:0 auto;}
+  svg .edge{stroke:var(--cell-line); stroke-width:2; fill:none;}
+  svg .nrect{fill:var(--cell); stroke:var(--cell-line); stroke-width:1.5;}
+  svg .nrect.cur{stroke:var(--active); stroke-width:3;}
+  svg .nrect.stk{stroke:var(--stk); stroke-width:2.2;}
+  svg .ndata{fill:var(--ink); font:700 13px ui-monospace,monospace; text-anchor:middle;}
+  svg .nsize{fill:var(--muted); font:10px ui-monospace,monospace; text-anchor:middle;}
+  svg .nsize.set{fill:var(--enq); font-weight:700;}
+  svg .divline{stroke:var(--cell-line); stroke-width:1;}
+  svg .nulln{fill:none; stroke:var(--muted); stroke-dasharray:3 3;}
+  svg .nulltext{fill:var(--muted); font:9px ui-monospace,monospace; text-anchor:middle;}
+
+  .stack{display:flex; flex-direction:column; gap:5px;}
+  .frame{display:flex; align-items:center; gap:8px; background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:6px 9px; font-size:.82rem;}
+  .frame.top{border-color:var(--active); box-shadow:0 0 0 2px color-mix(in srgb,var(--active) 25%,transparent);}
+  .frame .fn{font-family:ui-monospace,monospace; font-weight:700;}
+  .frame .fst{margin-left:auto; display:flex; gap:5px;}
+  .frame .pill{font-family:ui-monospace,monospace; font-size:.72rem; border:1px solid var(--cell-line); border-radius:5px; padding:1px 6px; background:var(--panel);}
+  .frame .pill.has{color:var(--enq); border-color:var(--enq);}
+  .stack-empty{color:var(--muted); font-size:.8rem; font-style:italic;}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+  .legend{display:flex; gap:12px; flex-wrap:wrap; margin-top:9px; font-size:.68rem; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:4px;}
+  .dot{width:10px; height:10px; border-radius:3px; border:2px solid;}
+  .dot.a{border-color:var(--active);} .dot.s{border-color:var(--stk);} .dot.g{border-color:var(--enq);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>updateSubtreeSize — Step-Through</h1>
+  <p class="sub">Summer 2026 · Section B · Binary Trees. Post-order recursion: size a node only after <b>both</b> children are sized. Watch the sizes fill bottom-up.</p>
+
+  <div class="panel">
+    <h2>Build the BST (insert order)</h2>
+    <div class="inrow">
+      <input id="inp" type="text" value="5 3 8 1 4 9" autocomplete="off" spellcheck="false">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <div class="presets">
+      <button class="chip" data-v="5 3 8 1 4 9">Exam-style</button>
+      <button class="chip" data-v="4 2 6 1 3 5 7">Full tree</button>
+      <button class="chip" data-v="1 2 3 4 5">Right chain</button>
+      <button class="chip" data-v="10">Single node</button>
+    </div>
+    <p class="hint">Numbers are inserted into a BST. Then <code>updateSubtreeSize(root)</code> runs — each node’s <code>size</code> starts as <code>?</code> and gets filled.</p>
+  </div>
+
+  <div class="panel"><pre class="code" id="code"></pre></div>
+
+  <div class="panel">
+    <h2>The tree (data on top, size below)</h2>
+    <div class="treewrap"><div id="tree"></div></div>
+    <div class="legend">
+      <span><span class="dot a"></span> current call</span>
+      <span><span class="dot s"></span> waiting on the stack</span>
+      <span><span class="dot g"></span> size just set</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Call stack</h2>
+    <div class="stack" id="stack"></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const CODE=[
+    [[], '<span class="tok-t">int</span> <span class="tok-f">updateSubtreeSize</span>(<span class="tok-t">node</span>* root) {'],
+    [['base'], '    <span class="tok-k">if</span> (root == <span class="tok-n">NULL</span>)'],
+    [['base'], '        <span class="tok-k">return</span> <span class="tok-n">0</span>;'],
+    [['left'], '    <span class="tok-t">int</span> leftSize  = <span class="tok-f">updateSubtreeSize</span>(root->left);'],
+    [['right'], '    <span class="tok-t">int</span> rightSize = <span class="tok-f">updateSubtreeSize</span>(root->right);'],
+    [['compute'], '    root->size = leftSize + rightSize + <span class="tok-n">1</span>;'],
+    [['return'], '    <span class="tok-k">return</span> root->size;'],
+    [[], '}']
+  ];
+  function renderCode(key){
+    return CODE.map(([keys,html])=>{
+      const on=keys.includes(key)?' on':'';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  // ---- BST build ----
+  let NID=0;
+  function insert(root,val){
+    if(!root) return {id:NID++, data:val, left:null, right:null};
+    if(val<root.data) root.left=insert(root.left,val); else root.right=insert(root.right,val);
+    return root;
+  }
+  function buildTree(nums){ NID=0; let r=null; nums.forEach(v=>r=insert(r,v)); return r; }
+
+  // ---- layout (in-order x, depth y) ----
+  function layout(root){
+    const pos={}; let col=0, maxD=0;
+    (function io(n,d){ if(!n) return; io(n.left,d+1); pos[n.id]={col:col++, depth:d}; maxD=Math.max(maxD,d); io(n.right,d+1); })(root,0);
+    return {pos, cols:col, maxD};
+  }
+
+  // ---- simulate recursion, emit steps ----
+  function simulate(root){
+    const steps=[]; const stack=[]; const sizes={};
+    const marks={firstBase:null, firstLeaf:null, rootDone:null};
+    let firstBaseBadge=true, firstLeftBadge=true, firstRightBadge=true, firstCompBadge=true, firstRetBadge=true;
+
+    function snapStack(){ return stack.map(f=>({id:f.id,label:f.label,leftSize:f.leftSize,rightSize:f.rightSize})); }
+    function emit(st){
+      st.stack=snapStack(); st.sizes=Object.assign({},sizes);
+      steps.push(st);
+      return steps.length-1;
+    }
+
+    function rec(node, side){
+      if(node===null){
+        // base case encountered inside a parent's left/right call
+        const i=emit({key:'base', phase:'Base case', current:(stack.length?stack[stack.length-1].id:null),
+          nullChild:(stack.length?{parent:stack[stack.length-1].id, side}:null),
+          explain:`<code>updateSubtreeSize(root-&gt;${side})</code> where that child is <b>NULL</b> → <code>root == NULL</code>, so it <b>returns 0</b>. ${side==='left'?'leftSize':'rightSize'} = 0.`,
+          badge: firstBaseBadge?'2 pts — base case: if NULL return 0':null});
+        if(firstBaseBadge){ firstBaseBadge=false; if(marks.firstBase===null) marks.firstBase=i; }
+        // record into parent frame
+        const f=stack[stack.length-1];
+        if(f){ if(side==='left') f.leftSize=0; else f.rightSize=0; }
+        return 0;
+      }
+      const f={id:node.id, label:node.data, leftSize:undefined, rightSize:undefined};
+      stack.push(f);
+      emit({key:'base', phase:'Call', current:node.id,
+        explain:`<code>updateSubtreeSize(${node.data})</code>: <code>root != NULL</code>, so we don’t return 0 — we must size both children first.`,
+        badge:null});
+
+      // left
+      if(node.left===null){ rec(null,'left'); }
+      else {
+        const lv=rec(node.left,'left');
+        f.leftSize=lv;
+        if(firstLeftBadge){ firstLeftBadge=false; }
+        emit({key:'left', phase:'Collect left', current:node.id,
+          explain:`Left call for <b>${node.data}</b> finished and returned <b>${lv}</b>. leftSize = ${lv}.`,
+          badge: 'val'===0?null:(f._lb?null:'2 pts — recurse left, get size from left')});
+      }
+      // right
+      if(node.right===null){ rec(null,'right'); }
+      else {
+        const rv=rec(node.right,'right');
+        f.rightSize=rv;
+        emit({key:'right', phase:'Collect right', current:node.id,
+          explain:`Right call for <b>${node.data}</b> finished and returned <b>${rv}</b>. rightSize = ${rv}.`,
+          badge: firstRightBadge?(firstRightBadge=false,'2 pts — recurse right, get size from right'):null});
+      }
+      // compute
+      const L=f.leftSize||0, R=f.rightSize||0;
+      sizes[node.id]=L+R+1;
+      const ci=emit({key:'compute', phase:'Combine', current:node.id, justSet:node.id,
+        explain:`<code>${node.data}-&gt;size = leftSize + rightSize + 1 = ${L} + ${R} + 1 = <b>${sizes[node.id]}</b></code>. The <b>+1</b> counts ${node.data} itself.`,
+        badge: firstCompBadge?(firstCompBadge=false,'2 pts — add left + right + 1'):null});
+      if(marks.firstLeaf===null && L===0 && R===0) marks.firstLeaf=ci;
+      if(node===root) marks.rootDone=ci;
+      // return
+      emit({key:'return', phase:'Return', current:node.id,
+        explain:`<code>return ${node.data}-&gt;size</code> = <b>${sizes[node.id]}</b> up to the caller.`,
+        badge: firstRetBadge?(firstRetBadge=false,'2 pts — return the current size'):null});
+      stack.pop();
+      return sizes[node.id];
+    }
+
+    rec(root,'root');
+    // final summary step
+    emit({key:'return', phase:'Done', current:null,
+      explain:`Done. Every node’s <code>size</code> now equals its subtree’s node count, filled <b>bottom-up</b> (post-order). The root’s size <b>${sizes[root.id]}</b> = total nodes in the tree. The exam’s “Another version” is the same logic — it just writes <code>size = 1 + left + right</code> inline.`,
+      badge:null});
+    marks.done=steps.length-1;
+    return {steps, marks, rootId:root.id, sizes};
+  }
+
+  // ---- render ----
+  let tree=null, L=null, model=null, idx=0;
+  const $=id=>document.getElementById(id);
+  const $code=$('code'),$tree=$('tree'),$stack=$('stack'),$phase=$('phase'),$explain=$('explain'),
+        $badge=$('badge'),$counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  const COLW=58, ROWH=68, PADX=26, PADY=26, NW=44, NH=42;
+
+  function renderTree(step){
+    const cols=L.cols, maxD=L.maxD;
+    const W=PADX*2 + Math.max(0,cols-1)*COLW + NW;
+    const H=PADY*2 + maxD*ROWH + NH;
+    const cx=id=>PADX + L.pos[id].col*COLW + NW/2;
+    const cy=id=>PADY + L.pos[id].depth*ROWH + NH/2;
+    const stackSet=new Set(step.stack.map(f=>f.id));
+    let s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg">';
+    // edges
+    (function walk(n){ if(!n) return;
+      if(n.left){ s+='<line class="edge" x1="'+cx(n.id)+'" y1="'+cy(n.id)+'" x2="'+cx(n.left.id)+'" y2="'+cy(n.left.id)+'"/>'; walk(n.left); }
+      if(n.right){ s+='<line class="edge" x1="'+cx(n.id)+'" y1="'+cy(n.id)+'" x2="'+cx(n.right.id)+'" y2="'+cy(n.right.id)+'"/>'; walk(n.right); }
+    })(tree);
+    // null child indicator
+    if(step.nullChild){
+      const p=step.nullChild.parent, side=step.nullChild.side;
+      const ox=cx(p)+(side==='left'?-24:24), oy=cy(p)+ROWH*0.62;
+      s+='<line class="edge" style="stroke-dasharray:3 3" x1="'+cx(p)+'" y1="'+cy(p)+'" x2="'+ox+'" y2="'+oy+'"/>';
+      s+='<circle class="nulln" cx="'+ox+'" cy="'+oy+'" r="12"/>';
+      s+='<text class="nulltext" x="'+ox+'" y="'+(oy+3)+'">0</text>';
+    }
+    // nodes
+    (function walk(n){ if(!n) return;
+      const x=PADX + L.pos[n.id].col*COLW, y=PADY + L.pos[n.id].depth*ROWH;
+      let rc='nrect';
+      if(step.current===n.id) rc+=' cur'; else if(stackSet.has(n.id)) rc+=' stk';
+      s+='<rect class="'+rc+'" x="'+x+'" y="'+y+'" width="'+NW+'" height="'+NH+'" rx="8"/>';
+      s+='<line class="divline" x1="'+x+'" y1="'+(y+NH/2)+'" x2="'+(x+NW)+'" y2="'+(y+NH/2)+'"/>';
+      s+='<text class="ndata" x="'+(x+NW/2)+'" y="'+(y+NH/2-5)+'">'+n.data+'</text>';
+      const known=step.sizes[n.id]!==undefined;
+      const setcls=(step.justSet===n.id)?' set':'';
+      s+='<text class="nsize'+setcls+'" x="'+(x+NW/2)+'" y="'+(y+NH-9)+'">sz '+(known?step.sizes[n.id]:'?')+'</text>';
+      walk(n.left); walk(n.right);
+    })(tree);
+    s+='</svg>';
+    return s;
+  }
+
+  function renderStack(step){
+    if(step.stack.length===0) return '<div class="stack-empty">— empty (not in a call) —</div>';
+    // top of stack first
+    return step.stack.slice().reverse().map((f,ri)=>{
+      const isTop=(ri===0 && step.current===f.id);
+      const lp=f.leftSize!==undefined?'<span class="pill has">L='+f.leftSize+'</span>':'<span class="pill">L=?</span>';
+      const rp=f.rightSize!==undefined?'<span class="pill has">R='+f.rightSize+'</span>':'<span class="pill">R=?</span>';
+      return '<div class="frame'+(isTop?' top':'')+'"><span class="fn">f('+f.label+')</span><span class="fst">'+lp+rp+'</span></div>';
+    }).join('');
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $code.innerHTML=renderCode(s.key);
+    const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    $tree.innerHTML=renderTree(s);
+    $stack.innerHTML=renderStack(s);
+    $phase.textContent=s.phase;
+    $explain.innerHTML=s.explain;
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    [...$cps.children].forEach(el=>{ el.classList.toggle('active', +el.dataset.at===idx); });
+  }
+
+  function buildCps(){
+    const m=model.marks;
+    const list=[['Start',0]];
+    if(m.firstBase!==null) list.push(['First base case', m.firstBase]);
+    if(m.firstLeaf!==null) list.push(['First leaf sized', m.firstLeaf]);
+    if(m.rootDone!==null) list.push(['Root sized', m.rootDone]);
+    list.push(['Done', m.done]);
+    $cps.innerHTML='';
+    list.forEach(([label,at])=>{
+      const b=document.createElement('button'); b.className='cp'; b.dataset.at=at; b.textContent=label;
+      b.onclick=()=>{ idx=at; render(); }; $cps.appendChild(b);
+    });
+  }
+
+  function load(str){
+    const nums=str.split(/[\s,]+/).map(x=>x.trim()).filter(x=>x.length).map(Number).filter(x=>Number.isFinite(x)).map(x=>Math.trunc(x));
+    if(nums.length===0) return;
+    tree=buildTree(nums); L=layout(tree); model=simulate(tree); idx=0;
+    buildCps(); render();
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=()=>load($('inp').value);
+  $('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') load(e.target.value); });
+  document.querySelectorAll('.chip').forEach(c=>{ c.onclick=()=>{ $('inp').value=c.dataset.v; load(c.dataset.v); }; });
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  load($('inp').value);
+})();
+</script>
+</body>
+</html>

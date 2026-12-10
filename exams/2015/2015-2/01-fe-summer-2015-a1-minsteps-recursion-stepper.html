@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Summer 2015 A1 – minSteps Recursion Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --bad:#c2410c; --bad-soft:#fdeee5; --wait:#8a6d00; --wait-soft:#fff6d6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; --wait:#e8c547; --wait-soft:#3a3214; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=number]{font:inherit;width:78px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .explain{font-size:15px;min-height:44px}
+  .explain b{font-family:var(--mono);font-weight:600}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  /* code */
+  pre.code{margin:0;font-family:var(--mono);font-size:13px;line-height:1.7;overflow-x:auto}
+  .cl{display:flex;justify-content:space-between;padding:0 6px;border-radius:5px;white-space:pre}
+  .cl .pts{color:var(--bad);font-size:11.5px;padding-left:10px}
+  .cl.on{background:var(--accent-soft);outline:1px solid var(--accent)}
+  /* stack frames */
+  .stack{display:flex;flex-direction:column-reverse;gap:5px}
+  .frame{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;font-family:var(--mono);font-size:13px;
+    border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+  .frame.top{border-color:var(--accent);background:var(--accent-soft)}
+  .box{border:1px solid var(--line);border-radius:5px;padding:1px 6px;min-width:62px;text-align:center;background:var(--card)}
+  .box.empty{color:var(--mute)}
+  .note{font-size:12px;color:var(--mute);margin-top:6px}
+  /* tree */
+  .tree{max-height:380px;overflow:auto;font-family:var(--mono);font-size:13px}
+  .tn{display:flex;align-items:center;gap:6px;padding:1px 4px;border-radius:5px;white-space:nowrap}
+  .tn .edge{color:var(--mute);font-size:11.5px;width:22px;text-align:right;flex:none}
+  .tn.cur{background:var(--accent-soft);outline:1px solid var(--accent)}
+  .tn.wait .call{font-weight:700}
+  .tn.done .call{color:var(--mute)}
+  .badge{font-size:11.5px;padding:0 6px;border-radius:9px}
+  .b-wait{background:var(--wait-soft);color:var(--wait)}
+  .b-ok{background:var(--good-soft);color:var(--good)}
+  .b-ns{background:var(--bad-soft);color:var(--bad)}
+  .legend{font-size:12px;color:var(--mute);margin-top:6px}
+  .jump button{font-size:12.5px;padding:4px 8px}
+  .verify{font-size:13px;margin-top:6px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2015 · Part A Q1 — <code>minSteps</code></h1>
+  <div class="sub">Min steps to turn x into y using <b>+1</b> or <b>×2</b>. Recursive, tries ×2 first, then +1.</div>
+
+  <div class="card">
+    <div class="lbl">Input</div>
+    <div class="row">
+      x <input id="inX" type="number" value="13" min="1">
+      y <input id="inY" type="number" value="28" min="1">
+      <button id="load" class="primary">Load</button>
+      <button id="reset">Exam (13, 28)</button>
+    </div>
+    <div id="verify" class="verify"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="finish" title="Jump to where the current call returns">Finish this call ⏭</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Code (current line highlighted)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Call stack — top is running, the rest are waiting</div>
+    <div class="row" style="font-size:11.5px;color:var(--mute);font-family:var(--mono);justify-content:flex-end;gap:0;padding-right:8px">
+      <span style="width:72px;text-align:center">mult</span><span style="width:72px;text-align:center">add</span>
+    </div>
+    <div class="stack" id="stack"></div>
+    <div class="note">NO_SOL = 1000000000. <b>NO_SOL+1</b> means 1000000001 (1 + NO_SOLUTION) — still huge, so <code>min</code> never picks it over a real answer.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Recursion tree (grows as calls happen)</div>
+    <div class="tree" id="tree"></div>
+    <div class="legend"><span class="badge b-wait">waiting</span> on the stack ·
+      <span class="badge b-ok">= n</span> returned ·
+      <span class="badge b-ns">NO_SOL</span> overshot · edge <b>×2</b>/<b>+1</b> = which line called it</div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>What earns the 10 points</summary>
+      <ul class="tips">
+        <li><code>if (x &gt; y) return NO_SOLUTION;</code> — overshot base case (2)</li>
+        <li><code>if (x == y) return 0;</code> — reached base case (2)</li>
+        <li><code>1 + minSteps(2*x, y)</code> — the ×2 option, +1 for that step (2)</li>
+        <li><code>1 + minSteps(x+1, y)</code> — the +1 option (2)</li>
+        <li><code>return min(add, mult);</code> — use the given <code>min</code> (2)</li>
+      </ul>
+      <div class="note">Order matters only for the base cases: check <code>x &gt; y</code> before recursing, or the recursion never stops.</div>
+    </details>
+  </div>
+</div>
+
+<script>
+const NS = 1000000000;
+const CODE = [
+  ["int minSteps(int x, int y) {", ""],
+  ["    if (x > y) return NO_SOLUTION;", "// 2 pts"],
+  ["    if (x == y) return 0;", "// 2 pts"],
+  ["    int mult = 1 + minSteps(2*x, y);", "// 2 pts"],
+  ["    int add  = 1 + minSteps(x+1, y);", "// 2 pts"],
+  ["    return min(add, mult);", "// 2 pts"],
+  ["}", ""]
+];
+const fmt = v => v === undefined ? "?" : (v >= NS ? (v === NS ? "NO_SOL" : "NO_SOL+" + (v - NS)) : String(v));
+const call = n => `minSteps(${n.x}, ${n.y})`;
+
+let nodes = [], events = [], cur = 0, jumps = [];
+
+function countCalls(x, y, cap) {
+  // number of calls the recursion makes, capped
+  const memo = new Map();
+  function c(v) {
+    if (v >= y) return 1;
+    if (memo.has(v)) return memo.get(v);
+    const r = Math.min(cap, 1 + c(2 * v) + c(v + 1));
+    memo.set(v, r); return r;
+  }
+  if (x > y) return 1;
+  return c(x);
+}
+
+function dpAnswer(x, y) {
+  if (x > y) return NS;
+  const f = new Array(y + 2);
+  for (let v = y; v >= x; v--) {
+    if (v === y) { f[v] = 0; continue; }
+    let best = 1 + f[v + 1];
+    if (2 * v <= y) best = Math.min(best, 1 + f[2 * v]);
+    f[v] = best;
+  }
+  return f[x];
+}
+
+function build(x0, y0) {
+  nodes = []; events = [];
+  function rec(x, y, parent, edge, depth) {
+    const id = nodes.length;
+    const n = { id, x, y, parent, edge, depth };
+    nodes.push(n);
+    const p = parent === null ? null : nodes[parent];
+    events.push({ t: "enter", id, line: 0,
+      msg: p ? `<b>${call(n)}</b> is called by <b>${call(p)}</b> through its <b>${edge}</b> line.`
+             : `Start: <b>${call(n)}</b> is the original call.` });
+    if (x > y) {
+      events.push({ t: "ret", id, line: 1, val: NS,
+        msg: `x = ${x} &gt; y = ${y}: overshot (numbers only grow). Return <b>NO_SOLUTION</b> so this path loses every <code>min</code>.` });
+      return NS;
+    }
+    if (x === y) {
+      events.push({ t: "ret", id, line: 2, val: 0,
+        msg: `x == y == ${y}: already there. Return <b>0</b> more steps.` });
+      return 0;
+    }
+    events.push({ t: "callm", id, line: 3,
+      msg: `Not a base case (${x} &lt; ${y}). Try doubling first: call <b>minSteps(${2 * x}, ${y})</b>. This call waits on the stack.` });
+    const r1 = rec(2 * x, y, id, "×2", depth + 1);
+    const mult = 1 + r1;
+    events.push({ t: "setm", id, line: 3, val: mult,
+      msg: `Back in <b>${call(n)}</b>: minSteps(${2 * x}, ${y}) returned <b>${fmt(r1)}</b>, so mult = 1 + ${fmt(r1)} = <b>${fmt(mult)}</b>. (The 1 counts the ×2 step.)` });
+    events.push({ t: "calla", id, line: 4,
+      msg: `Now try adding 1: call <b>minSteps(${x + 1}, ${y})</b>.` });
+    const r2 = rec(x + 1, y, id, "+1", depth + 1);
+    const add = 1 + r2;
+    events.push({ t: "seta", id, line: 4, val: add,
+      msg: `Back in <b>${call(n)}</b>: minSteps(${x + 1}, ${y}) returned <b>${fmt(r2)}</b>, so add = 1 + ${fmt(r2)} = <b>${fmt(add)}</b>.` });
+    const r = Math.min(add, mult);
+    events.push({ t: "ret", id, line: 5, val: r,
+      msg: `<b>${call(n)}</b> returns min(add = ${fmt(add)}, mult = ${fmt(mult)}) = <b>${fmt(r)}</b>.` +
+           (parent === null ? ` <br>✅ Final answer: <b>${fmt(r)}</b>.` : "") });
+    return r;
+  }
+  const ans = rec(x0, y0, null, "", 0);
+
+  // checkpoints
+  jumps = [];
+  const iNS = events.findIndex(e => e.t === "ret" && e.line === 1);
+  const iZ = events.findIndex(e => e.t === "ret" && e.line === 2);
+  const iM = events.findIndex(e => e.t === "setm" && e.id === 0);
+  const iA = events.findIndex(e => e.t === "seta" && e.id === 0);
+  if (iNS >= 0) jumps.push(["1st overshoot " + call(nodes[events[iNS].id]), iNS]);
+  if (iZ >= 0) jumps.push(["1st x==y " + call(nodes[events[iZ].id]), iZ]);
+  if (iM >= 0) jumps.push(["root mult = " + fmt(events[iM].val), iM]);
+  if (iA >= 0) jumps.push(["root add = " + fmt(events[iA].val), iA]);
+  jumps.push(["Answer = " + fmt(ans), events.length - 1]);
+  jumps.sort((a, b) => a[1] - b[1]);
+  return ans;
+}
+
+function stateAt(i) {
+  const st = nodes.map(() => ({ seen: false, mult: undefined, add: undefined, ret: undefined }));
+  for (let k = 0; k <= i; k++) {
+    const e = events[k], s = st[e.id];
+    if (e.t === "enter") s.seen = true;
+    else if (e.t === "setm") s.mult = e.val;
+    else if (e.t === "seta") s.add = e.val;
+    else if (e.t === "ret") s.ret = e.val;
+  }
+  return st;
+}
+
+const $ = id => document.getElementById(id);
+
+function render() {
+  const e = events[cur], st = stateAt(cur);
+  $("counter").textContent = `step ${cur + 1} / ${events.length}`;
+  $("slider").max = events.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === events.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", cur === events.length - 1);
+
+  $("code").innerHTML = CODE.map((c, i) =>
+    `<div class="cl${i === e.line ? " on" : ""}"><span>${c[0].replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span><span class="pts">${c[1]}</span></div>`).join("");
+
+  // stack: current node + its ancestors
+  const chain = [];
+  for (let id = e.id; id !== null; id = nodes[id].parent) chain.push(id);
+  chain.reverse();
+  $("stack").innerHTML = chain.map((id, k) => {
+    const n = nodes[id], s = st[id], top = k === chain.length - 1;
+    const bx = v => `<span class="box${v === undefined ? " empty" : ""}" style="width:66px">${v === undefined ? "—" : fmt(v)}</span>`;
+    const tail = s.ret !== undefined ? ` <span class="badge ${s.ret >= NS ? "b-ns" : "b-ok"}">→ ${fmt(s.ret)}</span>` : "";
+    return `<div class="frame${top ? " top" : ""}"><span>${call(n)}${tail}</span>${bx(s.mult)}${bx(s.add)}</div>`;
+  }).join("");
+
+  // tree
+  const onStack = new Set(chain);
+  let html = "";
+  for (const n of nodes) {
+    const s = st[n.id];
+    if (!s.seen) continue;
+    let badge;
+    if (s.ret !== undefined) badge = `<span class="badge ${s.ret >= NS ? "b-ns" : "b-ok"}">= ${fmt(s.ret)}</span>`;
+    else badge = `<span class="badge b-wait">waiting</span>`;
+    const cls = n.id === e.id ? "cur" : (s.ret !== undefined ? "done" : (onStack.has(n.id) ? "wait" : ""));
+    html += `<div class="tn ${cls}" id="tn${n.id}" style="padding-left:${4 + n.depth * 14}px">` +
+            `<span class="edge">${n.edge}</span><span class="call">${call(n)}</span>${badge}</div>`;
+  }
+  $("tree").innerHTML = html;
+  const curEl = $("tn" + e.id);
+  if (curEl) {
+    const t = $("tree"), r = curEl.offsetTop - t.offsetTop;
+    if (r < t.scrollTop || r > t.scrollTop + t.clientHeight - 24) t.scrollTop = r - t.clientHeight / 2;
+  }
+}
+
+function renderJumps() {
+  $("jumps").innerHTML = jumps.map(([lab, i]) => `<button data-i="${i}">${lab}</button>`).join("");
+  $("jumps").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+}
+
+function load(x, y) {
+  const v = $("verify");
+  if (!(Number.isInteger(x) && Number.isInteger(y)) || x < 1 || y < 1) { v.innerHTML = `<span class="err">Enter positive integers.</span>`; return; }
+  if (y > 100000) { v.innerHTML = `<span class="err">Keep y ≤ 100000.</span>`; return; }
+  const calls = countCalls(x, y, 1e7);
+  if (calls > 2500) {
+    v.innerHTML = `<span class="err">That makes ${calls >= 1e7 ? "10 million+" : calls.toLocaleString()} recursive calls — too many to step through. Try x closer to y (e.g. 10 → 25).</span>`;
+    return;
+  }
+  const ans = build(x, y);
+  const dp = dpAnswer(x, y);
+  const same = (ans >= NS && dp >= NS) || ans === dp;
+  let msg = `${calls} calls · answer <b>${fmt(ans)}</b> · `;
+  msg += same ? `<span class="ok">✓ matches a non-recursive check (${fmt(dp)})</span>` : `<span class="err">✗ check says ${fmt(dp)}</span>`;
+  if (x === 13 && y === 28) msg += ` · <span class="ok">✓ answer key: 2 (13 +1 → 14, ×2 → 28)</span>`;
+  v.innerHTML = msg;
+  cur = 0; renderJumps(); render();
+}
+
+$("load").onclick = () => load(parseInt($("inX").value, 10), parseInt($("inY").value, 10));
+$("reset").onclick = () => { $("inX").value = 13; $("inY").value = 28; load(13, 28); };
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < events.length - 1) { cur++; render(); } };
+$("finish").onclick = () => {
+  const id = events[cur].id;
+  let j = events.findIndex((e, k) => k > cur && e.t === "ret" && e.id === id);
+  if (j < 0 || events[cur].t === "ret") j = Math.min(cur + 1, events.length - 1);
+  cur = j; render();
+};
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "number") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+load(13, 28);
+</script>
+</body>
+</html>

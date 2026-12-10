@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isMaxHeight Stepper (Spring 2014 A1)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: the exam's answer key, run live on a tree
+     PICTURE: the tree with the active call highlighted + call stack
+     COLOUR/TYPE: warm paper, orange accent, blue stack, green returns; system UI + mono code
+     LAYOUT: one narrow column: controls, tree+stack, why, code, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --bad:#b91c1c; --bad-bg:#fde8e8;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .ln{display:flex;justify-content:space-between;gap:10px;padding:0 6px;border-left:3px solid transparent;white-space:pre;min-height:1.5em;width:max-content;min-width:100%}
+  .ln .pt{color:var(--accent);font-size:11px}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  svg{display:block;width:100%;height:auto;max-height:440px}
+  .edge{stroke:var(--muted);stroke-width:1.5}
+  .nd circle{fill:var(--card);stroke:var(--muted);stroke-width:1.5}
+  .nd text{font:13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .nd.onstack circle{stroke:var(--stk);stroke-width:2.5;fill:var(--stk-bg)}
+  .nd.done circle{fill:var(--ok-bg);stroke:var(--ok);stroke-width:2}
+  .nd.cur circle{fill:var(--amber);stroke:var(--accent);stroke-width:3}
+  .nd.cur text{fill:var(--amber-ink);font-weight:700}
+  .nd.bad circle{fill:var(--bad-bg);stroke:var(--bad);stroke-width:3}
+  .nd.bad text{fill:var(--bad);font-weight:700}
+  .nul rect{fill:var(--amber);stroke:var(--accent);stroke-width:2}
+  .nul text{font:bold 10px var(--mono);fill:var(--amber-ink);text-anchor:middle;dominant-baseline:central}
+  .nul line{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:4 3}
+  .ret rect{fill:var(--ok)}
+  .ret text{font:bold 11px var(--mono);fill:#fff;text-anchor:middle;dominant-baseline:central}
+  .info{font:10.5px var(--mono);fill:var(--muted);paint-order:stroke;stroke:var(--card);stroke-width:3px}
+  .info.hot{fill:var(--accent);font-weight:700}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid}
+  .two{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  @media (min-width:640px){ .two{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)} }
+  .frames{display:flex;flex-direction:column-reverse;gap:4px}
+  .fr{font:12px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--stack)}
+  .fr.top{border-color:var(--accent);background:var(--accent-bg)}
+  .empty{font-size:13px;color:var(--muted)}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .big{font:700 22px var(--mono)}
+  .big.y{color:var(--ok)} .big.n{color:var(--bad)}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap}
+  .try input{flex:1 1 220px;font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>isMaxHeight — is the tree one long chain? (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part A · Q1 · DSN (Binary Trees) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Key idea</div>
+    n nodes can be at most <b>n − 1</b> tall, and only when <b>every node has at most one child</b> (a chain, any mix of left/right turns). One node with two children → you could hang one child under the other and get taller → return 0.
+  </div>
+
+  <div class="card">
+    <div class="label">Which answer-key solution</div>
+    <div class="controls" id="modes">
+      <button data-m="1" class="on">#1 Recursive walk</button>
+      <button data-m="2">#2 height == count − 1</button>
+    </div>
+    <div class="label" style="margin-top:10px">Example tree (built by BST insert)</div>
+    <div class="row" id="presets" style="margin-top:0"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="label" id="treelabel">Tree</div>
+      <svg id="tree" role="img" aria-label="Binary tree"></svg>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card">
+      <div class="label" id="sidelabel">Call stack (top = running)</div>
+      <div class="frames" id="frames"></div>
+    </div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <div class="label" id="codelabel">Answer key code</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card try">
+    <label for="vals">Try your own tree: values inserted into a BST, in order (max 15)</label>
+    <div class="in">
+      <input id="vals" value="50 30 40 35 37" autocomplete="off" spellcheck="false">
+      <button id="go" class="primary">Build</button>
+    </div>
+    <div class="warn" id="warn"></div>
+    <div class="note">Leave it empty for the empty tree. Duplicates are skipped. Tip: zig-zag like 50 30 40 35 37 still gives a chain → 1.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam (Solution #1, full 10 pts)</div>
+<pre class="code">int isMaxHeight(treenode *root) {
+    if (root == NULL)
+        return 1;
+    if (root->left != NULL &amp;&amp; root->right != NULL)
+        return 0;
+    if (root->left != NULL)
+        return isMaxHeight(root->left);
+    return isMaxHeight(root->right);
+}</pre>
+    <ul class="traps">
+      <li>Empty tree returns <b>1</b> (0 nodes, height −1 = 0 − 1).</li>
+      <li>Two children check uses <code>&amp;&amp;</code>, not <code>||</code>. With <code>||</code> every chain would return 0.</li>
+      <li>A leaf falls into the last line and calls on NULL → 1. That's fine; no extra leaf case needed.</li>
+      <li>Solution #2: <code>height(NULL)</code> must be <b>−1</b>, or the compare is off by one.</li>
+      <li>Use <code>treenode</code> like the prompt. The answer key's <code>node</code> is a typo.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const CODE1=[
+ ["int isMaxHeight(treenode *root) {",""],
+ ["    if (root == NULL)","2 pts"],
+ ["        return 1;",""],
+ ["    else if (root->left != NULL && root->right != NULL)","4 pts"],
+ ["        return 0;",""],
+ ["    else if (root->left != NULL)","2 pts"],
+ ["        return isMaxHeight(root->left);",""],
+ ["    else",""],
+ ["        return isMaxHeight(root->right);","2 pts"],
+ ["}",""]];
+const CODE2=[
+ ["int isMaxHeight(treenode *root) {",""],
+ ["    if (height(root) == countNodes(root) - 1)","1 pt"],
+ ["        return 1;","1 pt"],
+ ["    return 0;",""],
+ ["}",""],
+ ["int countNodes(treenode *root) {","4 pts"],
+ ["    if (root == NULL) return 0;",""],
+ ["    return 1 + countNodes(root->left) + countNodes(root->right);",""],
+ ["}",""],
+ ["int height(treenode *root) {","4 pts"],
+ ["    if (root == NULL) return -1;",""],
+ ["    return 1 + max(height(root->left), height(root->right));",""],
+ ["}",""]];
+const PRESETS=[
+ ["Zig-zag chain → 1","50 30 40 35 37"],
+ ["Branch at bottom → 0","50 30 40 35 45"],
+ ["Root has 2 kids → 0","50 30 70"],
+ ["Straight line → 1","10 20 30 40"],
+ ["Empty tree → 1",""]];
+
+const $=id=>document.getElementById(id);
+let mode=1, steps=[], k=0, root=null, nodes=[], maxD=0;
+
+function build(text){
+  root=null; nodes=[]; maxD=0;
+  const vals=text.trim()===""?[]:text.trim().split(/[\s,]+/).map(Number);
+  if(vals.some(v=>!Number.isInteger(v))) return "Use whole numbers separated by spaces.";
+  if(vals.length>15) return "Max 15 values.";
+  const mk=(v,d)=>{const n={id:nodes.length,v,l:null,r:null,d,x:0};nodes.push(n);maxD=Math.max(maxD,d);return n;};
+  for(const v of vals){
+    if(!root){root=mk(v,0);continue;}
+    let c=root;
+    while(true){
+      if(v===c.v) break;
+      if(v<c.v){ if(!c.l){c.l=mk(v,c.d+1);break;} c=c.l; }
+      else { if(!c.r){c.r=mk(v,c.d+1);break;} c=c.r; }
+    }
+  }
+  let i=0; const ino=n=>{if(!n)return;ino(n.l);n.x=i++;ino(n.r);}; ino(root);
+  return "";
+}
+const kids=n=>[n.l,n.r].filter(Boolean).map(c=>c.v);
+
+function trace1(){
+  const S=[], frames=[], ret={}, bad={};
+  const snap=o=>S.push(Object.assign({frames:frames.map(f=>({...f})),ret:{...ret},bad:{...bad}},o));
+  function rec(n,p,side){
+    if(!n){
+      frames.push({lab:"NULL",id:-1});
+      snap({lines:[1,2],nul:{p,side},t:"isMaxHeight(NULL) → return 1",
+        rule:"root == NULL  →  return 1",
+        why:p?`${p.v} has no ${side} child, so this call gets NULL. An empty subtree counts as max height, so it returns 1.`
+             :"The tree is empty. 0 nodes, height −1 = 0 − 1, so it IS max height → 1.",
+        jump:"NULL → 1"});
+      frames.pop(); return 1;
+    }
+    frames.push({lab:String(n.v),id:n.id});
+    const ks=kids(n);
+    snap({lines:[0],cur:n,t:`call isMaxHeight(${n.v})`,
+      why:`Now looking at node ${n.v}. Children: ${ks.length?ks.join(" and "):"none"}.`});
+    let r, line;
+    if(n.l&&n.r){
+      bad[n.id]=1;
+      snap({lines:[3,4],cur:n,t:"two children → return 0",
+        rule:"left != NULL && right != NULL  →  return 0",
+        why:`${n.v} has TWO children (${n.l.v} and ${n.r.v}). Hang one under the other and the tree gets taller, so this is not max height. Return 0 right away; nothing below gets checked.`,
+        jump:"2 kids → 0"});
+      ret[n.id]=0; frames.pop(); return 0;
+    }
+    if(n.l){
+      line=6;
+      snap({lines:[5,6],cur:n,t:"only a left child → go left",
+        rule:"left != NULL  →  return isMaxHeight(root->left)",
+        why:`${n.v} isn't NULL and has no two children. Its only child is on the left (${n.l.v}), so this tree is max height exactly when that subtree is.`});
+      r=rec(n.l,n,"left");
+    }else{
+      line=8;
+      snap({lines:[7,8],cur:n,t:n.r?"only a right child → go right":"leaf → else → go right (NULL)",
+        rule:"else  →  return isMaxHeight(root->right)",
+        why:n.r?`${n.v} has no left child, so the else runs and follows the right child (${n.r.v}).`
+               :`${n.v} is a leaf. The else runs and calls on root->right, which is NULL. That call ends the chain with 1.`});
+      r=rec(n.r,n,line===8?"right":"left");
+    }
+    snap({lines:[line],cur:n,got:r,t:`isMaxHeight(${n.v}) gets ${r} back → returns ${r}`,
+      why:"Nothing added. The child's answer goes straight up to the caller."});
+    ret[n.id]=r; frames.pop(); return r;
+  }
+  if(root) snap({lines:[0],t:"Start",why:`Call isMaxHeight on the root (${root.v}). Each call checks ONE node, then hands the job to its only child.`,jump:"Start",frames:[]});
+  const res=rec(root,null,null);
+  snap({lines:[],final:res,t:`Answer: ${res}`,jump:"Answer",
+    why:res?"Every node had at most one child. The tree is one chain, height n − 1, so it is max height."
+           :"A node with two children exists, so the nodes could be rearranged into a taller tree."});
+  return S;
+}
+
+function trace2(){
+  const S=[], info={}, order=[];
+  const snap=o=>S.push(Object.assign({info:{...info},order:[...order]},o));
+  snap({lines:[1],t:"Start: need height(root) and countNodes(root)",jump:"Start",
+    why:"A tree with n nodes can be at most n − 1 tall (a chain). So just compute both and compare. Both helpers finish children before the parent (post-order); shown together here."});
+  let first=true;
+  function post(n){
+    if(!n) return {c:0,h:-1};
+    const a=post(n.l), b=post(n.r);
+    const c=1+a.c+b.c, h=1+Math.max(a.h,b.h);
+    info[n.id]={c,h}; order.push(n.id);
+    const leaf=!n.l&&!n.r;
+    snap({lines:[7,11],cur:n,t:`node ${n.v}: count ${c}, height ${h}`,
+      rule:`count = 1 + ${a.c} + ${b.c} = ${c}\nheight = 1 + max(${a.h}, ${b.h}) = ${h}`,
+      why:leaf?"Leaf: both children are NULL, which give count 0 and height −1. So a leaf has height 0."
+              :`Children are done, so ${n.v} adds itself: +1 to the counts, +1 to the taller side.`,
+      jump:first?"First leaf":(n===root?"Root done":null)});
+    first=false;
+    return {c,h};
+  }
+  const t=root?post(root):{c:0,h:-1};
+  if(!root) snap({lines:[6,10],t:"Empty tree",rule:"countNodes(NULL) = 0\nheight(NULL) = -1",why:"Both helpers hit their base case right away."});
+  const ok=t.h===t.c-1;
+  snap({lines:ok?[1,2]:[1,3],final:ok?1:0,t:`height ${t.h} == ${t.c} − 1 ?`,jump:"Compare",
+    rule:`${t.h} == ${t.c - 1}  →  ${ok?"true → return 1":"false → return 0"}`,
+    why:ok?"Height equals n − 1: the tree is a chain, no rearrangement can beat it."
+          :`Height is ${t.h} but ${t.c} nodes could reach ${t.c-1}. Not max height.`});
+  return S;
+}
+
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+function drawTree(s){
+  const svg=$("tree");
+  const n=nodes.length, gx=46, gy=58, top=28;
+  const W=Math.max(300,(n+1)*gx+40), H=top+maxD*gy+80;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const off=(W-(n-1)*gx)/2;
+  const X=nd=>off+nd.x*gx, Y=nd=>top+nd.d*gy;
+  let h="";
+  for(const nd of nodes) for(const c of [nd.l,nd.r]) if(c) h+=`<line class="edge" x1="${X(nd)}" y1="${Y(nd)}" x2="${X(c)}" y2="${Y(c)}"/>`;
+  const onst=new Set((s.frames||[]).map(f=>f.id));
+  for(const nd of nodes){
+    let cls="nd";
+    if(mode===1){
+      if(s.bad&&s.bad[nd.id]) cls+=" bad";
+      else if(s.cur===nd) cls+=" cur";
+      else if(onst.has(nd.id)) cls+=" onstack";
+      else if(s.ret&&nd.id in s.ret) cls+=" done";
+    }else{
+      if(s.cur===nd) cls+=" cur";
+      else if(s.info&&s.info[nd.id]) cls+=" done";
+    }
+    h+=`<g class="${cls}"><circle cx="${X(nd)}" cy="${Y(nd)}" r="17"/><text x="${X(nd)}" y="${Y(nd)}">${nd.v}</text></g>`;
+    if(mode===1&&s.ret&&nd.id in s.ret&&!onst.has(nd.id))
+      h+=`<g class="ret"><rect x="${X(nd)+11}" y="${Y(nd)-27}" width="22" height="15" rx="4"/><text x="${X(nd)+22}" y="${Y(nd)-19.5}">${s.ret[nd.id]}</text></g>`;
+    if(mode===2&&s.info&&s.info[nd.id]){
+      const f=s.info[nd.id];
+      h+=`<text class="info${s.cur===nd?" hot":""}" x="${X(nd)+20}" y="${Y(nd)+20}">n${f.c} h${f.h}</text>`;
+    }
+  }
+  if(s.nul){
+    const p=s.nul.p;
+    if(p){
+      const dx=s.nul.side==="left"?-24:24, x=X(p)+dx, y=Y(p)+gy*0.75;
+      h+=`<g class="nul"><line x1="${X(p)}" y1="${Y(p)+17}" x2="${x}" y2="${y-9}"/><rect x="${x-20}" y="${y-9}" width="40" height="18" rx="4"/><text x="${x}" y="${y}">NULL</text></g>`;
+    }else h+=`<g class="nul"><rect x="${W/2-24}" y="${top-10}" width="48" height="20" rx="4"/><text x="${W/2}" y="${top}">NULL</text></g>`;
+  }
+  if(!n&&!s.nul) h+=`<text class="info" x="${W/2}" y="${top+4}" text-anchor="middle">(empty tree)</text>`;
+  svg.innerHTML=h;
+}
+
+function render(){
+  const s=steps[k];
+  drawTree(s);
+  $("stepno").textContent=`Step ${k+1} / ${steps.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===steps.length-1;
+  const code=mode===1?CODE1:CODE2, L=new Set(s.lines);
+  $("code").innerHTML=code.map((c,i)=>`<div class="ln${L.has(i)?" hl":""}"><span>${esc(c[0])}</span><span class="pt">${c[1]?"// "+c[1]:""}</span></div>`).join("");
+  $("codelabel").textContent=mode===1?"Answer key — Solution #1":"Answer key — Solution #2";
+  if(mode===1){
+    $("sidelabel").textContent="Call stack (top = running)";
+    const fr=s.frames||[];
+    $("frames").innerHTML=fr.length?fr.map((f,i)=>`<div class="fr${i===fr.length-1?" top":""}">isMaxHeight(${esc(f.lab)})${i===fr.length-1&&s.got!==undefined?"  ← got "+s.got:""}</div>`).join("")
+      :`<div class="empty">${s.final!==undefined?"All calls finished.":"Empty."}</div>`;
+    $("legend").innerHTML=`<span><span class="dot" style="background:var(--amber);border-color:var(--accent)"></span>running</span><span><span class="dot" style="background:var(--stk-bg);border-color:var(--stk)"></span>waiting</span><span><span class="dot" style="background:var(--ok-bg);border-color:var(--ok)"></span>returned</span><span><span class="dot" style="background:var(--bad-bg);border-color:var(--bad)"></span>two children</span>`;
+  }else{
+    $("sidelabel").textContent="Computed (post-order)";
+    $("frames").style.flexDirection="column";
+    $("frames").innerHTML=s.order.length?s.order.map(id=>{const nd=nodes[id],f=s.info[id];return `<div class="fr${s.cur===nd?" top":""}">${nd.v}: count ${f.c}, height ${f.h}</div>`;}).join(""):`<div class="empty">Nothing yet.</div>`;
+    $("legend").innerHTML=`<span><span class="dot" style="background:var(--amber);border-color:var(--accent)"></span>computing now</span><span><span class="dot" style="background:var(--ok-bg);border-color:var(--ok)"></span>done · n = count, h = height</span>`;
+  }
+  if(mode===1) $("frames").style.flexDirection="column-reverse";
+  let w=`<h2>${esc(s.t)}</h2>`;
+  if(s.rule) w+=`<div class="rule">${esc(s.rule).replace(/\n/g,"<br>")}</div>`;
+  w+=`<p>${esc(s.why)}</p>`;
+  if(s.final!==undefined) w+=`<div class="big ${s.final?"y":"n"}">return ${s.final};</div>`;
+  $("why").innerHTML=w;
+  [...$("jumps").children].forEach(b=>b.classList.toggle("on",+b.dataset.i===k));
+}
+
+function load(text){
+  const err=build(text);
+  $("warn").textContent=err;
+  if(err) return;
+  $("vals").value=text;
+  [...$("presets").children].forEach(b=>b.classList.toggle("on",b.dataset.v===text));
+  restart();
+}
+function restart(){
+  steps=mode===1?trace1():trace2(); k=0;
+  $("jumps").innerHTML=steps.map((s,i)=>s.jump?`<button data-i="${i}">${esc(s.jump)}</button>`:"").join("");
+  render();
+}
+
+$("presets").innerHTML=PRESETS.map(p=>`<button data-v="${p[1]}">${p[0]}</button>`).join("");
+$("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(b) load(b.dataset.v);});
+$("modes").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mode=+b.dataset.m;[...$("modes").children].forEach(x=>x.classList.toggle("on",x===b));restart();});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(b){k=+b.dataset.i;render();}});
+$("next").addEventListener("click",()=>{if(k<steps.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+$("go").addEventListener("click",()=>load($("vals").value));
+$("vals").addEventListener("keydown",e=>{if(e.key==="Enter")load($("vals").value);});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<steps.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+window.__test={build:t=>build(t),t1:()=>trace1(),t2:()=>trace2()};
+load(PRESETS[0][1]);
+}
+</script>
+</body>
+</html>

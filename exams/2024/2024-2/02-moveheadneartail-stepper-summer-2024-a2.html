@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>moveHeadNearTail stepper (Summer 2024 A2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9;
+  --chg:#d0471f; --head:#2457c5; --tmp:#b45a00; --nf:#1d7a4f;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+    --chg:#ff8a5c; --head:#86aaff; --tmp:#f0a54a; --nf:#6fd4a2;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+  --chg:#ff8a5c; --head:#86aaff; --tmp:#f0a54a; --nf:#6fd4a2;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+pre.code{margin:0;font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.84rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:block;padding:1px 10px;white-space:pre;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--ptr)}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;height:auto;min-width:280px}
+svg text{font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;fill:var(--ink)}
+.node{fill:var(--panel);stroke:var(--ink);stroke-width:1.4}
+.val{font-size:14px;font-weight:600}
+.arrow{fill:none;stroke:var(--ink);stroke-width:1.5}
+.arrow.chg{stroke:var(--chg);stroke-width:2.2}
+.ah{fill:var(--ink)} .ahc{fill:var(--chg)}
+.nil{font-size:11px;fill:var(--muted)}
+.lab{font-size:11px;font-weight:600}
+.lab.head{fill:var(--head)} .lab.tmp{fill:var(--tmp)} .lab.newfront{fill:var(--nf)}
+.cap{font-size:11px;fill:var(--muted)}
+.sep{stroke:var(--line);stroke-dasharray:4 4}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-top:6px}
+.legend b.c{color:var(--chg)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 11px;font-size:.86rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input{font:inherit;font-size:.95rem;width:180px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>moveHeadNearTail, one pointer at a time</h1>
+  <p class="sub" id="sub">Summer 2024, Section A, question 2</p>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card diagram" aria-label="Linked list diagram">
+    <div id="diagram"></div>
+    <div class="legend"><span><b class="c">Orange-red arrow</b>: the pointer this line just changed</span></div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own list</h2>
+    <div class="row">
+      <label>Values, comma separated<input id="inL" type="text" value="1, 7, 5, 2"></label>
+      <button id="load">Load list</button>
+      <button id="reset">Back to exam question</button>
+    </div>
+    <p class="msg" id="msg">3 to 7 whole numbers.</p>
+  </div>
+</main>
+
+<script>
+const CODE = [
+  'node_t* tmp = head;',
+  'while (tmp->next->next != NULL)',
+  '    tmp = tmp->next;',
+  'node_t* newfront = head->next;',
+  'head->next = tmp->next;',
+  'tmp->next = head;',
+  'return newfront;'
+];
+const EXAM = [1,7,5,2];
+let vals = EXAM.slice(), exact = true, steps = [], cur = 0;
+
+function simulate(){
+  const n = vals.length;
+  const next = vals.map((_, i) => i + 1 < n ? i + 1 : -1);
+  const v = i => i < 0 ? 'NULL' : `(${vals[i]})`;
+  const s = [];
+  const snap = (o) => s.push(Object.assign({next: next.slice()}, o));
+  let tmp = null, nf = null;
+  snap({lines:[], tmp, nf, title:'Start',
+    text:`head points to ${v(0)}. Goal: move this first node into the second-to-last spot and return the new front.`});
+  tmp = 0;
+  snap({lines:[0], tmp, nf, title:'tmp = head',
+    text:`tmp starts at ${v(0)}. It will walk forward until it sits on the second-to-last node.`});
+  while(next[next[tmp]] !== -1){
+    const nn = next[next[tmp]];
+    tmp = next[tmp];
+    snap({lines:[1,2], tmp, nf, title:'Check, then move tmp',
+      text:`tmp->next->next is ${v(nn)}, not NULL, so tmp moves forward to ${v(tmp)}.`});
+  }
+  snap({lines:[1], tmp, nf, cp:'tmp', title:'Loop stops: tmp is second-to-last',
+    text:`tmp->next->next is NULL (tmp->next is the tail ${v(next[tmp])}), so tmp stops at ${v(tmp)}. Checking two ahead is what stops you one node before the tail.`,
+    ans:'tmp at second-to-last node (4 pts)'});
+  nf = next[0];
+  snap({lines:[3], tmp, nf, cp:'nf', title:'Save the new front',
+    text:`newfront = head->next = ${v(nf)}. Save it now: the next line overwrites head->next, and then nothing would point to ${v(nf)}.`,
+    ans:'Store new front (part of 2 pts)'});
+  next[0] = next[tmp];
+  snap({lines:[4], tmp, nf, chg:0, cp:'hn', title:'Link the first node to the tail',
+    text:`head->next = tmp->next, so ${v(0)} now points to the tail ${v(next[0])}. Both ${v(0)} and ${v(tmp)} point at the tail for a moment; that's fine.`,
+    ans:'First node next to last (2 pts)',
+    rule:'Do this before tmp->next = head. Reversed, head->next would copy head itself: a self-loop, and the tail is lost.'});
+  next[tmp] = 0;
+  snap({lines:[5], tmp, nf, chg:tmp, cp:'tn', title:'Link second-to-last to the first node',
+    text:`tmp->next = head, so ${v(tmp)} now points to ${v(0)}. The old head is spliced in between ${v(tmp)} and the tail.`,
+    ans:'Second-to-last to first node (2 pts)'});
+  const order = []; let p = nf, guard = 0;
+  while(p !== -1 && guard++ < 20){ order.push(vals[p]); p = next[p]; }
+  const keyMatch = exact ? ' (matches answer key)' : '';
+  snap({lines:[6], tmp, nf, cp:'ret', final:order, title:'Return newfront',
+    text:`Reading from newfront: ${order.join(' → ')} → NIL. The caller must use this return value, since head now points into the middle of the list.`,
+    ans:'Return newfront' + keyMatch,
+    rule:'Walk with tmp->next->next to stop at second-to-last. Save head->next, rewire head->next, then tmp->next, return the saved node.'});
+  return s;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, text){
+  const e = document.createElementNS(NS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  if(text !== undefined) e.textContent = text;
+  return e;
+}
+
+function draw(s){
+  const n = vals.length, R = 15, SP = 58, cy = 58;
+  const X = i => 26 + i * SP;
+  const W = Math.max(300, X(n) + 30);
+  const H = s.final ? 250 : 175;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img'});
+  const defs = el('defs', {});
+  [['ah','ah'],['ahc','ahc']].forEach(([id, cls]) => {
+    const m = el('marker', {id, viewBox:'0 0 10 10', refX:'9', refY:'5', markerWidth:'7', markerHeight:'7', orient:'auto-start-reverse'});
+    m.appendChild(el('path', {d:'M0,0 L10,5 L0,10 z', class:cls}));
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  // arrows
+  s.next.forEach((j, i) => {
+    const changed = s.chg === i;
+    const cls = 'arrow' + (changed ? ' chg' : '');
+    const mk = changed ? 'url(#ahc)' : 'url(#ah)';
+    const target = j === -1 ? n : j;
+    let d;
+    if(target === i + 1){
+      d = `M${X(i)+R} ${cy} L${X(target)-(j === -1 ? 12 : R+1)} ${cy}`;
+    } else if(target > i){
+      d = `M${X(i)} ${cy-R} C${X(i)} ${cy-48}, ${X(target)} ${cy-48}, ${X(target)} ${cy-R-1}`;
+    } else {
+      d = `M${X(i)} ${cy+R} C${X(i)} ${cy+50}, ${X(target)} ${cy+50}, ${X(target)} ${cy+R+1}`;
+    }
+    svg.appendChild(el('path', {d, class:cls, 'marker-end':mk}));
+  });
+  svg.appendChild(el('text', {x:X(n)-8, y:cy+4, class:'nil'}, 'NIL'));
+
+  // nodes
+  vals.forEach((val, i) => {
+    svg.appendChild(el('circle', {cx:X(i), cy, r:R, class:'node'}));
+    svg.appendChild(el('text', {x:X(i), y:cy+5, 'text-anchor':'middle', class:'val'}, String(val)));
+  });
+
+  // pointer labels
+  const labs = vals.map(() => []);
+  labs[0].push('head');
+  if(s.tmp !== null) labs[s.tmp].push('tmp');
+  if(s.nf !== null && s.nf !== undefined) labs[s.nf].push('newfront');
+  labs.forEach((arr, i) => arr.forEach((name, k) => {
+    svg.appendChild(el('text', {x:X(i), y:cy+66+k*13, 'text-anchor':'middle', class:'lab ' + name}, name));
+  }));
+
+  if(s.final){
+    const y0 = 158;
+    svg.appendChild(el('line', {x1:6, y1:y0, x2:W-6, y2:y0, class:'sep'}));
+    svg.appendChild(el('text', {x:8, y:y0+18, class:'cap'}, 'Same list, read from newfront:'));
+    const fy = y0 + 54;
+    s.final.forEach((val, k) => {
+      if(k + 1 < s.final.length){
+        svg.appendChild(el('path', {d:`M${X(k)+R} ${fy} L${X(k+1)-R-1} ${fy}`, class:'arrow', 'marker-end':'url(#ah)'}));
+      } else {
+        svg.appendChild(el('path', {d:`M${X(k)+R} ${fy} L${X(k+1)-12} ${fy}`, class:'arrow', 'marker-end':'url(#ah)'}));
+        svg.appendChild(el('text', {x:X(k+1)-8, y:fy+4, class:'nil'}, 'NIL'));
+      }
+      svg.appendChild(el('circle', {cx:X(k), cy:fy, r:R, class:'node'}));
+      svg.appendChild(el('text', {x:X(k), y:fy+5, 'text-anchor':'middle', class:'val'}, String(val)));
+    });
+  }
+  const box = document.getElementById('diagram');
+  box.innerHTML = '';
+  box.appendChild(svg);
+}
+
+function render(){
+  const s = steps[cur];
+  const code = document.getElementById('code');
+  code.innerHTML = '';
+  CODE.forEach((t, n) => {
+    const sp = document.createElement('span');
+    sp.className = 'ln' + (s.lines.includes(n) ? ' on' : '');
+    sp.textContent = t;
+    code.appendChild(sp);
+  });
+  draw(s);
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans'; b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  [['Start', 0], ['tmp at 2nd-last','tmp'], ['Save newfront','nf'], ['head->next','hn'], ['tmp->next','tn'], ['Return','ret']]
+    .forEach(([label, key]) => {
+      const idx = typeof key === 'number' ? key : steps.findIndex(x => x.cp === key);
+      const b = document.createElement('button');
+      b.textContent = label;
+      if(idx === cur) b.className = 'cur';
+      b.onclick = () => { cur = idx; render(); };
+      jumps.appendChild(b);
+    });
+  document.getElementById('sub').textContent = exact
+    ? 'Summer 2024, Section A, question 2'
+    : `Your list: ${vals.join(' → ')}`;
+}
+
+function load(list){
+  vals = list;
+  exact = list.length === EXAM.length && list.every((x, i) => x === EXAM[i]);
+  steps = simulate(); cur = 0; render();
+}
+
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const parts = document.getElementById('inL').value.split(',').map(t => t.trim()).filter(t => t !== '');
+  const nums = parts.map(Number);
+  const msg = document.getElementById('msg');
+  if(parts.length < 3 || parts.length > 7 || nums.some(x => !Number.isInteger(x))){
+    msg.textContent = 'Enter 3 to 7 whole numbers separated by commas, like 4, 9, 2.';
+    return;
+  }
+  msg.textContent = `Loaded ${nums.length} nodes. Step through and watch which arrows change.`;
+  load(nums);
+};
+document.getElementById('reset').onclick = () => {
+  document.getElementById('inL').value = '1, 7, 5, 2';
+  document.getElementById('msg').textContent = '3 to 7 whole numbers.';
+  load(EXAM.slice());
+};
+load(EXAM.slice());
+</script>
+</body>
+</html>

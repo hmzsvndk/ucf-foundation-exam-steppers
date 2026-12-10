@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Spring 2015 A2 – Summation Closed Form Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --bad:#c2410c; --bad-soft:#fdeee5; --wait:#8a6d00; --wait-soft:#fff6d6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --math: "Cambria Math","STIX Two Math","Times New Roman",serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; --wait:#e8c547; --wait-soft:#3a3214; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=number]{font:inherit;width:58px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .explain{font-size:15px;min-height:44px}
+  .explain .pts{color:var(--bad);font-weight:600;font-size:13px}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .note{font-size:12px;color:var(--mute);margin-top:6px}
+  .jump button{font-size:12.5px;padding:4px 8px}
+  .verify{font-size:13px;margin-top:6px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  /* math */
+  .work{display:flex;flex-direction:column;gap:4px;overflow-x:auto}
+  .ln{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:7px;border:1px solid transparent;opacity:.45}
+  .ln.done{opacity:.75}
+  .ln.on{opacity:1;background:var(--accent-soft);border-color:var(--accent)}
+  .ln .num{font-family:var(--mono);font-size:11px;color:var(--mute);width:16px;flex:none;text-align:right}
+  .ln .val{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--mute);white-space:nowrap;padding-left:8px}
+  .m{font-family:var(--math);font-size:18px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;flex-wrap:nowrap}
+  .sg{display:inline-flex;flex-direction:column;align-items:center;line-height:1;margin:0 1px;vertical-align:middle}
+  .sg .s{font-size:26px;line-height:.95}
+  .sg .b{font-size:11px;font-family:var(--math)}
+  .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.15;margin:0 2px}
+  .fr>span:first-child{border-bottom:1.3px solid currentColor;padding:0 3px}
+  .fr>span{font-size:15px}
+  .op{padding:0 3px}
+  .hl{color:var(--bad);font-weight:600}
+  .rule{font-family:var(--math);font-size:16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+  table.bf{border-collapse:collapse;font-family:var(--mono);font-size:12.5px;margin-top:6px}
+  table.bf td,table.bf th{border:1px solid var(--line);padding:2px 7px;text-align:center}
+  table.bf th{color:var(--mute);font-weight:500}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Spring 2015 · Part A Q2 — closed form of a summation</h1>
+  <div class="sub">Find the closed form in terms of n. The trick: the sum doesn't start at k = 1, so rewrite it as (1 → top) minus (1 → start−1), then use the two formulas.</div>
+
+  <div class="card">
+    <div class="lbl">Input: ∑ from k = a to m·n of (c·k + d)</div>
+    <div class="row">
+      a <input id="inA" type="number" value="5" min="1">
+      m <input id="inM" type="number" value="2" min="1">
+      c <input id="inC" type="number" value="3" min="1">
+      d <input id="inD" type="number" value="-2">
+      <button id="load" class="primary">Load</button>
+      <button id="reset">Exam</button>
+    </div>
+    <div class="note">Exam: a = 5, m = 2 (top is 2n), c = 3, d = −2 → ∑<sub>k=5</sub><sup>2n</sup>(3k − 2). Limits: 1 ≤ a ≤ 20, 1 ≤ m ≤ 5, 1 ≤ c ≤ 20, −20 ≤ d ≤ 20.</div>
+    <div id="verify" class="verify"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Your work (like the answer box) — right side: value of each line at n = <span id="nShow"></span></div>
+    <div class="work" id="work"></div>
+    <div class="note">Every line must give the same number. If a line's value changes, that's where the algebra broke.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">The only two formulas you need</div>
+    <div class="rule" id="rules"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Plug-in check</div>
+    <div class="row">n = <input id="inN" type="number" value="3" min="1"> <button id="chk">Check</button></div>
+    <div id="bf"></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the 10 points</summary>
+      <ul class="tips" id="tips">
+        <li>Change the bounds: (1 → 2n) − (1 → <b>4</b>) — 2 pts. Second top is a − 1 = 4, <b>not 5</b>.</li>
+        <li>Split into separate sums — 1 pt. Watch the sign: −(3k − 2) = −3k <b>+ 2</b>.</li>
+        <li>Pull constants out front — 1 pt</li>
+        <li>Apply ∑k = N(N+1)/2 and ∑1 = N — 2 pts</li>
+        <li>Simplify after the formulas — 1 pt</li>
+        <li>Divide by 2 — 1 pt</li>
+        <li>Multiply the 3 through — 1 pt</li>
+        <li>Final: <b>6n² − n − 22</b> — 1 pt</li>
+      </ul>
+      <div class="note">Show every line — "show all your work" means a bare final answer loses most of the 10.</div>
+    </details>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MINUS = "−";
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+const F = (n, d = 1) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return { n: n / g, d: d / g }; };
+const fv = f => f.n / f.d;
+const frac = (t, b) => `<span class="fr"><span>${t}</span><span>${b}</span></span>`;
+const sig = (lo, up, body) => `<span class="sg"><span class="b">${up}</span><span class="s">∑</span><span class="b">${lo}</span></span>${body}`;
+const op = s => `<span class="op">${s}</span>`;
+// absolute value of a fraction as html, optionally followed by a variable
+const fabs = (f, v = "") => {
+  const n = Math.abs(f.n);
+  if (f.d === 1) return (n === 1 && v ? "" : String(n)) + v;
+  return frac(n, f.d) + v;
+};
+// join signed terms: [{s: +1|-1, h: html}]
+function join(terms, hlIdx = []) {
+  let out = "";
+  terms.forEach((t, i) => {
+    let h = t.h;
+    if (hlIdx.includes(i)) h = `<span class="hl">${h}</span>`;
+    if (i === 0) out += (t.s < 0 ? MINUS : "") + h;
+    else out += op(t.s < 0 ? MINUS : "+") + h;
+  });
+  return `<span class="m">${out}</span>`;
+}
+// polynomial terms from fractions: [[F, "n²"], [F, "n"], [F, ""]]
+function polyTerms(parts) {
+  return parts.filter(([f]) => f.n !== 0).map(([f, v]) => ({ s: Math.sign(f.n), h: fabs(f, v) }));
+}
+const polyStr = parts => { const t = polyTerms(parts); return t.length ? join(t).replace(/^<span class="m">|<\/span>$/g, "") : "0"; };
+
+let steps = [], cur = 0, jumps = [], P = null;
+
+function brute(a, top, c, d) { let s = 0; for (let k = a; k <= top; k++) s += c * k + d; return s; }
+
+function build(a, m, c, d) {
+  P = { a, m, c, d };
+  const A = a - 1;
+  const U = m === 1 ? "n" : `${m}n`;
+  const UU = m === 1 ? "n(n + 1)" : `${m}n(${m}n + 1)`;
+  const ck = c === 1 ? "k" : `${c}k`;
+  const sd = Math.sign(d), ad = Math.abs(d);
+  const T = d === 0 ? ck : `${ck} ${sd < 0 ? MINUS : "+"} ${ad}`;
+  const cTxt = c === 1 ? "" : String(c);
+  const two = A > 0;
+  steps = [];
+
+  // values (for the right-hand checks), each from its own form
+  const S1 = N => N * (N + 1) / 2;
+  steps.push({ pts: 0, key: "start",
+    html: `<span class="m">${sig("k=" + a, U, `(${T})`)}</span>`,
+    f: n => brute(a, m * n, c, d),
+    msg: `Start. The sum starts at k = <b>${a}</b>, but the formulas only work from k = 1.` +
+         (two ? "" : ` Here it already starts at 1, so no bounds change is needed.`) });
+
+  if (two) {
+    steps.push({ pts: 2, key: "bounds",
+      html: join([{ s: 1, h: sig("k=1", U, `(${T})`) }, { s: -1, h: sig("k=1", `<span class="hl">${A}</span>`, `(${T})`) }]),
+      f: n => brute(1, m * n, c, d) - brute(1, A, c, d),
+      msg: `Change the bounds: (k = 1 → ${U}) includes k = 1…${A} that we don't want, so subtract them. Second top = a − 1 = <b>${A}</b> (not ${a} — k = ${a} must stay in).` });
+  }
+
+  // split
+  const split = [{ s: 1, h: sig("k=1", U, ck) }];
+  if (d) split.push({ s: sd, h: sig("k=1", U, String(ad)) });
+  if (two) {
+    split.push({ s: -1, h: sig("k=1", A, ck) });
+    if (d) split.push({ s: -sd, h: sig("k=1", A, String(ad)) });
+  }
+  steps.push({ pts: 1, key: "split", html: join(split, two && d ? [split.length - 1] : []),
+    f: n => (c * S1(m * n) + d * m * n) - (two ? c * S1(A) + d * A : 0),
+    msg: `Split each sum into one sum per term.` + (two && d
+      ? ` The minus in front of the 2nd sum flips both signs: −(${T}) = −${ck} <b>${sd < 0 ? "+" : MINUS} ${ad}</b>.` : "") });
+
+  // constants out
+  const cs = [{ s: 1, h: cTxt + sig("k=1", U, "k") }];
+  if (d) cs.push({ s: sd, h: (ad === 1 ? "" : ad) + sig("k=1", U, "1") });
+  if (two) {
+    cs.push({ s: -1, h: cTxt + sig("k=1", A, "k") });
+    if (d) cs.push({ s: -sd, h: (ad === 1 ? "" : ad) + sig("k=1", A, "1") });
+  }
+  steps.push({ pts: 1, key: "const", html: join(cs), f: steps[steps.length - 1].f,
+    msg: `Pull constants out front: ∑${ck} = ${c === 1 ? "" : c}∑k and ∑${ad} = ${ad === 1 ? "" : ad}∑1. Now every sum is a ∑k or a ∑1.` });
+
+  // apply rules
+  const ap = [{ s: 1, h: `${cTxt}[${frac(UU, 2)}]` }];
+  if (d) ap.push({ s: sd, h: `${ad === 1 ? "" : ad}[${U}]` });
+  if (two) {
+    ap.push({ s: -1, h: `${cTxt}[${frac(`${A}·${A + 1}`, 2)}]` });
+    if (d) ap.push({ s: -sd, h: `${ad === 1 ? "" : ad}[${A}]` });
+  }
+  steps.push({ pts: 2, key: "rules", html: join(ap), f: n => c * S1(m * n) + d * m * n - (two ? c * S1(A) + d * A : 0),
+    msg: `Apply the formulas with N = top bound: ∑k = N(N+1)/2 and ∑1 = N. First pair N = ${U}, second pair N = ${A}.` });
+
+  // simplify
+  const K1 = c * A * (A + 1) / 2, K2 = ad * A;
+  const top2 = m === 1 ? "n² + n" : `${m * m}n² + ${m}n`;
+  const sm = [{ s: 1, h: `${cTxt}[${frac(top2, 2)}]` }];
+  if (d) sm.push({ s: sd, h: (ad * m === 1 ? "" : ad * m) + "n" });
+  if (two) {
+    sm.push({ s: -1, h: String(K1) });
+    if (d) sm.push({ s: -sd, h: String(K2) });
+  }
+  steps.push({ pts: 1, key: "simp", html: join(sm), f: steps[steps.length - 1].f,
+    msg: `Simplify: multiply out ${UU} = ${top2}` + (d ? `, ${ad === 1 ? "" : ad + "·"}${U} = ${ad * m === 1 ? "" : ad * m}n` : "") +
+         (two ? `, ${cTxt ? c + "·" : ""}(${A}·${A + 1}/2) = ${K1}` + (d ? `, ${ad}·${A} = ${K2}` : "") : "") + `.` });
+
+  // divide by 2 (+ combine constants)
+  const C = two ? -K1 - sd * K2 : 0;
+  const inner = polyStr([[F(m * m, 2), "n²"], [F(m, 2), "n"]]);
+  const dv = [{ s: 1, h: `${cTxt}[${inner}]` }];
+  if (d) dv.push({ s: sd, h: (ad * m === 1 ? "" : ad * m) + "n" });
+  if (C) dv.push({ s: Math.sign(C), h: String(Math.abs(C)) });
+  steps.push({ pts: 1, key: "div", html: join(dv),
+    f: n => c * (m * m * n * n / 2 + m * n / 2) + d * m * n + C,
+    msg: `Divide the bracket by 2: ${top2} over 2 → ${inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}.` + (two ? ` Combine the constants: ${d ? `${MINUS}${K1} ${sd < 0 ? "+" : MINUS} ${K2}` : `${MINUS}${K1}`} = ${C < 0 ? MINUS : ""}${Math.abs(C)}.` : "") });
+
+  // multiply c
+  const mu = polyTerms([[F(c * m * m, 2), "n²"], [F(c * m, 2), "n"]]);
+  if (d) mu.push({ s: sd, h: (ad * m === 1 ? "" : ad * m) + "n" });
+  if (C) mu.push({ s: Math.sign(C), h: String(Math.abs(C)) });
+  steps.push({ pts: 1, key: "mul", html: join(mu), f: n => c * m * m * n * n / 2 + c * m * n / 2 + d * m * n + C,
+    msg: c === 1 ? `Nothing to multiply (c = 1) — just drop the bracket.` : `Multiply the ${c} through the bracket.` });
+
+  // final
+  const fin = polyTerms([[F(c * m * m, 2), "n²"], [F(c * m + 2 * d * m, 2), "n"], [F(C), ""]]);
+  const finStr = join(fin);
+  steps.push({ pts: 1, key: "final", html: finStr.replace('class="m"', 'class="m" style="font-weight:700"'),
+    f: n => (c * m * m * n * n + (c * m + 2 * d * m) * n) / 2 + C,
+    msg: `Combine the n terms. ✅ Final answer: ${finStr}` });
+
+  const iB = steps.findIndex(s => s.key === "bounds"), iR = steps.findIndex(s => s.key === "rules");
+  jumps = [];
+  if (iB >= 0) jumps.push(["Change bounds", iB]);
+  jumps.push(["Apply formulas", iR]);
+  jumps.push(["Final answer", steps.length - 1]);
+  P.final = n => steps[steps.length - 1].f(n);
+  P.finStr = finStr;
+  P.minN = Math.max(1, Math.ceil(a / m));
+}
+
+function nNow() { const n = parseInt($("inN").value, 10); return Number.isInteger(n) ? n : P.minN; }
+const show = v => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2)).replace("-", MINUS);
+
+function render() {
+  const s = steps[cur];
+  $("counter").textContent = `step ${cur + 1} / ${steps.length}`;
+  $("slider").max = steps.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === steps.length - 1;
+  $("explain").innerHTML = s.msg + (s.pts ? ` <span class="pts">[${s.pts} pt${s.pts > 1 ? "s" : ""}]</span>` : "");
+  $("explain").classList.toggle("final", cur === steps.length - 1);
+  const n = nNow();
+  $("nShow").textContent = n;
+  const target = steps[0].f(n);
+  $("work").innerHTML = steps.map((st, i) => {
+    if (i > cur) return "";
+    const v = st.f(n), good = Math.abs(v - target) < 1e-9;
+    return `<div class="ln ${i === cur ? "on" : "done"}"><span class="num">${i + 1}</span>${st.html}` +
+           `<span class="val ${good ? "ok" : "err"}">= ${show(v)} ${good ? "✓" : "✗"}</span></div>`;
+  }).join("");
+}
+
+function renderBF() {
+  const n = nNow(), { a, m, c, d } = P, top = m * n;
+  const el = $("bf");
+  if (n < P.minN) { el.innerHTML = `<div class="note err">Pick n ≥ ${P.minN} so the top (${m === 1 ? "" : m}n = ${top}) is at least a = ${a}.</div>`; return; }
+  const ks = []; for (let k = a; k <= top; k++) ks.push(k);
+  const shown = ks.slice(0, 10);
+  const sum = brute(a, top, c, d), f = P.final(n);
+  el.innerHTML = `<table class="bf"><tr><th>k</th>${shown.map(k => `<td>${k}</td>`).join("")}${ks.length > 10 ? "<td>…</td>" : ""}</tr>` +
+    `<tr><th>${c === 1 ? "" : c}k${d ? (d < 0 ? " − " + -d : " + " + d) : ""}</th>${shown.map(k => `<td>${c * k + d}</td>`).join("")}${ks.length > 10 ? "<td>…</td>" : ""}</tr></table>` +
+    `<div class="verify">Add them up: <b>${show(sum)}</b> · formula at n = ${n}: <b>${show(f)}</b> ` +
+    (Math.abs(sum - f) < 1e-9 ? `<span class="ok">✓ match</span>` : `<span class="err">✗ mismatch</span>`) + `</div>`;
+  render();
+}
+
+function renderJumps() {
+  $("jumps").innerHTML = jumps.map(([lab, i]) => `<button data-i="${i}">${lab}</button>`).join("");
+  $("jumps").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+}
+
+function load(a, m, c, d) {
+  const v = $("verify");
+  const okInt = x => Number.isInteger(x);
+  if (![a, m, c, d].every(okInt) || a < 1 || a > 20 || m < 1 || m > 5 || c < 1 || c > 20 || d < -20 || d > 20) {
+    v.innerHTML = `<span class="err">Use whole numbers in the limits shown.</span>`; return;
+  }
+  build(a, m, c, d);
+  // verify the final formula against brute force for several n
+  let all = true;
+  for (let n = P.minN; n < P.minN + 8; n++) if (Math.abs(brute(a, m * n, c, d) - P.final(n)) > 1e-9) all = false;
+  let msg = `Closed form ${P.finStr} · ` + (all ? `<span class="ok">✓ matches brute-force adding for 8 values of n</span>` : `<span class="err">✗ brute force disagrees</span>`);
+  if (a === 5 && m === 2 && c === 3 && d === -2) msg += ` · <span class="ok">✓ answer key: 6n² − n − 22</span>`;
+  v.innerHTML = msg;
+  $("inN").value = Math.max(P.minN, a === 5 && m === 2 ? 3 : P.minN);
+  $("rules").innerHTML = `<span>${sig("k=1", "N", "k")} = ${frac("N(N + 1)", 2)}</span><span>${sig("k=1", "N", "1")} = N</span>`;
+  cur = 0; renderJumps(); renderBF();
+}
+
+$("load").onclick = () => load(...["inA", "inM", "inC", "inD"].map(id => parseInt($(id).value, 10)));
+$("reset").onclick = () => { $("inA").value = 5; $("inM").value = 2; $("inC").value = 3; $("inD").value = -2; load(5, 2, 3, -2); };
+$("chk").onclick = renderBF;
+$("inN").oninput = renderBF;
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < steps.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "number") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+load(5, 2, 3, -2);
+</script>
+</body>
+</html>

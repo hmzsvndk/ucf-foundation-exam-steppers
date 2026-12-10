@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Queue Index — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#fff;
+    --enq:#10b981; --deq:#f59e0b; --occ:#dbe6f5; --occ-line:#9fb8d8;
+    --cell:#eef1f5; --cell-line:#c7cdd6; --badge-bg:#eaf1ff; --badge-ink:#1d4ed8;
+    --ok:#10b981; --front:#2563eb; --nextin:#10b981;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --enq:#10b981; --deq:#f59e0b; --occ:#1e2d44; --occ-line:#36527a;
+    --cell:#242a32; --cell-line:#3a424d; --badge-bg:#17233b; --badge-ink:#93b4ff;
+    --ok:#34d399; --front:#60a5fa; --nextin:#34d399;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --enq:#10b981; --deq:#f59e0b; --occ:#1e2d44; --occ-line:#36527a;
+    --cell:#242a32; --cell-line:#3a424d; --badge-bg:#17233b; --badge-ink:#93b4ff;
+    --ok:#34d399; --front:#60a5fa; --nextin:#34d399;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:660px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .modes{display:flex; gap:6px; margin-bottom:10px;}
+  .modebtn{flex:1; background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:8px; font-size:.84rem; font-weight:600;}
+  .modebtn.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input[type=text]{flex:1 1 180px; min-width:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  .inrow input[type=number]{width:62px; font-family:ui-monospace,monospace; font-size:.86rem; padding:8px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.72rem; line-height:1.5;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--deq);}
+  .tok-k{color:#79c0ff;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;} .tok-c{color:#8b949e; font-style:italic;}
+
+  .tokens{display:flex; gap:5px; flex-wrap:wrap;}
+  .tk{font-family:ui-monospace,monospace; font-size:.76rem; border:1px solid var(--cell-line); background:var(--cell); border-radius:6px; padding:3px 7px;}
+  .tk.e{color:var(--enq);} .tk.d{color:var(--deq);}
+  .tk.cur{outline:2px solid var(--accent); outline-offset:1px;}
+
+  .vars{display:grid; grid-template-columns:repeat(auto-fit,minmax(74px,1fr)); gap:7px; margin-bottom:14px;}
+  .vbox{background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:6px 6px; text-align:center;}
+  .vbox .vk{font-size:.62rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .vbox .vv{font-size:.98rem; font-weight:700; font-family:ui-monospace,monospace; min-height:1.3em;}
+
+  .qwrap{overflow-x:auto; padding-top:4px;}
+  .markrow{display:flex; gap:4px; min-width:min-content; margin-bottom:2px;}
+  .qrow{display:flex; gap:4px; min-width:min-content;}
+  .idxrow{display:flex; gap:4px; min-width:min-content; margin-top:2px;}
+  .qcell,.mcell,.icell{width:30px; flex:0 0 30px; text-align:center;}
+  .qcell{height:34px; display:flex; align-items:center; justify-content:center; border:1.5px solid var(--cell-line); border-radius:7px; background:var(--cell); font-family:ui-monospace,monospace; font-size:.78rem; font-weight:600;}
+  .qcell.occ{background:var(--occ); border-color:var(--occ-line);}
+  .qcell.wrote{border-color:var(--enq); box-shadow:0 0 0 2px color-mix(in srgb,var(--enq) 30%,transparent);}
+  .qcell.read{border-color:var(--deq); box-shadow:0 0 0 2px color-mix(in srgb,var(--deq) 30%,transparent); opacity:.65;}
+  .icell{font-size:.6rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .mcell{font-size:.56rem; font-weight:700; font-family:ui-monospace,monospace; line-height:1.15; min-height:22px;}
+  .mcell .mf{color:var(--front);} .mcell .mn{color:var(--nextin);}
+
+  .legend{display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; font-size:.68rem; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:4px;}
+  .dot{width:10px; height:10px; border-radius:3px; border:1.5px solid;}
+  .dot.e{border-color:var(--enq);} .dot.d{border-color:var(--deq);} .dot.o{border-color:var(--occ-line); background:var(--occ);}
+
+  .akey{display:grid; grid-template-columns:1fr 1fr; gap:6px;}
+  .akrow{display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:6px 9px; font-size:.78rem;}
+  .akrow .op{color:var(--muted); font-family:ui-monospace,monospace;}
+  .akrow .ans{font-family:ui-monospace,monospace; font-weight:700; font-size:.95rem;}
+  .akrow.hit{border-color:var(--ok);}
+  .akrow .ans.pending{color:var(--muted); font-weight:400;}
+  .ok{color:var(--ok);}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .cp.skip{background:var(--deq); color:#1b1f24; border-color:var(--deq); font-weight:700;}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Circular Queue — Index Step-Through</h1>
+  <p class="sub">Summer 2026 · Section A · ALG (Queues). Array size 10, first enqueue at index 0. Enqueue lands at <code>(front+count)%10</code>; dequeue reads <code>front</code>, then <code>front=(front+1)%10</code>.</p>
+
+  <div class="panel">
+    <div class="modes">
+      <button class="modebtn active" id="mExam">Exam program</button>
+      <button class="modebtn" id="mCustom">Custom ops</button>
+    </div>
+    <div id="customInput" style="display:none">
+      <div class="inrow">
+        <label>ops</label>
+        <input id="inpOps" type="text" value="E E E D E D D E" autocomplete="off" spellcheck="false">
+        <label>size</label>
+        <input id="inpSize" type="number" value="10" min="1" max="20">
+        <button class="btn" id="load">Load</button>
+      </div>
+      <p class="hint"><code>E</code> = enqueue, <code>D</code> = dequeue. Separate with spaces, e.g. <code>E E D E D</code>. Watch the index each one uses.</p>
+    </div>
+    <p class="hint" id="examHint">Stepping the full 135-operation program. Use <b>Skip to graded</b> to jump to operation 131 — the first one the question grades.</p>
+  </div>
+
+  <div class="panel" id="progPanel">
+    <pre class="code" id="code"></pre>
+    <div class="tokens" id="tokens" style="display:none"></div>
+  </div>
+
+  <div class="panel">
+    <h2>State</h2>
+    <div class="vars" id="vars"></div>
+    <div class="qwrap">
+      <div class="markrow" id="markrow"></div>
+      <div class="qrow" id="qrow"></div>
+      <div class="idxrow" id="idxrow"></div>
+    </div>
+    <div class="legend">
+      <span><span class="dot o"></span> in queue</span>
+      <span><span class="dot e"></span> just enqueued</span>
+      <span><span class="dot d"></span> just dequeued</span>
+    </div>
+  </div>
+
+  <div class="panel" id="akeyPanel">
+    <h2>Answer key — operations 131–135</h2>
+    <div class="akey" id="akey"></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const EXAM_CODE = [
+    [[], 'struct queue *q = malloc(sizeof(struct queue));'],
+    [['init'], 'initialize(&q);'],
+    [[], 'for (int i=0; i<2; i++) {'],
+    [['L1E'], '    for (int j=0; j<9; j++)'],
+    [['L1E'], '        enqueue(q, i*9+j);'],
+    [['L1D'], '    for (int j=0; j<8; j++)'],
+    [['L1D'], '        printf("%d\\n", dequeue(q));'],
+    [[], '}'],
+    [[], 'for (int i=3; i<9; i++) {'],
+    [['L2E'], '    for (int j=0; j<8; j++)'],
+    [['L2E'], '        enqueue(q, i*9+j);'],
+    [['L2D'], '    for (int j=0; j<8; j++)'],
+    [['L2D'], '        printf("%d\\n", dequeue(q));'],
+    [[], '}'],
+    [['T131'], 'enqueue(q, 200);                <span class="tok-c">// op 131</span>'],
+    [['T132'], 'printf("%d\\n", dequeue(q));     <span class="tok-c">// op 132</span>'],
+    [['T133'], 'printf("%d\\n", dequeue(q));     <span class="tok-c">// op 133</span>'],
+    [['T134'], 'enqueue(q, 201);                <span class="tok-c">// op 134</span>'],
+    [['T135'], 'printf("%d\\n", dequeue(q));     <span class="tok-c">// op 135</span>']
+  ];
+  function renderCode(region){
+    return EXAM_CODE.map(([keys,html])=>{
+      const on = keys.includes(region)?' on':'';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  function examOps(){
+    const ops=[];
+    for(let i=0;i<2;i++){
+      for(let j=0;j<9;j++) ops.push({kind:'E',val:i*9+j,region:'L1E'});
+      for(let j=0;j<8;j++) ops.push({kind:'D',region:'L1D'});
+    }
+    for(let i=3;i<9;i++){
+      for(let j=0;j<8;j++) ops.push({kind:'E',val:i*9+j,region:'L2E'});
+      for(let j=0;j<8;j++) ops.push({kind:'D',region:'L2D'});
+    }
+    ops.push({kind:'E',val:200,region:'T131',expect:6});
+    ops.push({kind:'D',region:'T132',expect:4});
+    ops.push({kind:'D',region:'T133',expect:5});
+    ops.push({kind:'E',val:201,region:'T134',expect:7});
+    ops.push({kind:'D',region:'T135',expect:6});
+    return ops;
+  }
+
+  function simulate(ops, size){
+    const steps=[]; let front=0, count=0;
+    const slots=new Array(size).fill(null);
+    steps.push({op:0, region:'init', front, count, slots:slots.slice(), used:null, kind:'init',
+      explain:'<code>initialize(&q)</code> → front = 0, count = 0. Array size '+size+'. The <b>first</b> enqueue lands at index 0.'});
+    let opNum=0;
+    for(const o of ops){
+      opNum++;
+      if(o.kind==='E'){
+        const c0=count; const idx=(front+c0)%size;
+        const warn = count>=size ? ' <b style="color:var(--deq)">(queue full — overwrite)</b>' : '';
+        slots[idx]=(o.val!==undefined?o.val:('v'+opNum)); count=c0+1;
+        steps.push({op:opNum, region:o.region, kind:'E', val:o.val, idx, front, count, slots:slots.slice(), used:idx, expect:o.expect,
+          explain:`<b>enqueue</b> → index = (front + count) % ${size} = (${front} + ${c0}) % ${size} = <b>${idx}</b>. Store${o.val!==undefined?' '+o.val:''}, then count = ${count}.`+warn});
+      } else {
+        const c0=count; const idx=front; const val=slots[idx];
+        const warn = c0<=0 ? ' <b style="color:var(--deq)">(queue empty)</b>' : '';
+        slots[idx]=null; const nf=(front+1)%size; front=nf; count=c0-1;
+        steps.push({op:opNum, region:o.region, kind:'D', idx, front, count, slots:slots.slice(), used:idx, removed:val, expect:o.expect,
+          explain:`<b>dequeue</b> → read front = <b>${idx}</b>, then front = (front + 1) % ${size} = ${front}. count = ${count}.`+warn});
+      }
+    }
+    return steps;
+  }
+
+  // ---- state ----
+  let model=null, idx=0, mode='exam', size=10;
+  const $=id=>document.getElementById(id);
+
+  function buildModel(){
+    if(mode==='exam'){
+      const ops=examOps(); size=10;
+      const steps=simulate(ops,10);
+      const cps=[
+        {label:'Start', at:0},
+        {label:'End loop 1', at:34},
+        {label:'End loop 2', at:130},
+        {label:'Op 131', at:131},
+        {label:'132', at:132},
+        {label:'133', at:133},
+        {label:'134', at:134},
+        {label:'135', at:135},
+        {label:'⏭ Skip to graded', at:131, skip:true}
+      ];
+      model={steps, cps, graded:[131,132,133,134,135], expected:{131:6,132:4,133:5,134:7,135:6}};
+    } else {
+      const toks=$('inpOps').value.trim().split(/\s+/).filter(Boolean);
+      const ops=toks.map(t=>{
+        const up=t.toUpperCase();
+        if(up.startsWith('E')){ const parts=t.split(':'); return {kind:'E', val: parts[1]!==undefined?Math.trunc(Number(parts[1])):undefined}; }
+        return {kind:'D'};
+      });
+      size=Math.max(1, Math.min(20, Math.trunc(Number($('inpSize').value))||10));
+      const steps=simulate(ops, size);
+      const cps=[{label:'Start', at:0}];
+      model={steps, cps, graded:[], expected:{}, tokens:toks};
+    }
+    idx=0;
+  }
+
+  const $code=$('code'),$tokens=$('tokens'),$vars=$('vars'),$markrow=$('markrow'),$qrow=$('qrow'),
+        $idxrow=$('idxrow'),$phase=$('phase'),$explain=$('explain'),$badge=$('badge'),
+        $counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next'),$akey=$('akey');
+
+  const REGION_PHASE={init:'Initialize', L1E:'Loop 1 · enqueue', L1D:'Loop 1 · dequeue',
+    L2E:'Loop 2 · enqueue', L2D:'Loop 2 · dequeue', T131:'Op 131', T132:'Op 132', T133:'Op 133', T134:'Op 134', T135:'Op 135'};
+
+  function occupiedSet(front,count){ const s=new Set(); for(let k=0;k<count;k++) s.add((front+k)%size); return s; }
+
+  function render(){
+    const s=model.steps[idx];
+    // program panel
+    if(mode==='exam'){
+      $code.style.display=''; $tokens.style.display='none';
+      $code.innerHTML=renderCode(s.region);
+      const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    } else {
+      $code.style.display='none'; $tokens.style.display='flex';
+      $tokens.innerHTML=model.tokens.map((t,i)=>{
+        const up=t.toUpperCase(); const cls='tk '+(up.startsWith('E')?'e':'d')+(s.op===i+1?' cur':'');
+        return '<button class="'+cls+'" data-step="'+(i+1)+'">'+t+'</button>';
+      }).join('');
+      $tokens.querySelectorAll('.tk').forEach(b=>b.onclick=()=>{ idx=+b.dataset.step; render(); });
+    }
+    // vars
+    const vb=[['op #', s.op], ['action', s.kind==='init'?'init':(s.kind==='E'?'enqueue':'dequeue')],
+      ['index', s.used===null?'—':s.used], ['front', s.front], ['count', s.count]];
+    $vars.innerHTML=vb.map(([k,v])=>'<div class="vbox"><div class="vk">'+k+'</div><div class="vv">'+v+'</div></div>').join('');
+    // queue array
+    const occ=occupiedSet(s.front,s.count);
+    const nextIn=(s.front+s.count)%size;
+    let mk='',qc='',ic='';
+    for(let i=0;i<size;i++){
+      let tags='';
+      if(s.count>0 && i===s.front) tags+='<span class="mf">front</span>';
+      if(i===nextIn && s.count<size){ tags+=(tags?'<br>':'')+'<span class="mn">in→</span>'; }
+      mk+='<div class="mcell">'+tags+'</div>';
+      let cls='qcell'+(occ.has(i)?' occ':'');
+      if(s.used===i) cls+= s.kind==='E'?' wrote':' read';
+      const val=s.slots[i]; qc+='<div class="'+cls+'">'+(val===null||val===undefined?'':val)+'</div>';
+      ic+='<div class="icell">'+i+'</div>';
+    }
+    $markrow.innerHTML=mk; $qrow.innerHTML=qc; $idxrow.innerHTML=ic;
+    // phase + explain
+    $phase.textContent=REGION_PHASE[s.region]||'Operation';
+    $explain.innerHTML=s.explain;
+    let badge='';
+    if(s.expect!==undefined){
+      const okmatch = s.used===s.expect;
+      badge='<span class="badge">answer key says '+s.expect+' → '+(okmatch?'got '+s.used+' ✓':'got '+s.used)+'</span>';
+    } else if(s.op===1 && mode==='exam'){
+      badge='<span class="badge">The index formula is the whole question</span>';
+    }
+    if(idx===model.steps.length-1 && mode==='exam'){
+      badge='<span class="badge">Pattern: x, x−2, x−1, x+1, x with x=6 → the partial-credit pattern on the rubric</span>';
+    }
+    $badge.innerHTML=badge;
+    // answer key panel
+    if(mode==='exam'){
+      $('akeyPanel').style.display='';
+      $akey.innerHTML=model.graded.map(op=>{
+        const reached = s.op>=op;
+        const got = reached ? model.steps[op].used : null;
+        const exp = model.expected[op];
+        const hit = reached && got===exp;
+        return '<div class="akrow'+(hit?' hit':'')+'">'
+          +'<span class="op">Op #'+op+'</span>'
+          +'<span class="ans'+(reached?'':' pending')+'">'+(reached?got+(hit?' <span class="ok">✓</span>':''):'—')+'</span></div>';
+      }).join('');
+    } else { $('akeyPanel').style.display='none'; }
+    // nav
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    // checkpoints
+    [...$cps.children].forEach((el,i)=>{
+      const cp=model.cps[i]; if(!cp) return;
+      if(cp.skip){ el.classList.toggle('active',false); return; }
+      const next=model.cps.filter(c=>!c.skip).map(c=>c.at).filter(a=>a>cp.at).sort((a,b)=>a-b)[0];
+      el.classList.toggle('active', idx>=cp.at && (next===undefined||idx<next));
+    });
+  }
+
+  function buildCps(){
+    $cps.innerHTML='';
+    model.cps.forEach((cp)=>{
+      const b=document.createElement('button');
+      b.className='cp'+(cp.skip?' skip':''); b.textContent=cp.label;
+      b.onclick=()=>{ idx=cp.at; render(); };
+      $cps.appendChild(b);
+    });
+  }
+
+  function reload(){ buildModel(); buildCps(); render(); }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=reload;
+  $('inpOps').addEventListener('keydown',e=>{ if(e.key==='Enter') reload(); });
+  $('mExam').onclick=()=>{ mode='exam'; $('mExam').classList.add('active'); $('mCustom').classList.remove('active');
+    $('customInput').style.display='none'; $('examHint').style.display=''; reload(); };
+  $('mCustom').onclick=()=>{ mode='custom'; $('mCustom').classList.add('active'); $('mExam').classList.remove('active');
+    $('customInput').style.display=''; $('examHint').style.display='none'; reload(); };
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  reload();
+})();
+</script>
+</body>
+</html>

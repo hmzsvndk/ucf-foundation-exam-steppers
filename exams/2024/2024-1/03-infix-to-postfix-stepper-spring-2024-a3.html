@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Infix to postfix stepper (Spring 2024 A3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,.tok,.slot,.ob,.rules b{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+/* expression */
+.expr{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:flex-end}
+.tw{display:flex;flex-direction:column;align-items:center}
+.mk{height:16px;font-size:.75rem;font-weight:600;color:var(--mark);line-height:16px}
+.tok{min-width:22px;padding:2px 4px;text-align:center;border-radius:4px;font-size:.92rem}
+.tok.done{color:var(--garb)}
+.tok.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.flag{width:2px;height:24px;background:var(--mark);align-self:flex-end;margin:0 1px;border-radius:1px}
+
+/* stack + output */
+.stage{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.stackcol{display:flex;flex-direction:column;align-items:center}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none}
+.slot{width:64px;height:28px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.95rem}
+.slot.top{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.slot.pop{background:var(--no-bg);color:var(--no);text-decoration:line-through}
+.slot.push{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.sname{font-size:.8rem;color:var(--muted);margin-top:4px}
+.out{display:flex;flex-wrap:wrap;gap:0;align-content:flex-start}
+.ob{min-width:28px;height:28px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.85rem;padding:0 3px}
+.ob.e{color:transparent}
+.ob.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.ob.op{color:var(--mark)}
+.ob.new.op{color:var(--amber-ink)}
+.cnt{font-size:.8rem;color:var(--muted);margin-top:8px}
+@media (max-width:420px){ .slot{width:54px} }
+
+/* explanation */
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+
+/* controls */
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* rules list */
+.rules{list-style:none;margin:0;padding:0;font-size:.9rem}
+.rules li{padding:5px 10px;border-radius:6px}
+.rules li.on{background:var(--hl)}
+
+/* own input */
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap}
+.own input{flex:1 1 220px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9rem;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Infix to postfix, one token at a time</h1>
+  <p class="sub">Spring 2024, Section A Q3 (10 pts: 2 per stack at A, B, C and 4 for the postfix). Red bars mark where the exam asks for the stack.</p>
+
+  <section class="sheet">
+    <p class="lbl">Expression</p>
+    <div class="expr" id="expr"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="stage">
+      <div class="stackcol">
+        <div class="stack" id="stack"></div>
+        <span class="sname">stack</span>
+      </div>
+      <div>
+        <p class="lbl">Postfix output</p>
+        <div class="out" id="out"></div>
+        <div class="cnt" id="cnt"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The five rules (yellow is the one used now)</p>
+    <ul class="rules" id="rules">
+      <li data-r="num"><b>number</b>: write it to the output.</li>
+      <li data-r="open"><b>(</b>: push it. Nothing pops past a “(”.</li>
+      <li data-r="op"><b>+ − * /</b>: pop while the top is an operator with the same or higher rank, then push.</li>
+      <li data-r="close"><b>)</b>: pop to the output until “(”, then throw both parentheses away.</li>
+      <li data-r="end"><b>end</b>: pop everything left, top first.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <label for="exIn">Try your own expression (integers, + − * / and parentheses)</label>
+    <div class="row">
+      <input id="exIn" value="3 + 1 - 7 * (4 / 2 + 5) * 8 - 7 / (5 - 3 + (5 + 7) / (3 * 2))" autocomplete="off">
+      <button id="load">Load</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const EXAM = "3 + 1 - 7 * (4 / 2 + 5) * 8 - 7 / (5 - 3 + (5 + 7) / (3 * 2))";
+  const KEY = {
+    A: ['-','*'],
+    B: ['-','/','(','-'],
+    C: ['-','/','(','+','/'],
+    post: '3 1 + 7 4 2 / 5 + * 8 * - 7 5 3 - 5 7 + 3 2 * / + / -'
+  };
+  // checkpoint = after this token index (exam only)
+  const EXAM_MARKS = {5:'A', 20:'B', 28:'C'};
+  const PREC = {'+':1,'-':1,'*':2,'/':2};
+  const show = c => c === '-' ? '−' : c;
+  const $ = id => document.getElementById(id);
+  let S = [], cur = 0, toks = [], marks = {}, isExam = true, keyOK = true, jumps = [], total = 0, maxDepth = 0;
+
+  function tokenize(str){
+    const t = []; let i = 0;
+    while (i < str.length){
+      const c = str[i];
+      if (/\s/.test(c)){ i++; continue; }
+      if (/\d/.test(c)){ let j = i; while (j < str.length && /\d/.test(str[j])) j++; t.push(str.slice(i,j)); i = j; continue; }
+      if ('+-*/()'.includes(c)){ t.push(c); i++; continue; }
+      if (c === '−'){ t.push('-'); i++; continue; }
+      if (c === '×'){ t.push('*'); i++; continue; }
+      if (c === '÷'){ t.push('/'); i++; continue; }
+      throw new Error(`“${c}” isn’t allowed. Use whole numbers, + − * / and parentheses.`);
+    }
+    // shape check: operand/operator alternation and balanced parens
+    let expectNum = true, depth = 0;
+    for (const x of t){
+      if (/^\d+$/.test(x)){ if (!expectNum) throw new Error('Two numbers in a row. Put an operator between them.'); expectNum = false; }
+      else if (x === '('){ if (!expectNum) throw new Error('A “(” right after a number needs an operator before it.'); depth++; }
+      else if (x === ')'){ if (expectNum) throw new Error('A “)” needs a number before it.'); depth--; if (depth < 0) throw new Error('There’s a “)” with no matching “(”.'); }
+      else { if (expectNum) throw new Error(`The operator “${show(x)}” needs a number before it.`); expectNum = true; }
+    }
+    if (!t.length) throw new Error('Type an expression first, for example 2 + 3 * 4.');
+    if (expectNum) throw new Error('The expression ends with an operator.');
+    if (depth) throw new Error('A “(” is never closed.');
+    if (t.length > 45) throw new Error('Keep it to 45 tokens or fewer so it fits on screen.');
+    return t;
+  }
+
+  function build(str, examMode){
+    toks = tokenize(str);
+    marks = examMode ? EXAM_MARKS : {};
+    total = toks.filter(x => x !== '(' && x !== ')').length;
+    S = []; jumps = []; maxDepth = 0;
+    const st = [], out = [];
+    const snap = o => { maxDepth = Math.max(maxDepth, st.length); S.push(Object.assign({st: st.slice(), out: out.slice()}, o)); };
+
+    snap({ti:-1, r:null, msg:`Start: empty stack, empty output. Read left to right.`,
+      rule:`<b>Rule:</b> numbers never touch the stack; only operators and “(” do.`});
+    jumps.push(['Start', 0]);
+
+    toks.forEach((x, ti) => {
+      if (/^\d+$/.test(x)){
+        out.push(x);
+        snap({ti, r:'num', newOut:true, msg:`Read <code>${x}</code> → output.`, rule:`<b>Rule:</b> numbers go straight to the output.`});
+      } else if (x === '('){
+        st.push(x);
+        snap({ti, r:'open', push:true, msg:`Read <code>(</code> → push.`, rule:`<b>Rule:</b> always push “(”. It acts like a floor: operators below it are safe until the matching “)”.`});
+      } else if (x === ')'){
+        while (st[st.length-1] !== '('){
+          const top = st[st.length-1];
+          snap({ti, r:'close', popMark:true, msg:`Read <code>)</code>. Top is <code>${show(top)}</code>, not “(” → pop it to the output.`, rule:`<b>Rule:</b> “)” empties the stack down to its matching “(”.`});
+          out.push(st.pop());
+          snap({ti, r:'close', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> “)” empties the stack down to its matching “(”.`});
+        }
+        snap({ti, r:'close', popMark:true, msg:`Top is <code>(</code> → remove it. Parentheses never go in the output.`, rule:`<b>Rule:</b> both parentheses disappear; the output never contains “(” or “)”.`});
+        st.pop();
+        snap({ti, r:'close', msg:`<code>)</code> done.`, rule:`<b>Rule:</b> both parentheses disappear; the output never contains “(” or “)”.`});
+      } else {
+        while (st.length && st[st.length-1] !== '(' && PREC[st[st.length-1]] >= PREC[x]){
+          const top = st[st.length-1];
+          const same = PREC[top] === PREC[x];
+          snap({ti, r:'op', popMark:true,
+            msg:`Read <code>${show(x)}</code>. Top is <code>${show(top)}</code>, ${same ? 'same rank' : 'higher rank'} → pop it.`,
+            rule: same
+              ? `<b>Rule:</b> same rank pops too (left to right): ${show(top)} came first, so it goes out first.`
+              : `<b>Rule:</b> * and / outrank + and −, so they leave before a + or − goes on top.`});
+          out.push(st.pop());
+          snap({ti, r:'op', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> keep popping while the top has the same or higher rank.`});
+        }
+        const top = st[st.length-1];
+        const why = !st.length ? 'the stack is empty'
+          : top === '(' ? 'the top is “(”'
+          : `the top <code>${show(top)}</code> has lower rank`;
+        st.push(x);
+        snap({ti, r:'op', push:true, msg:`Push <code>${show(x)}</code> because ${why}.`,
+          rule: top === '(' ? `<b>Rule:</b> stop popping at “(”. Never pop past it.` : `<b>Rule:</b> stop when the top is lower rank, “(”, or nothing.`});
+      }
+      if (marks[ti] !== undefined){
+        S[S.length-1].cp = marks[ti];
+        jumps.push([`Stack ${marks[ti]}`, S.length-1]);
+      }
+    });
+
+    while (st.length){
+      const top = st[st.length-1];
+      snap({ti:toks.length, r:'end', popMark:true, msg:`End of input. Pop <code>${show(top)}</code>.`, rule:`<b>Rule:</b> at the end, pop everything, top first.`});
+      out.push(st.pop());
+      snap({ti:toks.length, r:'end', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> at the end, pop everything, top first.`});
+    }
+    snap({ti:toks.length, r:'end', fin:true, msg:`Done: <code>${out.map(show).join(' ')}</code>`,
+      rule:`<b>Rule:</b> check the count: numbers + operators = boxes. Here ${out.filter(v=>/^\d+$/.test(v)).length} numbers and ${out.filter(v=>!/^\d+$/.test(v)).length} operators.`});
+    jumps.push(['Postfix', S.length-1]);
+
+    isExam = examMode;
+    if (isExam){
+      const stackAt = L => S.find(s => s.cp === L).st;
+      keyOK = ['A','B','C'].every(L => { const a = stackAt(L); return a.length === KEY[L].length && a.every((v,k) => v === KEY[L][k]); })
+        && out.join(' ') === KEY.post;
+    }
+    $('keynote').textContent = isExam
+      ? (keyOK ? 'Loaded with the exam’s expression. Stacks A, B, C and the postfix were checked against the answer key and all match.'
+               : 'Warning: something does not match the answer key.')
+      : `Your own expression: ${total} output boxes.`;
+
+    $('jumps').innerHTML = jumps.map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    // expression
+    let h = '';
+    toks.forEach((x, i) => {
+      const cls = i === s.ti ? 'tok now' : i < s.ti ? 'tok done' : 'tok';
+      h += `<span class="tw"><span class="mk"></span><span class="${cls}">${show(x)}</span></span>`;
+      if (marks[i] !== undefined) h += `<span class="tw"><span class="mk">${marks[i]}</span><span class="flag"></span></span>`;
+    });
+    $('expr').innerHTML = h;
+
+    // stack (bottom first; column-reverse puts index 0 at the bottom)
+    const rows = Math.max(6, maxDepth + 1);
+    let sh = '';
+    for (let k = 0; k < rows; k++){
+      const v = s.st[k];
+      let c = 'slot';
+      if (v !== undefined && k === s.st.length-1){
+        c += s.popMark ? ' pop' : s.push ? ' push' : ' top';
+      }
+      sh += `<div class="${c}">${v === undefined ? '' : show(v)}</div>`;
+    }
+    $('stack').innerHTML = sh;
+
+    // output
+    let oh = '';
+    for (let k = 0; k < total; k++){
+      const v = s.out[k];
+      if (v === undefined) oh += `<span class="ob e">.</span>`;
+      else {
+        const op = !/^\d+$/.test(v);
+        oh += `<span class="ob${op ? ' op' : ''}${s.newOut && k === s.out.length-1 ? ' new' : ''}">${show(v)}</span>`;
+      }
+    }
+    $('out').innerHTML = oh;
+    $('cnt').textContent = `${s.out.length} of ${total} boxes filled`;
+
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+
+    const bd = $('badge');
+    if (isExam && keyOK && s.cp){
+      bd.textContent = `Stack ${s.cp} (bottom to top): ${KEY[s.cp].map(show).join('  ')}, matches the answer key ✓`;
+      bd.classList.add('on');
+    } else if (isExam && keyOK && s.fin){
+      bd.textContent = 'Postfix matches the answer key: 14 numbers, 13 operators ✓';
+      bd.classList.add('on');
+    } else bd.classList.remove('on');
+
+    document.querySelectorAll('#rules li').forEach(li => li.classList.toggle('on', li.dataset.r === s.r));
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  function load(){
+    const v = $('exIn').value;
+    try {
+      const norm = s => s.replace(/\s+/g,'');
+      build(v, norm(v) === norm(EXAM));
+      $('err').textContent = '';
+    } catch (e){ $('err').textContent = e.message; }
+  }
+  $('load').onclick = load;
+  $('exIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+
+  build(EXAM, true);
+})();
+</script>
+</body>
+</html>

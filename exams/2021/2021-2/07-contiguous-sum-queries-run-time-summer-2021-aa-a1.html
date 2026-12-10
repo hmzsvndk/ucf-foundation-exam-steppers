@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contiguous sum queries: run time (Summer 2021 AA-A1)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.grid{display:grid;gap:12px}
+@media (min-width:780px){.grid{grid-template-columns:1fr 1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.grid .panel{margin-bottom:0}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.big{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+pre{margin:0;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.ln{padding:0 6px;border-radius:5px;border-left:3px solid transparent}
+.ln.on{background:var(--hlbg);border-left-color:var(--hl)}
+.vars{font:13px ui-monospace,Menlo,monospace;margin-top:10px;display:flex;gap:14px;flex-wrap:wrap}
+.vars b{color:var(--ink)} .vars span{color:var(--mute)}
+.arr{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.cell{display:flex;flex-direction:column;align-items:center;width:38px}
+.box{width:100%;height:36px;border:2px solid var(--line);border-radius:5px;display:grid;place-items:center;font:600 14px ui-monospace,Menlo,monospace}
+.box.range{border-color:var(--blue);background:var(--bluebg)}
+.box.done{border-color:var(--ok);background:var(--okbg)}
+.box.z{outline:3px solid var(--hl);outline-offset:1px;background:var(--hlbg)}
+.idx{font-size:11px;color:var(--mute)}
+.ptr{font:600 11px ui-monospace,Menlo,monospace;height:15px;color:var(--blue)}
+.qs{display:flex;flex-wrap:wrap;gap:5px;font:13px ui-monospace,Menlo,monospace;margin-top:10px}
+.q{padding:2px 8px;border:1px solid var(--line);border-radius:6px}
+.q.now{background:var(--hlbg);border-color:var(--hl);font-weight:700}
+.q.done{color:var(--mute)}
+.q small{color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.tabs button{font-size:13px;padding:4px 10px}
+.tabs button.cur{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.scale{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:14px;margin-top:10px}
+.bar{height:14px;border-radius:4px}
+.bar.w{background:var(--bad)} .bar.b{background:var(--ok)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>q sum queries on an array of size n: how long?</h1>
+  <div class="sub">Summer 2021 · Algorithms &amp; Analysis Tools · Part A · Q1 (5 pts). Count loop iterations, since each one is O(1) work.</div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="cps" id="cps"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Code (one query)</h2>
+      <pre id="code"></pre>
+      <div class="vars" id="vars"></div>
+    </div>
+    <div class="panel">
+      <h2>vals (n = <span id="nLbl"></span>) <span class="big" id="tot"></span></h2>
+      <div class="arr" id="arr"></div>
+      <div class="qs" id="qs"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Scale it up</h2>
+    <div class="row">
+      <label>n<input id="sn" type="number" value="1000" min="1" style="width:110px"></label>
+      <label>q<input id="sq" type="number" value="50" min="1" style="width:110px"></label>
+    </div>
+    <div class="scale" id="scale"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own</h2>
+    <div class="row">
+      <label>vals<input id="inV" value="3 1 4 1 5 9 2 6" style="width:200px"></label>
+      <label>queries i-j<input id="inQ" value="0-7, 2-4, 5-5" style="width:200px"></label>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = ['int sum = 0;', 'for (int z=i; z<=j; z++)', '    sum += vals[z];'];
+const VALS = [3,1,4,1,5,9,2,6];
+const PRESETS = {
+  worst: ['Worst case (a)', VALS, [[0,7],[0,7],[0,7]]],
+  best:  ['Best case (b)', VALS, [[2,2],[5,5],[0,0]]],
+};
+const $ = id => document.getElementById(id);
+let steps = [], cur = 0, curTab = 'worst', V = [], Q = [], mode = 'worst';
+
+function build(vals, qs, m){
+  V = vals; Q = qs; mode = m; steps = [];
+  const n = vals.length, q = qs.length;
+  let total = 0;
+  steps.push({qi:-1, line:-1, total, cp:'Start', title:'Start',
+    html: m === 'worst'
+      ? `<p>Worst case: every query asks for the <b>whole array</b>, i = 0 and j = n−1 = ${n-1}. Watch how many times the loop body runs.</p>`
+      : m === 'best'
+      ? `<p>Best case: every query has <b>i = j</b>, a single element. Watch how many times the loop body runs.</p>`
+      : `<p>${q} quer${q===1?'y':'ies'} on n = ${n}. The loop runs j − i + 1 times per query.</p>`});
+  qs.forEach(([i,j], qi) => {
+    let sum = 0;
+    steps.push({qi, line:0, z:null, sum, total, cp:`Query ${qi+1}`, title:`Query ${qi+1}: i = ${i}, j = ${j}`,
+      html:`<p>Sum vals[${i}..${j}]. The loop will run <b>${j-i+1}</b> time${j-i===0?'':'s'} (j − i + 1).</p>`});
+    for (let z = i; z <= j; z++){
+      sum += vals[z]; total++;
+      steps.push({qi, line:2, z, sum, total, title:`Query ${qi+1}: z = ${z}`,
+        html:`<p><code>sum += vals[${z}]</code> → sum = ${sum - vals[z]} + ${vals[z]} = <b>${sum}</b>. Iteration #${z-i+1} of this query.</p>`});
+    }
+    steps.push({qi, line:1, z:j+1, sum, total, done:true, title:`Query ${qi+1} done: sum = ${sum}`,
+      html:`<p>z = ${j+1} &gt; j, so the loop stops. This query took <b>${j-i+1}</b> iteration${j-i===0?'':'s'}${m==='worst' ? ` = <b>n</b>` : m==='best' ? ` = <b>1</b>, no matter how big n is` : ''}.</p>`});
+  });
+  const big = m === 'worst'
+    ? `<div class="ok">✔ ${q} queries × ${n} iterations = <b>${total}</b> = q · n → <b>O(nq)</b>.</div>
+       <p><b>Answer (a):</b> O(nq). A query can cover the whole array (i = 0, j = n−1) and take O(n). q of them take O(nq).</p>
+       <p>Grading: 1 pt answer, 2 pts reason. Just saying a large query can take time proportional to n is enough.</p>`
+    : m === 'best'
+    ? `<div class="ok">✔ ${q} queries × 1 iteration = <b>${total}</b> = q → <b>O(q)</b>.</div>
+       <p><b>Answer (b):</b> O(q). When i = j, each query is O(1), so q of them take O(q). It doesn't depend on n at all.</p>
+       <p>Grading: 1 pt answer, 1 pt reason.</p>`
+    : `<p>Total iterations: <b>${total}</b>. Worst would be ${n*q} (n·q); best would be ${q} (q).</p>`;
+  steps.push({qi:q, line:-1, total, cp:'Total', title:`Total: ${total} iterations`, html: big});
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], n = V.length;
+  $('code').innerHTML = CODE.map((t,k) => `<div class="ln${k===s.line?' on':''}">${t.replace(/</g,'&lt;')}</div>`).join('');
+  const qq = Q[s.qi];
+  $('vars').innerHTML = qq && s.qi < Q.length
+    ? `<span>i = <b>${qq[0]}</b></span><span>j = <b>${qq[1]}</b></span><span>z = <b>${s.z===null||s.z===undefined?'-':s.z}</b></span><span>sum = <b>${s.sum}</b></span>`
+    : '';
+  $('nLbl').textContent = n;
+  $('tot').textContent = `iterations: ${s.total}`;
+  $('arr').innerHTML = V.map((v,k) => {
+    let cls = 'box';
+    if (qq && s.qi < Q.length && k >= qq[0] && k <= qq[1]){
+      cls += (s.done || (s.z !== null && s.z !== undefined && k < s.z)) ? ' done' : ' range';
+      if (k === s.z && !s.done) cls += ' z';
+    }
+    const p = qq && s.qi < Q.length ? [k===qq[0]?'i':'', k===qq[1]?'j':''].filter(Boolean).join(',') : '';
+    return `<div class="cell"><div class="ptr">${p}</div><div class="${cls}">${v}</div><div class="idx">${k}</div></div>`;
+  }).join('');
+  $('qs').innerHTML = Q.map(([i,j],k) => `<span class="q ${k===s.qi?'now':k<s.qi?'done':''}">q${k+1}: [${i},${j}] <small>${j-i+1} it.</small></span>`).join('');
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('cur', b.dataset.t === curTab));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+function scale(){
+  const n = Math.max(1, Math.floor(+$('sn').value || 1)), q = Math.max(1, Math.floor(+$('sq').value || 1));
+  const w = n*q, b = q, pct = x => Math.max(0.5, 100 * x / w);
+  $('scale').innerHTML =
+    `<span>worst (nq)</span><div class="bar w" style="width:${pct(w)}%"></div><b>${w.toLocaleString()}</b>
+     <span>best (q)</span><div class="bar b" style="width:${pct(b)}%"></div><b>${b.toLocaleString()}</b>
+     <span style="grid-column:1/-1;color:var(--mute);font-size:13px">Change n: only the worst case moves. The best case stays at q.</span>`;
+}
+$('sn').oninput = scale; $('sq').oninput = scale;
+
+$('tabs').innerHTML = Object.entries(PRESETS).map(([k,[t]]) => `<button data-t="${k}">${t}</button>`).join('');
+$('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { curTab = b.dataset.t; const p = PRESETS[curTab]; build(p[1], p[2], curTab); });
+
+$('run').onclick = () => {
+  const vals = $('inV').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if (!vals.length || vals.some(v => !Number.isFinite(v))) { $('err').textContent = 'vals: numbers separated by spaces.'; return; }
+  if (vals.length > 16) { $('err').textContent = 'Use at most 16 values.'; return; }
+  const qs = [];
+  for (const t of $('inQ').value.split(',').map(x => x.trim()).filter(Boolean)){
+    const m = t.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (!m) { $('err').textContent = `Can't read "${t}". Use i-j like 2-5.`; return; }
+    const i = +m[1], j = +m[2];
+    if (i > j || j >= vals.length) { $('err').textContent = `Query ${t}: need i ≤ j ≤ ${vals.length-1}.`; return; }
+    qs.push([i,j]);
+  }
+  if (!qs.length || qs.length > 8) { $('err').textContent = 'Give 1 to 8 queries.'; return; }
+  $('err').textContent = ''; curTab = null; build(vals, qs, 'own');
+};
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+scale();
+build(PRESETS.worst[1], PRESETS.worst[2], 'worst');
+</script>
+</body>
+</html>

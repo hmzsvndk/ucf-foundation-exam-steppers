@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MinHeap Stepper (Spring 2011 B4)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the exam's row of heap sketches, one insertion at a time, with the array the heap really lives in underneath
+   PICTURE: complete binary tree (new node green, the pair being compared magenta) + indexed array strip
+   COLOUR and TYPE: land #fbfbf2, sea panel, green new item, magenta comparison, brown swap; Overpass + Overpass Mono
+   LAYOUT: tree + array on top, controls + rule, then insertion history with key check | test yourself, then try your own */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c);--ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.map{background:var(--sea);border-radius:14px;padding:12px;margin-top:16px}
+.bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-weight:600;font-size:14px;padding:0 4px 4px}
+.pill{background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 10px;font-size:13px}
+.scroll{overflow-x:auto}
+svg{display:block;margin:0 auto}
+svg text{font-family:Overpass,sans-serif}
+.edge{stroke:var(--ink);stroke-width:1.6}.edge.c{stroke:var(--mag);stroke-width:3}
+.nc{fill:var(--node);stroke:var(--ink);stroke-width:1.8}
+.nk{fill:var(--ink);font-weight:600;font-family:'Overpass Mono',monospace}
+.new .nc{stroke:var(--ok);stroke-width:3.2;fill:color-mix(in srgb,var(--ok) 14%,var(--node))}
+.cmp .nc{stroke:var(--mag);stroke-width:3.2}
+.sw .nc{fill:color-mix(in srgb,var(--brown) 22%,var(--node));stroke:var(--brown);stroke-width:3}
+.ix{fill:var(--mute);font-size:11px}
+.arr{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:8px}
+.cell{width:44px;text-align:center;border:1.5px solid var(--ink);border-radius:6px;background:var(--node);font:600 16px/32px 'Overpass Mono',monospace}
+.cell small{display:block;font:11px/16px Overpass,sans-serif;color:var(--mute);border-top:1px solid var(--line)}
+.cell.new{border-color:var(--ok);box-shadow:inset 0 -3px var(--ok)}.cell.cmp{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}.cell.sw{background:color-mix(in srgb,var(--brown) 22%,var(--node));border-color:var(--brown)}
+.cell.zero{opacity:.35;border-style:dashed}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line);padding:0 12px}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:920px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:22px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:19px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--node);border-radius:10px;overflow:hidden}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;font-family:'Overpass Mono',monospace}
+th{font-family:Overpass,sans-serif;color:var(--mute);font-weight:600}
+tr.on td{background:color-mix(in srgb,var(--mag) 12%,transparent)}
+td.k{white-space:nowrap}
+label{font-size:14px;font-weight:600;display:grid;gap:4px;margin-top:8px}
+input,select{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);width:100%}
+.ti{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ti input{width:50px;text-align:center;padding:0;font-weight:600}
+.ti input.good{border-color:var(--ok);box-shadow:inset 0 -3px var(--ok)}.ti input.wrong{border-color:var(--brown);box-shadow:inset 0 -3px var(--brown)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:end}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.res{margin-top:8px;font-weight:600}.ok{color:var(--ok)}.bad{color:var(--brown)}
+.err{color:var(--brown);font-weight:600;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>MinHeap: insert and percolate up</h1>
+  <p class="sub">Spring 2011, Part B Q4 (10 pts: drawings 1–7 are worth 1, 1, 1, 2, 1, 2, 2). Put the new item in the next open spot (keeps the tree complete), then swap it with its parent while it's smaller.</p>
+
+  <div class="map">
+    <div class="bar"><span id="stage"></span><span class="pill" id="pill"></span></div>
+    <div class="scroll"><svg id="pic" role="img" aria-label="Heap tree"></svg></div>
+    <div class="scroll"><div class="arr" id="arr"></div></div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+
+  <div class="grid">
+    <div>
+      <h2>After each insertion</h2>
+      <div class="scroll"><table id="hist"></table></div>
+      <p class="note">Array index i: parent is i/2, children are 2i and 2i+1 (index 0 unused). Reading the array left to right = reading the tree row by row.</p>
+    </div>
+    <div>
+      <h2>Test yourself: final heap</h2>
+      <p class="note" style="margin-top:0">Fill in the final tree row by row (top to bottom, left to right).</p>
+      <div class="ti" id="guess"></div>
+      <div class="row"><button id="checkG" class="pri">Check</button><button id="clearG">Clear</button></div>
+      <div class="res" id="gres" aria-live="polite"></div>
+
+      <h2 style="margin-top:22px">Try your own</h2>
+      <label>Operations: numbers insert, "d" = deleteMin<input id="ops" value="19 13 17 2 6 8 5"></label>
+      <label>Heap type<select id="type"><option value="min">minHeap (smallest on top)</option><option value="max">maxHeap (largest on top)</option></select></label>
+      <div class="row"><button id="load" class="pri">Run</button><button id="exam">Exam values</button><button id="rand">Random</button></div>
+      <div class="err" id="err"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const EXAM='19 13 17 2 6 8 5';
+const KEY=[[19],[13,19],[13,19,17],[2,13,17,19],[2,6,17,19,13],[2,6,8,19,13,17],[2,6,5,19,13,17,8]];
+const PTS=[1,1,1,2,1,2,2];
+let isExam=true;
+function sim(ops,type){
+  const H=[null],S=[],marks={},hist=[];const better=(a,b)=>type==='min'?a<b:a>b;const word=type==='min'?'smaller':'larger';
+  const snap=(text,ann,stage,mark)=>{S.push({H:H.slice(),text,ann:ann||{},stage});if(mark)marks[mark]=S.length-1;};
+  snap(`Start with an empty ${type}Heap.`,{},'Start');
+  let opn=0;
+  for(const op of ops){
+    opn++;
+    if(op==='d'){
+      const stage=`Op ${opn}: deleteMin`.replace('Min',type==='min'?'Min':'Max');
+      if(H.length<2){snap('Heap is empty: nothing to delete.',{},stage);continue;}
+      const top=H[1];
+      if(H.length===2){H.pop();snap(`Remove the root ${top}. The heap is now empty.`,{},stage);hist.push({op:'delete '+top,H:H.slice(1)});marks['op'+opn]=S.length-1;continue;}
+      H[1]=H.pop();snap(`Remove the root ${top}. Move the LAST item (${H[1]}) to the root to keep the tree complete. Now percolate it down.`,{1:'new'},stage);
+      let i=1;
+      while(true){const l=2*i,r=l+1;if(l>=H.length){snap(`${H[i]} has no children: stop.`,{[i]:'new'},stage);break;}
+        const c=(r<H.length&&better(H[r],H[l]))?r:l;
+        if(better(H[c],H[i])){snap(`Compare ${H[i]} with its ${word} child ${H[c]}. ${H[c]} is ${word} → swap.`,{[i]:'cmp',[c]:'cmp'},stage);[H[i],H[c]]=[H[c],H[i]];snap(`Swapped. ${H[c]} moved down.`,{[i]:'sw',[c]:'new'},stage);i=c;}
+        else{snap(`Compare ${H[i]} with its ${word} child ${H[c]}. ${H[i]} is already in order → stop.`,{[i]:'cmp',[c]:'cmp'},stage);break;}}
+      hist.push({op:'delete '+top,H:H.slice(1)});marks['op'+opn]=S.length-1;continue;
+    }
+    const v=op,stage=`Op ${opn}: insert ${v}`;
+    H.push(v);let i=H.length-1;
+    snap(`Insert ${v}: put it in the next open spot, index ${i}${i>1?` (child of index ${i>>1}, which holds ${H[i>>1]})`:' (the root)'}.`,{[i]:'new'},stage);
+    while(i>1){const p=i>>1;
+      if(better(H[i],H[p])){snap(`${H[i]} < ${H[p]}? `.replace('<',type==='min'?'<':'>')+`Yes: the child is ${word} than its parent → swap.`,{[i]:'cmp',[p]:'cmp'},stage);[H[i],H[p]]=[H[p],H[i]];snap(`Swapped: ${H[p]} moves up to index ${p}.`,{[p]:'new',[i]:'sw'},stage);i=p;}
+      else{snap(`${H[i]} vs parent ${H[p]}: the parent is already ${type==='min'?'smaller or equal':'larger or equal'} → stop.`,{[i]:'cmp',[p]:'cmp'},stage);break;}}
+    if(i===1&&H.length>2)snap(`${v} reached the root: stop.`,{1:'new'},stage);
+    hist.push({op:'insert '+v,H:H.slice(1)});marks['op'+opn]=S.length-1;
+  }
+  snap(`Final heap: ${H.slice(1).join(', ')||'empty'} (row by row). This is drawing 7.`.replace(' This is drawing 7.',isExam?' This is drawing 7.':''),{},'Final','end');
+  return{S,marks,hist,final:H.slice(1)};
+}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let R,i=0,ops=[];
+function draw(s){
+  const H=s.H,n=H.length-1,svg=$('pic');
+  const levels=n?Math.floor(Math.log2(n))+1:1,last=2**(levels-1);
+  const avail=svg.parentNode.clientWidth-8,W=Math.max(avail,last*40),DY=60,Ht=levels*DY+18,RAD=Math.min(19,Math.floor(W/last*0.4));
+  svg.setAttribute('width',W);svg.setAttribute('height',Ht);svg.setAttribute('viewBox',`0 0 ${W} ${Ht}`);
+  const pos=k=>{const d=Math.floor(Math.log2(k)),p=k-2**d;return[(p+.5)/2**d*W,26+d*DY];};
+  let e='',nd='';
+  for(let k=2;k<=n;k++){const [x,y]=pos(k),[px,py]=pos(k>>1);const c=s.ann[k]&&s.ann[k>>1]&&s.ann[k]==='cmp'&&s.ann[k>>1]==='cmp';e+=`<line class="edge${c?' c':''}" x1="${px}" y1="${py}" x2="${x}" y2="${y}"/>`;}
+  for(let k=1;k<=n;k++){const [x,y]=pos(k);nd+=`<g class="${s.ann[k]||''}"><circle class="nc" cx="${x}" cy="${y}" r="${RAD}"/><text class="nk" x="${x}" y="${y+5}" text-anchor="middle" style="font-size:${RAD<15?12:15}px">${esc(H[k])}</text></g><text class="ix" x="${x}" y="${y+RAD+12}" text-anchor="middle">${k}</text>`;}
+  svg.innerHTML=n?e+nd:`<text x="${W/2}" y="34" text-anchor="middle" class="ix" style="font-size:15px">empty heap</text>`;
+  $('arr').innerHTML=`<div class="cell zero">–<small>0</small></div>`+H.slice(1).map((v,k)=>`<div class="cell ${s.ann[k+1]||''}">${esc(v)}<small>${k+1}</small></div>`).join('');
+}
+function render(){
+  const s=R.S[i];draw(s);
+  $('stage').textContent=s.stage;$('pill').textContent=`${s.H.length-1} item${s.H.length===2?'':'s'}`;
+  $('explain').textContent=s.text;
+  $('count').textContent=`Step ${i+1} / ${R.S.length}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===R.S.length-1;
+  const keys=Object.keys(R.marks).filter(m=>m.startsWith('op')).sort((a,b)=>R.marks[a]-R.marks[b]);
+  const J=[['Start',0]];R.hist.forEach((h,k)=>{J.push([(isExam?`${k+1}) `:'')+h.op.replace('insert ','+').replace('delete ','−'),R.marks[keys[k]]]);});J.push(['Final',R.marks.end]);
+  $('jumps').innerHTML=J.map(([l,k])=>`<button data-j="${k}" class="${k===i?'cur':''}">${esc(l)}</button>`).join('');
+  const done=R.hist.length?R.hist.findIndex((h,k)=>R.marks[keys[k]]>=i):-1;
+  $('hist').innerHTML=`<tr><th>op</th><th>heap (row by row)</th>${isExam?'<th>answer key</th>':''}</tr>`+R.hist.map((h,k)=>{
+    const m=isExam&&KEY[k]&&KEY[k].join(' ')===h.H.join(' ');
+    return `<tr class="${k===done?'on':''}"><td>${isExam?(k+1)+') ':''}${esc(h.op)}</td><td>${esc(h.H.join(' '))}</td>${isExam?`<td class="k ${m?'ok':'bad'}">${m?'✓':'✗'} ${PTS[k]} pt${PTS[k]>1?'s':''}</td>`:''}</tr>`}).join('');
+}
+function buildGuess(){$('guess').innerHTML=R.final.map((_,k)=>`<input inputmode="numeric" aria-label="position ${k+1}" placeholder="${k+1}">`).join('');$('gres').textContent='';}
+function load(){
+  $('err').textContent='';
+  const toks=$('ops').value.trim().split(/[\s,]+/).filter(Boolean);
+  const o=[];for(const t of toks){if(/^d(el(ete)?(min|max)?)?$/i.test(t))o.push('d');else if(Number.isFinite(+t))o.push(+t);else{$('err').textContent=`"${t}" is not a number or "d".`;return;}}
+  if(o.length>31){$('err').textContent='Use at most 31 operations.';return;}
+  ops=o;isExam=o.join(' ')===EXAM&&$('type').value==='min';
+  R=sim(ops,$('type').value);i=0;render();buildGuess();
+}
+$('checkG').onclick=()=>{let ok=0;const ins=[...$('guess').querySelectorAll('input')];ins.forEach((el,k)=>{const g=el.value.trim();const good=g!==''&&+g===R.final[k];el.className=good?'good':'wrong';if(good)ok++;});
+  $('gres').innerHTML=ok===R.final.length?`<span class="ok">All ${ok} positions right.</span>`:`<span class="bad">${ok} / ${R.final.length} positions right.</span> Step through to find the first wrong swap.`;};
+$('clearG').onclick=buildGuess;
+$('nextb').onclick=()=>{if(i<R.S.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('load').onclick=load;$('type').onchange=load;$('ops').onkeydown=e=>{if(e.key==='Enter')load();};
+$('exam').onclick=()=>{$('ops').value=EXAM;$('type').value='min';load();};
+$('rand').onclick=()=>{const v=[...new Set(Array.from({length:12},()=>1+Math.floor(Math.random()*40)))].slice(0,7);$('ops').value=v.join(' ');load();};
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+load();
+const ro=new ResizeObserver(()=>{if(R)draw(R.S[i]);});ro.observe($('pic').parentNode);
+}
+</script>
+</body>
+</html>

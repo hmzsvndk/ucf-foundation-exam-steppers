@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binary Tree Stepper</title>
+<meta name="claude:search" content="An interactive step-through for a binary tree exam question: checking whether a tree is a valid binary search tree, listing preorder, inorder and postorder traversals, and tracing a recursive function that prints values based on the remainder mod 3. Press Next and Back to move node by node on a drawn tree, with the rule at each step and the output filling exam-style answer boxes. You can type in your own tree.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one node at a time
+   IDEA: an engineering datasheet of the tree: the exam's own drawing, live
+   PICTURE: the tree drawn large; current node yellow, printed nodes cobalt, violations red
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: tabs (a)(b)(c); tree full width; explanation + controls; answer boxes; own tree */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,textarea{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 12px;opacity:.9;font-size:15px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{background:transparent;color:#fff;border:0;border-radius:8px 8px 0 0;font-weight:600;padding:0 16px}
+.tabs button.on{background:var(--bg);color:var(--coT)}
+</style>
+<header class="strip"><div class="wrap"><h1>FE — binary tree: BST check, traversals, prob3</h1><p>Yellow = current node. Blue = already output. Use Next/Back or ← →.</p>
+<div class="tabs" id="tabs"><button data-t="a" class="on">(a) Valid BST?</button><button data-t="b">(b) Traversals</button><button data-t="c">(c) prob3</button></div></div></header>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;padding:18px 0 6px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:340px;border:1px solid var(--line);border-radius:10px;background:var(--zone)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.side{display:flex;flex-direction:column;gap:10px}
+.modes{display:flex;gap:6px;flex-wrap:wrap}
+.modes button.on{background:var(--co);color:#fff;border-color:var(--co);font-weight:600}
+.code{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:8px 0;font-size:13px;line-height:1.6;overflow-x:auto}
+.code div{padding:0 10px;white-space:pre}.code .cur{background:var(--hot);font-weight:600}
+.rules div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;margin-bottom:6px}
+.rules .cur{background:var(--hot);border-color:var(--ink);font-weight:600}
+.lg{font-size:13px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:1.5px solid var(--ink)}
+</style>
+<main class="wrap">
+<section class="top"><div class="fig"><svg id="svg" role="img" aria-label="Binary tree"></svg></div><div class="side" id="side"></div></section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.nav{background:var(--co)!important;color:#fff!important;border-color:var(--co)!important;font-weight:600;min-width:96px}
+.nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}.why p{margin:0;max-width:72ch}
+.out{margin-top:20px}.out h3{font-size:17px;margin-bottom:8px}
+.boxes{display:grid;grid-template-columns:repeat(8,minmax(0,52px));border:2px solid var(--ink);width:max-content;max-width:100%}
+.boxes span{height:44px;display:grid;place-items:center;border-left:1.5px solid var(--ink);border-top:1.5px solid var(--ink);font:600 16px "JetBrains Mono",monospace}
+.boxes span:nth-child(8n+1){border-left:0}.boxes span:nth-child(-n+8){border-top:0}
+.boxes .hot{background:var(--hot)}
+.yn{display:flex;gap:16px;align-items:center;font-weight:600;font-size:18px}
+.yn span{padding:6px 18px;border-radius:999px;border:2px solid transparent}
+.yn .pick{border-color:var(--ink)}
+.key{margin-top:10px;font-weight:600;max-width:72ch}.key.ok{color:var(--ok)}.key.no{color:var(--rd)}
+</style>
+<section>
+  <div class="ctl"><button class="nav" id="back">◀ Back</button><button class="nav" id="next">Next ▶</button><span class="count" id="count"></span></div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p></div>
+  <div class="out"><h3 id="oh"></h3><div id="out"></div><div class="key" id="key"></div></div>
+</section>
+
+<style>
+.own{margin:28px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own p{margin:4px 0 12px;color:var(--mut);font-size:15px;max-width:75ch}
+.own textarea{width:100%;min-height:200px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink);font:14px/1.5 "JetBrains Mono",monospace}
+.own .ctl{margin-top:10px}#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own"><h3>Try your own tree</h3><p>One line per node: <span class="mono">value left right</span>, with <span class="mono">-</span> for no child. The first line is the root. Values must be unique whole numbers.</p>
+<textarea id="tx" spellcheck="false"></textarea>
+<div class="ctl"><button class="nav" id="run">Run</button><button id="reset">Exam tree</button><span id="err"></span></div></section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF=`50 20 70\n20 10 30\n10 - 14\n14 - 16\n30 - 35\n35 22 -\n22 - 34\n70 69 90\n69 68 -\n68 60 -\n90 85 98`;
+const KEY_B=[50,20,10,14,16,30,35,22,34,70,69,68,60,90,85,98],KEY_C=[12,18,30,72,90,87];
+const PROB3=['void prob3(struct treeNode *node_ptr) {','  if (node_ptr != NULL) {','    if (node_ptr->data % 3 == 0) {','      printf("%d ", node_ptr->data);','      prob3(node_ptr->left);','    } else if (node_ptr->data % 3 == 1) {','      printf("%d ", node_ptr->data+2);','      prob3(node_ptr->right);','    } else if (node_ptr->data % 3 == 2) {','      prob3(node_ptr->left);','      prob3(node_ptr->right);','    }','  }','}'];
+let T=null,isDef=true,tab='a',mode='post',S={},pos={a:0,b:0,c:0};
+
+function parse(txt){
+  const N={},kids=new Set();let root=null;
+  for(const raw of txt.split('\n')){const l=raw.trim();if(!l)continue;
+    const p=l.split(/\s+/);if(p.length!==3)throw'Each line needs 3 parts: "'+l+'"';
+    const [v,a,b]=p.map(x=>x==='-'?null:x);
+    if(!/^-?\d+$/.test(v)||(a&&!/^-?\d+$/.test(a))||(b&&!/^-?\d+$/.test(b)))throw'Use whole numbers or - : "'+l+'"';
+    const V=+v;if(N[V]&&N[V].def)throw V+' is listed twice';
+    N[V]=Object.assign(N[V]||{v:V},{L:a===null?null:+a,R:b===null?null:+b,def:1});
+    if(root===null)root=V;
+    for(const c of [a,b])if(c!==null){const C=+c;if(kids.has(C)||C===root)throw C+' has two parents';kids.add(C);N[C]=N[C]||{v:C,L:null,R:null}}}
+  if(root===null)throw'Enter at least one node';
+  const seen=new Set(),st=[root];while(st.length){const x=st.pop();if(seen.has(x))throw'Cycle at '+x;seen.add(x);for(const c of [N[x].L,N[x].R])if(c!==null)st.push(c)}
+  if(seen.size!==Object.keys(N).length)throw'Some nodes are not connected to the root '+root;
+  if(seen.size>31)throw'Keep it to 31 nodes or fewer';
+  return{N,root};
+}
+const ch=(v,s)=>v===null?null:T.N[v][s];
+
+function simA(){
+  const L=[],M=[['Start',0]],cls={};let bad=null;
+  const fmt=x=>x===null?'∞':x,rng=(lo,hi)=>'('+(lo===null?'−∞':lo)+', '+fmt(hi)+')';
+  L.push({cur:null,cls:{},t:'Start','r':'BST rule: every node in a left subtree is smaller than its ancestor, every node in a right subtree is larger. Carry an allowed range down: going left lowers the max, going right raises the min.'});
+  const go=(v,lo,hi)=>{if(v===null)return;const ok=(lo===null||v>lo)&&(hi===null||v<hi);cls[v]=ok?'ok':'bad';
+    if(!ok&&bad===null){bad=v;M.push(['First violation',L.length])}
+    L.push({cur:v,cls:{...cls},rng:rng(lo,hi),t:(ok?'✓ ':'✗ ')+v+' must be in '+rng(lo,hi),'r':ok?v+' fits its range. Its left child must be in '+rng(lo,v)+', its right child in '+rng(v,hi)+'.':v+' breaks the range '+rng(lo,hi)+'. It sits in the subtree of an ancestor it is on the wrong side of, so this is NOT a BST.'});
+    go(ch(v,'L'),lo,v);go(ch(v,'R'),v,hi)};
+  go(T.root,null,null);
+  M.push(['Answer',L.length]);
+  L.push({cur:null,cls:{...cls},end:1,ans:bad===null?'YES':'NO',t:'Answer: '+(bad===null?'YES':'NO'),'r':bad===null?'Every node fits its range, so it is a valid BST. (Its inorder traversal will be sorted.)':'First violation: '+bad+'. One violation is enough for NO. Quick check: an inorder traversal of a BST is sorted; this one is not.'});
+  return[L,M];
+}
+function simB(){
+  const L=[],M=[['Start',0]],cls={},out=[];
+  const name={pre:'Preorder: print, left, right',in:'Inorder: left, print, right',post:'Postorder: left, right, print'}[mode];
+  L.push({cur:null,cls:{},out:[],t:name,'r':'Recursion: at each node, do the three actions in this order. Each node is printed exactly once.'});
+  const pr=v=>{out.push(v);cls[v]='pr';const l=ch(v,'L'),r=ch(v,'R');
+    L.push({cur:v,cls:{...cls},out:out.slice(),t:'Print '+v,'r':mode==='post'?(l===null&&r===null?v+' is a leaf, so it prints as soon as it is reached.':'Both subtrees of '+v+' are finished, so now print '+v+'.'):mode==='pre'?'Preorder prints a node the moment you arrive, before its children.':'The left subtree of '+v+' is finished; print '+v+', then go right.'})};
+  const go=(v,d)=>{if(v===null)return;
+    L.push({cur:v,cls:{...cls},out:out.slice(),t:'Enter '+v,'r':mode==='pre'?'Arrive at '+v+'.':mode==='in'?'Arrive at '+v+'. Finish its left subtree first.':'Arrive at '+v+'. Don\'t print yet: finish the left subtree, then the right.'});
+    if(mode==='pre')pr(v);go(ch(v,'L'),d+1);
+    if(d===0)M.push(['Left subtree done',L.length-1]);
+    if(mode==='in')pr(v);go(ch(v,'R'),d+1);
+    if(d===0&&mode!=='pre')M.push(['Right subtree done',L.length-1]);
+    if(mode==='post')pr(v)};
+  go(T.root,0);
+  M.push(['Answer',L.length]);
+  L.push({cur:null,cls:{...cls},out:out.slice(),end:1,t:'Done: '+out.length+' nodes','r':'First output: '+out[0]+'. Last output: '+out.at(-1)+'. '+(mode==='post'?'In postorder the root is always last.':mode==='pre'?'In preorder the root is always first.':'In inorder the root sits between its two subtrees.')});
+  return[L,M];
+}
+function simC(){
+  const L=[],M=[['Start',0]],cls={},out=[];
+  L.push({cur:null,cls:{},out:[],line:0,rule:-1,t:'Call prob3(root)','r':'Each node does ONE of three things depending on data % 3. Only rule 2 visits both children.'});
+  const go=(v,from,side)=>{
+    if(v===null){L.push({cur:from,cls:{...cls},out:out.slice(),line:1,rule:-1,t:'prob3(NULL) — '+(from===null?'empty tree':from+' has no '+side+' child'),'r':'node_ptr is NULL, so nothing happens. Return to the caller.'});return}
+    const r=((v%3)+3)%3;cls[v]=cls[v]||'vis';
+    if(r===0){out.push(v);cls[v]='pr';M.push(['Print '+out.length,L.length]);
+      L.push({cur:v,cls:{...cls},out:out.slice(),line:3,rule:0,t:v+' % 3 = 0 → print '+v+', go left','r':'Rule 0 prints the value itself and visits ONLY the left child. The right subtree of '+v+' is skipped entirely'+(ch(v,'R')!==null?' (so '+ch(v,'R')+' and everything under it is never visited)':'')+'.'});go(ch(v,'L'),v,'left')}
+    else if(r===1){out.push(v+2);cls[v]='pr';M.push(['Print '+out.length,L.length]);
+      L.push({cur:v,cls:{...cls},out:out.slice(),line:6,rule:1,t:v+' % 3 = 1 → print '+v+'+2 = '+(v+2)+', go right','r':'Rule 1 prints data + 2 (not data!) and visits ONLY the right child.'+(ch(v,'L')!==null?' The left subtree ('+ch(v,'L')+'…) is skipped.':'')});go(ch(v,'R'),v,'right')}
+    else{L.push({cur:v,cls:{...cls},out:out.slice(),line:9,rule:2,t:v+' % 3 = 2 → print nothing, go left then right','r':'Rule 2 prints nothing and visits both children: the whole left side first, then the right.'});go(ch(v,'L'),v,'left');go(ch(v,'R'),v,'right')}};
+  go(T.root,null,'');
+  M.push(['Answer',L.length]);
+  L.push({cur:null,cls:{...cls},out:out.slice(),end:1,line:-1,rule:-1,t:'Output: '+out.join(' '),'r':'Grey-outline nodes were never visited — a % 3 = 0 or 1 node cuts off one of its subtrees.'});
+  return[L,M];
+}
+const build=()=>{S.a=simA();S.b=simB();S.c=simC()};
+
+let lay={};
+function layout(){const ord=[],dep={};const io=(v,d)=>{if(v===null)return;io(ch(v,'L'),d+1);ord.push(v);dep[v]=d;io(ch(v,'R'),d+1)};io(T.root,0);
+  const D=Math.max(...Object.values(dep));lay={ord,dep,D}}
+function drawTree(st){const s=$('svg'),W=s.clientWidth||700,H=s.clientHeight||340,n=lay.ord.length;
+  const gx=W/(n+1),gy=(H-60)/Math.max(1,lay.D),r=Math.max(11,Math.min(20,gx*0.46)),fs=Math.max(11,Math.min(15,r*0.8));
+  const P={};lay.ord.forEach((v,i)=>P[v]=[gx*(i+1),30+lay.dep[v]*gy]);
+  let e='',c='';
+  for(const v of lay.ord)for(const k of ['L','R']){const w=ch(v,k);if(w!==null)e+='<line x1="'+P[v][0]+'" y1="'+P[v][1]+'" x2="'+P[w][0]+'" y2="'+P[w][1]+'" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/>'}
+  const visitedMode=tab==='c';
+  for(const v of lay.ord){const k=st.cls[v],cur=st.cur===v;
+    const fill=cur?'var(--hot)':k==='pr'?'var(--co)':k==='bad'?'var(--rd)':k==='ok'?'var(--zone)':'var(--bg)';
+    const tc=!cur&&(k==='pr'||k==='bad')?'#fff':'var(--ink)';
+    const dim=visitedMode&&st.end&&!k?' stroke-dasharray="3 3" opacity=".55"':'';
+    c+='<g'+dim+'><circle cx="'+P[v][0]+'" cy="'+P[v][1]+'" r="'+r+'" fill="'+fill+'" stroke="var(--ink)" stroke-width="'+(cur?3:1.5)+'"/><text x="'+P[v][0]+'" y="'+(P[v][1]+fs*0.36)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="600" font-size="'+fs+'" fill="'+tc+'">'+v+'</text></g>';
+    if(cur&&st.rng)c+='<text x="'+P[v][0]+'" y="'+(P[v][1]+r+fs+2)+'" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" fill="var(--ink)">'+st.rng+'</text>'}
+  s.style.color='var(--ink)';s.innerHTML=e+c}
+const ro=new ResizeObserver(()=>{if(S[tab])drawTree(S[tab][0][pos[tab]])});ro.observe($('svg'));
+
+function draw(){const [L,M]=S[tab],k=pos[tab],st=L[k];
+  drawTree(st);
+  if(tab==='a')$('side').innerHTML='<div class="rules"><div class="'+(st.cur!==null&&st.cls[st.cur]==='ok'?'cur':'')+'">Left subtree: all &lt; node</div><div class="'+(st.cur!==null&&st.cls[st.cur]==='ok'?'cur':'')+'">Right subtree: all &gt; node</div></div><div class="lg"><span><i style="background:var(--zone)"></i>fits range</span><span><i style="background:var(--rd)"></i>violation</span></div>';
+  else if(tab==='b')$('side').innerHTML='<div class="modes" id="modes">'+[['pre','Preorder'],['in','Inorder'],['post','Postorder']].map(([m,n])=>'<button data-m="'+m+'"'+(m===mode?' class="on"':'')+'>'+n+'</button>').join('')+'</div><div class="rules"><div class="cur">'+{pre:'print → left → right',in:'left → print → right',post:'left → right → print'}[mode]+'</div></div><div class="lg"><span><i style="background:var(--hot)"></i>current</span><span><i style="background:var(--co)"></i>printed</span></div>';
+  else $('side').innerHTML='<div class="code mono">'+PROB3.map((t,i)=>'<div'+(i===st.line?' class="cur"':'')+'>'+t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>').join('')+'</div><div class="rules">'+['%3 = 0: print data, go LEFT only','%3 = 1: print data+2, go RIGHT only','%3 = 2: print nothing, go left then right'].map((t,i)=>'<div'+(i===st.rule?' class="cur"':'')+'>'+t+'</div>').join('')+'</div>';
+  $('wt').textContent=st.t;$('wr').textContent=st.r;
+  let kt='',kc='key';
+  if(tab==='a'){$('oh').textContent='Is this a valid Binary Search Tree?';$('out').innerHTML='<div class="yn"><span class="'+(st.ans==='YES'?'pick':'')+'">YES</span><span class="'+(st.ans==='NO'?'pick':'')+'">NO</span></div>';
+    if(st.end&&isDef){kc+=st.ans==='NO'?' ok':' no';kt=st.ans==='NO'?'✓ Matches the answer key (NO)':'✗ Differs from the key'}}
+  else{const o=st.out,nb=tab==='c'?Math.max(12,o.length):Math.max(16,Math.ceil(lay.ord.length/8)*8);
+    $('oh').textContent=tab==='c'?'Output':'Nodes in the order visited ('+{pre:'preorder',in:'inorder',post:'postorder'}[mode]+')';
+    $('out').innerHTML='<div class="boxes">'+Array.from({length:nb},(_,i)=>'<span'+(i===o.length-1&&!st.end?' class="hot"':'')+'>'+(o[i]??'')+'</span>').join('')+'</div>';
+    if(st.end&&isDef){if(tab==='c'){const ok=o.join()===KEY_C.join();kc+=ok?' ok':' no';kt=ok?'✓ Matches the answer key':'✗ Differs from the key'}
+      else if(mode==='pre'){kc+=' ok';kt='✓ This is exactly the list printed on the key — so the key shows PREORDER, not postorder.'}
+      else if(mode==='post'){kc+=' no';kt='The key\'s list (50 20 10 14 …) is the preorder. For postorder, the correct answer is the one above: first 16, last 50.'}}}
+  $('key').className=kc;$('key').textContent=kt;
+  $('count').textContent='Step '+(k+1)+' / '+L.length;
+  $('back').disabled=k===0;$('next').disabled=k===L.length-1;
+  const cur=M.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=M.map(m=>'<button data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+m[0]+'</button>').join('');
+  document.querySelectorAll('#tabs button').forEach(b=>b.className=b.dataset.t===tab?'on':'');
+}
+$('side').onclick=e=>{const b=e.target.closest('button[data-m]');if(b){mode=b.dataset.m;S.b=simB();pos.b=0;draw()}};
+$('next').onclick=()=>{if(pos[tab]<S[tab][0].length-1){pos[tab]++;draw()}};
+$('back').onclick=()=>{if(pos[tab]>0){pos[tab]--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){pos[tab]=+b.dataset.j;draw()}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+const load=txt=>{T=parse(txt);isDef=txt.trim()===DEF;layout();build();pos={a:0,b:0,c:0};draw()};
+$('run').onclick=()=>{try{load($('tx').value);$('err').textContent='';window.scrollTo({top:0,behavior:'smooth'})}catch(e){$('err').textContent=String(e)}};
+$('reset').onclick=()=>{$('tx').value=DEF;$('err').textContent='';load(DEF)};
+$('tx').value=DEF;load(DEF);
+}
+</script>
+</body>
+</html>

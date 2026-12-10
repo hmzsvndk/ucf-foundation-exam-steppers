@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>makeBalance Run Time Stepper — FE Fall 2021 AAT A1</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e3e1da;
+    --accent:#2f5bd3; --accentbg:#e9efff; --ok:#1b7f4b; --okbg:#e5f5ec;
+    --bad:#b42318; --badbg:#fde9e7; --nodebg:#fff;
+    --cL:#2f5bd3; --cR:#c26a00; --cS:#1b7f4b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16171a; --card:#1f2125; --ink:#e7e7e4; --muted:#9aa0a6; --line:#33363c;
+      --accent:#8aa8ff; --accentbg:#22305a; --ok:#6fd39c; --okbg:#173527; --bad:#ff8a7d; --badbg:#3d1b18; --nodebg:#1f2125;
+      --cL:#8aa8ff; --cR:#f0b65a; --cS:#6fd39c; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-radius:4px;white-space:pre}
+  .ln.cur{background:var(--accentbg);outline:1px solid var(--accent)}
+  .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  .jump button{font-size:12.5px;padding:4px 9px}
+  .jump button.on{background:var(--accentbg);border-color:var(--accent)}
+  .stepno{color:var(--muted);font-size:13px;margin-left:auto}
+  .rule{border-left:4px solid var(--accent);padding:8px 10px;background:var(--accentbg);border-radius:6px}
+  .rule.ok{border-color:var(--ok);background:var(--okbg)}
+  .rule b.t{display:block;margin-bottom:2px}
+  .rule .eq{font:15px ui-monospace,Menlo,Consolas,monospace;margin-top:6px;padding:6px 8px;background:var(--card);border-radius:6px;overflow-x:auto;white-space:nowrap}
+  code{font:13px ui-monospace,Menlo,Consolas,monospace}
+  svg{width:100%;height:auto;display:block}
+  table{border-collapse:collapse;font:13px ui-monospace,Menlo,monospace;margin-top:8px;width:100%}
+  td,th{border:1px solid var(--line);padding:3px 8px;text-align:right}
+  th{color:var(--muted);font-weight:600}
+  tr.hl td{background:var(--accentbg)}
+  tr.tot td{font-weight:700}
+  .ans{font:14px/1.7 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:2px solid var(--ink);border-radius:6px;min-height:44px;overflow-x:auto;white-space:nowrap}
+  .ans .new{background:var(--accentbg);border-radius:4px;padding:0 3px}
+  .scorebar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .sc{font-size:12.5px;padding:3px 8px;border-radius:12px;border:1px solid var(--line);color:var(--muted)}
+  .sc.got{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .sc.lost{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+  .grid{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:14px}
+  input[type=text]{font:13px ui-monospace,Menlo,monospace;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+  .tryrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .msg{font-size:13px;color:var(--bad);margin-top:6px}
+  .out{font:13.5px ui-monospace,Menlo,monospace;margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:6px}
+  .ex button{font-size:12.5px;padding:3px 9px}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .sw{display:inline-block;width:14px;height:3px;vertical-align:3px;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>makeBalance — worst-case run time</h1>
+  <div class="sub">FE Fall 2021 · Algorithms &amp; Analysis Tools Part A Q1 · ANL · 10 pts</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="reset">Reset</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="controls jump" id="jump" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card"><div class="rule" id="rule"></div></div>
+
+  <div class="card">
+    <div class="lbl">Answer box (what you write)</div>
+    <div class="ans" id="ans"></div>
+    <div class="scorebar" id="score"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Recursion tree (worst case, n = 3) — each node is one call, labeled k</div>
+    <div id="tree"></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--cL)"></span>left: target − w[k]</span>
+      <span><span class="sw" style="background:var(--cR)"></span>right: target + w[k]</span>
+      <span><span class="sw" style="background:var(--cS)"></span>skip: target</span>
+    </div>
+    <table id="lv"></table>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code — line that matters this step</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Try your own — run the real code and count calls</div>
+    <div class="grid">
+      <span>weights</span><input type="text" id="w" value="6, 2, 19, 1">
+      <span>target T</span><input type="text" id="t" value="1000">
+    </div>
+    <div class="tryrow"><button id="run" class="primary">Run</button></div>
+    <div class="tryrow ex">
+      <span class="hint" style="margin:0">Examples:</span>
+      <button data-w="6, 2, 19, 1" data-t="12">exam: T = 12 (balances)</button>
+      <button data-w="6, 2, 19, 1" data-t="1000">impossible T (worst case)</button>
+      <button data-w="1, 2, 3, 4, 5, 6, 7, 8" data-t="9999">n = 8 worst case</button>
+    </div>
+    <div class="out" id="out"></div>
+    <div class="hint">Worst case = target can never be balanced, so <code>left</code> and <code>right</code> both return 0 and all 3 calls run at every level. Max 12 weights.</div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<script>
+const CODE=[
+ 'int makeBalance(int weights[], int n, int target) {',
+ '    return makeBalanceRec(weights, n, 0, target);',
+ '}',
+ 'int makeBalanceRec(int weights[], int n, int k, int target) {',
+ '    if (k == n) return target == 0;',
+ '    int left = makeBalanceRec(weights, n, k+1, target-weights[k]);',
+ '    if (left) return 1;',
+ '    int right = makeBalanceRec(weights, n, k+1, target+weights[k]);',
+ '    if (right) return 1;',
+ '    return makeBalanceRec(weights, n, k+1, target);',
+ '}'
+];
+const S=n=>'<sup>'+n+'</sup>';
+const SUM=(lo,hi,body)=>'Σ<sub>i='+lo+'</sub><sup>'+hi+'</sup> '+body;
+
+// Each step: lines = answer-box lines visible after this step (index), new = which line is new
+const STEPS=[
+ {title:'What is n?',text:'Each call works on the weights from index k to n−1. So the <b>remaining size</b> is n − k. Going from k to k+1 means the problem gets 1 smaller. Let T(n) = run time for n remaining weights.',code:[3],ans:0,lv:[]},
+ {title:'Base case',text:'When k == n there are 0 weights left: one comparison, constant time.',eq:'T(0) = 1',code:[4],ans:1,lv:[3]},
+ {title:'How many recursive calls? Worst case: 3',text:'Each call can make up to <b>3</b> calls, each with k+1 (size n−1). The early <code>return 1</code>s only <i>help</i> — worst case they never fire (no balance exists), so all 3 run.',code:[5,7,9],ans:1,lv:[0,1]},
+ {title:'Recurrence (4 pts)',text:'3 subproblems of size n−1, plus constant extra work (a subtraction, an addition, two ifs).',eq:'T(n) = 3T(n−1) + 1',code:[5,7,9],ans:2,cp:'rec',lv:[0,1]},
+ {title:'Iterate once',text:'Substitute T(n−1) = 3T(n−2) + 1.',eq:'T(n) = 3(3T(n−2) + 1) + 1 = 9T(n−2) + 4',ans:3,cp:'it',lv:[0,1,2]},
+ {title:'Iterate twice',text:'Substitute T(n−2) = 3T(n−3) + 1.',eq:'T(n) = 9(3T(n−3) + 1) + 4 = 27T(n−3) + 13',ans:4,lv:[0,1,2,3]},
+ {title:'General pattern after k steps',text:'Coefficient is 3'+S('k')+'. The constants 1, 4, 13 are 1, 1+3, 1+3+9 → a geometric sum.',eq:'T(n) = 3'+S('k')+'T(n−k) + '+SUM(0,'k−1','3'+S('i')),ans:5,lv:[0,1,2,3]},
+ {title:'Plug in k = n (hit the base case) — solve (4 pts)',text:'T(n−n) = T(0) = 1, so 3'+S('n')+'·1 is the last term of the sum.',eq:'T(n) = 3'+S('n')+' + '+SUM(0,'n−1','3'+S('i'))+' = '+SUM(0,'n','3'+S('i')),ans:6,cp:'solve',lv:[0,1,2,3]},
+ {title:'Geometric sum',text:'Σ r'+S('i')+' from 0 to n = (r'+S('n+1')+' − 1)/(r − 1). With r = 3: divide by 2. Check n = 3: (81−1)/2 = 40 = 1+3+9+27 calls in the tree. ✓',eq:'T(n) = (3'+S('n+1')+' − 1) / 2',ans:7,lv:[0,1,2,3],tot:true},
+ {title:'Final answer (2 pts): O(3'+S('n')+')',text:'Drop the constant ½ and the −1; 3'+S('n+1')+' = 3·3'+S('n')+'. (O(3'+S('n−1')+') or O(3'+S('n+1')+') also get full credit.) A polynomial answer like O(n²) gets <b>0/10</b>.',eq:'T(n) = O(3'+S('n')+')',ans:8,cp:'final',kind:'ok',lv:[0,1,2,3],tot:true}
+];
+const ANS=[
+ 'T(0) = 1',
+ 'T(n) = 3T(n−1) + 1',
+ '     = 9T(n−2) + 4',
+ '     = 27T(n−3) + 13',
+ '     = 3'+S('k')+'T(n−k) + '+SUM(0,'k−1','3'+S('i')),
+ 'k = n: T(n) = 3'+S('n')+' + '+SUM(0,'n−1','3'+S('i'))+' = '+SUM(0,'n','3'+S('i')),
+ '     = (3'+S('n+1')+' − 1)/2',
+ '     = <b>O(3'+S('n')+')</b>'
+];
+let cur=0;
+
+function render(){
+  const st=STEPS[cur];
+  const r=document.getElementById('rule'); r.className='rule'+(st.kind?' '+st.kind:'');
+  r.innerHTML='<b class="t">'+st.title+'</b>'+st.text+(st.eq?'<div class="eq">'+st.eq+'</div>':'');
+  document.getElementById('stepno').textContent='Step '+(cur+1)+' / '+STEPS.length;
+  document.getElementById('back').disabled=cur===0;
+  document.getElementById('next').disabled=cur===STEPS.length-1;
+  document.getElementById('code').innerHTML=CODE.map((l,k)=>'<span class="ln'+((st.code||[]).includes(k)?' cur':'')+'">'+esc(l)+'</span>').join('');
+  const prev=cur>0?STEPS[cur-1].ans:0;
+  document.getElementById('ans').innerHTML=st.ans? ANS.slice(0,st.ans).map((l,i)=>i>=prev?'<span class="new">'+l+'</span>':l).join('<br>') : '<span class="hint">(empty)</span>';
+  const done=k=>STEPS.findIndex(s=>s.cp===k)<=cur;
+  const items=[['rec','recurrence',4],['solve','solve it',4],['final','final answer',2]];
+  let tot=0;
+  document.getElementById('score').innerHTML=items.map(([k,l,p])=>{const g=done(k); if(g)tot+=p; return '<span class="sc '+(g?'got':'')+'">'+(g?'✓ ':'')+l+' ('+p+')</span>';}).join('')+'<span class="sc" style="font-weight:700">'+tot+' / 10</span>';
+  document.getElementById('tree').innerHTML=tree(st.lv);
+  let t='<tr><th>level (k)</th><th>size n−k</th><th>calls = 3<sup>k</sup></th><th>work</th></tr>';
+  let sum=0;
+  for(let k=0;k<=3;k++){ sum+=3**k; t+='<tr class="'+(st.lv.includes(k)?'hl':'')+'"><td>'+k+'</td><td>'+(3-k)+'</td><td>'+(3**k)+'</td><td>'+(3**k)+' × 1</td></tr>'; }
+  if(st.tot) t+='<tr class="tot"><td colspan="2">total</td><td>'+sum+'</td><td>(3<sup>4</sup>−1)/2 = 40</td></tr>';
+  document.getElementById('lv').innerHTML=t;
+  const J=[['rec','recurrence'],['it','iterate'],['solve','plug k = n'],['final','O(3ⁿ)']];
+  document.getElementById('jump').innerHTML='<span class="hint" style="margin:0 4px 0 0">Jump:</span>'+J.map(([k,l])=>{const i=STEPS.findIndex(s=>s.cp===k);return '<button data-k="'+i+'" class="'+(st.cp===k?'on':'')+'">'+l+'</button>';}).join('');
+  document.querySelectorAll('#jump button').forEach(b=>b.onclick=()=>{cur=+b.dataset.k;render();});
+}
+
+function tree(lv){
+  // full ternary tree depth 3 → 27 leaves
+  const leaves=27, DX=13, W=leaves*DX+20, DY=48, PY=16, H=PY*2+3*DY;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace">';
+  const pos=(d,i)=>{ const span=leaves/3**d; return [10+DX*(i*span+span/2-0.5)+DX/2, PY+d*DY]; };
+  const cols=['var(--cL)','var(--cR)','var(--cS)'];
+  for(let d=0;d<3;d++) for(let i=0;i<3**d;i++) for(let c=0;c<3;c++){
+    const [x1,y1]=pos(d,i), [x2,y2]=pos(d+1,i*3+c);
+    const on=lv.includes(d+1);
+    s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(on?cols[c]:'var(--line)')+'" stroke-width="'+(on?1.6:1)+'"/>';
+  }
+  for(let d=0;d<=3;d++) for(let i=0;i<3**d;i++){
+    const [x,y]=pos(d,i), on=lv.includes(d), r=d<3?9:5.5;
+    s+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(on?'var(--accentbg)':'var(--nodebg)')+'" stroke="'+(on?'var(--accent)':'var(--muted)')+'" stroke-width="1.5"/>';
+    if(d<3) s+='<text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle" font-size="9.5" fill="var(--ink)">'+d+'</text>';
+  }
+  for(let d=0;d<=3;d++) s+='<text x="'+(W-2)+'" y="'+(PY+d*DY+4)+'" text-anchor="end" font-size="10" fill="var(--muted)">'+(3**d)+'</text>';
+  return s+'</svg>';
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function runReal(){
+  const msg=document.getElementById('msg'); msg.textContent='';
+  const w=document.getElementById('w').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const t=document.getElementById('t').value.trim();
+  if(!w.length||w.length>12){ msg.textContent='Enter 1–12 weights.'; return; }
+  for(const x of w.concat([t])) if(!/^-?\d{1,6}$/.test(x)){ msg.textContent='"'+x+'" is not an int.'; return; }
+  const W=w.map(Number), n=W.length; let calls=0, perLevel=Array(n+1).fill(0);
+  function rec(k,target){ calls++; perLevel[k]++;
+    if(k===n) return target===0?1:0;
+    if(rec(k+1,target-W[k])) return 1;
+    if(rec(k+1,target+W[k])) return 1;
+    return rec(k+1,target); }
+  const res=rec(0,+t);
+  const worst=(3**(n+1)-1)/2;
+  document.getElementById('out').innerHTML='n = '+n+' · returned <b>'+res+'</b> · calls made = <b>'+calls.toLocaleString()+'</b><br>worst-case bound (3<sup>n+1</sup>−1)/2 = '+worst.toLocaleString()+(calls===worst?' <b style="color:var(--ok)">← hit exactly (worst case)</b>':' (stopped early — not the worst case)')+
+    '<br>calls per level: '+perLevel.map((c,k)=>'k'+k+': '+c).join(' · ');
+}
+document.getElementById('next').onclick=()=>{ if(cur<STEPS.length-1){cur++;render();} };
+document.getElementById('back').onclick=()=>{ if(cur>0){cur--;render();} };
+document.getElementById('reset').onclick=()=>{cur=0;render();};
+document.getElementById('run').onclick=runReal;
+document.querySelectorAll('.ex button').forEach(b=>b.onclick=()=>{document.getElementById('w').value=b.dataset.w;document.getElementById('t').value=b.dataset.t;runReal();});
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(e.key==='ArrowRight')document.getElementById('next').click(); if(e.key==='ArrowLeft')document.getElementById('back').click(); });
+render(); runReal();
+</script>
+</body>
+</html>

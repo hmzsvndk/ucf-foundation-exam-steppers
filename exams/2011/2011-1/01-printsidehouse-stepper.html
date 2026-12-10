@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>printSideHouse Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-sheet clarity, one thing moving at a time.
+   IDEA: the call stack as a pile of exam answer cards, the screen as a terminal.
+   PICTURE: code | stack of frames | screen output, stepping together.
+   COLOUR and TYPE: white sheet / near-black night, cobalt for "now", green true, red false; Inter Tight + JetBrains Mono for code.
+   LAYOUT: modest title, stepper fills first screen, controls under it, explain box, then try-your-own. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121418);--ink:light-dark(#16181d,#eceef2);--mut:light-dark(#5d6370,#9aa1ad);
+--card:light-dark(#f4f5f7,#1c1f25);--line:light-dark(#dfe2e7,#2c3038);
+--now:light-dark(#2f5bff,#7d9bff);--nowbg:light-dark(#e6ecff,#1f2a4d);
+--yes:light-dark(#1d8a4c,#5fd394);--no:light-dark(#d23b2a,#ff7d6e);
+--term:#0f1115;--termink:#e9edf3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr);gap:14px;margin-top:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:14px;font-weight:600;color:var(--mut);margin:0 0 8px}
+pre.code{margin:0;font:14px/1.7 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-radius:6px;white-space:pre}
+.ln.on{background:var(--nowbg);outline:2px solid var(--now)}
+.ln .n{color:var(--mut);display:inline-block;width:1.6em}
+.pts{float:right;color:var(--mut);font-size:12px}
+.stack{display:flex;flex-direction:column;gap:6px;min-height:240px;justify-content:flex-start}
+.fr{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:7px 10px;font:13px/1.45 "JetBrains Mono",monospace}
+.fr b{font-weight:600}
+.fr.top{border:2px solid var(--now)}
+.fr.ret{opacity:.45;border-style:dashed}
+.fr small{display:block;color:var(--mut);font-family:"Inter Tight",sans-serif;font-size:13px}
+.base{font:12px "Inter Tight",sans-serif;color:var(--mut);text-align:center;border-top:2px solid var(--ink);padding-top:3px;margin-top:2px}
+.term{background:var(--term);color:var(--termink);border-radius:12px;padding:12px 14px;font:16px/1.5 "JetBrains Mono",monospace;min-height:240px}
+.term h2{color:#9aa1ad}
+.row{white-space:pre;letter-spacing:2px}
+.row.new{color:#ffd76a}
+.row .k{color:#6c7380;letter-spacing:0;font-size:12px;margin-left:10px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px "Inter Tight",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--now);color:#fff;border-color:var(--now)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.cnt{color:var(--mut);font-size:14px;margin-left:auto;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.jumps button{font-size:14px;min-height:38px;padding:0 12px}
+.explain{margin-top:12px;border-left:4px solid var(--now);background:var(--card);border-radius:0 10px 10px 0;padding:12px 16px;font-size:17px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;margin-right:6px;color:#fff;background:var(--now)}
+.tag.t{background:var(--yes)}.tag.f{background:var(--no)}
+.key{margin-top:10px;font-weight:600}
+.key.ok{color:var(--yes)}.key.bad{color:var(--no)}
+.try{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+input{font:16px "JetBrains Mono",monospace;width:90px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.err{color:var(--no);font-size:14px;min-height:1.4em;margin-top:6px}
+.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.notes p{margin:0 0 6px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid .panel:first-child{grid-column:1/-1}}
+@media(max-width:600px){.grid,.notes{grid-template-columns:minmax(0,1fr)}.cnt{margin-left:0;width:100%}pre.code{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.fr,.row,.ln{transition:background .2s,outline-color .2s,opacity .2s}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>printSideHouse: print, recurse, print again</h1>
+  <p class="sub">Each call prints <b>min</b> stars on the way down, and prints them again on the way back up, except when <b>min == max</b>, so the middle row appears only once.</p>
+
+  <div class="grid">
+    <div class="panel"><h2>Code (Spring 2011, Q1)</h2><pre class="code" id="code"></pre></div>
+    <div class="panel"><h2>Call stack (top = running)</h2><div class="stack" id="stack"></div></div>
+    <div class="term"><h2>Screen</h2><div id="screen"></div></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="back">◀ Back</button>
+    <button id="next" class="pri">Next ▶</button>
+    <button id="reset">Restart</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain"></div>
+  <div class="key" id="key"></div>
+</div>
+
+<div class="band">
+  <div class="notes">
+    <div class="panel">
+      <h2>Try your own call</h2>
+      <form class="try" id="form">
+        <label>min<input id="mn" type="number" value="3" inputmode="numeric"></label>
+        <label>max<input id="mx" type="number" value="5" inputmode="numeric"></label>
+        <button class="pri" type="submit">Run</button>
+        <button type="button" id="exam">Exam: (3, 5)</button>
+      </form>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="panel">
+      <h2>Where the 10 points are</h2>
+      <p>2: first <code>printRow('*', min)</code></p>
+      <p>2 + 3: <code>if (min &lt; max)</code> with the call <code>printSideHouse(min + 1, max)</code></p>
+      <p>1 + 2: <code>if (min != max)</code> guarding the second <code>printRow</code></p>
+      <p style="color:var(--mut)">Grader note: 3 points go to making the middle row print only once.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const CODE=[
+ ["void printSideHouse(int min, int max)",""],
+ ["{",""],
+ ["    printRow('*', min);","2"],
+ ["    if (min < max)","2"],
+ ["        printSideHouse(min + 1, max);","3"],
+ ["    if (min != max)","1"],
+ ["        printRow('*', min);","2"],
+ ["}",""]
+];
+const $=id=>document.getElementById(id);
+let steps=[],i=0,expected=[];
+
+function sim(mn,mx){
+  const st=[],out=[],stack=[];
+  const snap=(line,kind,msg,extra={})=>st.push(Object.assign({line,kind,msg,stack:stack.map(f=>({...f})),out:[...out]},extra));
+  function rec(a,b,d){
+    stack.push({a,b,at:0});
+    snap(0,"call",d?`New call printSideHouse(${a}, ${b}) is pushed on top. min = ${a}, max = ${b}.`:`main calls printSideHouse(${a}, ${b}). One frame on the stack.`);
+    out.push(a);stack.at(-1).at=2;
+    snap(2,"print",`printRow('*', min) prints ${a} star${a==1?"":"s"}. This is the row on the way down.`,{newRow:out.length-1});
+    stack.at(-1).at=3;
+    if(a<b){
+      snap(3,"true",`${a} < ${b} is true, so recurse with min + 1 = ${a+1}. This frame pauses here and waits.`);
+      stack.at(-1).at=4;
+      rec(a+1,b,d+1);
+      stack.at(-1).at=5;
+    }else{
+      snap(3,"false",`${a} < ${b} is false, so no recursive call. Base case: this is the widest row, the peak of the house.`,{base:true});
+      stack.at(-1).at=5;
+    }
+    if(a!=b){
+      out.push(a);stack.at(-1).at=6;
+      snap(6,"print2",`Back in printSideHouse(${a}, ${b}). ${a} != ${b} is true, so it prints ${a} star${a==1?"":"s"} again on the way back up.`,{newRow:out.length-1});
+    }else{
+      snap(5,"skip",`${a} != ${b} is false, so the second printRow is skipped. That's why the middle row prints only once (the 3-point grading detail).`);
+    }
+    stack.at(-1).at=7;stack.at(-1).ret=true;
+    snap(7,"return",d?`printSideHouse(${a}, ${b}) finishes. Its frame is popped and control returns to printSideHouse(${a-1}, ${b}).`:`printSideHouse(${a}, ${b}) finishes and returns to main. Done.`);
+    stack.pop();
+  }
+  rec(mn,mx,0);
+  return st;
+}
+function key(mn,mx){const r=[];for(let k=mn;k<=mx;k++)r.push(k);for(let k=mx-1;k>=mn;k--)r.push(k);return r}
+
+function load(mn,mx){
+  steps=sim(mn,mx);expected=key(mn,mx);i=0;
+  const firstBase=steps.findIndex(s=>s.base),firstUp=steps.findIndex(s=>s.kind=="print2"||s.kind=="skip");
+  const firstPrint2=steps.findIndex(s=>s.kind=="print2");
+  const J=[["Start",0],["Base case (peak)",firstBase],["Middle row skip",firstUp],["First row back up",firstPrint2],["Done",steps.length-1]].filter(j=>j[1]>=0);
+  $("jumps").innerHTML=J.map(j=>`<button data-j="${j[1]}">${j[0]}</button>`).join("");
+  render();
+}
+const LBL={call:["Call",""],print:["Print",""],true:["true","t"],false:["false","f"],print2:["true","t"],skip:["false","f"],return:["Return",""]};
+
+function render(){
+  const s=steps[i];
+  $("code").innerHTML=CODE.map((c,k)=>`<span class="ln${k==s.line?" on":""}"><span class="n">${k+1}</span>${c[0].replace(/&/g,"&amp;").replace(/</g,"&lt;")}${c[1]?`<span class="pts">${c[1]} pts</span>`:""}</span>`).join("");
+  const n=s.stack.length;
+  $("stack").innerHTML=s.stack.map((f,k)=>{
+    const top=k==n-1;
+    const note=f.ret?"returning…":top?`running line ${f.at+1}`:`paused at line ${f.at+1}, waiting for the call above`;
+    return `<div class="fr${top?" top":""}${f.ret?" ret":""}"><b>printSideHouse(${f.a}, ${f.b})</b><small>min = ${f.a}, max = ${f.b} · ${note}</small></div>`;
+  }).reverse().join("")+`<div class="base">main</div>`;
+  $("screen").innerHTML=s.out.length?s.out.map((r,k)=>`<div class="row${k===s.newRow?" new":""}">${"*".repeat(r)}<span class="k">${r}</span></div>`).join(""):`<div class="row" style="color:#6c7380">(nothing printed yet)</div>`;
+  const l=LBL[s.kind];
+  $("explain").innerHTML=`<span class="tag ${l[1]}">${l[0]}</span>${s.msg}`;
+  $("cnt").textContent=`Step ${i+1} of ${steps.length}`;
+  $("back").disabled=i==0;$("next").disabled=i==steps.length-1;
+  const kel=$("key");
+  if(i==steps.length-1){
+    const ok=s.out.join()==expected.join();
+    kel.className="key "+(ok?"ok":"bad");
+    kel.textContent=ok?`✓ Output matches the answer key: rows ${expected.join(", ")}.`:`✗ Output differs from expected rows ${expected.join(", ")}.`;
+  }else{kel.textContent="";kel.className="key"}
+}
+const go=k=>{i=Math.max(0,Math.min(steps.length-1,k));render()};
+$("next").onclick=()=>go(i+1);
+$("back").onclick=()=>go(i-1);
+$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.j)};
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight")go(i+1);if(e.key=="ArrowLeft")go(i-1)});
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const mn=parseInt($("mn").value,10),mx=parseInt($("mx").value,10);
+  let err="";
+  if(isNaN(mn)||isNaN(mx))err="Enter two whole numbers.";
+  else if(mn<1||mx>20)err="Keep values between 1 and 20.";
+  else if(mn>mx)err="min must be ≤ max (the exam assumes this).";
+  else if(mx-mn>7)err="Keep max − min at 7 or less so the steps stay readable.";
+  $("err").textContent=err;
+  if(!err)load(mn,mx);
+};
+$("exam").onclick=()=>{$("mn").value=3;$("mx").value=5;$("err").textContent="";load(3,5)};
+load(3,5);
+}
+</script>
+</body>
+</html>

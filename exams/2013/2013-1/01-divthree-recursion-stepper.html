@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>divThree Recursion Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, one question, no fluff
+   IDEA: the exam's answer boxes: list nodes in a row + the call stack as a pile of frames
+   PICTURE: linked list with a moving "head" pointer, stack beside the answer code
+   COLOUR and TYPE: sky band, white/night ground, orange for the current step; Outfit + Inter, mono for code
+   LAYOUT: band title, then list, then stack | code, then step text and controls; stacks below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#566a80,#9db0c6);--card:light-dark(#f1f6fb,#122339);--line:light-dark(#d3e0ec,#26405c);--sky:#4fb3e8;--or:#ff7a1a;--ok:light-dark(#d9effb,#173f5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--sky);color:#10223a}
+h1{font:600 clamp(28px,4vw,40px)/1.05 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:62ch}
+h2{font:600 17px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.wrap{max-width:1100px;margin:0 auto}
+.list{display:flex;align-items:flex-end;gap:0;overflow-x:auto;padding:30px 4px 10px}
+.nd{flex:none;display:flex;flex-direction:column;align-items:center;position:relative}
+.ptr{height:24px;font:600 13px Inter;color:var(--or);visibility:hidden}
+.nd.cur .ptr{visibility:visible}
+.box{display:grid;grid-template-columns:52px 30px;border:2px solid var(--line);border-radius:6px;background:var(--card);font:600 18px 'JetBrains Mono',monospace;transition:border-color .2s,background .2s}
+.box span{padding:10px 0;text-align:center}.box span+span{border-left:2px solid var(--line);color:var(--mut);font-size:14px;align-self:center}
+.nm{font-size:13px;color:var(--mut);margin-top:4px}
+.nd.cur .box{border-color:var(--or);box-shadow:0 0 0 3px color-mix(in srgb,var(--or) 25%,transparent)}
+.nd.no .box{opacity:.45}
+.nd.hit .box{background:var(--sky);border-color:var(--sky);color:#10223a}
+.arr{flex:none;width:30px;height:2px;background:var(--mut);margin:0 2px 44px;position:relative}
+.arr::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--mut)}
+.null .box{grid-template-columns:64px;border-style:dashed}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px;margin-top:14px}
+.panel{border:1px solid var(--line);border-radius:10px;padding:14px}
+.stack{display:flex;flex-direction:column-reverse;gap:6px}
+.fr{border:2px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fr b{font:600 14px 'JetBrains Mono',monospace}
+.fr.active{border-color:var(--or)}
+.fr.ret{background:var(--ok);border-color:var(--sky)}
+.fr small{color:var(--mut)}
+.empty{color:var(--mut);font-size:14px}
+pre{margin:0;font:14px/1.7 'JetBrains Mono',monospace;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:0 6px;border-radius:4px;white-space:pre}
+.ln.on{background:color-mix(in srgb,var(--or) 22%,transparent)}
+.pt{font:600 12px Inter;color:var(--mut);align-self:center}
+.ln.on .pt{color:var(--or)}
+.say{margin-top:16px;border-left:4px solid var(--or);padding:10px 14px;background:var(--card);border-radius:0 8px 8px 0}
+.say .m{font:600 17px/1.4 Inter;margin:0 0 4px}.say .r{margin:0;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input{font:500 16px Inter;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.jmp{font-size:14px;min-height:38px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#cnt{color:var(--mut);font-size:14px;margin-left:auto}
+.try{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.try input{flex:1 1 220px}
+#warn{color:var(--or);font-size:14px;margin:6px 0 0;min-height:1em}
+.keys{margin:18px 0 0;padding-left:20px;color:var(--mut);font-size:15px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}#cnt{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.box{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>divThree: find the node divisible by 3</h1>
+<p>Spring 2013 FE, Part A Q1 (10 pts). Step through every recursive call on a sample list, watch the stack grow, then watch the answer pass back up.</p>
+</div></header>
+<main class="band"><div class="wrap">
+<h2>The list (head points at the orange box)</h2>
+<div class="list" id="list"></div>
+<div class="grid">
+<section class="panel"><h2>Call stack (top = newest call)</h2><div class="stack" id="stack"></div></section>
+<section class="panel"><h2>Answer code + points</h2><pre id="code"></pre></section>
+</div>
+<div class="say"><p class="m" id="msg"></p><p class="r" id="rule"></p></div>
+<div class="ctl">
+<button id="back">← Back</button><button id="next" class="pri">Next →</button>
+<span id="cnt"></span>
+</div>
+<div class="ctl" id="jumps"></div>
+<div class="try">
+<h2>Try your own list</h2>
+<div class="ctl" style="margin-top:0">
+<input id="inp" inputmode="numeric" aria-label="List values, comma separated" placeholder="e.g. 7, 4, 11, 9, 5">
+<button id="run" class="pri">Run</button>
+</div>
+<div class="ctl">
+<button class="jmp" data-p="7,4,11,9,5">Sample (9 is ÷3)</button>
+<button class="jmp" data-p="2,4,8,10">No match → NULL</button>
+<button class="jmp" data-p="6,1,2">Match at head</button>
+<button class="jmp" data-p="">Empty list</button>
+</div>
+<p id="warn"></p>
+<ul class="keys">
+<li>NULL check must come <b>before</b> head-&gt;data, or the last call crashes.</li>
+<li>Return <b>head</b> (the pointer), not head-&gt;data.</li>
+<li>Write <b>return</b> in front of the recursive call, or the answer is lost on the way up.</li>
+</ul>
+</div>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CODE=[
+['sig','struct node* divThree(struct node* head) {',''],
+['nullchk','    if (head == NULL)','+1'],
+['retnull','        return NULL;','+1'],
+['mod','    if (head->data % 3 == 0)','+2'],
+['rethead','        return head;','+2'],
+['rec','    return divThree(head->next);','+3 +1'],
+['','}','']];
+let arr=[7,4,11,9,5],steps=[],k=0;
+const L=i=>String.fromCharCode(65+i);
+const nm=i=>i<arr.length?`node ${L(i)} (${arr[i]})`:'NULL';
+const tag=i=>i<arr.length?L(i):'NULL';
+
+function build(){
+  steps=[];k=0;
+  const stack=[];let fails=0,res=null;
+  const top=()=>stack[stack.length-1];
+  const snap=o=>steps.push({...o,fails,stack:stack.map(f=>({...f}))});
+  for(let i=0;;i++){
+    stack.forEach(f=>{if(f.st==='active')f.st='wait'});
+    stack.push({cur:i,st:'active'});
+    snap({line:'sig',cur:i,kind:i?'call':'start',msg:`Call divThree(head = ${nm(i)}).`,
+      rule:i?'New stack frame: head now points one node further down the list.':'The first call gets the real head of the list.'});
+    if(i>=arr.length){
+      snap({line:'nullchk',cur:i,kind:'nullc',msg:'head == NULL → true.',rule:'We walked off the end of the list: no node was divisible by 3.'});
+      top().st='ret';top().ret='NULL';
+      snap({line:'retnull',cur:i,kind:'end',msg:'return NULL;',rule:'Base case 1. This NULL now travels back up through every waiting call.'});
+      break;
+    }
+    snap({line:'nullchk',cur:i,kind:'chk',msg:`head == NULL → false (head is ${nm(i)}).`,rule:'Safe to read head->data now.'});
+    const r=arr[i]%3;
+    if(r===0){
+      snap({line:'mod',cur:i,kind:'chk',msg:`${arr[i]} % 3 = 0 → true.`,rule:'Remainder 0 means divisible by 3. This is the node.'});
+      top().st='ret';top().ret='node '+L(i);res=i;
+      snap({line:'rethead',cur:i,kind:'end',hit:i,msg:'return head;',rule:`Base case 2. Return the pointer to node ${L(i)}. Every waiting call will pass it up.`});
+      break;
+    }
+    snap({line:'mod',cur:i,kind:'chk',msg:`${arr[i]} % 3 = ${r} → false.`,rule:'Not divisible. This node is not the answer, so ask the rest of the list.'});
+    fails++;
+    snap({line:'rec',cur:i,kind:'rec',msg:`divThree(head->next) → calls divThree(${nm(i+1)}).`,rule:'Recursive call on a list one node shorter. This frame now waits for the answer.'});
+  }
+  const out=res===null?'NULL':'node '+L(res);
+  let first=true;
+  while(stack.length>1){
+    stack.pop();const f=top();f.st='ret';f.ret=out;
+    snap({line:'rec',cur:f.cur,hit:res,kind:first?'unwind':'up',msg:`divThree(${nm(f.cur)}) receives ${out} and returns it.`,
+      rule:'The "return" in front of the recursive call passes the answer up unchanged (the final-return point).'});
+    first=false;
+  }
+  snap({line:'',cur:-1,hit:res,kind:'answer',msg:res===null?'Final answer: NULL (no node divisible by 3).':`Final answer: pointer to node ${L(res)} (data ${arr[res]}).`,
+    rule:`Matches the answer key. Total calls made: ${res===null?arr.length+1:res+1}.`});
+}
+
+const JUMPS=[['start','First call'],['rec','First recursive call'],['end','Base case hit'],['unwind','Unwinding'],['answer','Answer']];
+function jumps(){
+  $('#jumps').innerHTML=JUMPS.map(([kd,t])=>{const i=steps.findIndex(s=>s.kind===kd);
+    return `<button class="jmp" data-j="${i}" ${i<0?'disabled':''}>${t}</button>`}).join('');
+}
+
+function draw(){
+  const s=steps[k];
+  const nodes=arr.map((v,i)=>{
+    let c='nd';if(i===s.cur)c+=' cur';if(i<s.fails&&i!==s.cur)c+=' no';if(s.hit===i&&s.hit!==null&&steps[k].kind!=='chk')c+=' hit';
+    return `<div class="${c}"><div class="ptr">head ↓</div><div class="box"><span>${esc(v)}</span><span>•</span></div><div class="nm">${L(i)}</div></div><div class="arr"></div>`;
+  }).join('');
+  const nc='nd null'+(s.cur===arr.length?' cur':'');
+  $('#list').innerHTML=nodes+`<div class="${nc}"><div class="ptr">head ↓</div><div class="box"><span>NULL</span></div><div class="nm">&nbsp;</div></div>`;
+  $('#stack').innerHTML=s.stack.length?s.stack.map((f,d)=>{
+    const st=f.st==='ret'?`returns ${f.ret}`:f.st==='wait'?`waiting on divThree(${tag(f.cur+1)})`:'running';
+    return `<div class="fr ${f.st==='ret'?'ret':f.st==='active'?'active':''}"><b>divThree(${tag(f.cur)})</b><small>${esc(st)}</small></div>`;
+  }).join(''):'<p class="empty">Empty</p>';
+  $('#code').innerHTML=CODE.map(([id,t,p])=>`<div class="ln${id&&id===s.line?' on':''}"><span>${esc(t)}</span><span class="pt">${p}</span></div>`).join('');
+  $('#msg').textContent=s.msg;$('#rule').textContent=s.rule;
+  $('#cnt').textContent=`Step ${k+1} of ${steps.length}`;
+  $('#back').disabled=k===0;$('#next').disabled=k===steps.length-1;
+}
+
+function load(text){
+  const v=text.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(v.some(n=>!Number.isInteger(n))){$('#warn').textContent='Use whole numbers separated by commas.';return}
+  if(v.length>9){$('#warn').textContent='Keep it to 9 nodes or fewer.';return}
+  const m=v.filter(n=>n%3===0).length;
+  $('#warn').textContent=m>1?'The exam guarantees at most one ÷3 node; with more, this code returns the first one.':'';
+  arr=v;$('#inp').value=v.join(', ');build();jumps();draw();
+}
+
+$('#next').addEventListener('click',()=>{if(k<steps.length-1){k++;draw()}});
+$('#back').addEventListener('click',()=>{if(k>0){k--;draw()}});
+$('#jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){k=+b.dataset.j;draw()}});
+$('#run').addEventListener('click',()=>load($('#inp').value));
+$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter')load($('#inp').value)});
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>load(b.dataset.p)));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click()});
+load('7,4,11,9,5');
+}
+</script>
+</body>
+</html>

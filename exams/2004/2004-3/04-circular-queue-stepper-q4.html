@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Circular queue stepper (Q4)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,.tok,.slot,.ob,.rules b{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 12px;font-size:.95rem}
+.tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.tabs button.sel{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.expr{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:flex-end}
+.tw{display:flex;flex-direction:column;align-items:center}
+.mk{height:16px;font-size:.75rem;font-weight:600;color:var(--mark);line-height:16px}
+.tok{min-width:22px;padding:2px 4px;text-align:center;border-radius:4px;font-size:.92rem}
+.tok.done{color:var(--garb)}
+.tok.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.flag{width:2px;height:24px;background:var(--mark);align-self:flex-end;margin:0 1px;border-radius:1px}
+.vars{font-size:.88rem;color:var(--muted);margin:8px 0 0}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.stackcol{display:flex;flex-direction:column;align-items:center}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none}
+.slot{width:64px;height:28px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.95rem}
+.slot.top{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.slot.pop{background:var(--no-bg);color:var(--no);text-decoration:line-through}
+.slot.push{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.sname{font-size:.8rem;color:var(--muted);margin-top:4px}
+.out{display:flex;flex-wrap:wrap;gap:0;align-content:flex-start}
+.ob{min-width:28px;height:28px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.85rem;padding:0 3px}
+.ob.e{color:transparent}
+.ob.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.ob.op{color:var(--mark)}
+.ob.new.op{color:var(--amber-ink)}
+.ob.used{color:var(--garb);border-color:var(--rule)}
+.cnt{font-size:.8rem;color:var(--muted);margin-top:8px}
+@media (max-width:420px){ .slot{width:54px} }
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.rules{list-style:none;margin:0;padding:0;font-size:.9rem}
+.rules li{padding:5px 10px;border-radius:6px}
+.rules li.on{background:var(--hl)}
+.rules .h{font-size:.8rem;color:var(--muted);padding-top:8px}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.own input{flex:1 1 220px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+
+.q{display:flex;flex-direction:column;align-items:flex-start;overflow-x:auto;padding:2px 0}
+.qrow{display:flex}
+.qc{width:56px;display:flex;flex-direction:column;align-items:center}
+.ptr{height:20px;font-size:.8rem;font-weight:600;color:var(--ptr);font-family:"JetBrains Mono",monospace;white-space:nowrap}
+.ptr.r{color:var(--mark)}
+.box{width:56px;height:42px;border:1.5px solid var(--ink);margin-right:-1.5px;display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-size:1.05rem}
+.box.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.box.gone{background:var(--no-bg);color:var(--no);text-decoration:line-through}
+.idx{font-size:.72rem;color:var(--muted);font-family:"JetBrains Mono",monospace;height:16px}
+.info{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:.9rem}
+.info span{font-family:"JetBrains Mono",monospace}
+.chip{padding:2px 8px;border:1px solid var(--rule);border-radius:999px;background:var(--code)}
+.chip.hot{border-color:var(--ink);background:var(--amber);color:var(--amber-ink)}
+.ops{list-style:none;margin:0;padding:0;font-family:"JetBrains Mono",monospace;font-size:.9rem;columns:2;column-gap:20px}
+.ops li{padding:2px 8px;border-radius:5px;break-inside:avoid}
+.ops li.on{background:var(--hl);font-weight:600}
+.ops li.done{color:var(--garb)}
+@media (max-width:460px){.ops{columns:1}.qc,.box{width:48px}}
+.own textarea{width:100%;min-height:150px;font:16px/1.5 "JetBrains Mono",ui-monospace,monospace;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink);margin-bottom:8px}
+.own textarea:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.own input[type=number]{flex:0 1 110px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Circular queue, one statement at a time</h1>
+  <p class="sub">Q4, 10 pts: one drawing per statement. Array size 5. Here <code>front</code> = index of the first element, <code>rear</code> = index of the last element, matching the answer key.</p>
+
+  <section class="sheet">
+    <p class="lbl">Statements</p>
+    <ul class="ops" id="ops"></ul>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl" id="qlbl">Queue</p>
+    <div class="q" id="q"></div>
+    <div class="info" id="info"></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The rules</p>
+    <ul class="rules" id="rules">
+      <li data-r="enq"><b>enqueue</b>: rear = (rear + 1) % size, store the value there. front does not move.</li>
+      <li data-r="deq"><b>dequeue</b>: take the value at front, then front = (front + 1) % size. rear does not move. Draw that box empty.</li>
+      <li data-r="wrap"><b>wrap-around</b>: past the last index, % size sends the pointer back to 0.</li>
+      <li data-r="var"><b>enqueue(Q, x)</b>: use the value stored in x right now.</li>
+      <li data-r="err"><b>full / empty</b>: enqueue on a full queue or dequeue on an empty one fails; nothing changes.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <label for="opsIn">Try your own: one statement per line, like <code>enqueue(Q, 7)</code>, <code>x = dequeue(Q)</code>, <code>enqueue(Q, x)</code> or just <code>dequeue(Q)</code></label>
+    <textarea id="opsIn" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row">
+      <label for="sizeIn" style="margin:0;align-self:center">Array size</label>
+      <input id="sizeIn" type="number" min="2" max="10" value="5">
+      <button id="load" class="main">Load</button>
+      <button id="reset">Exam question</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const EXAM = ['enqueue(Q, 45);','enqueue(Q, 12);','enqueue(Q, 69);','enqueue(Q, 54);','x = dequeue(Q);','enqueue(Q, 98);','y = dequeue(Q);','enqueue(Q, y);','enqueue(Q, x);','x = dequeue(Q);'];
+  const _ = null;
+  const KEY = [
+    [[45,_,_,_,_],0,0],[[45,12,_,_,_],0,1],[[45,12,69,_,_],0,2],[[45,12,69,54,_],0,3],[[_,12,69,54,_],1,3],
+    [[_,12,69,54,98],1,4],[[_,_,69,54,98],2,4],[[12,_,69,54,98],2,0],[[12,45,69,54,98],2,1],[[12,45,_,54,98],3,1]
+  ];
+  let S = [], cur = 0, lines = [], isExam = true, keyOK = true, size = 5;
+
+  function parse(text){
+    const out = [];
+    text.split('\n').map(l => l.trim()).filter(Boolean).forEach((l, i) => {
+      let m;
+      if ((m = l.match(/^enqueue\s*\(\s*\w+\s*,\s*(-?\d+|[A-Za-z_]\w*)\s*\)\s*;?$/i))) out.push({op:'enq', arg:m[1], text:l});
+      else if ((m = l.match(/^(?:([A-Za-z_]\w*)\s*=\s*)?dequeue\s*\(\s*\w+\s*\)\s*;?$/i))) out.push({op:'deq', into:m[1] || null, text:l});
+      else throw new Error(`Line ${i+1} (“${l}”) isn’t enqueue(Q, value), dequeue(Q) or x = dequeue(Q).`);
+    });
+    if (!out.length) throw new Error('Type at least one statement.');
+    if (out.length > 30) throw new Error('Keep it to 30 statements or fewer.');
+    return out;
+  }
+
+  function build(ops, n, examMode){
+    size = n; lines = ops; S = [];
+    const a = Array(n).fill(null), vars = {};
+    let front = 0, count = 0;
+    const rearOf = () => (front + count - 1 + n) % n;
+    const snap = o => S.push(Object.assign({a:a.slice(), front, count, rear: count ? rearOf() : null, vars:{...vars}}, o));
+    snap({si:-1, msg:`Start: empty queue of size ${n}. front = 0, nothing stored yet.`,
+      rule:'<b>Rule:</b> the first enqueue goes to index 0, and front and rear both point at it.'});
+    ops.forEach((o, si) => {
+      if (o.op === 'enq'){
+        let val, fromVar = null;
+        if (/^-?\d+$/.test(o.arg)) val = +o.arg;
+        else { fromVar = o.arg; if (!(fromVar in vars)) throw new Error(`Statement ${si+1} uses ${fromVar} before it gets a value.`); val = vars[fromVar]; }
+        if (count === n){ snap({si, r:'err', msg:`Queue is full (${n} of ${n}). enqueue(${val}) fails; nothing changes.`, rule:'<b>Rule:</b> no free box, so nothing is written.'}); return; }
+        const oldRear = count ? rearOf() : null, idx = (front + count) % n;
+        a[idx] = val; count++;
+        const calc = oldRear === null ? `queue was empty → rear = front = ${idx}` : `rear = (${oldRear} + 1) % ${n} = ${idx}`;
+        const wrap = oldRear !== null && idx < oldRear;
+        snap({si, newIdx:idx, r: wrap ? 'wrap' : fromVar ? 'var' : 'enq',
+          msg:`${fromVar ? `${fromVar} holds ${val}, so this is enqueue(Q, ${val}). ` : ''}Store ${val} at index ${idx}: ${calc}.${count === n ? ` The queue is now full (${n} of ${n}).` : ''}`,
+          rule: wrap ? `<b>Rule:</b> index ${oldRear} is the last box, so rear wraps around to ${idx}. That's what makes the array circular.` : fromVar ? '<b>Rule:</b> enqueue the value the variable holds right now, not the letter.' : '<b>Rule:</b> enqueue only moves rear. front stays where it is.'});
+      } else {
+        if (!count){ snap({si, r:'err', msg:'Queue is empty. dequeue fails; nothing changes.', rule:'<b>Rule:</b> nothing to remove.'}); return; }
+        const val = a[front], oldF = front;
+        if (o.into) vars[o.into] = val;
+        a[front] = null; front = (front + 1) % n; count--;
+        snap({si, goneIdx:oldF, gone:val, hotVar:o.into, r: front < oldF ? 'wrap' : 'deq',
+          msg:`Remove ${val} from the front (index ${oldF})${o.into ? `, so ${o.into} = ${val}` : ''}. front = (${oldF} + 1) % ${n} = ${front}.${count ? '' : ' The queue is now empty.'}`,
+          rule: front < oldF ? '<b>Rule:</b> front wraps around to 0, the same way rear does.' : '<b>Rule:</b> dequeue only moves front. rear stays. Draw the old box empty.'});
+      }
+      if (examMode){
+        const k = KEY[si], s = S[S.length-1];
+        s.keyMatch = s.a.every((v,j) => v === k[0][j]) && s.front === k[1] && s.rear === k[2];
+      }
+    });
+    isExam = examMode;
+    keyOK = !examMode || S.slice(1).every(s => s.keyMatch);
+    $('keynote').textContent = examMode
+      ? (keyOK ? 'Loaded with the exam’s 10 statements. All 10 drawings were checked against the answer key and match.' : 'Warning: something does not match the answer key.')
+      : `Your own trace: ${ops.length} statements, array size ${n}.`;
+    $('jumps').innerHTML = `<button data-k="0">Start</button>` + ops.map((o,i) => `<button data-k="${i+1}">#${i+1}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    $('ops').innerHTML = lines.map((o,i) => `<li class="${i === s.si ? 'on' : i < s.si ? 'done' : ''}">${i+1}. ${o.text.replace(/[<>&]/g, '')}</li>`).join('');
+    $('qlbl').textContent = s.si < 0 ? 'Queue at the start' : `After stmt #${s.si+1}`;
+    const cells = s.a.map((v,j) => {
+      const cls = j === s.newIdx ? 'new' : j === s.goneIdx ? 'gone' : '';
+      const shown = j === s.goneIdx ? s.gone : v === null ? '' : v;
+      return `<div class="qc"><div class="ptr">${s.count && j === s.front ? 'front' : ''}</div><div class="box ${cls}">${shown}</div><div class="ptr r">${s.rear === j ? 'rear' : ''}</div><div class="idx">[${j}]</div></div>`;
+    }).join('');
+    $('q').innerHTML = `<div class="qrow">${cells}</div>`;
+    const vs = Object.keys(s.vars).map(k => `<span class="chip${k === s.hotVar ? ' hot' : ''}">${k} = ${s.vars[k]}</span>`).join('');
+    $('info').innerHTML = `<span>front = ${s.front}</span><span>rear = ${s.rear === null ? '–' : s.rear}</span><span>elements = ${s.count}/${size}</span>${vs}`;
+    $('what').innerHTML = s.msg; $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (isExam && keyOK && s.si >= 0){ bd.textContent = `Stmt #${s.si+1} matches the answer key ✓ (boxes, front and rear)`; bd.classList.add('on'); } else bd.classList.remove('on');
+    document.querySelectorAll('#rules li[data-r]').forEach(li => li.classList.toggle('on', li.dataset.r === s.r));
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0; $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(b => b.classList.toggle('here', +b.dataset.k === cur));
+  }
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1); $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') go(cur+1); if (e.key === 'ArrowLeft') go(cur-1); });
+
+  const norm = t => t.replace(/[\s;]+/g, '').toLowerCase();
+  function load(){
+    try {
+      const txt = $('opsIn').value, n = parseInt($('sizeIn').value, 10);
+      if (!(n >= 2 && n <= 10)) throw new Error('Array size must be 2 to 10.');
+      build(parse(txt), n, n === 5 && norm(txt) === norm(EXAM.join('\n')));
+      $('err').textContent = '';
+    } catch (e){ $('err').textContent = e.message; }
+  }
+  $('load').onclick = load;
+  $('reset').onclick = () => { $('opsIn').value = EXAM.join('\n'); $('sizeIn').value = 5; load(); };
+  $('reset').onclick();
+})();
+</script>
+</body>
+</html>

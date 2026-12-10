@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE 2001 Stepper</title>
+<meta name="claude:search" content="An interactive step-through page for a Foundation Exam answer key in data structures and algorithms: postfix stack evaluation, Big-O run-time scaling, a recursive print procedure, closed forms of summations, and a binary search tree check with traversals. Each question has its own tab with Next and Back stepping, the rule for every step, jumps to the exam's checkpoints, and a box to try your own input. It looks like a marked-up exam answer sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, direct, one step at a time
+   IDEA: the exam's own answer sheet, traced live with a blue pen and a highlighter
+   PICTURE: the stage: stack boxes, run-time bars, call stack, term bars, the tree, drawn like the exam's boxes
+   COLOUR and TYPE: paper white, ink #15171c, pen blue #1d3fd0, highlighter #ffe36e, red #c8262b for traps; Archivo + Inter + JetBrains Mono
+   LAYOUT: one narrow column (max 820px): tabs, question, stage, controls, rule, jumps, try your own */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111318);--ink:light-dark(#15171c,#e8eaef);--mute:light-dark(#5d6270,#9aa0ad);--line:light-dark(#15171c,#c9ccd4);--soft:light-dark(#f3f4f7,#1b1e25);--rule:light-dark(#dfe1e7,#2b2f39);--pen:light-dark(#1d3fd0,#8fa8ff);--penb:light-dark(#e7ecff,#1a2556);--hl:light-dark(#ffe36e,#5f5214);--red:light-dark(#c8262b,#ff7d80);--ok:light-dark(#137a3e,#62d394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,14px)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}.muted{color:var(--mute)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+header h1{font-size:clamp(28px,5vw,40px)}
+header p{margin:8px 0 0;color:var(--mute);max-width:66ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 18px;border-bottom:2px solid var(--line);padding-bottom:10px}
+.tabs button{min-height:44px;padding:0 14px;border:1.5px solid var(--rule);background:var(--bg);border-radius:8px;cursor:pointer;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+</style>
+<header>
+<h1>FE 2001 (first exam), step by step</h1>
+<p>Every answer I could check matched the key. Q1, Q2b, Q3d–e and Q6c are not here, because their code isn't on the key pages.</p>
+</header>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+
+<style>
+.q h2{font-size:clamp(22px,3.6vw,28px)}
+.q .p{margin:6px 0 0}.q .key{margin:6px 0 0;font-size:14px;color:var(--mute)}.q .key b{color:var(--pen)}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.opts:empty{display:none}
+.opts button,.opts select{min-height:44px;padding:0 14px;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
+.opts button.on{background:var(--pen);border-color:var(--pen);color:#fff}
+.stage{margin-top:16px;border:2px solid var(--line);border-radius:4px;padding:clamp(14px,3vw,24px);min-height:300px;background:var(--bg)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.ctl button{min-height:44px;min-width:92px;padding:0 16px;border-radius:8px;border:2px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.ctl #next{background:var(--ink);color:var(--bg)}.ctl button:disabled{opacity:.35;cursor:default}
+.ctl .count{margin-left:auto;font-size:14px;color:var(--mute)}
+.rule{margin-top:12px;border-left:5px solid var(--hl);background:var(--soft);padding:12px 16px;border-radius:0 6px 6px 0}
+.rule .t{font-family:Archivo,sans-serif;font-weight:700;font-size:18px}
+.rule b{color:var(--pen)}.ok{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.jumps span{font-size:14px;color:var(--mute)}
+.jumps button{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--rule);background:var(--bg);cursor:pointer;font-size:14px}
+.jumps button.on{border-color:var(--pen);color:var(--pen);font-weight:600}
+</style>
+<section class="q">
+<h2 id="qt"></h2><p class="p" id="qp"></p><p class="key" id="qk"></p>
+<div class="opts" id="opts"></div>
+<div class="stage" id="stage" aria-live="polite"></div>
+<div class="ctl"><button id="back">← Back</button><button id="next">Next →</button><span class="count" id="count"></span></div>
+<div class="rule"><div class="t" id="rt"></div><div id="rb"></div></div>
+<div class="jumps" id="jumps"></div>
+</section>
+
+<style>
+/* stage pieces */
+.toks{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:18px}
+.tk{font-family:"JetBrains Mono",monospace;min-width:34px;height:38px;display:grid;place-items:center;border:1.5px solid var(--rule);border-radius:4px;padding:0 6px}
+.tk.done{color:var(--mute)}.tk.on{background:var(--hl);border-color:var(--line);font-weight:600}.tk.mk{border-style:dashed;color:var(--pen);font-weight:600}
+.q2row{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end}
+.stk{display:flex;flex-direction:column;width:76px}
+.cell{font-family:"JetBrains Mono",monospace;height:38px;display:grid;place-items:center;border:2px solid var(--line);margin-top:-2px;font-size:18px}
+.cell.hot{background:var(--penb);color:var(--pen);font-weight:600}.cell.empty{color:var(--mute);font-size:13px;border-style:dashed}
+figure{margin:0}figcaption{font-size:13px;color:var(--mute);margin-bottom:6px}
+.snaps{display:flex;gap:16px;flex-wrap:wrap}.snap figcaption{text-align:center;font-weight:700;color:var(--ink);margin:6px 0 0;font-size:15px}
+.snap .cell{color:var(--pen);width:64px;font-size:16px;height:32px}
+.big{font-family:Archivo,sans-serif;font-size:clamp(28px,6vw,44px);margin:16px 0 0;color:var(--pen)}
+.bars{display:grid;gap:12px}.bar{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:10px}
+.bar .lab{font-size:14px}.bar .tr{height:34px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar .fl{height:100%;background:var(--pen);color:#fff;font:600 14px "JetBrains Mono",monospace;display:flex;align-items:center;padding:0 8px;white-space:nowrap;transition:width .4s}
+.bar .fl.q{background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 6px,var(--rule) 6px,var(--rule) 12px);color:var(--ink)}
+.eq{font-family:"JetBrains Mono",monospace;font-size:15px;margin:16px 0 0;padding:0;list-style:none}
+.eq li{padding:6px 10px;border-radius:4px;overflow-wrap:anywhere}.eq li.on{background:var(--hl)}
+.arr{display:flex;flex-wrap:wrap;gap:0}.ab{width:46px;text-align:center}
+.ab .v{height:44px;display:grid;place-items:center;border:2px solid var(--line);margin-left:-2px;font:600 18px "JetBrains Mono",monospace}
+.ab .i{font-size:12px;color:var(--mute)}.ab.out .v{color:var(--mute);background:var(--soft)}
+.ab.cmp .v{background:var(--hl)}.ab.match .v{background:var(--pen);color:#fff}.ab.found .v{color:var(--pen);text-decoration:underline}
+.q4g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media(max-width:600px){.q4g{grid-template-columns:minmax(0,1fr)}}
+pre.code{margin:0;font:13.5px/1.7 "JetBrains Mono",monospace;background:var(--soft);padding:10px 0;border-radius:6px;overflow-x:auto}
+pre.code div{padding:0 12px;white-space:pre}pre.code div.hl{background:var(--hl)}
+.frames{display:flex;flex-direction:column-reverse;gap:4px}
+.fr{font:14px "JetBrains Mono",monospace;border:1.5px solid var(--rule);border-radius:4px;padding:6px 10px;color:var(--mute)}
+.fr.top{border-color:var(--pen);color:var(--pen);font-weight:600;background:var(--penb)}
+.con{font:14px "JetBrains Mono",monospace;background:var(--ink);color:var(--bg);border-radius:6px;padding:10px 12px;min-height:44px;margin-top:10px}
+.sum{display:inline-flex;align-items:center;gap:4px}.sg{display:inline-flex;flex-direction:column;align-items:center;line-height:1;font-size:11px}
+.sg i{font-style:normal;font-size:22px;line-height:1}
+.tb{display:flex;align-items:flex-end;gap:1px;height:120px;margin-top:16px;border-bottom:2px solid var(--line)}
+.tb div{flex:1;background:var(--pen);opacity:.75;min-height:2px}.tb div.e{opacity:1;background:var(--red)}
+.tbl{display:flex;justify-content:space-between;font:12px "JetBrains Mono",monospace;color:var(--mute);margin-top:4px}
+.tree{width:100%;height:auto;display:block}
+.tree rect{fill:var(--bg);stroke:var(--line);stroke-width:2}.tree line{stroke:var(--line);stroke-width:1.6}
+.tree text{fill:var(--ink);font:600 15px "JetBrains Mono",monospace;text-anchor:middle}
+.tree .rg{font:500 11px "JetBrains Mono",monospace;fill:var(--mute);stroke:var(--bg);stroke-width:4px;paint-order:stroke}
+.tree g.cur rect{fill:var(--hl)}.tree g.okn rect{stroke:var(--ok);stroke-width:3}.tree g.badn rect{fill:var(--red);stroke:var(--red)}.tree g.badn text.v{fill:#fff}
+.tree g.vis rect{fill:var(--penb);stroke:var(--pen)}.tree .badr{fill:var(--red);font-weight:700}
+.ans{display:flex;flex-wrap:wrap;margin-top:14px}.ans div{width:46px;height:40px;display:grid;place-items:center;border:2px solid var(--line);margin-left:-2px;margin-top:-2px;font:600 16px "JetBrains Mono",monospace;color:var(--pen)}
+.verdict{margin-top:12px;font-family:Archivo,sans-serif;font-size:22px}
+</style>
+
+<style>
+details.own{margin-top:28px;border-top:2px solid var(--line);padding-top:14px}
+details.own summary{cursor:pointer;font-family:Archivo,sans-serif;font-weight:700;font-size:20px;min-height:44px;display:flex;align-items:center}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.form input,.form select{min-height:44px;border:1.5px solid var(--line);border-radius:6px;padding:0 10px;background:var(--bg);width:100%}
+.form .wide{grid-column:1/-1}.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.fb{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.fb button{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.fb #go{background:var(--pen);border-color:var(--pen);color:#fff}
+#err{color:var(--red);font-size:14px;margin:8px 0 0;min-height:1em}
+</style>
+<details class="own" open>
+<summary>Try your own</summary>
+<div id="own"></div>
+<div class="fb"><button id="go">Step through mine</button><button id="reset">Back to the exam</button></div>
+<p id="err" role="alert"></p>
+</details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const neg=v=>v<0?'−'+(-v):String(v);
+const fmt=v=>Number.isInteger(v)?v.toLocaleString('en-US'):(+v.toPrecision(6)).toLocaleString('en-US',{maximumFractionDigits:6});
+const isInt=s=>/^-?\d{1,6}$/.test(s);
+
+/* ---------- Q2 postfix ---------- */
+const OPS={'+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>Math.trunc(a/b)};
+const OPN={'+':'+','-':'−','*':'×','/':'÷'};
+const Q2={id:'q2',label:'Q2a Postfix',title:'Q2a · Evaluate the postfix expression',
+ prompt:'Show the stack at the marks A, B and C, then the final value.',
+ key:'Key: A = <b>3 −2 7</b> · B = <b>8 −1 7</b> · C = <b>6 −2 7</b> · value <b>3</b>',
+ exam:'7 2 4 - 3 A * 5 + 8 B 4 / * 6 C + -',
+ own:()=>`<div class="form"><label class="wide">Postfix expression<input id="o2" class="mono" value="${Q2.exam}" autocomplete="off"></label></div><p class="hint">Separate tokens with spaces. Use + - * / and put a capital letter where you want a stack snapshot. Division drops the remainder, like int division in C.</p>`,
+ read(){const v=$('o2').value.trim().replace(/\s+/g,' ');if(!v)return{err:'Type an expression.'};const t=v.split(' ');if(t.length>40)return{err:'Keep it to 40 tokens.'};
+  for(const x of t)if(!isInt(x)&&!OPS[x]&&!/^[A-Z]$/.test(x))return{err:`“${x}” is not a number, an operator or a capital letter.`};return{v}},
+ build(src,ex){
+  const toks=src.split(' '),st=[],S=[],J=[],snaps=[];
+  const add=(i,t,b,o={})=>S.push(Object.assign({toks,i,st:[...st],snaps:snaps.map(s=>({n:s.n,st:[...s.st]})),t,b},o));
+  add(-1,'Start','Read the tokens left to right. A number is pushed. An operator pops two values, works them out and pushes the result.');
+  for(let i=0;i<toks.length;i++){const x=toks[i];
+   if(/^[A-Z]$/.test(x)){snaps.push({n:x,st:[...st]});J.push([x,S.length]);add(i,`Checkpoint ${x}`,`Copy the stack exactly as it is now, top first: <b>${st.slice().reverse().map(neg).join(', ')||'empty'}</b>.`);continue}
+   if(OPS[x]){if(st.length<2)return{err:`Token ${i+1} (${x}) needs two values, but the stack has ${st.length}.`};
+    const b=st.pop(),a=st.pop();if(x==='/'&&b===0)return{err:'That expression divides by 0.'};
+    const r=OPS[x](a,b);st.push(r);
+    add(i,`Operator ${OPN[x]}`,`Pop the top, <b>${neg(b)}</b>: it is the <i>right</i> operand. Pop <b>${neg(a)}</b>: it is the left one. ${neg(a)} ${OPN[x]} ${neg(b)} = <b>${neg(r)}</b>${x==='/'&&a%b!==0?' (the remainder is dropped)':''}. Push it.${x==='-'||x==='/'?' <span class="bad">Order matters here: second-from-top first.</span>':''}`,{hot:1});
+   }else{st.push(+x);add(i,`Number ${neg(+x)}`,`Push ${neg(+x)} on top.`,{hot:1})}}
+  if(st.length!==1)return{err:`It leaves ${st.length} values on the stack. A complete expression leaves exactly one.`};
+  let b=`One value is left, so the expression equals <b>${neg(st[0])}</b>.`;
+  if(ex){const K={A:[3,-2,7],B:[8,-1,7],C:[6,-2,7]},ok=st[0]===3&&snaps.every(s=>s.st.slice().reverse().join()===K[s.n].join());b+=ok?' <span class="ok">✓ A, B, C and 3 all match the key.</span>':' <span class="bad">Does not match the key.</span>'}
+  J.push(['Result',S.length]);add(toks.length,'End of the expression',b,{res:st[0]});return{S,J}},
+ draw(s){
+  const mk=x=>/^[A-Z]$/.test(x);
+  const chips=s.toks.map((x,i)=>`<span class="tk${i===s.i?' on':i<s.i?' done':''}${mk(x)?' mk':''}">${mk(x)?x:OPN[x]||neg(+x)}</span>`).join('');
+  const stack=s.st.slice().reverse().map((v,j)=>`<div class="cell${j===0&&s.hot?' hot':''}">${neg(v)}</div>`).join('')||'<div class="cell empty">empty</div>';
+  const snaps=s.snaps.map(p=>`<figure class="snap"><div class="stk">${p.st.slice().reverse().map(v=>`<div class="cell">${neg(v)}</div>`).join('')||'<div class="cell empty">empty</div>'}</div><figcaption>${p.n}</figcaption></figure>`).join('');
+  return `<div class="toks">${chips}</div><div class="q2row"><figure><figcaption>Stack now (top first)</figcaption><div class="stk">${stack}</div></figure><div class="snaps">${snaps||'<p class="muted">Snapshots at the marks appear here.</p>'}</div></div>${s.res!==undefined?`<p class="big">= ${neg(s.res)}</p>`:''}`}
+};
+
+/* ---------- Q3 Big-O ---------- */
+const FN={fact:{n:'n!',f:n=>{let r=1;for(let i=2;i<=n;i++)r*=i;return r},s:n=>`${n}!`,max:18},
+ exp:{n:'2ⁿ',f:n=>2**n,s:n=>`2<sup>${n}</sup>`,max:50},
+ cube:{n:'n³',f:n=>n**3,s:n=>`${n}³`,max:2000},
+ sq:{n:'n²',f:n=>n*n,s:n=>`${n}²`,max:5000},
+ lin:{n:'n',f:n=>n,s:n=>`${n}`,max:1e6}};
+const solveN=(F,target)=>{for(let n=0;n<=F.max;n++){const v=F.f(n);if(Math.abs(v-target)<=1e-9*Math.max(1,target))return n;if(v>target)return -1}return -1};
+const Q3={id:'q3',label:'Q3 Big-O',title:'Q3a–c · Scale a run time with Big-O',
+ prompt:'a) O(n!): n = 4 takes 72 s; time for n = 5? b) O(2ⁿ): n = 7 takes 96 s; which n takes 12 s? c) O(n³): n = 6 takes 648 s; which n took 192 s?',
+ key:'Key: a <b>360 s</b> · b <b>n = 4</b> · c <b>n = 4</b>',
+ exam:[{lab:'a',f:'fact',n1:4,t1:72,mode:'time',v:5,key:360},{lab:'b',f:'exp',n1:7,t1:96,mode:'size',v:12,key:4},{lab:'c',f:'cube',n1:6,t1:648,mode:'size',v:192,key:4}],
+ own:()=>`<div class="form"><label>Order<select id="o3f">${Object.entries(FN).map(([k,F])=>`<option value="${k}"${k==='sq'?' selected':''}>O(${F.n})</option>`).join('')}</select></label>
+  <label>Known n<input id="o3n" inputmode="numeric" value="10"></label><label>Its time (s)<input id="o3t" inputmode="decimal" value="50"></label>
+  <label>Find<select id="o3m"><option value="time">the time for n =</option><option value="size">the n that takes (s)</option></select></label><label>Value<input id="o3v" inputmode="decimal" value="20"></label></div>`,
+ read(){const f=$('o3f').value,F=FN[f],n1=+$('o3n').value,t1=+$('o3t').value,mode=$('o3m').value,v=+$('o3v').value;
+  if(!Number.isInteger(n1)||n1<1||n1>F.max)return{err:`Known n must be a whole number from 1 to ${F.max} for O(${F.n}).`};
+  if(!(t1>0))return{err:'The time must be a positive number.'};if(!(v>0))return{err:'The value must be a positive number.'};
+  if(mode==='time'&&(!Number.isInteger(v)||v>F.max))return{err:`n must be a whole number up to ${F.max}.`};
+  return{v:[{lab:'Yours',f,n1,t1,mode,v}]}},
+ build(parts,ex){const S=[],J=[];
+  for(const p of parts){const F=FN[p.f],f1=F.f(p.n1),c=p.t1/f1,L=p.lab.length===1?p.lab+')':p.lab;J.push([L,S.length]);
+   const base={p,F,c};const eq=[`T(n) = c · ${F.n}`];
+   S.push({...base,ph:0,eq:[...eq],t:`${L} Write the time formula`,b:`O(${F.n}) means T(n) = c · ${F.n}, where c is the time for one unit of work. You know T(${p.n1}) = ${fmt(p.t1)} s.`});
+   eq.push(`c = ${fmt(p.t1)} / ${F.s(p.n1)} = ${fmt(p.t1)} / ${fmt(f1)} = <b>${fmt(c)}</b> s`);
+   S.push({...base,ph:1,eq:[...eq],t:`${L} Find c`,b:`Divide the known time by ${F.n} at n = ${p.n1}: c = <b>${fmt(c)}</b> s per unit.`});
+   let ans,b;
+   if(p.mode==='time'){const f2=F.f(p.v);ans=c*f2;eq.push(`T(${p.v}) = ${fmt(c)} · ${F.s(p.v)} = ${fmt(c)} · ${fmt(f2)} = <b>${fmt(ans)} s</b>`);
+    b=`Multiply c by ${F.n} at the new n. Shortcut: the ratio ${F.s(p.v)} / ${F.s(p.n1)} = ${fmt(f2/f1)}, and ${fmt(p.t1)} × ${fmt(f2/f1)} = ${fmt(ans)} s.`;base.t2=ans;base.n2=p.v}
+   else{const target=p.v/c,n=solveN(F,target);eq.push(`${F.n} = ${fmt(p.v)} / ${fmt(c)} = ${fmt(target)}`);
+    if(n>=0){ans=n;eq.push(`${F.s(n)} = ${fmt(target)}  →  <b>n = ${n}</b>`);b=`Divide the time by c to get the work, then find the n that makes ${F.n} equal it: <b>n = ${n}</b>.`}
+    else{ans=null;b=`No whole n makes ${F.n} = ${fmt(target)} exactly, so this time doesn't come from a whole-number data set.`}
+    base.t2=p.v;base.n2=n>=0?n:'?'}
+   if(ex)b+=ans===p.key?` <span class="ok">✓ Matches the key: ${p.mode==='time'?ans+' s':'n = '+ans}.</span>`:' <span class="bad">Does not match the key.</span>';
+   S.push({...base,ph:2,eq:[...eq],t:`${L} Answer`,b})}
+  J.push(['Done',S.length-1]);return{S,J}},
+ draw(s){const {p}=s,mx=Math.max(p.t1,s.t2||0,p.mode==='size'?p.v:0)||1;
+  const unk=s.ph<2,t2=p.mode==='time'?s.t2:p.v,n2=p.mode==='time'?p.v:s.n2;
+  const w2=p.mode==='time'&&unk?Math.min(100,p.t1/mx*100):t2/mx*100;
+  return `<p style="margin:0 0 12px;font-weight:600">${p.lab.length===1?'Part '+p.lab:'Your problem'} · O(${s.F.n})</p><div class="bars">
+   <div class="bar"><span class="lab">n = ${p.n1}</span><div class="tr"><div class="fl" style="width:${Math.max(8,p.t1/mx*100)}%">${fmt(p.t1)} s</div></div></div>
+   <div class="bar"><span class="lab">n = ${unk&&p.mode==='size'?'?':n2}</span><div class="tr"><div class="fl${unk&&p.mode==='time'?' q':''}" style="width:${Math.max(8,w2)}%">${unk&&p.mode==='time'?'? s':fmt(t2)+' s'}</div></div></div></div>
+   <ul class="eq">${s.eq.map((e,i)=>`<li class="${i===s.eq.length-1?'on':''}">${e}</li>`).join('')}</ul>`}
+};
+
+/* ---------- Q4 prob4 ---------- */
+const CODE={1:['procedure prob4(c : char, m : integer) {','   if (m > 0) {','      if (X[m] == c)','         print("Found ", c, " at ", m)','      prob4(c, m-1)','   }','}'],
+ 2:['procedure prob4(c : char, m : integer) {','   if (m > 0) {','      prob4(c, m-1)','      if (X[m] == c)','         print("Found ", c, " at ", m)','   }','}']};
+const Q4={id:'q4',label:'Q4 prob4',ver:1,title:'Q4 · Recursive prob4(c, m)',
+ prompt:'Print every index where character c appears in X[1..m], recursively. The key gives two versions; both earn full points.',
+ key:'Sample array below, because the question gives none. Switch versions to see the print order flip.',
+ exam:{X:'BANANA',c:'A',m:6},
+ opts:()=>`<button data-o="1" class="${Q4.ver===1?'on':''}">Version 1: check, then recurse</button><button data-o="2" class="${Q4.ver===2?'on':''}">Version 2: recurse, then check</button>`,
+ opt(v){Q4.ver=+v},
+ own:()=>`<div class="form"><label>X[1..n] (letters)<input id="o4x" class="mono" value="BANANA" autocomplete="off"></label><label>c<input id="o4c" class="mono" value="A" maxlength="1"></label><label>m<input id="o4m" inputmode="numeric" value="6"></label></div>`,
+ read(){const X=$('o4x').value.trim(),c=$('o4c').value,m=+$('o4m').value;
+  if(!/^[A-Za-z0-9]{1,12}$/.test(X))return{err:'X: 1 to 12 letters or digits, no spaces.'};if(c.length!==1)return{err:'c must be one character.'};
+  if(!Number.isInteger(m)||m<0||m>X.length)return{err:`m must be a whole number from 0 to ${X.length}.`};return{v:{X,c,m}}},
+ build(I){const v=Q4.ver,S=[],J=[],stk=[],out=[];let deep=-1;
+  const L=v===1?{cmp:2,pr:3,rec:4}:{cmp:3,pr:4,rec:2};
+  const add=(line,t,b,o={})=>S.push(Object.assign({I,v,line,stk:[...stk],out:[...out]},o,{t,b}));
+  const go=(m,from)=>{stk.push(m);add(0,`Call prob4('${I.c}', ${m})`,from?`Line “prob4(c, m-1)” in the m = ${m+1} frame starts a new call. Its frame goes on top of the stack.`:'The first call. One frame on the stack.',{m});
+   if(m>0){add(1,`m = ${m} > 0? Yes`,`So the body runs.`,{m});
+    const chk=()=>{const hit=I.X[m-1]===I.c;add(L.cmp,`X[${m}] == '${I.c}'? ${hit?'Yes':'No'}`,`X[${m}] is '${esc(I.X[m-1])}'. ${hit?'It matches, so the print runs.':'No match, so nothing prints.'}`,{m,pos:m,hit});
+     if(hit){out.push(m);J.push([`Print ${out.length}`,S.length]);add(L.pr,`Print “Found ${I.c} at ${m}”`,`Output #${out.length}. ${v===1?'Version 1 prints <b>before</b> recursing, so the biggest index prints first.':'Version 2 prints <b>after</b> the smaller call returned, so the smallest index prints first.'}`,{m,pos:m,hit:true})}};
+    if(v===1)chk();
+    add(L.rec,`Recurse on m − 1 = ${m-1}`,v===1?'This frame waits here until the smaller call finishes. It has nothing left to do afterwards.':`This frame waits here. <b>Its own check of X[${m}] happens after the call returns.</b>`,{m});
+    go(m-1,true);
+    if(v===2)chk();
+   }else{deep=S.length;add(1,`m = 0 > 0? No: base case`,'No slots are left, so this call does nothing and returns. This is the deepest point of the recursion.',{m})}
+   stk.pop();add(6,`Return from prob4('${I.c}', ${m})`,stk.length?`Back in the m = ${stk.at(-1)} frame${v===2&&m<stk.at(-1)?', which now checks its own slot':''}.`:`The first call is done. Output: <b>${out.map(x=>'Found '+esc(I.c)+' at '+x).join(', ')||'nothing'}</b>.`,{m})};
+  go(I.m,false);J.unshift(['Deepest call',deep]);J.push(['Done',S.length-1]);return{S,J}},
+ draw(s){const {I}=s,top=s.stk.length?s.stk.at(-1):null;
+  const arr=[...I.X].map((ch,i)=>{const p=i+1;let cl='ab';if(top!==null&&p>top)cl+=' out';if(s.pos===p)cl+=s.hit?' match':' cmp';else if(s.out.includes(p))cl+=' found';return `<div class="${cl}"><div class="v">${esc(ch)}</div><div class="i">${p}</div></div>`}).join('');
+  const fr=s.stk.map((m,i)=>`<div class="fr${i===s.stk.length-1?' top':''}">prob4('${esc(I.c)}', ${m})${i===s.stk.length-1?'':' · waiting'}</div>`).join('')||'<div class="fr">stack empty</div>';
+  return `<p style="margin:0 0 6px;font-size:14px" class="muted">Array X, c = '${esc(I.c)}'. Grey slots are past the current m.</p><div class="arr">${arr}</div>
+  <div class="q4g"><div><pre class="code">${CODE[s.v].map((l,i)=>`<div class="${i===s.line?'hl':''}">${esc(l)}</div>`).join('')}</pre></div>
+  <div><p style="margin:0 0 6px;font-size:14px" class="muted">Call stack (top is running)</p><div class="frames">${fr}</div>
+  <div class="con">${s.out.map(x=>`Found ${esc(I.c)} at ${x}`).join('<br>')||'<span style="opacity:.6">output</span>'}</div></div></div>`}
+};
+
+/* ---------- Q5 sums ---------- */
+const sig=(lo,hi,e)=>`<span class="sum"><span class="sg"><span>${hi}</span><i>Σ</i><span>i=${lo}</span></span>(${e})</span>`;
+const rng=(a,b,f)=>{const r=[];for(let i=a;i<=b;i++)r.push(f(i));return r};
+const lin=(a,b)=>`${a===1?'':a===-1?'−':neg(a)}i ${b<0?'−':'+'} ${Math.abs(b)}`;
+const EX5=()=>{const A=rng(0,47,i=>3*i+1),B=rng(1,4,i=>2*i+5),C=rng(25,75,i=>4*i-3);
+ const s=(part,bars,lo,hi,eq,t,b)=>({part,bars,lo,hi,eq,t,b});
+ const a0=`${sig(0,47,'3i + 1')} = 3·${sig(0,47,'i')} + ${sig(0,47,'1')}`,a1='= 3·(47·48/2) + 48',a2='= 3·1128 + 48 = 3384 + 48 = <b>3432</b>';
+ const b0=`${sig(1,'2k−2','2i + 5')} = ${sig(1,'m','2i + 5')},  m = 2k − 2`,b1='= 2·m(m+1)/2 + 5m = m² + m + 5m = m² + 6m',b2='= (2k − 2)² + 6(2k − 2) = 4k² − 8k + 4 + 12k − 12',b3='= <b>4k² + 4k − 8</b>';
+ const c0=`${sig(25,75,'4i − 3')} = 4·${sig(25,75,'i')} − 3·51`,c1='= 4·(25 + 75)·51/2 − 153',c2='= 4·2550 − 153 = 10200 − 153 = <b>10047</b>';
+ return [s('a',A,0,47,[a0],'a) Split the sum','A sum of (3i + 1) splits into 3 × (sum of i) + (sum of 1).'),
+  s('a',A,0,47,[a0,a1],'a) Count the terms','From 0 to 47 there are 47 − 0 + 1 = <b>48 terms</b>, so Σ1 = 48. The i = 0 term adds nothing to Σi, so Σi = 47·48/2 = 1128.'),
+  s('a',A,0,47,[a0,a1,a2],'a) Finish','<span class="ok">✓ Matches the key: 3432.</span> Trap: 47 terms instead of 48 gives 3431.'),
+  s('b',B,1,4,[b0],'b) Rename the top limit','The top is 2k − 2. Call it m so the usual formulas apply. The bars show k = 3, so m = 4.'),
+  s('b',B,1,4,[b0,b1],'b) Use the formulas','Σi from 1 to m = m(m+1)/2. Σ5 = 5m because there are m terms.'),
+  s('b',B,1,4,[b0,b1,b2],'b) Put 2k − 2 back','Expand (2k − 2)² = 4k² − 8k + 4 and 6(2k − 2) = 12k − 12.'),
+  s('b',B,1,4,[b0,b1,b2,b3],'b) Collect terms','<span class="ok">✓ Matches the key.</span> Check with k = 3: 7 + 9 + 11 + 13 = 40, and 4·9 + 4·3 − 8 = 40.'),
+  s('c',C,25,75,[c0],'c) Count the terms','75 − 25 + 1 = <b>51 terms</b>. Trap: 50.'),
+  s('c',C,25,75,[c0,c1],'c) Sum of i from 25 to 75','(first + last) × count / 2 = (25 + 75) · 51 / 2 = 2550.'),
+  s('c',C,25,75,[c0,c1,c2],'c) Finish','<span class="ok">✓ Matches the key: 10047.</span>')]};
+const Q5={id:'q5',label:'Q5 Sums',title:'Q5 · Closed form or exact value',
+ prompt:'a) Σ(3i + 1), i = 0..47 · b) Σ(2i + 5), i = 1..2k−2 · c) Σ(4i − 3), i = 25..75',
+ key:'Key: a <b>3432</b> · b <b>4k² + 4k − 8</b> · c <b>10047</b>',exam:'exam',
+ own:()=>`<div class="form"><label>Σ ( a·i + b ): a<input id="o5a" inputmode="numeric" value="5"></label><label>b<input id="o5b" inputmode="numeric" value="-2"></label><label>from i =<input id="o5l" inputmode="numeric" value="10"></label><label>to<input id="o5u" inputmode="numeric" value="40"></label></div>`,
+ read(){const [a,b,L,U]=['o5a','o5b','o5l','o5u'].map(id=>$(id).value.trim());if(![a,b,L,U].every(isInt))return{err:'Use whole numbers in every box.'};
+  const v={a:+a,b:+b,L:+L,U:+U};if(v.a===0)return{err:'a can\'t be 0.'};if(v.U<v.L)return{err:'The top limit must be at least the bottom one.'};if(v.U-v.L>500)return{err:'Keep it to at most 501 terms.'};return{v}},
+ build(I){if(I==='exam'){const S=EX5();return{S,J:[['a',0],['b',3],['c',7],['Done',9]]}}
+  const {a,b,L,U}=I,n=U-L+1,si=(L+U)*n/2,res=a*si+b*n,bars=rng(L,U,i=>a*i+b),brute=bars.reduce((x,y)=>x+y,0),E=lin(a,b);
+  const e0=`${sig(L,U,E)} = ${neg(a)}·${sig(L,U,'i')} ${b<0?'−':'+'} ${Math.abs(b)}·${n}`,e1=`= ${neg(a)}·(${neg(L)} + ${neg(U)})·${n}/2 ${b<0?'−':'+'} ${Math.abs(b*n)}`,e2=`= ${neg(a)}·${fmt(si)} ${b<0?'−':'+'} ${Math.abs(b*n)} = <b>${neg(res)}</b>`;
+  const S=[{part:'Yours',bars,lo:L,hi:U,eq:[e0],t:'Split and count',b:`${U} − ${neg(L)} + 1 = <b>${n} terms</b>, so the constant part adds ${neg(b)} × ${n}.`},
+   {part:'Yours',bars,lo:L,hi:U,eq:[e0,e1],t:'Sum of i',b:`(first + last) × count / 2 = (${neg(L)} + ${neg(U)}) · ${n} / 2 = ${fmt(si)}.`},
+   {part:'Yours',bars,lo:L,hi:U,eq:[e0,e1,e2],t:'Finish',b:`Adding all ${n} bars one by one also gives ${neg(brute)} ${brute===res?'<span class="ok">✓</span>':''}.`}];
+  return{S,J:[['Done',2]]}},
+ draw(s){const mx=Math.max(...s.bars.map(Math.abs))||1;
+  return `<p style="margin:0;font-weight:600">${s.part.length===1?'Part '+s.part:'Your sum'}</p><ul class="eq">${s.eq.map((e,i)=>`<li class="${i===s.eq.length-1?'on':''}">${e}</li>`).join('')}</ul>
+  <div class="tb" aria-hidden="true">${s.bars.map((v,i)=>`<div class="${i===0||i===s.bars.length-1?'e':''}" style="height:${Math.abs(v)/mx*100}%"></div>`).join('')}</div>
+  <div class="tbl"><span>i = ${s.lo}: ${neg(s.bars[0])}</span><span>${s.bars.length} terms${s.part==='b'?' (k = 3)':''}</span><span>i = ${s.hi}: ${neg(s.bars.at(-1))}</span></div>`}
+};
+
+/* ---------- Q6 tree ---------- */
+const parseT=src=>{const t=src.trim().split(/[\s,]+/);if(t.length>31)return{err:'Keep it to 31 slots (5 levels).'};const a=t.map(x=>x==='-'?null:x);
+ for(let i=0;i<a.length;i++){if(a[i]===null)continue;if(!isInt(a[i]))return{err:`“${a[i]}” is not a whole number or -.`};a[i]=+a[i];if(i&&a[(i-1)>>1]==null)return{err:`Slot ${i+1} (${a[i]}) has no parent.`}}
+ if(a[0]==null)return{err:'The root (first slot) can\'t be empty.'};return{a}};
+const ORD={pre:'Preorder',in:'Inorder',post:'Postorder'};
+const Q6={id:'q6',label:'Q6 Tree',mode:'a',ord:'pre',title:'Q6a–b · Valid BST? and preorder',
+ prompt:'a) Is this a valid binary search tree? b) List the nodes in preorder.',
+ key:'Key: a <b>Yes</b> · b <b>30 14 8 12 29 65 46 52 89 83</b>',exam:'30 14 65 8 29 46 89 - 12 - - - 52 83',
+ opts:()=>`<button data-o="a" class="${Q6.mode==='a'?'on':''}">a) Valid BST?</button><button data-o="b" class="${Q6.mode==='b'?'on':''}">b) Traversal</button>${Q6.mode==='b'?`<select id="ord" aria-label="Traversal">${Object.entries(ORD).map(([k,v])=>`<option value="${k}"${k===Q6.ord?' selected':''}>${v}</option>`).join('')}</select>`:''}`,
+ opt(v){Q6.mode=v},
+ own:()=>`<div class="form"><label class="wide">Tree in level order (- for an empty spot)<input id="o6" class="mono" value="50 30 70 20 40 60 80 - - 35 55" autocomplete="off"></label></div><p class="hint">Slot i's children are slots 2i and 2i + 1, counting from 1. The sample has 55 under 40, which breaks the BST rule.</p>`,
+ read(){const r=parseT($('o6').value);return r.err?r:{v:$('o6').value.trim()}},
+ build(src,ex){const {a,err}=parseT(src);if(err)return{err};
+  const ok=i=>i<a.length&&a[i]!=null,pos={};let col=0;
+  const lay=(i,d)=>{if(!ok(i))return;lay(2*i+1,d+1);pos[i]={x:col++,d};lay(2*i+2,d+1)};lay(0,0);
+  const base={a,pos};const S=[],J=[];
+  if(Q6.mode==='a'){const rg={};let bad=null;
+   S.push({...base,rg:{},t:'Start at the root',b:'Every node gets an allowed range from all its ancestors: going left caps it at the parent, going right sets a floor at the parent. Comparing with the parent alone is not enough.'});
+   const fm=v=>v===-Infinity?'−∞':v===Infinity?'∞':neg(v);
+   const dfs=(i,lo,hi,why)=>{if(!ok(i))return;const v=a[i],g=v>lo&&v<hi;rg[i]=[lo,hi,g];
+    if(!g&&bad===null){bad=i;J.push(['First violation',S.length])}
+    S.push({...base,rg:{...rg},cur:i,t:`${neg(v)} in (${fm(lo)}, ${fm(hi)})? ${g?'Yes':'No'}`,b:`${why} ${g?'It fits.':`<span class="bad">${neg(v)} is outside its range, so this is not a BST.</span>`}`});
+    dfs(2*i+1,lo,v,`${neg(a[2*i+1]??0)} is the left child of ${neg(v)}, so it must be below ${neg(v)} and keep the range above it.`);
+    dfs(2*i+2,v,hi,`${neg(a[2*i+2]??0)} is the right child of ${neg(v)}, so it must be above ${neg(v)} and keep the range above it.`)};
+   dfs(0,-Infinity,Infinity,'The root can be anything.');
+   let b=bad===null?'Every node fits its range: <b>Yes</b>, it is a valid BST.':`Answer <b>No</b>: ${neg(a[bad])} breaks the rule.`;
+   if(ex)b+=bad===null?' <span class="ok">✓ Matches the key: Yes.</span>':' <span class="bad">Does not match the key.</span>';
+   S.push({...base,rg:{...rg},verdict:bad===null?'Valid BST: Yes':'Valid BST: No',t:'Verdict',b});J.push(['Verdict',S.length-1])}
+  else{const ord=[];const o=Q6.ord;const rule={pre:'node, then left subtree, then right subtree',in:'left subtree, then node, then right subtree',post:'left subtree, then right subtree, then node'}[o];
+   const tr=i=>{if(!ok(i))return;if(o==='pre')ord.push(i);tr(2*i+1);if(o==='in')ord.push(i);tr(2*i+2);if(o==='post')ord.push(i)};tr(0);
+   S.push({...base,vis:[],t:`${ORD[o]} traversal`,b:`The order is ${rule}. Finish the whole left side before the right.`});
+   ord.forEach((i,n)=>{const kids=[ok(2*i+1)?'left':'',ok(2*i+2)?'right':''].filter(Boolean);
+    S.push({...base,vis:ord.slice(0,n+1),cur:i,t:`Visit ${neg(a[i])} (#${n+1})`,b:`${kids.length?`${neg(a[i])} has a ${kids.join(' and a ')} child.`:`${neg(a[i])} is a leaf.`} Write it in box ${n+1}.`})});
+   const L=S.at(-1);const seq=ord.map(i=>a[i]).join(' ');L.b+=` Full order: <b>${seq.replace(/-/g,'−')}</b>.`;
+   if(ex&&o==='pre')L.b+=seq==='30 14 8 12 29 65 46 52 89 83'?' <span class="ok">✓ Matches the key.</span>':' <span class="bad">Does not match the key.</span>';
+   J.push(['Halfway',Math.ceil(ord.length/2)],['Done',S.length-1])}
+  return{S,J}},
+ draw(s){const {a,pos}=s,ix=Object.keys(pos).map(Number),cols=ix.length,dep=Math.max(...ix.map(i=>pos[i].d))+1;
+  const GX=58,GY=78,W=(cols+1)*GX,H=dep*GY+30,X=i=>(pos[i].x+1)*GX,Y=i=>30+pos[i].d*GY;
+  const fm=v=>v===-Infinity?'−∞':v===Infinity?'∞':neg(v);
+  let e='',n='';for(const i of ix){if(i){const p=(i-1)>>1;e+=`<line x1="${X(p)}" y1="${Y(p)+14}" x2="${X(i)}" y2="${Y(i)-14}"/>`}
+   const r=s.rg&&s.rg[i];let cl=i===s.cur?'cur':'';if(r)cl+=r[2]?' okn':' badn';if(s.vis&&s.vis.includes(i)&&i!==s.cur)cl+=' vis';
+   n+=`<g class="${cl}"><rect x="${X(i)-21}" y="${Y(i)-15}" width="42" height="30"/><text class="v" x="${X(i)}" y="${Y(i)+5}">${neg(a[i])}</text>${r?`<text class="rg${r[2]?'':' badr'}" x="${X(i)}" y="${Y(i)+30}">(${fm(r[0])},${fm(r[1])})</text>`:''}</g>`}
+  const box=s.vis?`<div class="ans">${ix.map((_,k)=>`<div>${s.vis[k]!==undefined?neg(a[s.vis[k]]):''}</div>`).join('')}</div>`:'';
+  return `<svg class="tree" viewBox="0 0 ${W} ${H}" style="max-width:${W*1.3}px" role="img" aria-label="Binary tree">${e}${n}</svg>${box}${s.verdict?`<p class="verdict">${s.verdict}</p>`:''}`}
+};
+
+/* ---------- engine ---------- */
+const M=[Q2,Q3,Q4,Q5,Q6];let cur=M[0],R=null,k=0;
+$('tabs').innerHTML=M.map(m=>`<button role="tab" data-t="${m.id}">${m.label}</button>`).join('');
+function load(input,ex){const r=cur.build(input,ex);if(r.err){$('err').textContent=r.err;return}
+ cur.input=input;cur.ex=ex;R=r;k=0;$('err').textContent='';paint()}
+function show(m){cur=m;for(const b of $('tabs').children)b.setAttribute('aria-selected',b.dataset.t===m.id);
+ $('qt').textContent=m.title;$('qp').textContent=m.prompt;$('qk').innerHTML=m.key;$('opts').innerHTML=m.opts?m.opts():'';$('own').innerHTML=m.own();
+ load(m.input??m.exam,m.ex??true)}
+function paint(){const s=R.S[k];$('stage').innerHTML=cur.draw(s);$('rt').innerHTML=s.t;$('rb').innerHTML=s.b;
+ $('count').textContent=`Step ${k+1} / ${R.S.length}`;$('back').disabled=k===0;$('next').disabled=k===R.S.length-1;
+ let on=-1;R.J.forEach(([,j],q)=>{if(j<=k)on=q});
+ $('jumps').innerHTML='<span>Jump to:</span><button data-k="0">Start</button>'+R.J.map(([l,j],q)=>`<button data-k="${j}" class="${q===on?'on':''}">${esc(l)}</button>`).join('')}
+const go=n=>{if(!R)return;k=Math.max(0,Math.min(R.S.length-1,n));paint()};
+$('next').onclick=()=>go(k+1);$('back').onclick=()=>go(k-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.k)};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=M.find(x=>x.id===b.dataset.t);location.hash=m.id;show(m)};
+$('opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur.opt(b.dataset.o);$('opts').innerHTML=cur.opts();load(cur.input,cur.ex)};
+$('opts').onchange=e=>{if(e.target.id==='ord'){Q6.ord=e.target.value;load(cur.input,cur.ex)}};
+$('go').onclick=()=>{const r=cur.read();if(r.err){$('err').textContent=r.err;return}load(r.v,false)};
+$('reset').onclick=()=>{cur.input=undefined;cur.ex=true;show(cur)};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1)});
+const fromHash=()=>{const m=M.find(x=>x.id===location.hash.slice(1));show(m||M[0])};
+addEventListener('hashchange',fromHash);fromHash();
+}
+</script>
+</body>
+</html>

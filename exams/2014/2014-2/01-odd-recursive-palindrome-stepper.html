@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odd-Recursive Palindrome Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-key precision
+   IDEA: the exam's own answer key, run live line by line
+   PICTURE: the string as letter boxes split W | x | W, with the call stack beside it
+   COLOUR and TYPE: ice ground, ink text, hot pink for the active line; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: boxes on top, controls, then code + stack side by side, stacking under 760px */
+:root{color-scheme:light dark;
+ --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f3f8);--card:light-dark(#fff,#0c3242);
+ --mute:light-dark(#4d6872,#9bbac6);--line:light-dark(#b9d6e0,#1d4a5c);--pink:#ff2e7e;
+ --w1:light-dark(#c9e7ff,#174a6b);--w2:light-dark(#d9d2ff,#3a2f6b);--x:light-dark(#ffd6e6,#6b1f3e);
+ --ok:light-dark(#0f8a4a,#4fd68d);--bad:light-dark(#d01a3c,#ff6b85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,38px)/1.05 "Space Grotesk",sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.boxes{display:grid;gap:4px;margin:4px 0 2px}
+.bx{aspect-ratio:1/1.15;max-width:48px;width:100%;justify-self:center;display:grid;place-items:center;border:2px solid var(--line);border-radius:7px;
+ font:600 clamp(13px,2.6vw,20px) "JetBrains Mono",monospace;background:var(--card);transition:background .2s,border-color .2s,opacity .2s}
+.bx.out{opacity:.28}.bx.w1{background:var(--w1)}.bx.w2{background:var(--w2)}.bx.x{background:var(--x)}.bx.one{background:var(--w1)}
+.bx.eq{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}.bx.ne{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)}
+.idx{font:13px "JetBrains Mono",monospace;color:var(--mute);text-align:center}
+.brk{display:grid;gap:4px;margin-top:6px;min-height:26px}
+.brk span{text-align:center;font:600 13px "JetBrains Mono",monospace;border-top:2px solid currentColor;padding-top:2px}
+.rule{margin-top:14px;padding:12px 14px;border-left:4px solid var(--pink);background:color-mix(in srgb,var(--pink) 8%,transparent);border-radius:0 10px 10px 0;min-height:4.6em}
+.rule b{font-family:"Space Grotesk",sans-serif}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+button,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.cnt{color:var(--mute);font-size:14px;margin-left:auto;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{min-height:38px;padding:0 10px;font:13px "JetBrains Mono",monospace}
+.jumps button.on{border-color:var(--pink);color:var(--pink)}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;margin-top:14px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font:700 17px "Space Grotesk",sans-serif;margin:0 0 10px}
+pre{margin:0;overflow-x:auto;font:13px/1.65 "JetBrains Mono",monospace}
+.ln{display:flex;gap:8px;padding:0 6px;border-radius:6px;white-space:pre;width:max-content;min-width:100%}
+.ln>span{min-width:max-content}
+.ln.on{background:var(--pink);color:#fff}
+.ln .pt{margin-left:auto;padding-left:12px;color:var(--mute);font-size:12px}
+.ln.on .pt{color:#fff}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.stack{display:flex;flex-direction:column-reverse;gap:6px}
+.fr{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:13px "JetBrains Mono",monospace}
+.fr.top{border-color:var(--pink);border-width:2px}
+.fr small{display:block;color:var(--mute);font-family:Inter,sans-serif}
+.res{font:700 22px "Space Grotesk",sans-serif}.res.t{color:var(--ok)}.res.f{color:var(--bad)}
+form.try{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+form.try label{display:flex;flex-direction:column;font-size:13px;color:var(--mute)}
+form.try input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card)}
+#str{width:min(320px,80vw);font-family:"JetBrains Mono",monospace}
+.num{width:84px}
+.err{color:var(--bad);font-size:14px;width:100%;margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.presets button{min-height:36px;font:13px "JetBrains Mono",monospace;padding:0 10px}
+@media(prefers-reduced-motion:reduce){.bx{transition:none}}
+</style>
+</head>
+<body>
+<div class="band">
+ <h1>Odd-recursive palindrome, step by step</h1>
+ <p class="sub">Summer 2014, Part A Q1 (10 pts). Each call splits its substring into <b>W x W</b>, checks the left W recursively, then checks that both W halves match letter by letter.</p>
+
+ <div class="card">
+  <div id="call" class="idx" style="text-align:left;font-size:14px;color:var(--ink)"></div>
+  <div class="boxes" id="boxes"></div>
+  <div class="boxes" id="idx"></div>
+  <div class="brk" id="brk"></div>
+  <div class="rule" id="rule"></div>
+  <div class="ctl">
+   <button id="back">Back</button>
+   <button id="next" class="pri">Next</button>
+   <button id="reset">Start</button>
+   <button id="end">Result</button>
+   <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+ </div>
+
+ <div class="grid">
+  <div class="card">
+   <h2>Answer key</h2>
+   <pre id="code"></pre>
+   <p class="note">The key prints <code>eindex</code> in the negative base case. C is case-sensitive, so write <code>eIndex</code> or it won't compile.</p>
+  </div>
+  <div class="card">
+   <h2>Call stack</h2>
+   <div class="stack" id="stack"></div>
+   <p class="note">Top frame (pink) is running. Frames below are waiting for its return value.</p>
+  </div>
+ </div>
+
+ <div class="card" style="margin-top:14px">
+  <h2>Try your own</h2>
+  <form class="try" id="try">
+   <label>str<input id="str" maxlength="31" autocomplete="off" spellcheck="false"></label>
+   <label>sIndex<input id="s" class="num" type="number" min="0"></label>
+   <label>eIndex<input id="e" class="num" type="number" min="1"></label>
+   <button class="pri" type="submit">Run</button>
+   <p class="err" id="err"></p>
+  </form>
+  <div class="presets" id="presets"></div>
+ </div>
+</div>
+
+<script id="gen">
+function gen(str,s0,e0){
+ const steps=[],stack=[];
+ const snap=o=>steps.push(Object.assign({stack:stack.map(f=>({...f}))},o));
+ const q=t=>'"'+t+'"';
+ function rec(s,e){
+  const L=e-s,m=Math.floor((s+e)/2);
+  stack.push({s,e,note:'running'});
+  const top=stack[stack.length-1];
+  snap({line:0,s,e,cp:`call(${s},${e})`,msg:`<b>New call.</b> oddRecPal(str, ${s}, ${e}) checks ${q(str.slice(s,e))}. Length = eIndex − sIndex = ${e} − ${s} = ${L}.`});
+  if(L===1){snap({line:3,s,e,msg:`<b>Positive base case.</b> Length is 1, a single letter counts as an odd-recursive palindrome. <b>return 1</b>.`});stack.pop();return 1}
+  snap({line:3,s,e,msg:`Length ${L} ≠ 1, so not the positive base case.`});
+  if(L%2===0){snap({line:5,s,e,msg:`<b>Negative base case.</b> WxW always has odd length (2·|W| + 1). ${L} is even, so <b>return 0</b>.`});stack.pop();return 0}
+  snap({line:5,s,e,msg:`Length ${L} is odd, so it could be WxW. Keep going.`});
+  snap({line:7,s,e,split:1,msg:`<b>Recursive call.</b> Middle (x) is index (${s}+${e})/2 = ${m}. Left W is [${s}, ${m}) = ${q(str.slice(s,m))}. Call oddRecPal(str, ${s}, ${m}) and wait for its answer.`});
+  top.note='waiting on left W';
+  const left=rec(s,m);
+  top.note='running';
+  snap({line:9,s,e,split:1,msg:left?`Left W returned <b>1</b>, so it is valid. Now compare it with the right W.`:`<b>Recursive fail.</b> Left W returned 0, so the whole thing can't be WxW. <b>return 0</b>.`});
+  if(!left){stack.pop();return 0}
+  const off=1+Math.floor(L/2);
+  snap({line:11,s,e,split:1,msg:`offset = 1 + ${L}/2 = 1 + ${Math.floor(L/2)} = ${off}. Adding it to a left-W index lands on the matching right-W index (skips W and x).`});
+  for(let i=s;i<m;i++){
+   const j=i+off,eq=str[i]===str[j];
+   snap({line:14,s,e,split:1,i,j,eq,msg:`Compare str[${i}] = '${str[i]}' with str[${i}+${off}] = str[${j}] = '${str[j]}'. ${eq?'Equal, continue the loop.':'<b>Not equal</b>, so the halves differ. <b>return 0</b>.'}`});
+   if(!eq){stack.pop();return 0}
+  }
+  snap({line:18,s,e,split:1,msg:`<b>Passes all tests.</b> Left W is valid and both halves match. <b>return 1</b>.`});
+  stack.pop();return 1;
+ }
+ const r=rec(s0,e0);
+ steps.push({stack:[],line:-1,s:s0,e:e0,result:r,cp:'Result',msg:`<b>Final answer: ${r}.</b> ${q(str.slice(s0,e0))} ${r?'is':'is not'} an odd-recursive palindrome.`});
+ return steps;
+}
+if(typeof module!=='undefined')module.exports=gen;
+</script>
+<script>
+{
+ const CODE=[
+  ['int oddRecPal(char* str, int sIndex, int eIndex) {',''],
+  ['',''],
+  ['    // positive base case',''],
+  ['    if (eIndex - sIndex == 1) return 1;','1 pt'],
+  ['    // negative base case',''],
+  ['    if ((eIndex - sIndex) % 2 == 0) return 0;','1 pt'],
+  ['    // recursive call on left W',''],
+  ['    int left = oddRecPal(str, sIndex, (sIndex+eIndex)/2);','3 pts'],
+  ['    // recursive fail',''],
+  ['    if (!left) return 0;','1 pt'],
+  ['',''],
+  ['    int i, offset = 1 + (eIndex - sIndex)/2;',''],
+  ['    // left and right W must match',''],
+  ['    for (i = sIndex; i < (sIndex+eIndex)/2; i++)',''],
+  ['        if (str[i] != str[i+offset])','3 pts'],
+  ['            return 0;',''],
+  ['',''],
+  ['    // passes all tests',''],
+  ['    return 1;','1 pt'],
+  ['}','']];
+ const PRESETS=[['abacabazabacaba',0,15],['abacaba',0,7],['tat',0,3],['a',0,1],['abacabb',0,7],['aaaaa',0,5],['abba',0,4],['xxabacabayy',2,9]];
+ const $=id=>document.getElementById(id);
+ const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ let str='',steps=[],k=0;
+ const cols=n=>`repeat(${n},minmax(0,48px))`;
+
+ function load(s0,a,b){
+  str=s0;steps=gen(str,a,b);k=0;
+  $('boxes').style.gridTemplateColumns=$('idx').style.gridTemplateColumns=$('brk').style.gridTemplateColumns=cols(str.length);
+  $('idx').innerHTML=[...str].map((_,i)=>`<div class="idx">${i}</div>`).join('');
+  $('str').value=str;$('s').value=a;$('e').value=b;$('err').textContent='';
+  $('jumps').innerHTML=steps.map((st,i)=>st.cp?`<button data-k="${i}">${st.cp}</button>`:'').join('');
+  draw();
+ }
+ function draw(){
+  const st=steps[k],{s,e}=st,m=Math.floor((s+e)/2),fin=st.line===-1;
+  $('call').innerHTML=fin?`<span class="res ${st.result?'t':'f'}">return ${st.result}</span>`:`Current call: <b>oddRecPal(str, ${s}, ${e})</b>`;
+  $('boxes').innerHTML=[...str].map((c,i)=>{
+   let cl='bx';
+   if(i<s||i>=e)cl+=' out';
+   else if(fin)cl+=st.result?' one':'';
+   else if(e-s===1)cl+=' one';
+   else if(st.split)cl+=i<m?' w1':i===m?' x':' w2';
+   if(i===st.i||i===st.j)cl+=st.eq?' eq':' ne';
+   return `<div class="${cl}">${esc(c)}</div>`}).join('');
+  if(st.split&&!fin){
+   const ls=m-s;
+   $('brk').innerHTML=`<span style="grid-column:${s+1}/span ${ls};color:#2b7fd0">W</span><span style="grid-column:${m+1};color:var(--pink)">x</span><span style="grid-column:${m+2}/span ${ls};color:#7a5cff">W</span>`;
+  }else $('brk').innerHTML='';
+  $('rule').innerHTML=st.msg;
+  $('code').innerHTML=CODE.map(([t,p],i)=>`<div class="ln${i===st.line?' on':''}"><span>${esc(t)||' '}</span>${p?`<span class="pt">${p}</span>`:''}</div>`).join('');
+  $('stack').innerHTML=st.stack.length?st.stack.map((f,i,a)=>`<div class="fr${i===a.length-1?' top':''}">oddRecPal(str, ${f.s}, ${f.e})<small>${esc(str.slice(f.s,f.e))} · ${f.note}</small></div>`).join(''):'<div class="fr">empty, all calls returned</div>';
+  $('cnt').textContent=`Step ${k+1} / ${steps.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  let cur=0;steps.forEach((x,i)=>{if(x.cp&&i<=k&&(fin||(x.s===s&&x.e===e)))cur=i});
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on',+b.dataset.k===cur));
+ }
+ const go=n=>{k=Math.max(0,Math.min(steps.length-1,n));draw()};
+ $('next').onclick=()=>go(k+1);$('back').onclick=()=>go(k-1);
+ $('reset').onclick=()=>go(0);$('end').onclick=()=>go(steps.length-1);
+ $('jumps').onclick=ev=>{const b=ev.target.closest('button');if(b)go(+b.dataset.k)};
+ document.addEventListener('keydown',ev=>{if(ev.target.tagName==='INPUT')return;if(ev.key==='ArrowRight')go(k+1);if(ev.key==='ArrowLeft')go(k-1)});
+ $('presets').innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}">${p[0]}${p[1]||p[2]!==p[0].length?` [${p[1]},${p[2]})`:''}</button>`).join('');
+ $('presets').onclick=ev=>{const b=ev.target.closest('button');if(b){const p=PRESETS[+b.dataset.p];load(...p)}};
+ $('str').oninput=()=>{$('s').value=0;$('e').value=$('str').value.length};
+ $('try').onsubmit=ev=>{
+  ev.preventDefault();
+  const t=$('str').value,a=parseInt($('s').value,10),b=parseInt($('e').value,10);
+  if(!t){$('err').textContent='Type a string first.';return}
+  if(!/^[A-Za-z]+$/.test(t)){$('err').textContent='Letters only (the question guarantees str is all letters).';return}
+  if(!(a>=0&&b<=t.length&&b>a)){$('err').textContent=`Need 0 ≤ sIndex < eIndex ≤ ${t.length}.`;return}
+  load(t,a,b);
+ };
+ load('abacabazabacaba',0,15);
+}
+</script>
+</body>
+</html>

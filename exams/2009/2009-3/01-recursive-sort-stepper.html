@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive Sort Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-prep tool, clinical and direct
+   IDEA: the exam's own answer boxes, worked in pencil by a grader
+   PICTURE: the array as big boxes with i / max pointers, sorted tail turning solid
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans + JetBrains Mono
+   LAYOUT: boxes + step text + controls left, code with points + call stack right, trace table below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ece8);--mut:light-dark(#6b6460,#a89d97);--line:light-dark(#d9d3cf,#3a302b);--acc:#ff4a1c;--accs:light-dark(#ffe3d9,#4a1e12);--fin:light-dark(#111111,#f3ece8);--fint:light-dark(#ffffff,#120d0b);--card:light-dark(#f6f3f1,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 8px;text-wrap:balance}
+.sub{color:var(--mut);margin:0;max-width:68ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.arr{display:flex;flex-wrap:wrap;gap:8px;padding:28px 0 8px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:4px;width:clamp(46px,9vw,72px)}
+.idx{font:600 13px "JetBrains Mono",monospace;color:var(--mut)}
+.box{width:100%;aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--ink);font:800 clamp(24px,4vw,36px)/1 "Sofia Sans Condensed",sans-serif;transition:background .25s,color .25s,transform .25s}
+.box.fin{background:var(--fin);color:var(--fint)}
+.box.max{background:var(--accs);border-color:var(--acc);border-width:3px}
+.box.cur{outline:3px dashed var(--ink);outline-offset:3px}
+.box.swp{transform:translateY(-6px);border-color:var(--acc);border-width:3px}
+.box.out{opacity:.35}
+.tags{height:22px;display:flex;gap:3px}
+.tag{font:600 13px "JetBrains Mono",monospace;padding:0 5px;border-radius:3px;background:var(--ink);color:var(--bg)}
+.tag.m{background:var(--acc);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin:4px 0 0}
+.legend i{display:inline-block;width:13px;height:13px;border:2px solid var(--ink);vertical-align:-2px;margin-right:5px}
+.legend .lf{background:var(--fin)}.legend .lm{background:var(--accs);border-color:var(--acc)}.legend .lc{border-style:dashed}
+.msg{background:var(--card);border-left:4px solid var(--acc);padding:14px 16px;margin:18px 0 14px;min-height:84px;font-size:17px}
+.msg b{font-weight:600}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{font:600 14px "JetBrains Mono",monospace;color:var(--mut);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jumps button{min-height:44px;padding:0 12px;font-size:14px;border-width:1px}
+.jumps button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+h2{font:800 24px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+pre.code{margin:0;padding:12px 0;background:var(--card);font:14px/1.7 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:flex;gap:8px;padding:0 12px;white-space:pre}
+.ln .no{color:var(--mut);width:2ch;text-align:right;flex:none}
+.ln .tx{flex:1}
+.ln .pt{color:var(--mut);font-size:13px;flex:none}
+.ln.on{background:var(--accs);box-shadow:inset 4px 0 var(--acc)}
+.ln.on .pt{color:var(--ink)}
+.fix{font-size:14px;margin:10px 0 0;padding:10px 12px;border:2px solid var(--acc)}
+.fix code{font:600 14px "JetBrains Mono",monospace}
+.stack{display:flex;flex-direction:column;gap:4px;margin-top:22px}
+.fr{font:14px "JetBrains Mono",monospace;padding:8px 12px;border:1px solid var(--line)}
+.fr.top{border:2px solid var(--ink);font-weight:600}
+.fr.empty{color:var(--mut);border-style:dashed}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mut);font-size:13px}
+td.mono{font-family:"JetBrains Mono",monospace;white-space:nowrap}
+tr.on td{background:var(--accs)}
+tr.no td{color:var(--mut)}
+.scroll{overflow-x:auto}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.try input{flex:1 1 220px;font:16px "JetBrains Mono",monospace;min-height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0 0}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.low{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.low{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.box{transition:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <h1>Recursive sort: move the max to the end, then recurse on n&#8722;1</h1>
+  <p class="sub">FE Recursion, 11 points. Each call finds the biggest value in indexes 0..n&#8722;1, swaps it into index n&#8722;1, then calls itself on the first n&#8722;1 elements.</p>
+</header>
+
+<main class="band grid">
+  <section>
+    <div class="arr" id="arr" aria-live="polite"></div>
+    <div class="legend"><span><i class="lc"></i>i (being compared)</span><span><i class="lm"></i>maxIndex</span><span><i class="lf"></i>in final place</span></div>
+    <div class="msg" id="msg"></div>
+    <div class="ctrl">
+      <button id="first">&#8676; Start</button>
+      <button id="back">&#8592; Back</button>
+      <button id="next" class="pri">Next &#8594;</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section>
+    <h2>The answer (with points)</h2>
+    <pre class="code" id="code"></pre>
+    <p class="fix">The key's last line says <code>sort(values, n-1)</code>. That's a typo: write <code>rec_sort(values, n-1)</code>. The function has to call itself, or it isn't recursive.</p>
+    <div class="stack" id="stack"></div>
+  </section>
+</main>
+
+<section class="band low" style="padding-top:0">
+  <div>
+    <h2>Trace: array after each call's swap</h2>
+    <div class="scroll"><table><thead><tr><th>Call</th><th>Max found</th><th>Array after swap</th></tr></thead><tbody id="trace"></tbody></table></div>
+  </div>
+  <div>
+    <h2>Try your own array</h2>
+    <form id="form" class="try">
+      <input id="inp" aria-label="Array values, comma separated" value="4, 9, 2, 7, 1">
+      <button class="pri" type="submit">Run</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="note">2 to 10 whole numbers, separated by commas or spaces. The question gives no array, so 4, 9, 2, 7, 1 is a sample I picked: it includes a self-swap (n = 4).</p>
+  </div>
+</section>
+
+<script>
+{
+const CODE=[
+ ['void rec_sort(int values[], int n)',''],
+ ['{',''],
+ ['  if (n < 2) return;','2 pts'],
+ ['  int maxIndex = 0;','1 pt'],
+ ['  int i;',''],
+ ['  for (i = 1; i < n; i++)','1 pt'],
+ ['    if (values[i] > values[maxIndex])','1 pt'],
+ ['      maxIndex = i;','1 pt'],
+ ['  int temp = values[n-1];','1 pt'],
+ ['  values[n-1] = values[maxIndex];','1 pt'],
+ ['  values[maxIndex] = temp;','1 pt'],
+ ['  rec_sort(values, n-1);','2 pts'],
+ ['}','']
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=[],P=[],k=0,len=0;
+
+function build(a){
+  const v=a.slice(),stack=[],steps=[],passes=[];
+  const push=(n,o)=>steps.push(Object.assign({v:v.slice(),n,fin:n,stk:stack.slice(),i:null,m:null,sw:null,cp:null},o));
+  function rs(n){
+    stack.push(n);
+    if(n<2){
+      push(n,{line:3,fin:0,cp:'Base case',msg:`<b>rec_sort(values, ${n})</b>: n &lt; 2 is true, so <b>return</b>. One element is already sorted. (n == 0 is also accepted as the base case.)`});
+      stack.pop();return;
+    }
+    push(n,{line:3,cp:`n = ${n}`,msg:`<b>Call rec_sort(values, ${n})</b>. n &lt; 2 is false, so keep going. This call only looks at indexes 0..${n-1}.`});
+    let m=0;
+    push(n,{line:4,m:0,msg:`<b>maxIndex = 0</b>. Assume values[0] = ${v[0]} is the biggest so far.`});
+    for(let i=1;i<n;i++){
+      const big=v[i]>v[m];
+      push(n,{line:7,i,m,msg:`<b>i = ${i}</b>: is values[${i}] (${v[i]}) &gt; values[${m}] (${v[m]})? <b>${big?'Yes':'No'}</b>.${big?'':' maxIndex stays '+m+'.'}`});
+      if(big){m=i;push(n,{line:8,i,m,msg:`<b>maxIndex = ${i}</b>. New biggest so far: ${v[i]}.`});}
+    }
+    push(n,{line:9,m,sw:[m,n-1],msg:m===n-1
+      ?`Loop done. Max is ${v[m]}, and it's <b>already at index ${n-1}</b>. The swap still runs (it swaps with itself). That's fine, and no special case is needed.`
+      :`Loop done. Max is <b>${v[m]} at index ${m}</b>. Swap it with index n&#8722;1 = ${n-1} (value ${v[n-1]}) using temp.`});
+    const from=m,t=v[n-1];v[n-1]=v[m];v[m]=t;
+    push(n,{line:11,fin:n-1,sw:[from,n-1],msg:`After the swap, index ${n-1} holds <b>${v[n-1]}</b>. It is in its final place and won't be touched again.`});
+    passes.push({n,max:v[n-1],from,arr:v.slice(),at:steps.length-1});
+    push(n,{line:12,fin:n-1,msg:`<b>rec_sort(values, ${n-1})</b>: sort the first ${n-1} elements the same way.`});
+    rs(n-1);
+    stack.pop();
+  }
+  rs(a.length);
+  push(0,{line:13,fin:0,cp:'Done',msg:`Every call returns. <b>The array is sorted:</b> ${v.join(', ')}.`});
+  return [steps,passes];
+}
+
+function render(){
+  const s=S[k];
+  $('arr').innerHTML=s.v.map((x,j)=>{
+    const c=['box'];
+    if(j>=s.fin)c.push('fin');
+    if(j===s.m)c.push('max');
+    if(j===s.i)c.push('cur');
+    if(s.sw&&s.sw.includes(j))c.push('swp');
+    if(j>=s.n&&j<s.fin)c.push('out');
+    const tg=(j===s.i?'<span class="tag">i</span>':'')+(j===s.m?'<span class="tag m">max</span>':'');
+    return `<div class="cell"><span class="idx">[${j}]</span><div class="${c.join(' ')}">${esc(x)}</div><div class="tags">${tg}</div></div>`;
+  }).join('');
+  $('msg').innerHTML=s.msg;
+  $('code').innerHTML=CODE.map((l,j)=>`<div class="ln${j+1===s.line?' on':''}"><span class="no">${j+1}</span><span class="tx">${esc(l[0])}</span><span class="pt">${l[1]}</span></div>`).join('');
+  const st=s.stk.slice().reverse();
+  $('stack').innerHTML='<h2 style="margin:0 0 6px;font-size:20px">Call stack</h2>'+(st.length?st.map((n,j)=>`<div class="fr${j===0?' top':''}">rec_sort(values, ${n})${j===0?'  &#8592; running':''}</div>`).join(''):'<div class="fr empty">empty: all calls returned</div>');
+  $('trace').innerHTML=P.map(p=>p.at<=k
+    ?`<tr class="${S[k].n===p.n&&k>=p.at?'on':''}"><td class="mono">n = ${p.n}</td><td class="mono">${esc(p.max)} (from [${p.from}])</td><td class="mono">{${p.arr.map(esc).join(', ')}}</td></tr>`
+    :`<tr class="no"><td class="mono">n = ${p.n}</td><td>not yet</td><td>&#8212;</td></tr>`).join('');
+  $('count').textContent=`step ${k+1} / ${S.length}`;
+  $('back').disabled=$('first').disabled=k===0;
+  $('next').disabled=k===S.length-1;
+  let cur=-1;S.forEach((x,j)=>{if(x.cp&&j<=k)cur=j});
+  $('jumps').innerHTML=S.map((x,j)=>x.cp?`<button data-j="${j}" class="${j===cur?'on':''}">${x.cp}</button>`:'').join('');
+}
+
+function load(a){[S,P]=build(a);k=0;len=a.length;render();}
+const go=d=>{k=Math.max(0,Math.min(S.length-1,k+d));render();};
+$('next').onclick=()=>go(1);
+$('back').onclick=()=>go(-1);
+$('first').onclick=()=>{k=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight'){go(1);e.preventDefault();}
+  if(e.key==='ArrowLeft'){go(-1);e.preventDefault();}
+});
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const parts=$('inp').value.split(/[\s,]+/).filter(Boolean);
+  const nums=parts.map(Number);
+  if(parts.length<2||parts.length>10){$('err').textContent='Enter 2 to 10 numbers.';return;}
+  if(nums.some(x=>!Number.isInteger(x)||Math.abs(x)>9999)){$('err').textContent='Use whole numbers between -9999 and 9999 (C ints).';return;}
+  $('err').textContent='';load(nums);
+};
+load([4,9,2,7,1]);
+}
+</script>
+</body>
+</html>

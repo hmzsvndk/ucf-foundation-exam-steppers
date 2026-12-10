@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trie ends-with-q stepper (Spring 2021 DS-B3)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.rt{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
+.src{font:13px/1.6 ui-monospace,Menlo,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto}
+.ln{display:flex;white-space:pre;padding:0 8px 0 0;border-left:3px solid transparent}
+.ln .g{width:22px;flex:none;text-align:center;color:var(--mute)}
+.ln.cur{background:var(--hlbg);border-left-color:var(--hl)}
+.pts{margin-left:10px;font:700 11px system-ui,sans-serif;color:var(--ok);background:var(--okbg);border-radius:4px;padding:0 5px;align-self:center}
+svg{display:block;margin:0 auto;max-width:100%}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 3px 0 8px;vertical-align:-1px}
+.words{font:13px ui-monospace,Menlo,monospace;color:var(--mute);margin-bottom:6px}
+.words b{color:var(--ink)}
+.stack{display:flex;flex-direction:column;gap:4px}
+.fr{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:13px ui-monospace,Menlo,monospace}
+.fr.top{border-color:var(--hl);background:var(--hlbg)}
+.fr .f{font-weight:700;margin-right:auto}
+.fr .k{color:var(--mute)}
+.empty{font-size:13px;color:var(--mute);font-style:italic}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.hint{font-size:12px;color:var(--mute);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ends_with_q_count, node by node</h1>
+  <div class="sub">Spring 2021 · Data Structures · Part B · Q3 (10 pts, Tries). Count strings ending in q, every copy included. One function, no helpers.</div>
+
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Trie <span class="rt" id="tot"></span></h2>
+    <div class="words" id="words"></div>
+    <svg id="tree"></svg>
+    <div class="legend"><i style="background:var(--hlbg);border:2px solid var(--hl)"></i>current call<i style="background:var(--okbg);border:2px solid var(--ok)"></i>q-child being counted<span style="margin-left:8px">number inside = count</span><span style="margin-left:8px;color:var(--blue)">→n = returned</span></div>
+  </div>
+
+  <div class="panel">
+    <h2>Answer-key code <span class="rt">10 pts</span></h2>
+    <div class="src" id="src"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Call stack (top = running now)</h2>
+    <div class="stack" id="stack"></div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="nq">Next q ⏭</button>
+    <button id="last">End</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Try your own words</h2>
+    <div class="row">
+      <label>words (repeats allowed)<input id="inW" value="iraq iraq q qat suq aqua" style="width:250px"></label>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="hint">Lowercase a–z, up to 10 words of up to 6 letters. The exam gives no trie, so this example was picked to hit every case.</div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  {t:"int ends_with_q_count(TrieNode *root) {"},
+  {t:"    int i;"},
+  {t:"    int retval = 0;"},
+  {t:"    if (root == NULL)", pts:"2 pts"},
+  {t:"        return 0;"},
+  {t:"    for (i = 0; i < 26; i++)", pts:"3 pts"},
+  {t:"        retval += ends_with_q_count(root->children[i]);"},
+  {t:"    if (root->children['q' - 'a'] != NULL)", pts:"4 pts"},
+  {t:"        retval += root->children['q' - 'a']->count;"},
+  {t:"    return retval;", pts:"1 pt"},
+  {t:"}"}
+];
+const $ = id => document.getElementById(id);
+let steps = [], cur = 0, N = [], WORDS = [];
+
+function makeTrie(words){
+  N = [{id:0, pre:'', count:0, kids:{}, d:0}];
+  for (const w of words){
+    let p = 0;
+    for (const ch of w){
+      if (N[p].kids[ch] === undefined){ N.push({id:N.length, pre:N[p].pre + ch, ch, count:0, kids:{}, d:N[p].d+1}); N[p].kids[ch] = N.length-1; }
+      p = N[p].kids[ch];
+    }
+    N[p].count++;
+  }
+  let leaf = 0;
+  (function lay(id){
+    const ks = Object.keys(N[id].kids).sort();
+    if (!ks.length){ N[id].x = leaf++; return; }
+    ks.forEach(k => lay(N[id].kids[k]));
+    N[id].x = (N[N[id].kids[ks[0]]].x + N[N[id].kids[ks[ks.length-1]]].x) / 2;
+  })(0);
+  N.leaves = leaf;
+}
+const nm = id => N[id].pre === '' ? 'root' : `"${N[id].pre}"`;
+
+function build(words){
+  WORDS = words; makeTrie(words); steps = [];
+  const frames = [], returned = {}; let firstQ = true, firstSkip = true;
+  const snap = o => steps.push(Object.assign({frames: frames.map(f => ({...f})), returned: {...returned}}, o));
+  const expected = words.filter(w => w.endsWith('q')).length;
+
+  snap({lines:[], cp:'Start', title:'Where do strings ending in q live?',
+    html:`<p>A string is stored at the node you reach after its last letter. If that last letter is q, the node is the <b>q-child</b> of its parent.</p>
+    <div class="rule">So: at <b>every</b> node, look at <code>children['q' - 'a']</code> (index 16) and add its <code>count</code>. Recurse into all 26 children to visit every node.</div>`});
+
+  function call(id){
+    const n = N[id], fr = {f:nm(id), r:0}; frames.push(fr);
+    const ks = Object.keys(n.kids).sort();
+    snap({lines:[2,3], cur:id, title:`Call on ${nm(id)}`,
+      html:`<p>retval = 0. Not NULL, so loop over all 26 children.</p>` +
+        (firstSkip ? `<div class="rule">${26 - ks.length} of the 26 children are NULL. Those calls hit <code>if (root == NULL) return 0;</code> and add nothing, so this page skips them.</div>` : '')});
+    firstSkip = false;
+    for (const k of ks){
+      const c = n.kids[k];
+      const r = call(c);
+      fr.r += r;
+      snap({lines:[6], cur:id, title:`retval += ${r} from child '${k}'`,
+        html:`<p>${r ? `${r} q-string${r > 1 ? 's' : ''} found below ${nm(c)}` : `Nothing ending in q below ${nm(c)}`}. retval = <b>${fr.r}</b>.</p>`});
+    }
+    const q = n.kids.q;
+    if (q !== undefined){
+      const qc = N[q].count;
+      fr.r += qc;
+      snap({lines:[7,8], cur:id, qn:q, q:true, cp: firstQ ? 'q check (4 pts)' : undefined,
+        title:`children['q'] exists: ${nm(q)} has count ${qc}`,
+        html:`<p>retval += ${qc} → <b>${fr.r}</b>.</p>` +
+          (id === 0 && qc ? `<div class="rule">The one-letter string "q" is counted <b>here, by its parent</b> (the root), not inside the 'q' branch. Every q-string is counted by its parent node.</div>` : '') +
+          (qc === 0 ? `<div class="trap">${nm(q)} is only a <b>prefix</b> (count 0), not a stored string. Adding its count adds 0, so no extra check is needed.</div>` :
+           qc > 1 ? `<div class="trap">${nm(q)} was inserted ${qc} times. Add the <b>count</b>, not 1.</div>` : '')});
+      firstQ = false;
+    }
+    returned[id] = fr.r;
+    snap({lines: q === undefined ? [7,9] : [9], cur:id, ret:true, cp: id === 0 ? 'Result' : (n.d === 1 ? `'${n.ch}' branch → ${fr.r}` : undefined),
+      title:`${nm(id)} returns ${fr.r}`,
+      html:(q === undefined ? `<p>children['q'] is NULL, skip the add.</p>` : '') +
+        (id === 0 ? `<p>Words ending in q: ${words.filter(w => w.endsWith('q')).map(w => `<code>${w}</code>`).join(' ') || 'none'} → expected <b>${expected}</b>. ${fr.r === expected ? '✓' : '✘'}</p>
+          <div class="ok">Points: NULL check 2 · loop 1, retval += 1, recursive call 1 · q-child NULL check 2, add its count 2 · return 1. The q check can go before the loop too.</div>` : '')});
+    frames.pop(); return fr.r;
+  }
+  call(0);
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur];
+  const sx = 52, sy = 58, maxD = Math.max(...N.map(n => n.d));
+  const W = Math.max(2, N.leaves) * sx, X = n => sx/2 + n.x * sx, Y = n => 22 + n.d * sy;
+  let e = '', nd = '';
+  for (const n of N) for (const k of Object.keys(n.kids)){
+    const c = N[n.kids[k]], isQ = k === 'q';
+    e += `<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" style="stroke:${isQ ? 'var(--blue)' : 'var(--line)'};stroke-width:2"/>
+      <text x="${(X(n)+X(c))/2 + (X(c) >= X(n) ? 6 : -6)}" y="${(Y(n)+Y(c))/2}" text-anchor="${X(c) >= X(n) ? 'start' : 'end'}" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace" style="fill:${isQ ? 'var(--blue)' : 'var(--mute)'}">${k}</text>`;
+  }
+  for (const n of N){
+    const on = s.cur === n.id, qn = s.qn === n.id, r = s.returned[n.id];
+    const fill = on ? 'var(--hlbg)' : qn ? 'var(--okbg)' : 'var(--panel)', st = on ? 'var(--hl)' : qn ? 'var(--ok)' : n.count ? 'var(--ink)' : 'var(--line)';
+    nd += `<circle cx="${X(n)}" cy="${Y(n)}" r="14" style="fill:${fill};stroke:${st};stroke-width:${on || qn ? 3 : 2}"/>`;
+    if (n.count) nd += `<circle cx="${X(n)}" cy="${Y(n)}" r="10" style="fill:none;stroke:${st};stroke-width:1"/>`;
+    nd += `<text x="${X(n)}" y="${Y(n)+4}" text-anchor="middle" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace" style="fill:${n.count ? 'var(--ink)' : 'var(--mute)'}">${n.count}</text>`;
+    if (r !== undefined) nd += `<text x="${X(n)+17}" y="${Y(n)-10}" font-size="11" font-weight="700" style="fill:var(--blue)">→${r}</text>`;
+  }
+  $('tree').setAttribute('viewBox', `0 0 ${W + 16} ${22 + maxD * sy + 26}`); $('tree').setAttribute('width', W + 16);
+  $('tree').innerHTML = e + nd;
+  const counts = {}; WORDS.forEach(w => counts[w] = (counts[w] || 0) + 1);
+  $('words').innerHTML = 'Inserted: ' + Object.entries(counts).map(([w,c]) => `<b>${w}</b>${c > 1 ? ' ×' + c : ''}`).join(', ');
+  $('tot').textContent = `answer so far: ${s.frames.length ? s.frames[0].r : (cur ? s.returned[0] : 0)}`;
+
+  $('src').innerHTML = CODE.map((c,k) => `<div class="ln${s.lines.includes(k) ? ' cur' : ''}"><span class="g">${s.lines[0] === k ? '▶' : ''}</span>${c.t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}${c.pts ? `<span class="pts">${c.pts}</span>` : ''}</div>`).join('');
+  $('stack').innerHTML = s.frames.length ? [...s.frames].reverse().map((f,k) =>
+    `<div class="fr${k === 0 ? ' top' : ''}"><span class="f">call(${f.f})</span><span><span class="k">retval</span> ${f.r}</span></div>`).join('')
+    : `<span class="empty">${cur === 0 ? 'no calls yet' : 'all calls finished'}</span>`;
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  $('nq').disabled = !steps.some((x,j) => j > cur && x.q);
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+$('nq').onclick = () => { const k = steps.findIndex((x,j) => j > cur && x.q); if (k >= 0) go(k); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+$('run').onclick = () => {
+  const w = $('inW').value.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+  if (!w.length || w.length > 10){ $('err').textContent = 'Use 1 to 10 words.'; return; }
+  if (w.some(x => !/^[a-z]{1,6}$/.test(x))){ $('err').textContent = 'Letters a–z only, up to 6 per word.'; return; }
+  $('err').textContent = '';
+  build(w);
+};
+$('inW').addEventListener('keydown', e => { if (e.key === 'Enter') $('run').click(); });
+
+build(['iraq','iraq','q','qat','suq','aqua']);
+</script>
+</body>
+</html>

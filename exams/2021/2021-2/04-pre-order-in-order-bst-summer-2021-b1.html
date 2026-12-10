@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pre-order = In-order BST (Summer 2021 B1)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --pre:#e08a00; --prebg:#fff1d6; --in:#7c4dd6; --inbg:#efe7fc; --ok:#1f9d55; --okbg:#e5f6ec;
+  --bad:#d64545; --badbg:#fdeaea; --code:#f4f3ef; --node:#fff;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --prebg:#3d2e12; --inbg:#2c2140; --okbg:#17321f; --badbg:#3d1d1d; --code:#2b2b29; --node:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.grid{display:grid;gap:12px}
+@media (min-width:780px){.grid{grid-template-columns:1fr 1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+svg{width:100%;height:auto;max-height:420px;display:block}
+.seq{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 10px}
+.cellw{display:flex;flex-direction:column;align-items:center}
+.c{width:34px;height:32px;border:2px solid var(--line);border-radius:5px;display:grid;place-items:center;font:600 14px ui-monospace,Menlo,monospace}
+.c.pre{border-color:var(--pre);background:var(--prebg)}
+.c.in{border-color:var(--in);background:var(--inbg)}
+.c.now{outline:3px solid var(--ink);outline-offset:1px}
+.mark{font-size:13px;height:18px;font-weight:700}
+.mark.ok{color:var(--ok)} .mark.bad{color:var(--bad)}
+.lbl{font-size:13px;font-weight:600}
+.lbl.pre{color:var(--pre)} .lbl.in{color:var(--in)}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--prebg);border-color:var(--pre)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.presets button{font-size:13px;padding:4px 10px}
+.presets button.cur{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.try label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+.try input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:220px}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.score{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pre-order = in-order: which BST works?</h1>
+  <div class="sub">Summer 2021 · Part B · Q1 (5 pts). 7 nodes, no duplicates, pre-order must equal in-order.</div>
+
+  <div class="presets" id="presets"></div>
+  <div class="cps" id="cps"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Tree <span class="score" id="score"></span></h2>
+      <svg id="tree"></svg>
+      <div class="legend"><span style="color:var(--pre)">■</span> pre-order is here · <span style="color:var(--in)">■</span> in-order is here · <span style="color:var(--bad)">red edge</span> = left child (−1 pt each)</div>
+    </div>
+    <div class="panel">
+      <h2>Traversals</h2>
+      <div class="lbl pre">Pre-order (node, left, right)</div>
+      <div class="seq" id="preSeq"></div>
+      <div class="lbl in">In-order (left, node, right)</div>
+      <div class="seq" id="inSeq"></div>
+      <div class="seq" id="cmp"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <h2>Build your own BST</h2>
+    <div class="try">
+      <label>insert in this order<input id="inVals" value="1 2 3 4 5 6 7"></label>
+      <button id="run" class="primary">Build</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const PRESETS = [
+  ['Exam answer', '1 2 3 4 5 6 7'],
+  ['Balanced (fails)', '4 2 6 1 3 5 7'],
+  ['One left node', '2 1 3 4 5 6 7'],
+];
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+
+function buildTree(vals){
+  let root = null; const nodes = [];
+  for (const v of vals){
+    const n = {v, l:null, r:null, depth:0, parent:null, side:null};
+    if (!root){ root = n; nodes.push(n); continue; }
+    let c = root;
+    while (true){
+      if (v === c.v) throw new Error(`Duplicate ${v}. The tree can't have duplicates.`);
+      const side = v < c.v ? 'l' : 'r';
+      if (!c[side]){ c[side] = n; n.parent = c; n.side = side; n.depth = c.depth + 1; break; }
+      c = c[side];
+    }
+    nodes.push(n);
+  }
+  const pre = [], ino = [];
+  (function p(n){ if (!n) return; pre.push(n); p(n.l); p(n.r); })(root);
+  (function i(n){ if (!n) return; i(n.l); ino.push(n); i(n.r); })(root);
+  ino.forEach((n,k) => n.x = k);
+  return {root, nodes, pre, ino};
+}
+
+let T, steps = [], cur = 0;
+
+function makeSteps(vals){
+  T = buildTree(vals);
+  const n = T.nodes.length, left = T.nodes.filter(x => x.side === 'l').length;
+  const firstBad = T.pre.findIndex((x,k) => x !== T.ino[k]);
+  const valid7 = n === 7;
+  const score = !valid7 ? null : 1 + Math.max(0, 4 - left);
+  steps = [];
+  steps.push({k:-1, cp:'Start', title:'Start: the tree',
+    html:`<p>Inserted ${vals.join(', ')} into a BST: ${n} node${n>1?'s':''}, <b>${left}</b> left child${left===1?'':'ren'}.</p>
+          <p>Now walk both traversals one position at a time and compare.</p>`});
+  for (let k = 0; k < n; k++){
+    const a = T.pre[k], b = T.ino[k], same = a === b;
+    let why = '';
+    if (k === 0){
+      why = same
+        ? `<p>Pre-order starts at the <b>root</b> (${a.v}). In-order starts at the <b>leftmost</b> node, and the root has no left child, so that's the root too.</p>`
+        : `<p>Pre-order starts at the <b>root</b> (${a.v}). In-order starts at the <b>leftmost</b> node (${b.v}), which sits in the root's left subtree. They already differ.</p>`;
+    } else {
+      why = same ? `<p>Both are at <b>${a.v}</b>.</p>`
+                 : `<p>Pre-order is at <b>${a.v}</b> but in-order is at <b>${b.v}</b>. Mismatch.</p>`;
+    }
+    steps.push({k, cp: k === firstBad ? 'First mismatch' : null,
+      title:`Position ${k+1}: pre = ${a.v}, in = ${b.v} ${same ? '✓' : '✗'}`, html: why});
+  }
+  const match = firstBad === -1;
+  let verdict = match
+    ? `<div class="ok">✔ Pre-order = in-order = ${T.pre.map(x=>x.v).join(' ')}.</div>`
+    : `<div class="trap">✘ Pre-order ${T.pre.map(x=>x.v).join(' ')} ≠ in-order ${T.ino.map(x=>x.v).join(' ')}.</div>`;
+  const grade = valid7
+    ? `<p><b>Rubric:</b> 1 pt for a valid BST + 4 if it goes all right, −1 per left node (max −4) → <b>${score}/5</b>.</p>`
+    : `<p>The exam needs exactly 7 nodes (this tree has ${n}).</p>`;
+  steps.push({k:n, cp:'Verdict', title:'Verdict and why', html: verdict + grade +
+    `<p><b>Why it must be a right chain:</b> pre-order always visits the root first. In-order visits the root first only if it has <b>no left subtree</b>. The same argument applies to every subtree, so <b>no node can have a left child</b>.</p>
+     <p>Answer: insert in increasing order (1, 2, …, 7). Every node is the right child of the one before it.</p>`});
+  steps.score = score;
+}
+
+function drawTree(k){
+  const svg = $('tree'); svg.innerHTML = '';
+  const n = T.nodes.length, maxD = Math.max(...T.nodes.map(x => x.depth));
+  const dx = 48, dy = 52, pad = 26;
+  const W = pad*2 + (n-1)*dx, H = pad*2 + maxD*dy;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const px = nd => pad + nd.x*dx, py = nd => pad + nd.depth*dy;
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const q in a) e.setAttribute(q, a[q]); svg.appendChild(e); return e; };
+  for (const nd of T.nodes) if (nd.parent){
+    el('line', {x1:px(nd.parent), y1:py(nd.parent), x2:px(nd), y2:py(nd),
+      stroke: nd.side === 'l' ? 'var(--bad)' : 'var(--mute)', 'stroke-width': nd.side === 'l' ? 3 : 2});
+  }
+  const preNow = k >= 0 && k < n ? T.pre[k] : null, inNow = k >= 0 && k < n ? T.ino[k] : null;
+  for (const nd of T.nodes){
+    const both = nd === preNow && nd === inNow;
+    let stroke = 'var(--ink)', fill = 'var(--node)', sw = 2;
+    if (both){ stroke = 'var(--ok)'; fill = 'var(--okbg)'; sw = 4; }
+    else if (nd === preNow){ stroke = 'var(--pre)'; fill = 'var(--prebg)'; sw = 4; }
+    else if (nd === inNow){ stroke = 'var(--in)'; fill = 'var(--inbg)'; sw = 4; }
+    el('circle', {cx:px(nd), cy:py(nd), r:17, fill, stroke, 'stroke-width':sw});
+    const t = el('text', {x:px(nd), y:py(nd)+5, 'text-anchor':'middle', 'font-size':15, 'font-weight':700,
+      'font-family':'ui-monospace,Menlo,monospace', fill:'var(--ink)'}); t.textContent = nd.v;
+  }
+}
+
+function seqHtml(arr, k, cls){
+  return arr.map((nd,j) => j <= k ? `<div class="cellw"><div class="c ${cls}${j===k?' now':''}">${nd.v}</div></div>`
+                                   : `<div class="cellw"><div class="c"></div></div>`).join('');
+}
+
+function render(){
+  const s = steps[cur], n = T.nodes.length, k = Math.min(s.k, n-1);
+  drawTree(s.k);
+  $('preSeq').innerHTML = seqHtml(T.pre, k, 'pre');
+  $('inSeq').innerHTML = seqHtml(T.ino, k, 'in');
+  $('cmp').innerHTML = T.pre.map((x,j) => `<div class="cellw" style="width:34px"><span class="mark ${j<=k ? (x===T.ino[j]?'ok':'bad') : ''}">${j<=k ? (x===T.ino[j]?'✓':'✗') : ''}</span></div>`).join('');
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('score').textContent = steps.score === null ? '' : `${steps.score} / 5`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length - 1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+function load(str){
+  const parts = str.trim().split(/[\s,]+/).filter(Boolean);
+  if (!parts.length) return 'Type some values first.';
+  const vals = parts.map(Number);
+  if (vals.some(v => !Number.isInteger(v))) return 'Values must be integers.';
+  if (vals.length > 12) return 'Use at most 12 values.';
+  try { makeSteps(vals); } catch (e){ return e.message; }
+  cur = 0; render();
+  document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('cur', b.dataset.v === vals.join(' ')));
+  return '';
+}
+
+$('presets').innerHTML = PRESETS.map(([t,v]) => `<button data-v="${v}">${t}</button>`).join('');
+$('presets').querySelectorAll('button').forEach(b => b.onclick = () => { $('inVals').value = b.dataset.v; $('err').textContent = load(b.dataset.v); });
+$('run').onclick = () => { $('err').textContent = load($('inVals').value); };
+$('inVals').addEventListener('keydown', e => { if (e.key === 'Enter') $('run').click(); });
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+load('1 2 3 4 5 6 7');
+</script>
+</body>
+</html>

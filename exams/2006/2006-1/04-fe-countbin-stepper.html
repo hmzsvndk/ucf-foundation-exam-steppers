@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE countbin Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the exam's answer sheet: code on the left, the call stack / recurrence ladder drawn beside it.
+   PICTURE: the binary digits of D peeled off one per call, the stack of calls, then the halving ladder n → 1.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for code, Plex Sans for text.
+   LAYOUT: checkpoint chips, code | picture, step card, try-your-own D. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#4f4500);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input{font:inherit;color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{min-height:40px;padding:0 12px;border:1px solid var(--line);background:var(--soft);border-radius:20px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font-style:normal;color:var(--red);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 0;font:14.5px/1.75 "IBM Plex Mono",monospace;overflow-x:auto;align-self:start}
+.code div{padding:0 14px;white-space:pre}
+.code .h{background:var(--hl)}
+.code .cm{color:var(--red)}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin:0 0 6px}
+.bits{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px;align-items:flex-end}
+.bit{display:flex;flex-direction:column;align-items:center}
+.bit b{width:34px;height:38px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:4px;font:600 18px "IBM Plex Mono",monospace}
+.bit b.hl{background:var(--hl)}.bit b.gone{opacity:.3}.bit b.one{color:var(--red)}
+.bit small{font:11px "IBM Plex Mono",monospace;color:var(--mut)}
+.stack{display:flex;flex-direction:column;gap:6px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border:2px solid var(--ink);border-radius:6px;padding:7px 10px;font:14px "IBM Plex Mono",monospace}
+.fr.top{background:var(--hl)}
+.fr.ret{border-style:dashed;opacity:.65}
+.fr span:last-child{color:var(--red);font-weight:600;white-space:nowrap}
+.ladder{display:flex;flex-direction:column;gap:5px;font:15px "IBM Plex Mono",monospace}
+.rung{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center}
+.rung .bar{height:24px;border:2px solid var(--ink);border-radius:4px;background:var(--soft)}
+.rung.new .bar{background:var(--hl)}
+.rung .c{color:var(--red);font-weight:600;white-space:nowrap}
+.rung small{color:var(--mut);font-size:12px}
+.lsum{margin-top:10px;padding-top:8px;border-top:2px solid var(--ink);font:15px "IBM Plex Mono",monospace}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0}
+.math{font:19px/1.9 "IBM Plex Mono",monospace;overflow-x:auto;white-space:pre}
+.math:empty{display:none}
+.trap{margin-top:8px;padding:8px 12px;border-left:4px solid var(--red);background:var(--soft);font-size:15px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.try{background:var(--soft);border-top:1px solid var(--line)}
+.fl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.fl input{min-height:44px;width:10em;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.fl button{min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer;font-weight:600}
+.err{color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;background:var(--bg)}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:right;font:14px "IBM Plex Mono",monospace;white-space:nowrap}
+</style></head><body>
+<div class="band">
+  <h1>Q4 countbin: recursion and Big-O</h1>
+  <p class="sub">First trace the code for D = 13 = 1101₂, then unroll the recurrence. ← → keys work too.</p>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="code" id="code"></div>
+    <div class="panel" id="pic"></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="math" id="math"></div>
+    <div class="trap" id="trap"></div>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+</div>
+<div class="try"><div class="band">
+  <h2>Trace your own D</h2>
+  <p class="sub">Type a whole number from 0 to 1,000,000,000 and press Trace. The stepper above then replays the calls for it.</p>
+  <div class="fl"><label>D = <input id="din" type="number" min="0" value="45"></label><button id="go">Trace this D</button><span id="derr" class="err"></span></div>
+  <div class="scroll"><table id="tab"></table></div>
+</div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=["int countbin(int D)","{","    if (D == 0)","        return 0;","    else","        return (D % 2) + countbin(D / 2);","}"];
+const bin=d=>d.toString(2);
+function trace(D){const F=[],st=[],B=bin(D),L=B.length;let d=D,dep=0;
+  F.push({k:"t",stack:[],line:[0],bit:-1,txt:`Start: countbin(${D}). In binary, ${D} = ${B}₂. Each call looks at the last bit (D % 2), then drops it (D / 2).`});
+  while(d!==0){st.push({D:d,bit:d%2});
+    F.push({k:"t",stack:st.map(x=>({...x})),line:[2,5],bit:L-1-dep,txt:`countbin(${d}): ${d} ≠ 0, so take the else branch. ${d} % 2 = ${d%2} (last bit${d%2?" is a 1":" is a 0"}). Then call countbin(${d} / 2 = ${Math.trunc(d/2)}); integer division drops that bit.`});
+    d=Math.trunc(d/2);dep++}
+  st.push({D:0,bit:null,ret:0});
+  F.push({k:"t",stack:st.map(x=>({...x})),line:[2,3],bit:L,txt:`countbin(0): D == 0, so return 0. This is the base case: there are no bits left. Now the calls return, from the top of the stack down.`});
+  let r=0;st.pop();
+  while(st.length){const t=st[st.length-1];r=t.bit+r;t.ret=r;
+    F.push({k:"t",stack:st.map(x=>({...x})),line:[5],bit:-1,done:1,txt:`countbin(${t.D}) returns ${t.bit} + ${r-t.bit} = ${r}.`});st.pop()}
+  const calls=L+1;
+  F.push({k:"t",stack:[],line:[],bit:-1,done:1,final:r,txt:`countbin(${D}) = ${r}: ${B}₂ has ${r} one${r===1?"":"s"}. There were ${D?calls:1} calls, one per bit plus the base case, and the number of bits is about log₂D.`});
+  return F}
+const R=[
+{t:"Recurrence relation",pt:"1 pt",n:1,txt:"Each call does a constant amount of work (compare, %, +: the key counts 3) and makes one recursive call on D/2.",m:"T(n) = T(n/2) + 3\nT(1) = 3"},
+{t:"Substitute once",n:2,txt:"Apply the same rule to T(n/2): T(n/2) = T(n/4) + 3. Put it back in.",m:"T(n/2) = T(n/4) + 3\nT(n)   = T(n/4) + 3·2"},
+{t:"Substitute 3 times",pt:"1 pt",n:3,txt:"Once more: T(n/4) = T(n/8) + 3. The pattern is T(n/2^steps) + 3·steps.",m:"T(n/4) = T(n/8) + 3\nT(n)   = T(n/8) + 3·3\n       = T(n/2³) + 3·3"},
+{t:"General case",n:4,txt:"After k substitutions:",m:"T(n) = T(n/2^k) + 3·k"},
+{t:"Stop at the base case: k = log n",pt:"1 pt",n:5,txt:"The ladder stops when n/2^k = 1, which means n = 2^k. Take log₂ of both sides.",m:"n/2^k = 1  →  n = 2^k\n           →  k = log n"},
+{t:"Answer",pt:"1 pt",n:5,fin:1,txt:"Plug k = log n back in. Drop the constants. Here n is the value D, so it's O(log D): one call per binary digit.",m:"T(n) = T(1) + 3 log n\n     = 3 + 3 log n\n     = O(log n) = O(log D)"}];
+let D=13,STEPS=[],cur=0;
+function build(){const T=trace(D);STEPS=[...T.map((f,i)=>({...f,ck:0,t:i===T.length-1?"The code works":"Trace the code"})),...R.map((r,i)=>({...r,k:"r",ck:i+1}))];
+  const last=T.length-1;STEPS[last].pt="4 pts";STEPS[last].tr="The key's line says (n%2), but the parameter is D. Write D % 2, because n is undeclared and won't compile.";}
+const CKS=[["Code","4 pts"],["Recurrence","1 pt"],["Unroll ×3","1 pt"],["Base case","1 pt"],["O(log n)","1 pt"]];
+function ckIdx(s){if(s.k==="t")return 0;return[0,1,2,2,2,3,4][s.ck]}
+function picTrace(s){const B=bin(D),L=B.length;
+  let h=`<div class="gt">D = ${D} in binary — each call peels off the rightmost bit</div><div class="bits">`;
+  B.split("").forEach((c,i)=>{const gone=!s.done&&s.bit!==-1&&i>(s.bit===L?-1:s.bit),cls=(i===s.bit?"hl ":"")+(c==="1"?"one ":"")+(gone?"gone":"");
+    h+=`<div class="bit"><b class="${cls}">${c}</b><small>2^${L-1-i}</small></div>`});
+  h+="</div>";
+  if(s.final!==undefined){h+=`<div class="lsum">ones counted = <b style="color:var(--red)">${s.final}</b> · calls = ${D?L+1:1}</div>`;return h}
+  h+=`<div class="gt">call stack (top = newest call)</div><div class="stack">`;
+  if(!s.stack.length)h+=`<div class="fr"><span>main → countbin(${D})</span><span></span></div>`;
+  [...s.stack].reverse().forEach((f,i)=>{h+=`<div class="fr${i===0?" top":""}"><span>countbin(${f.D})${f.bit!==null?` · ${f.D}%2 = ${f.bit}`:" · base case"}</span><span>${f.ret!==undefined?"returns "+f.ret:"waiting…"}</span></div>`});
+  return h+"</div>"}
+function picRec(s){const lab=["n","n/2","n/4","n/8","n/2^k"],ex=["16","8","4","2","1"];let h=`<div class="gt">halving ladder: each level costs +3 (example: n = 16)</div><div class="ladder">`;
+  for(let i=0;i<s.n;i++){const last=i===4;h+=`<div class="rung${i===s.n-1?" new":""}"><span>T(${lab[i]})<br><small>${last?"= T(1)":"n="+ex[i]}</small></span><div class="bar" style="width:${100/2**i}%"></div><span class="c">${last?"3":"+3"}</span></div>`}
+  h+=`</div><div class="lsum">${s.n>=5?"levels k = log₂16 = 4 → total 3·4 + 3 = 15":"levels so far: "+s.n}</div>`;return h}
+function render(){const s=STEPS[cur],ci=ckIdx(s);
+  $("chips").innerHTML=CKS.map(([t,p],i)=>`<button class="chip${i===ci?" on":""}" data-c="${i}">${t} <em>${p}</em></button>`).join("");
+  $("code").innerHTML=CODE.map((l,i)=>`<div class="${(s.line||[]).includes(i)?"h":""}">${l}</div>`).join("")+(s.k==="r"?`<div class="cm">// one call on D/2 + constant work</div>`:"");
+  if(s.k==="r")$("code").querySelectorAll("div")[5].classList.add("h");
+  $("pic").innerHTML=s.k==="t"?picTrace(s):picRec(s);
+  $("st").textContent=s.t;$("pts").textContent=s.pt||"";$("pts").style.display=s.pt?"":"none";
+  $("txt").textContent=s.txt;$("math").textContent=s.m||"";
+  $("trap").textContent=s.tr?"Watch out: "+s.tr:"";$("trap").style.display=s.tr?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===STEPS.length-1;
+  $("ctr").textContent=`step ${cur+1} of ${STEPS.length}`}
+const go=i=>{cur=Math.max(0,Math.min(STEPS.length-1,i));render()};
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const c=+b.dataset.c;go(STEPS.findIndex(s=>ckIdx(s)===c))});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+document.addEventListener("keydown",e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+$("go").addEventListener("click",()=>{const v=Number($("din").value);if(!Number.isInteger(v)||v<0||v>1e9){$("derr").textContent="Use a whole number from 0 to 1,000,000,000.";return}
+  $("derr").textContent="";D=v;build();cur=0;render();window.scrollTo({top:0,behavior:"smooth"})});
+$("tab").innerHTML=`<tr><th>D</th><th>binary</th><th>ones</th><th>calls</th><th>log₂D</th></tr>`+[1,13,255,1000,65535,1000000,1000000000].map(d=>{const b=bin(d);return`<tr><td>${d}</td><td>${b.length>16?b.slice(0,6)+"…("+b.length+" bits)":b}</td><td>${b.split("").filter(c=>c==="1").length}</td><td>${b.length+1}</td><td>${Math.log2(d).toFixed(1)}</td></tr>`}).join("");
+build();render();
+}
+</script>
+</body></html>

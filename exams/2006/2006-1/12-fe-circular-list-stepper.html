@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Circular List Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the circular list as a ring; every pass counts 1…5 from p and cuts the 5th node out.
+   PICTURE: nodes around a circle with arrows to the next survivor, count badges, p/r/temp tags, deleted nodes struck out.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for code/data, Plex Sans for text.
+   LAYOUT: deletion chips, code | ring + deleted-order strip, step card, try-your-own list and count. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input{font:inherit;color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{min-height:38px;padding:0 10px;border:1px solid var(--line);background:var(--soft);border-radius:19px;cursor:pointer;font:14px "IBM Plex Mono",monospace}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font:600 13px "IBM Plex Sans",sans-serif;font-style:normal;color:var(--red)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 0;font:13.5px/1.7 "IBM Plex Mono",monospace;overflow-x:auto;align-self:start}
+.code div{padding:0 12px;white-space:pre}
+.code .h{background:var(--hl)}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:6px}
+#ring{width:100%;max-width:440px;height:auto;display:block;margin:0 auto}
+.del{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.del span{min-width:36px;height:32px;display:grid;place-items:center;border:2px solid var(--red);color:var(--red);border-radius:4px;font:600 14px "IBM Plex Mono",monospace;padding:0 4px}
+.del span.new{background:var(--hl)}
+.del i{font-style:normal;color:var(--mut);font-size:13px;align-self:center}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0 0}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.tip{margin-top:14px;padding:10px 14px;border-left:4px solid var(--red);background:var(--soft)}
+.try{background:var(--soft);border-top:1px solid var(--line)}
+.fl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font:15px "IBM Plex Mono",monospace}
+.fl input{min-height:44px;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+#lv{width:min(24em,100%)}#bb{width:4em}
+.fl button{min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer;font-weight:600;font-family:"IBM Plex Sans",sans-serif}
+.msg{margin-top:10px;font:15px "IBM Plex Mono",monospace}
+.msg b{color:var(--red)}
+</style></head><body>
+<div class="band">
+  <h1>Q6 Circular list: delete every 5th node</h1>
+  <p class="sub">Each pass: p counts as 1, r hops 3 times to the 4th node, and the 5th (r->next) is cut out. p restarts right after it. It stops when one node is left. ← → keys work too.</p>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="code" id="code"></div>
+    <div class="panel"><svg id="ring" role="img" aria-label="circular linked list"></svg>
+      <div class="gt" style="margin-top:6px">deleted so far (answer a)</div><div class="del" id="del"></div></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+  <div class="tip">Exam shortcut: write the list in a circle and count 1-2-3-4-<b>5</b> starting from p. Cross out the 5th, then start counting again at the node after it. Part (a) gets no partial credit, so one miscount loses all 3 points: recount the remaining nodes each round.</div>
+</div>
+<div class="try"><div class="band">
+  <h2>Try your own list</h2>
+  <div class="fl"><label>list (p = first) <input id="lv" value="1, 2, 3, 4, 5, 6, 7"></label><label>for (j=1; j &lt; <input id="bb" type="number" value="4" min="1" max="9">; j++)</label><button id="run">Step through it</button></div>
+  <div class="msg" id="msg"></div>
+</div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CODE=(B)=>["struct node *circular(struct node *p)","{","    struct node *r, *temp;","    int j, count;","    temp = p;","    while (p->next != p)","    {","        r = p;",`        for (j = 1; j < ${B}; j++)`,"            r = r->next;","        temp = r->next;","        r->next = temp->next;","        p = r->next;","        free(temp);","    }","    return p;","}"];
+/* nodes: ids 0..n-1 with original values; alive order array of ids */
+function sim(vals,B,key){const F=[],n=vals.length;let alive=rg(n),p=0;const del=[];
+  if(!n){F.push({alive,cnt:{},tags:{},del,code:[5],t:"Meaningless",txt:"p is NULL (empty list): p->next dereferences NULL and crashes. The function is meaningless here."});return F}
+  F.push({alive:[...alive],cnt:{},tags:{[p]:"p"},del:[...del],code:[4,5],t:"Start",txt:`p points to ${vals[p]}. ${n>1?"p->next ≠ p, so the loop runs.":"Only one node: p->next == p, so the loop never runs."}`});
+  let k=0;
+  while(alive.length>1){k++;const at=alive.indexOf(p),L=alive.length,cnt={},seq=[];
+    for(let s=0;s<=B;s++){const id=alive[(at+s)%L];if(cnt[id]===undefined)cnt[id]=s+1;else cnt[id]+=","+(s+1);seq.push(id)}
+    const r=seq[B-1],tp=seq[B];
+    F.push({alive:[...alive],cnt,tags:{[p]:"p",[r]:(r===p?"p, r":"r"),[tp]:(tp===p?"p, temp":tp===r?"r, temp":"temp")},hot:tp,del:[...del],code:[5,7,8,9],k,
+      t:`Pass ${k}: count from p = ${vals[p]}`,txt:`${seq.map((id,i)=>`${i+1}:${vals[id]}`).join("  ")}. r = p, then ${B-1} hop${B-1===1?"":"s"} → r = ${vals[r]} (#${B}). The node after r, #${B+1}, is ${vals[tp]}.${L<=B?" (Fewer nodes than the count, so it wraps around the circle.)":""}`});
+    alive=alive.filter(id=>id!==tp);
+    F.push({alive:[...alive],cnt:{},tags:{[r]:"r"},cut:tp,del:[...del],code:[10,11],k,t:`Unlink ${vals[tp]}`,txt:`temp = r->next = ${vals[tp]}; r->next = temp->next, so ${vals[r]} now points to ${vals[alive[(alive.indexOf(r)+1)%alive.length]]}.`});
+    del.push(tp);p=alive[(alive.indexOf(r)+1)%alive.length];
+    F.push({alive:[...alive],cnt:{},tags:{[p]:"p",[r]:r===p?"p, r":"r"},del:[...del],newd:1,code:[12,13],k,pt:key&&alive.length===1?"3 pts":"",
+      t:`free(${vals[tp]}); p → ${vals[p]}`,txt:`${vals[tp]} is deleted (#${del.length}). p = r->next = ${vals[p]}, and the next count starts there.${alive.length===1?` Deleted order: ${del.map(i=>vals[i]).join(", ")}.`:""}`})}
+  F.push({alive:[...alive],cnt:{},tags:{[p]:"p"},del:[...del],code:[5,15],fin:1,pt:key?"2 pts":"",t:"Loop ends: return p",txt:`p->next == p: only ${vals[p]} is left, and it points to itself. The function returns the single-node list ${vals[p]}.`});
+  return F}
+const rg=n=>Array.from({length:n},(_,i)=>i);
+const KEY=[20,40,5,12,50,35,70,60,80];
+let vals=KEY,B=4,F=[],cur=0,key=1;
+function load(){F=sim(vals,B,key);cur=0}
+function ring(f){const n=vals.length,cx=210,cy=200,R=n>12?150:135,W=420,H=400,pos=i=>{const a=i/n*2*Math.PI-Math.PI/2;return[cx+R*Math.cos(a),cy+R*Math.sin(a),a]};
+  let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>`;
+  const al=f.alive,rad=n>12?17:21;
+  if(al.length>1)al.forEach((id,i)=>{const nx=al[(i+1)%al.length];const[x1,y1]=pos(id),[x2,y2]=pos(nx);const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy)||1;
+    h+=`<line x1="${x1+dx/d*rad}" y1="${y1+dy/d*rad}" x2="${x2-dx/d*(rad+3)}" y2="${y2-dy/d*(rad+3)}" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#ah)"/>`});
+  else if(al.length===1){const[x,y]=pos(al[0]);h+=`<path d="M${x+rad*.7} ${y+rad*.7} C ${x+70} ${y+60}, ${x-70} ${y+60}, ${x-rad*.7} ${y+rad*.7}" fill="none" stroke="var(--ink)" stroke-width="1.6" marker-end="url(#ah)"/>`}
+  if(f.cut!==undefined){const[x,y]=pos(f.cut);h+=`<circle cx="${x}" cy="${y}" r="${rad+6}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="4 4"/>`}
+  rg(n).forEach(id=>{const[x,y,a]=pos(id),alive=al.includes(id),gone=!alive&&id!==f.cut,hot=f.hot===id||f.cut===id;
+    h+=`<circle cx="${x}" cy="${y}" r="${rad}" fill="${hot?"var(--hl)":"var(--bg)"}" stroke="${hot||gone||f.cut===id?"var(--red)":"var(--ink)"}" stroke-width="${hot?3.5:1.8}" opacity="${gone?.35:1}"/>`
+      +`<text x="${x}" y="${y+5}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="${n>12?12:14}" font-weight="600" fill="${gone?"var(--red)":"var(--ink)"}" opacity="${gone?.5:1}">${esc(vals[id])}</text>`
+      +(gone?`<line x1="${x-rad*.7}" y1="${y+rad*.7}" x2="${x+rad*.7}" y2="${y-rad*.7}" stroke="var(--red)" stroke-width="2.5"/>`:"");
+    const ix=cx+(R-rad-16)*Math.cos(a),iy=cy+(R-rad-16)*Math.sin(a);
+    if(f.cnt[id]!==undefined)h+=`<circle cx="${ix}" cy="${iy}" r="11" fill="var(--ink)"/><text x="${ix}" y="${iy+4}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="${String(f.cnt[id]).length>2?8:11}" font-weight="600" fill="var(--bg)">${f.cnt[id]}</text>`;
+    if(f.tags[id]){const ox=cx+(R+rad+18)*Math.cos(a),oy=cy+(R+rad+18)*Math.sin(a);h+=`<text x="${ox}" y="${oy+4}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="600" fill="var(--red)">${f.tags[id]}</text>`}});
+  $("ring").setAttribute("viewBox",`0 0 ${W} ${H}`);$("ring").innerHTML=h}
+function render(){const f=F[cur];
+  const marks=F.map((g,i)=>[g,i]).filter(([g])=>g.newd||g.fin||g.t==="Start");
+  $("chips").innerHTML=marks.map(([g,i])=>{const lab=g.fin?"return":g.t==="Start"?"start":"−"+vals[g.del[g.del.length-1]];const on=g.fin?f.fin:g.t==="Start"?cur===0:f.k===g.k&&!f.fin;return`<button class="chip${on?" on":""}" data-i="${i}">${esc(lab)}${g.pt?` <em>${g.pt}</em>`:""}</button>`}).join("");
+  $("code").innerHTML=CODE(B).map((l,i)=>`<div class="${f.code.includes(i)?"h":""}">${esc(l)}</div>`).join("");
+  ring(f);
+  $("del").innerHTML=f.del.length?f.del.map((id,i)=>`<span class="${f.newd&&i===f.del.length-1?"new":""}">${esc(vals[id])}</span>`).join("")+(f.fin?`<i>&nbsp;· returns ${esc(vals[f.alive[0]])}</i>`:""):`<i>none yet</i>`;
+  $("st").textContent=f.t;$("txt").textContent=f.txt;$("pts").textContent=f.pt||"";$("pts").style.display=f.pt?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===F.length-1;$("ctr").textContent=`step ${cur+1} of ${F.length}`}
+const go=i=>{cur=Math.max(0,Math.min(F.length-1,i));render()};
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)go(+b.dataset.i)});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+document.addEventListener("keydown",e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+$("run").addEventListener("click",()=>{const v=$("lv").value.split(",").map(x=>x.trim()).filter(Boolean),b=Math.trunc(+$("bb").value);
+  if(v.length>16||!(b>=1&&b<=9)){$("msg").textContent="Use up to 16 values and a bound from 1 to 9.";return}
+  vals=v;B=b;key=0;load();
+  $("msg").innerHTML=F.length>1||!v.length?`j &lt; ${b} → deletes every <b>${b+1}${b+1===2?"nd":b+1===3?"rd":"th"}</b> node. Deleted: <b>${esc(F[F.length-1].del.map(i=>v[i]).join(", ")||"none")}</b>; returns <b>${v.length?esc(v[F[F.length-1].alive[0]]):"— (meaningless: empty list)"}</b>. The stepper above now replays it.`:`One node: the loop never runs, returns ${esc(v[0])}.`;
+  render();window.scrollTo({top:0,behavior:"smooth"})});
+load();render();
+}
+</script>
+</body></html>

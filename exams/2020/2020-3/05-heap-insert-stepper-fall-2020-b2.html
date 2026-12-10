@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heap Insert Stepper (Fall 2020 B2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: part picker, explanation, exam-style array boxes, tree; step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --cmp:#b07800; --good:#2a7a3b; --bad:#c0352b; --path:#7a3fb0;
+  --hl:#fff1bd; --cellbg:#ffffff; --newbg:#dce8fb; --pathbg:#efe5f9; --codebg:#f8f9fb;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --cmp:#f0c04f; --good:#72cf86; --bad:#ff7b6f; --path:#c39af5;
+    --hl:#3b3416; --cellbg:#1d2631; --newbg:#1d2e4d; --pathbg:#2e2340; --codebg:#131a22;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --cmp:#f0c04f; --good:#72cf86; --bad:#ff7b6f; --path:#c39af5;
+  --hl:#3b3416; --cellbg:#1d2631; --newbg:#1d2e4d; --pathbg:#2e2340; --codebg:#131a22;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.rule{margin-top:8px !important;padding:6px 10px;background:var(--codebg);border-radius:6px;font-size:14px;font-family:var(--mono)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.bad{border-color:var(--bad);color:var(--bad)}
+
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.jumps button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+.arrwrap{overflow-x:auto}
+table.arr{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:0 auto}
+table.arr th,table.arr td{border:1.5px solid var(--ink);min-width:36px;height:30px;text-align:center;padding:0 4px;font-variant-numeric:tabular-nums}
+table.arr th{font-family:var(--body);font-size:12px;font-weight:600;background:var(--codebg)}
+table.arr th.rowh,table.arr td.rowh{font-family:var(--body);font-size:12px;font-weight:700;min-width:52px;text-align:left;padding-left:6px;background:var(--codebg)}
+table.arr td.new{background:var(--newbg);color:var(--accent);font-weight:700}
+table.arr td.cmp{background:var(--hl);font-weight:700}
+table.arr td.path{box-shadow:inset 0 0 0 2px var(--path)}
+table.arr td.empty{color:var(--muted)}
+.treebox{overflow-x:auto}
+.treebox svg{display:block;margin:0 auto;max-width:100%;height:auto}
+
+.checks{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.checks li{padding:2px 0}
+.ok{color:var(--good);font-weight:700}
+.no{color:var(--bad);font-weight:700}
+
+.try form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try label{font-size:13px;color:var(--muted);flex-basis:100%}
+.try input{flex:1 1 160px;font:inherit;font-family:var(--mono);font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.try input.small{flex:0 1 90px}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;min-height:1em}
+
+.answer ul{margin:6px 0 0;padding-left:20px}
+.answer li{margin:3px 0}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Heap insertion: best case, worst case, and why not both</h1>
+    <p class="sub">Fall 2020 Part B Q2 · Heaps (10 pts). Pick a part, then use Next/Back or the arrow keys.</p>
+  </div>
+
+  <div>
+    <p class="rowlabel">Part</p>
+    <div class="chips" id="parts" role="group" aria-label="Part">
+      <button data-part="a" aria-pressed="true">a · insert 14, best case</button>
+      <button data-part="b" aria-pressed="false">b · insert 98, worst case</button>
+      <button data-part="c" aria-pressed="false">c · both at once?</button>
+    </div>
+  </div>
+
+  <div>
+    <p class="rowlabel">Jump to</p>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="card">
+    <p class="rowlabel">Array (like the exam's boxes)</p>
+    <div class="arrwrap" id="arr"></div>
+  </div>
+
+  <div class="card">
+    <p class="rowlabel">Same heap as a tree</p>
+    <div class="treebox" id="tree"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Check your own answer</h2>
+    <form id="tryForm">
+      <label for="heapInput">Your 8 heap values, index 1 to 8</label>
+      <input id="heapInput" value="3 5 8 13 20 9 10 30" autocomplete="off">
+      <label for="xInput">Value to insert</label>
+      <input id="xInput" class="small" value="14" autocomplete="off" inputmode="numeric">
+      <button class="btn" type="submit">Check and run</button>
+    </form>
+    <p class="err" id="err"></p>
+    <ul class="checks" id="checks"></ul>
+  </div>
+
+  <div class="card answer">
+    <h2>What to write</h2>
+    <ul>
+      <li><b>a (3 pts):</b> any valid min-heap of 8 distinct values, no 14, with <b>index 4 &lt; 14</b>. Example: 1 2 4 12 9 7 6 16.</li>
+      <li><b>b (3 pts):</b> any valid min-heap of 8 distinct values, no 98, with <b>every value &gt; 98</b>. Example: 101 102 104 112 109 107 106 116.</li>
+      <li><b>c (4 pts):</b> <b>Not possible.</b> A new value goes in index 9, whose parent is index 4. (a) needs index 4 &lt; 14. The root is the smallest value, so the root &lt; 14 &lt; 98. For (b), 98 would have to climb all the way to the root, which needs the root &gt; 98. It can't be both.</li>
+      <li>Grading for c: 2 pts for "not possible", 2 pts for the reason.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var HEAP_A = [1,2,4,12,9,7,6,16];
+  var HEAP_B = [101,102,104,112,109,107,106,116];
+  var part = "a", custom = null;
+  var steps = [], cur = 0;
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function insertSteps(heap, x, S, snapBase){
+    var a = [null].concat(heap.slice());
+    var n = heap.length;
+    function snap(o){ S.push(Object.assign({arr:a.slice(), newIdx:null, cmp:[], path:[], title:"", text:"", rule:"", cp:null, pills:[]}, o)); }
+    snap({title:"The heap before inserting " + x,
+      text:"A min-heap: every parent is smaller than its children. In the array, index i has its parent at i/2 and its children at 2i and 2i+1.",
+      rule:"parent(i) = i / 2", cp:"before"});
+    var i = n + 1;
+    a[i] = x;
+    snap({newIdx:i, title:"Put " + x + " in the next free spot: index " + i,
+      text:"Insertion always fills the next box in the array, so the tree stays complete. With 8 values that is always index 9, and its parent is index 4.",
+      rule:"new value goes to index n + 1 = " + i, cp:"place"});
+    var swaps = 0;
+    while (i > 1){
+      var p = Math.floor(i / 2);
+      if (a[p] > x){
+        snap({newIdx:i, cmp:[i,p], title:"Compare with the parent at index " + p + ": " + a[p] + " > " + x,
+          text:"The parent is bigger, so the heap rule is broken. Swap them.", rule:"parent(" + i + ") = " + i + " / 2 = " + p});
+        a[i] = a[p]; a[p] = x; i = p; swaps++;
+        snap({newIdx:i, title:"Swap: " + x + " moves up to index " + i,
+          text: i === 1 ? x + " is now at the root." : "Keep comparing with the new parent.", rule:"swaps so far: " + swaps});
+      } else {
+        snap({newIdx:i, cmp:[i,p], title:"Compare with the parent at index " + p + ": " + a[p] + " < " + x,
+          text:"The parent is smaller, so the heap rule holds. Stop here.", rule:"parent(" + i + ") = " + i + " / 2 = " + p});
+        break;
+      }
+    }
+    var verdict, pills = [];
+    if (swaps === 0){ verdict = "0 swaps: best case, O(1). " + x + " stayed in index " + (n+1) + " because its parent (index 4) is smaller."; pills.push(["good","best case"]); }
+    else if (i === 1){ verdict = swaps + " swaps, all the way to the root: worst case, O(log n). That only happens when " + x + " is smaller than every value on the path 9 → 4 → 2 → 1, which means smaller than the root."; pills.push(["good","worst case"]); }
+    else { verdict = swaps + " swap" + (swaps === 1 ? "" : "s") + ", stopping at index " + i + ". Neither best nor worst case."; pills.push(["bad","neither best nor worst"]); }
+    snap({newIdx:i, title:"Done: " + swaps + " swap" + (swaps === 1 ? "" : "s"), text:verdict, cp:"final", pills:pills});
+  }
+
+  function build(){
+    var S = [];
+    if (custom){ insertSteps(custom.heap, custom.x, S); return S; }
+    if (part === "a"){ insertSteps(HEAP_A, 14, S); return S; }
+    if (part === "b"){ insertSteps(HEAP_B, 98, S); return S; }
+    var a = [null].concat(HEAP_A);
+    function snap(o){ S.push(Object.assign({arr:a.slice(), newIdx:null, cmp:[], path:[], title:"", text:"", rule:"", cp:null, pills:[]}, o)); }
+    snap({path:[9,4,2,1], title:"Every insert climbs the same path: 9 → 4 → 2 → 1",
+      text:"With 8 values, the new value always starts at index 9. It can only move up through its parents: index 4, then 2, then 1. Both parts are about this one path.",
+      rule:"9 / 2 = 4,  4 / 2 = 2,  2 / 2 = 1", cp:"path"});
+    snap({path:[4], cmp:[4], title:"(a) needs index 4 < 14",
+      text:"Best case means 14 doesn't move at all. That happens only if its first parent, index 4, is already smaller than 14. Here index 4 holds " + a[4] + ".",
+      rule:"a[4] < 14"});
+    snap({path:[1,2,4], cmp:[1,2,4], title:"So the root is smaller than 14 too",
+      text:"In a min-heap every parent is smaller than its child, so a[1] < a[2] < a[4]. If a[4] < 14, then the root < 14.",
+      rule:"a[1] < a[2] < a[4] < 14"});
+    snap({path:[9,4,2,1], cmp:[1], title:"(b) needs 98 to reach the root",
+      text:"Worst case means 98 climbs the whole path up to index 1. It only passes a parent that is bigger than 98, so the root would have to be bigger than 98. But the root is smaller than 14, and 14 < 98. Contradiction: no heap can do both.",
+      rule:"needs a[1] > 98, but a[1] < 14", cp:"answer", pills:[["bad","not possible"]]});
+    var before = S.length;
+    insertSteps(HEAP_A, 98, S);
+    S[before].title = "Proof by example: insert 98 into heap (a)";
+    S[before].text = "Run it on the heap from part (a). 98 should stop right away, the opposite of a worst case.";
+    S[before].cp = "demo";
+    S.forEach(function(s, k){ if (k > before && s.cp === "before") s.cp = null; });
+    return S;
+  }
+
+  function renderArr(st){
+    var n = 9;
+    var h = '<table class="arr"><tr><th class="rowh">Index</th>';
+    for (var i = 1; i <= n; i++) h += '<th>' + i + '</th>';
+    h += '</tr><tr><td class="rowh">Value</td>';
+    for (var j = 1; j <= n; j++){
+      var v = st.arr[j];
+      var cls = [];
+      if (v === undefined || v === null) cls.push("empty");
+      if (st.newIdx === j) cls.push("new");
+      if (st.cmp.indexOf(j) >= 0 && st.newIdx !== j) cls.push("cmp");
+      if (st.path.indexOf(j) >= 0) cls.push("path");
+      h += '<td class="' + cls.join(" ") + '">' + (v === undefined || v === null ? "·" : v) + '</td>';
+    }
+    h += '</tr></table>';
+    $("arr").innerHTML = h;
+  }
+
+  function renderTree(st){
+    var W = 340, H = 240;
+    var pos = function(i){ var lv = Math.floor(Math.log2(i)), cnt = Math.pow(2, lv), k = i - cnt; return {x:(k + 0.5) * W / cnt, y: 26 + lv * 62}; };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Heap as a tree">';
+    for (var i = 2; i <= 9; i++){
+      if (st.arr[i] === undefined || st.arr[i] === null) continue;
+      var a = pos(i), b = pos(Math.floor(i/2));
+      var onPath = st.path.indexOf(i) >= 0 && st.path.indexOf(Math.floor(i/2)) >= 0;
+      s += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (onPath ? 'var(--path)' : 'var(--line)') + '" stroke-width="' + (onPath ? 3 : 2) + '"/>';
+    }
+    for (var j = 1; j <= 9; j++){
+      var v = st.arr[j];
+      if (v === undefined || v === null) continue;
+      var p = pos(j);
+      var fill = "var(--surface)", stroke = "var(--muted)", sw = 1.5;
+      if (st.path.indexOf(j) >= 0){ fill = "var(--pathbg)"; stroke = "var(--path)"; sw = 2; }
+      if (st.cmp.indexOf(j) >= 0){ stroke = "var(--cmp)"; sw = 3; }
+      if (st.newIdx === j){ fill = "var(--newbg)"; stroke = "var(--accent)"; sw = 3; }
+      s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="18" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+      s += '<text x="' + p.x + '" y="' + (p.y + 5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="var(--ink)">' + v + '</text>';
+      s += '<text x="' + (p.x + 21) + '" y="' + (p.y - 12) + '" font-family="IBM Plex Sans, sans-serif" font-size="10" fill="var(--muted)">' + j + '</text>';
+    }
+    s += '</svg>';
+    $("tree").innerHTML = s;
+  }
+
+  function renderExplain(st){
+    var pills = st.pills.map(function(p){ return '<span class="pill ' + p[0] + '">' + esc(p[1]) + '</span>'; }).join("");
+    $("explain").innerHTML = '<h2>' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p>' +
+      (st.rule ? '<p class="rule">' + esc(st.rule) + '</p>' : '') + (pills ? '<div class="pills">' + pills + '</div>' : '');
+  }
+
+  var CPS = [["before","Start"],["place","Place at index 9"],["final","Result"],["path","The path"],["answer","Why not"],["demo","Insert 98 demo"]];
+  function renderJumps(){
+    var curCp = null;
+    for (var i = cur; i >= 0; i--){ if (steps[i].cp){ curCp = steps[i].cp; break; } }
+    var have = {}; steps.forEach(function(s){ if (s.cp) have[s.cp] = true; });
+    $("jumps").innerHTML = CPS.filter(function(c){ return have[c[0]]; }).map(function(c){
+      return '<button type="button" data-cp="' + c[0] + '" class="' + (c[0] === curCp ? 'cur' : '') + '">' + c[1] + '</button>';
+    }).join("");
+  }
+
+  function render(){
+    var st = steps[cur];
+    renderExplain(st); renderArr(st); renderTree(st); renderJumps();
+    $("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    $("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+  }
+  function rerun(){ steps = build(); cur = 0; render(); }
+
+  $("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  $("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  $("jumps").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cp]"); if (!b) return;
+    for (var i = 0; i < steps.length; i++){ if (steps[i].cp === b.getAttribute("data-cp")){ cur = i; render(); return; } }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#parts button"), function(btn){
+    btn.addEventListener("click", function(){
+      part = btn.getAttribute("data-part"); custom = null; $("checks").innerHTML = "";
+      Array.prototype.forEach.call(document.querySelectorAll("#parts button"), function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      rerun();
+    });
+  });
+
+  $("tryForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var err = $("err");
+    var parts = $("heapInput").value.trim().split(/[\s,]+/).filter(Boolean);
+    if (parts.length !== 8){ err.textContent = "Enter exactly 8 values (you entered " + parts.length + ")."; return; }
+    var h = [];
+    for (var i = 0; i < 8; i++){
+      if (!/^-?\d{1,5}$/.test(parts[i])){ err.textContent = "\"" + parts[i] + "\" is not a whole number (up to 5 digits)."; return; }
+      var v = parseInt(parts[i], 10);
+      if (h.indexOf(v) >= 0){ err.textContent = v + " appears twice. The question says no duplicates."; return; }
+      h.push(v);
+    }
+    var xs = $("xInput").value.trim();
+    if (!/^-?\d{1,5}$/.test(xs)){ err.textContent = "The value to insert has to be a whole number."; return; }
+    var x = parseInt(xs, 10);
+    var a = [null].concat(h), bad = null;
+    for (var k = 2; k <= 8; k++){ if (a[Math.floor(k/2)] > a[k]){ bad = k; break; } }
+    var c = [];
+    if (bad){
+      c.push('<li><span class="no">✗</span> Not a valid min-heap: index ' + Math.floor(bad/2) + ' (' + a[Math.floor(bad/2)] + ') is bigger than its child at index ' + bad + ' (' + a[bad] + '). 0 pts.</li>');
+      err.textContent = ""; $("checks").innerHTML = c.join(""); return;
+    }
+    c.push('<li><span class="ok">✓</span> Valid min-heap, 8 distinct values (1 pt in a and b)</li>');
+    var aOk = h.indexOf(14) < 0 && a[4] < 14;
+    c.push('<li><span class="' + (aOk ? 'ok">✓' : 'no">✗') + '</span> Works for (a): ' + (h.indexOf(14) >= 0 ? 'it contains 14' : 'index 4 = ' + a[4] + (a[4] < 14 ? ' < 14' : ', not < 14')) + '</li>');
+    var bOk = h.indexOf(98) < 0 && a[1] > 98;
+    c.push('<li><span class="' + (bOk ? 'ok">✓' : 'no">✗') + '</span> Works for (b): ' + (h.indexOf(98) >= 0 ? 'it contains 98' : 'root = ' + a[1] + (a[1] > 98 ? ' > 98, so every value is' : ', not > 98')) + '</li>');
+    err.textContent = "";
+    $("checks").innerHTML = c.join("");
+    custom = {heap:h, x:x};
+    Array.prototype.forEach.call(document.querySelectorAll("#parts button"), function(b){ b.setAttribute("aria-pressed", "false"); });
+    rerun();
+  });
+
+  rerun();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Tree Stepper</title>
+<meta name="claude:search" content="An interactive stepper for a binary tree exam question. Part a checks whether the tree is a valid binary search tree node by node using the allowed range for each node. Part b walks a preorder traversal. Part c traces a recursive procedure that visits right, prints, then visits left, with a call stack and output boxes. Draws the tree as circles and lines and takes your own tree in level order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep, precise, like a marked answer sheet
+   IDEA: the exam's circle-and-line tree, marked in red pen as each traversal visits it
+   PICTURE: the tree large at the top left, output boxes under it, code and call stack beside it
+   COLOUR and TYPE: paper white, ink black, marking red for the current node and faults, blue for allowed ranges; Source Serif titles, Plex Mono values
+   LAYOUT: tree and outputs left, explanation right; stacks below 820px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--panel:light-dark(#f4f4f1,#1e2125);--ink:light-dark(#141414,#ececea);--mute:light-dark(#5d5d5a,#a3a3a0);--line:light-dark(#141414,#cfcfcc);--red:light-dark(#c8201a,#ff6b5e);--blue:light-dark(#1747b5,#7aa2ff);--hl:light-dark(#fff0b8,#4a3f12);--soft:light-dark(#e6e6e1,#2b2f34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px);max-width:1240px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:6px 0 0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;margin-top:18px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.lbl{font-size:14px;color:var(--mute);margin:0 0 6px}
+.tree{width:100%;height:auto;display:block}
+.tree line{stroke:var(--line);stroke-width:2}
+.tree circle{fill:var(--bg);stroke:var(--line);stroke-width:2;transition:fill .25s}
+.tree text{font:600 20px "Source Serif 4",serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.tree .rg{font:13px "IBM Plex Mono",monospace;fill:var(--blue);font-weight:400}
+.tree .done circle{fill:var(--panel);stroke:var(--mute)}
+.tree .wait circle{stroke-dasharray:5 4}
+.tree .now circle{fill:var(--hl);stroke:var(--red);stroke-width:4}
+.tree .bad circle{stroke:var(--red);stroke-width:4}
+.tree .bad text.v{fill:var(--red)}
+.out{display:grid;border:2px solid var(--line);margin-top:10px}
+.out div{border-right:1px solid var(--line);text-align:center;font:600 22px "IBM Plex Mono",monospace;height:44px;line-height:44px;transition:background .25s}
+.out div:last-child{border-right:0}
+.out div.ch{background:var(--hl);color:var(--red)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+.tabs button{font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>Question 6: binary tree</h1>
+  <p>Check the BST rule, walk preorder, then trace P6 (right, print, left).</p>
+</header>
+<main class="band" style="padding-top:0">
+<div class="tabs" id="tabs"><button data-p="a">a) Valid BST?</button><button data-p="b">b) Preorder</button><button data-p="c">c) P6 trace</button></div>
+<div class="grid">
+  <section>
+    <svg class="tree" id="tree" role="img" aria-label="The binary tree"></svg>
+    <p class="lbl" id="outL" style="margin-top:6px">Output</p>
+    <div class="out" id="out"></div>
+  </section>
+<style>
+.step{border-left:4px solid var(--red);padding:4px 0 4px 16px}
+.step h3{font-size:21px}
+.step ol{margin:6px 0 0;padding:0;list-style:none}
+.step li{font:15px/1.5 "IBM Plex Mono",monospace;padding:2px 0;overflow-wrap:anywhere}
+.step li small{font-family:"Source Sans 3",sans-serif;color:var(--red);font-size:14px;display:block}
+.key{font-weight:600;color:var(--red)}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.ctl span{color:var(--mute);font-size:15px}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jump button{min-width:44px;padding:0 12px;font:14px "IBM Plex Mono",monospace;border-color:var(--red)}
+.jump button[aria-current=true]{background:var(--red);color:#fff}
+.code{background:var(--panel);border-radius:8px;padding:12px 0;font:14px/1.65 "IBM Plex Mono",monospace;overflow-x:auto;margin-bottom:16px}
+.code div{padding:0 14px;white-space:pre;border-left:4px solid transparent}
+.code div.on{background:var(--hl);border-left-color:var(--red)}
+.cs{display:flex;flex-direction:column-reverse;gap:4px;margin-top:14px}
+.cs div{border:2px solid var(--line);border-radius:5px;padding:4px 12px;font:14px "IBM Plex Mono",monospace;display:flex;justify-content:space-between;gap:10px}
+.cs div small{font-family:"Source Sans 3",sans-serif;color:var(--mute)}
+.cs div.top{border-color:var(--red);background:var(--hl)}
+.try{background:var(--panel);border-radius:8px;padding:14px 16px;margin-top:22px}
+.try label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.try input{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+.try .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.err{color:var(--red);margin:8px 0 0;min-height:1.4em}
+</style>
+  <section>
+    <div class="code" id="code"></div>
+    <div class="step" id="step" aria-live="polite"></div>
+    <div class="ctl"><button id="back">&larr; Back</button><button id="next" class="main">Next &rarr;</button><span id="count"></span></div>
+    <p class="lbl" style="margin-top:12px">Jump to</p>
+    <div class="jump" id="jump"></div>
+    <div id="csWrap"><p class="lbl" style="margin-top:14px;margin-bottom:0">Call stack &middot; newest on top</p><div class="cs" id="cs"></div></div>
+    <form class="try" id="f">
+      <label>Your own tree in level order (- for an empty child)<input id="in" value="19 13 27 7 16 22 - - - 11 - - 25"></label>
+      <p class="lbl" style="margin:6px 0 0">Read row by row: each real node lists its left, then right child.</p>
+      <div class="row"><button class="main">Draw tree</button><button type="button" id="reset">Exam tree</button></div>
+      <p class="err" id="err"></p>
+    </form>
+  </section>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const EXAM='19 13 27 7 16 22 - - - 11 - - 25';
+let T=null,N=[],part='a',S={},c=0;
+function parse(str){
+  const t=str.trim().split(/[\s,]+/);if(!t.length||t[0]==='-'||t[0]==='')return null;
+  const mk=v=>({v:+v,l:null,r:null});
+  if(t.some(x=>x!=='-'&&!/^-?\d+$/.test(x)))throw 'Use whole numbers and - only.';
+  const root=mk(t[0]),q=[root];let k=1;
+  while(q.length&&k<t.length){const n=q.shift();
+    if(k<t.length){if(t[k]!=='-'){n.l=mk(t[k]);q.push(n.l)}k++}
+    if(k<t.length){if(t[k]!=='-'){n.r=mk(t[k]);q.push(n.r)}k++}}
+  if(k<t.length)throw 'Some values have no parent: check the dashes.';
+  return root;
+}
+function layout(){
+  N=[];let x=0;
+  const walk=(n,d)=>{if(!n)return;walk(n.l,d+1);n.x=x++;n.d=d;n.id=N.length;N.push(n);walk(n.r,d+1)};
+  walk(T,0);
+}
+const fmtR=v=>v===-Infinity?'−∞':v===Infinity?'∞':String(v);
+function steps(){
+  /* a: BST check with ranges */
+  const A=[{h:'The rule',lines:['Every node must be bigger than everything in its left subtree and smaller than everything in its right subtree.','So each node gets an allowed range from the nodes above it.|checking only the parent is the classic mistake'],now:null,done:[],bad:[],rng:{},hl:[]}];
+  const bad=[],done=[],rng={};
+  const ch=(n,lo,hi,path)=>{if(!n)return;rng[n.id]=[lo,hi];const ok=n.v>lo&&n.v<hi;if(!ok)bad.push(n.id);done.push(n.id);
+    A.push({h:`Check ${n.v}`,lines:[`allowed range: (${fmtR(lo)}, ${fmtR(hi)})|${path}`,`${fmtR(lo)} < ${n.v} < ${fmtR(hi)}? ${ok?'yes':'NO'}`,...(ok?[]:[`${n.v} breaks the rule|${n.v<=lo?n.v+' is in the right subtree of '+lo+', so it must be bigger than '+lo:n.v+' is in the left subtree of '+hi+', so it must be smaller than '+hi}`])],now:n.id,done:done.slice(),bad:bad.slice(),rng:{...rng},hl:[]});
+    ch(n.l,lo,n.v,`left of ${n.v}: upper bound becomes ${n.v}`);ch(n.r,n.v,hi,`right of ${n.v}: lower bound becomes ${n.v}`)};
+  ch(T,-Infinity,Infinity,'root: no limits');
+  A.push({h:'Answer',lines:[bad.length?`${bad.map(i=>N[i].v).join(', ')} ${bad.length>1?'are':'is'} out of place.`:'Every node is inside its range.'],key:bad.length?'Not a valid BST: No':'Valid BST: Yes',now:null,done:done.slice(),bad:bad.slice(),rng:{...rng},hl:[],fin:true});
+  /* b: preorder */
+  const B=[{h:'Preorder = root, left, right',lines:['Print the node the moment you reach it, then do its whole left subtree, then its right.'],now:null,done:[],out:[],hl:[]}];
+  const out=[],vis=[];
+  const pre=(n,why)=>{if(!n)return;out.push(n.v);vis.push(n.id);
+    B.push({h:`Visit ${n.v}`,lines:[`print ${n.v}|${why}`,`next: ${n.l?'its left child '+n.l.v:'no left child'}${n.r?', later its right child '+n.r.v:''}`],now:n.id,done:vis.slice(),out:out.slice(),ch:out.length-1,hl:[]});
+    pre(n.l,`left child of ${n.v}`);pre(n.r,`right child of ${n.v}${n.l?', after its left subtree is finished':''}`)};
+  pre(T,'the root comes first');
+  B.push({h:'Answer',lines:[`preorder: ${out.join(' ')}`],key:out.join('  '),now:null,done:vis.slice(),out:out.slice(),hl:[],fin:true});
+  /* c: P6 = right, print, left */
+  const C=[{h:'P6 visits right, prints, then left',lines:['It is inorder done backwards.|on a valid BST this prints from largest to smallest'],now:null,done:[],out:[],stack:[],hl:[]}];
+  const o=[],dn=[],st=[];
+  const p6=n=>{if(!n)return;st.push(n.v);
+    C.push({h:`Call P6(${n.v})`,lines:[`node is not NULL`,n.r?`go right first: P6(${n.r.v})`:`right child is NULL, nothing to do`],now:n.id,done:dn.slice(),out:o.slice(),stack:st.slice(),hl:['if','r'],wait:n.id});
+    p6(n.r);o.push(n.v);dn.push(n.id);
+    C.push({h:`Print ${n.v}`,lines:[`${n.r?'right subtree of '+n.v+' is finished':'no right subtree'} → print ${n.v}`,n.l?`now go left: P6(${n.l.v})`:'left child is NULL, so P6('+n.v+') returns'],now:n.id,done:dn.slice(),out:o.slice(),ch:o.length-1,stack:st.slice(),hl:['p','l']});
+    p6(n.l);st.pop()};
+  p6(T);
+  const desc=o.every((v,z)=>!z||o[z-1]>v);
+  C.push({h:'Answer',lines:[`output: ${o.join(' ')}`,desc?'It is in decreasing order, as expected for a valid BST.':'It is not fully in decreasing order, because the tree is not a valid BST.|this matches part a'],key:o.join('  '),now:null,done:dn.slice(),out:o.slice(),stack:[],hl:[],fin:true});
+  S={a:A,b:B,c:C};
+}
+const CODE={a:[['every node in left subtree  < node',''],['every node in right subtree > node',''],['so: range(left child)  = (lo, node)',''],['    range(right child) = (node, hi)','']],
+ b:[['preorder(node):',''],['   print node',''],['   preorder(node.left)',''],['   preorder(node.right)','']],
+ c:[['procedure P6(node_ptr)',''],['   if (node_ptr <> NULL) then','if'],['      P6(node_ptr^.right)','r'],['      print(node_ptr^.data)','p'],['      P6(node_ptr^.left)','l'],['   endif',''],['endprocedure','']]};
+function draw(){
+  const L=S[part],s=L[c];
+  const W=Math.max(N.length,3)*64+40,H=(Math.max(...N.map(n=>n.d))+1)*92+(part==='a'?40:20);
+  const px=n=>40+n.x*64+12,py=n=>44+n.d*92;
+  let g='';
+  N.forEach(n=>[n.l,n.r].forEach(k=>{if(k)g+=`<line x1="${px(n)}" y1="${py(n)}" x2="${px(k)}" y2="${py(k)}"/>`}));
+  N.forEach(n=>{const cl=[s.done&&s.done.includes(n.id)?'done':'',s.bad&&s.bad.includes(n.id)?'bad':'',s.now===n.id?'now':'',s.stack&&s.stack.includes(n.v)&&s.now!==n.id&&!(s.done||[]).includes(n.id)?'wait':''].join(' ');
+    const r=s.rng&&s.rng[n.id];
+    g+=`<g class="${cl}"><circle cx="${px(n)}" cy="${py(n)}" r="24"/><text class="v" x="${px(n)}" y="${py(n)}">${esc(n.v)}</text>${r?`<text class="rg" x="${px(n)}" y="${py(n)+40}">(${esc(fmtR(r[0]))},${esc(fmtR(r[1]))})</text>`:''}</g>`});
+  const t=$('tree');t.setAttribute('viewBox',`0 0 ${W} ${H}`);t.innerHTML=g;
+  const o=$('out');const show=part!=='a';o.style.display=$('outL').style.display=show?'':'none';
+  if(show){o.style.gridTemplateColumns=`repeat(${N.length},minmax(0,1fr))`;o.innerHTML=N.map((_,z)=>`<div class="${z===s.ch?'ch':''}">${s.out&&z<s.out.length?esc(s.out[z]):''}</div>`).join('');}
+  $('code').innerHTML=CODE[part].map(([x,k])=>`<div class="${k&&s.hl.includes(k)?'on':''}">${esc(x)}</div>`).join('');
+  const li=s.lines.map(l=>{const[x,m]=l.split('|');return `<li>${esc(x)}${m?`<small>${esc(m)}</small>`:''}</li>`}).join('');
+  $('step').innerHTML=`<h3>${esc(s.h)}</h3><ol>${li}</ol>`+(s.key?`<p class="key">${part==='a'?'':'Answer: '}${esc(s.key)}</p>`:'');
+  $('csWrap').style.display=part==='c'?'':'none';
+  if(part==='c')$('cs').innerHTML=s.stack.length?s.stack.map((v,z)=>`<div class="${z===s.stack.length-1?'top':''}">P6(${esc(v)})<small>${z===s.stack.length-1?'running':'waiting'}</small></div>`).join(''):'<p class="lbl">empty</p>';
+  $('back').disabled=c===0;$('next').disabled=c===L.length-1;$('count').textContent=`Step ${c} of ${L.length-1}`;
+  const jl=[['Start',0]];
+  if(part==='a')L.forEach((x,z)=>{if(x.bad&&x.bad.includes(x.now))jl.push([`Fault: ${N[x.now].v}`,z])});
+  if(part==='c'){const r=L.findIndex(x=>x.h.startsWith('Print')&&x.now===T.id);if(r>0)jl.push(['Root printed',r])}
+  jl.push(['Answer',L.length-1]);
+  $('jump').innerHTML=jl.map(([l,z])=>`<button type="button" data-s="${z}" aria-current="${z===c}">${esc(l)}</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===part));
+}
+const go=z=>{c=Math.max(0,Math.min(S[part].length-1,z));draw()};
+$('next').onclick=()=>go(c+1);$('back').onclick=()=>go(c-1);
+$('jump').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.s)};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){part=b.dataset.p;c=0;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(c+1);if(e.key==='ArrowLeft')go(c-1)});
+const load=str=>{let t;try{t=parse(str)}catch(m){$('err').textContent=m;return}
+  if(!t){$('err').textContent='The first value must be the root, not -.';return}
+  const oldT=T;T=t;layout();if(N.length>15){T=oldT;layout();$('err').textContent='Use at most 15 nodes so the tree fits.';return}
+  $('err').textContent='';steps();c=0;draw()};
+$('f').addEventListener('submit',e=>{e.preventDefault();load($('in').value)});
+$('reset').onclick=()=>{$('in').value=EXAM;load(EXAM)};
+load(EXAM);
+}
+</script>
+</body>
+</html>

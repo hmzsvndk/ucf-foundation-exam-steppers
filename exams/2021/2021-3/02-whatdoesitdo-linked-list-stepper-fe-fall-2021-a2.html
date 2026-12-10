@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whatDoesItDo Linked List Stepper — FE Fall 2021 A2</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e3e1da;
+    --accent:#2f5bd3; --accentbg:#e9efff; --ok:#1b7f4b; --okbg:#e5f5ec;
+    --bad:#b42318; --badbg:#fde9e7; --chg:#d1372a;
+    --cur:#2f5bd3; --oth:#c26a00; --tmp:#1b7f4b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16171a; --card:#1f2125; --ink:#e7e7e4; --muted:#9aa0a6; --line:#33363c;
+      --accent:#8aa8ff; --accentbg:#22305a; --ok:#6fd39c; --okbg:#173527; --bad:#ff8a7d; --badbg:#3d1b18; --chg:#ff7b6e;
+      --cur:#8aa8ff; --oth:#f0b65a; --tmp:#6fd39c; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-radius:4px;white-space:pre;min-height:1.5em}
+  .ln.cur{background:var(--accentbg);outline:1px solid var(--accent)}
+  .ln.err{background:var(--badbg);outline:1px solid var(--bad)}
+  .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  .jump button{font-size:12.5px;padding:4px 9px}
+  .jump button.on{background:var(--accentbg);border-color:var(--accent)}
+  .stepno{color:var(--muted);font-size:13px;margin-left:auto}
+  .rule{border-left:4px solid var(--accent);padding:8px 10px;background:var(--accentbg);border-radius:6px}
+  .rule.bad{border-color:var(--bad);background:var(--badbg)}
+  .rule.ok{border-color:var(--ok);background:var(--okbg)}
+  .rule b.t{display:block;margin-bottom:2px}
+  code{font:13px ui-monospace,Menlo,Consolas,monospace}
+  svg{width:100%;height:auto;display:block}
+  .vars{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font:13px ui-monospace,Menlo,monospace}
+  .vv{padding:3px 8px;border-radius:6px;border:1.5px solid}
+  .reads{font:14px ui-monospace,Menlo,Consolas,monospace;margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:6px;overflow-x:auto;white-space:nowrap}
+  .ans{font:15px ui-monospace,Menlo,Consolas,monospace;padding:10px;border:2px solid var(--ink);border-radius:6px;min-height:44px;overflow-x:auto;white-space:nowrap}
+  .ans .blank{color:var(--muted)}
+  .chk{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .sc{font-size:12.5px;padding:3px 8px;border-radius:12px;border:1px solid var(--line);color:var(--muted)}
+  .sc.got{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .sc.lost{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+  .short{border-left:4px solid var(--ok);background:var(--okbg);padding:8px 10px;border-radius:6px;font-size:14px}
+  input[type=text]{font:13px ui-monospace,Menlo,monospace;flex:1;min-width:180px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+  .tryrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .msg{font-size:13px;color:var(--bad);margin-top:6px}
+  .ex button{font-size:12.5px;padding:3px 9px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>whatDoesItDo — step through</h1>
+  <div class="sub">FE Fall 2021 · Part A Q2 · DSN (Linked Lists) · 5 pts</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="reset">Reset</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="controls jump" id="jump" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card"><div class="rule" id="rule"></div></div>
+
+  <div class="card">
+    <div class="lbl">List in memory (red arrow = link changed this step)</div>
+    <div id="svgwrap"></div>
+    <div class="vars" id="vars"></div>
+    <div class="reads" id="reads"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code — current line highlighted</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Answer box</div>
+    <div class="ans" id="ans"></div>
+    <div class="chk" id="chk"></div>
+  </div>
+
+  <div class="card">
+    <div class="short"><b>Exam shortcut:</b> the function cuts the <b>4th node</b> out and puts it <b>right after the head</b>.<br>
+      <code>1 2 3 4 5 … → 1 4 2 3 5 …</code> &nbsp;Everything from the 5th node on is untouched.<br>
+      Edge cases: 0 or 1 node → unchanged · 2 nodes → <b>crash</b> (NULL-&gt;next) · 3 nodes → unchanged.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Try your own</div>
+    <div class="tryrow">
+      <input type="text" id="inp" value="1, 2, 3, 4, 5, 6, 7">
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="tryrow ex" style="margin-top:8px">
+      <span class="hint" style="margin:0">Examples:</span>
+      <button data-v="1, 2, 3, 4, 5, 6, 7">exam list</button>
+      <button data-v="10, 20, 30, 40">4 nodes</button>
+      <button data-v="1, 2, 3">3 nodes</button>
+      <button data-v="1, 2">2 nodes</button>
+      <button data-v="5">1 node</button>
+      <button data-v="">empty</button>
+    </div>
+    <div class="hint">Comma-separated ints, up to 9 nodes. Leave empty for head = NULL.</div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+ 'node* whatDoesItDo (node * head) {',
+ '    struct node * current = head;',
+ '    struct node * other, *temp;',
+ '',
+ '    if (current == NULL)',
+ '        return head;',
+ '',
+ '    other = current->next;',
+ '',
+ '    if (other == NULL)',
+ '        return head;',
+ '',
+ '    other = other->next;',
+ '    temp = current->next;',
+ '    current->next = other->next;',
+ '    current = other->next;',
+ '',
+ '    if (current == NULL) {',
+ '        head->next = temp;',
+ '        return head;',
+ '    }',
+ '',
+ '    other->next = current->next;',
+ '    current->next = temp;',
+ '',
+ '    return head;',
+ '}'
+];
+const KEY = '1,2,3,4,5,6,7';
+const KEY_ANS = [1,4,2,3,5,6,7];
+
+let vals=[], steps=[], cur=0;
+
+function build(){
+  steps=[];
+  const n=vals.length;
+  const nx=vals.map((_,k)=> k+1<n ? k+1 : -1);  // next index, -1 = NULL
+  const head = n? 0 : -1;
+  let c=-1,o=-1,t=-1;
+  const V=k=> k<0?'NULL':'node '+vals[k];
+  const push=(line,title,text,kind,cp,changed,extra)=>steps.push(Object.assign({line,title,text,kind:kind||'',cp:cp||null,changed:changed??-1,nx:nx.slice(),c,o,t,head,done:false,err:false},extra||{}));
+
+  push(0,'Start','Original list. Track three pointers: <b style="color:var(--cur)">current</b>, <b style="color:var(--oth)">other</b>, <b style="color:var(--tmp)">temp</b>. Only <code>-&gt;next</code> assignments change the list; plain <code>x = y</code> just moves a label.');
+  c=head;
+  push(1,'current = head','<b>current</b> → '+V(c)+'. (Moving a pointer variable changes nothing in the list.)');
+  if(c<0){ push(5,'current == NULL → return head','Empty list: returned unchanged.','ok','final',-1,{done:true}); return; }
+  push(4,'current == NULL? No','Continue.');
+  o=nx[c];
+  push(7,'other = current->next','<b>other</b> → '+V(o)+' (the 2nd node).');
+  if(o<0){ push(10,'other == NULL → return head','Only one node: returned unchanged.','ok','final',-1,{done:true}); return; }
+  push(9,'other == NULL? No','Continue.');
+  o=nx[o];
+  push(12,'other = other->next','<b>other</b> → '+V(o)+' (the 3rd node).');
+  t=nx[c];
+  push(13,'temp = current->next','<b>temp</b> → '+V(t)+'. Saves the 2nd node so it isn\'t lost when head\'s link gets overwritten next line.','','temp');
+  if(o<0){
+    push(14,'current->next = other->next → CRASH','<code>other</code> is NULL (list has only 2 nodes), so <code>other-&gt;next</code> dereferences NULL → <b>segmentation fault</b>.','bad','final',-1,{err:true,done:true});
+    return;
+  }
+  nx[c]=nx[o];
+  push(14,'current->next = other->next','Link change: '+V(c)+'.next = '+V(nx[c])+'. '+(nx[c]>=0?'Head now skips nodes 2 and 3 and points straight at the 4th node.':'Head temporarily points to NULL.'),'','link1',c);
+  c=nx[o];
+  push(15,'current = other->next','<b>current</b> → '+V(c)+' (the 4th node). Pointer move only.');
+  if(c<0){
+    nx[head]=t;
+    push(18,'current == NULL → head->next = temp','Only 3 nodes: there\'s no 4th node, so head is re-linked to temp (the 2nd node) — undoes the change.','ok','link1',head);
+    push(19,'return head','List is back to its original order.','ok','final',-1,{done:true});
+    return;
+  }
+  push(17,'current == NULL? No','There is a 4th node. Continue.');
+  nx[o]=nx[c];
+  push(22,'other->next = current->next','Link change: '+V(o)+'.next = '+V(nx[o])+'. The 3rd node now skips over the 4th → the 4th node is cut out of its old spot.','','link2',o);
+  nx[c]=t;
+  push(23,'current->next = temp','Link change: '+V(c)+'.next = '+V(t)+'. The 4th node now points to the 2nd → it is inserted right after head.','','link3',c);
+  push(25,'return head','Done. Read the list by following arrows from head.','ok','final',-1,{done:true});
+}
+
+function walk(st){
+  if(st.head<0) return {seq:[],cyc:false};
+  const seen=new Set(), seq=[]; let k=st.head;
+  while(k>=0 && !seen.has(k)){ seen.add(k); seq.push(k); k=st.nx[k]; }
+  return {seq,cyc:k>=0};
+}
+
+function svg(st){
+  const n=vals.length;
+  if(!n) return '<div class="hint" style="margin:0">head → NULL (empty list)</div>';
+  const W=66, BW=46, BH=28, X0=12, Y=62, H=150;
+  const width=X0*2+n*W;
+  const x=k=>X0+k*W;
+  let s='<svg viewBox="0 0 '+width+' '+H+'" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace">';
+  s+='<defs>';
+  [['a','var(--muted)'],['r','var(--chg)']].forEach(([id,col])=>s+='<marker id="'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="'+col+'"/></marker>');
+  s+='</defs>';
+  // head
+  s+='<text x="'+(x(0)+BW/2)+'" y="16" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="700">head</text>';
+  s+='<line x1="'+(x(0)+BW/2)+'" y1="20" x2="'+(x(0)+BW/2)+'" y2="'+(Y-2)+'" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#a)"/>';
+  for(let k=0;k<n;k++){
+    const bx=x(k);
+    s+='<rect x="'+bx+'" y="'+Y+'" width="'+BW+'" height="'+BH+'" rx="3" fill="var(--card)" stroke="var(--ink)" stroke-width="1.5"/>';
+    s+='<line x1="'+(bx+30)+'" y1="'+Y+'" x2="'+(bx+30)+'" y2="'+(Y+BH)+'" stroke="var(--ink)" stroke-width="1"/>';
+    s+='<text x="'+(bx+15)+'" y="'+(Y+19)+'" text-anchor="middle" font-size="13" fill="var(--ink)">'+vals[k]+'</text>';
+    const t=st.nx[k], chg=st.changed===k, col=chg?'var(--chg)':'var(--muted)', mk=chg?'r':'a', sw=chg?2.5:1.5;
+    const sx=bx+38, sy=Y+BH/2;
+    if(t<0){
+      s+='<line x1="'+(bx+31)+'" y1="'+(Y+BH-1)+'" x2="'+(bx+BW-1)+'" y2="'+(Y+1)+'" stroke="'+col+'" stroke-width="'+sw+'"/>';
+    } else if(t===k+1){
+      s+='<circle cx="'+sx+'" cy="'+sy+'" r="2.2" fill="'+col+'"/><line x1="'+sx+'" y1="'+sy+'" x2="'+(x(t)-1)+'" y2="'+sy+'" stroke="'+col+'" stroke-width="'+sw+'" marker-end="url(#'+mk+')"/>';
+    } else if(t>k){
+      const tx=x(t)+10, dist=t-k, hy=Y-12-dist*7;
+      s+='<circle cx="'+sx+'" cy="'+sy+'" r="2.2" fill="'+col+'"/><path d="M'+sx+','+sy+' C'+sx+','+hy+' '+tx+','+hy+' '+tx+','+(Y-1)+'" fill="none" stroke="'+col+'" stroke-width="'+sw+'" marker-end="url(#'+mk+')"/>';
+    } else {
+      const tx=x(t)+BW-10, dist=k-t, ly=Y+BH+14+dist*7;
+      s+='<circle cx="'+sx+'" cy="'+sy+'" r="2.2" fill="'+col+'"/><path d="M'+sx+','+sy+' C'+sx+','+ly+' '+tx+','+ly+' '+tx+','+(Y+BH+1)+'" fill="none" stroke="'+col+'" stroke-width="'+sw+'" marker-end="url(#'+mk+')"/>';
+    }
+  }
+  // pointer labels under nodes
+  const labs={};
+  [['current',st.c,'var(--cur)'],['other',st.o,'var(--oth)'],['temp',st.t,'var(--tmp)']].forEach(([nm,k,col])=>{ if(k>=0){ (labs[k]=labs[k]||[]).push([nm,col]); }});
+  const LY=Y+BH+62;
+  Object.keys(labs).forEach(k=>{
+    labs[k].forEach(([nm,col],j)=>{
+      const cx=x(+k)+BW/2, yy=LY+j*13;
+      s+='<text x="'+cx+'" y="'+yy+'" text-anchor="middle" font-size="11" font-weight="700" fill="'+col+'">'+nm+'</text>';
+    });
+    s+='<line x1="'+(x(+k)+BW/2)+'" y1="'+(LY-11)+'" x2="'+(x(+k)+BW/2)+'" y2="'+(Y+BH+2)+'" stroke="var(--line)" stroke-width="1" stroke-dasharray="2,2"/>';
+  });
+  s+='</svg>';
+  return s;
+}
+
+const CPS=[['temp','temp saved'],['link1','head → 4th'],['link2','3rd → 5th'],['link3','4th → 2nd'],['final','Final answer']];
+
+function render(){
+  const st=steps[cur];
+  document.getElementById('code').innerHTML=CODE.map((l,k)=>'<span class="'+(k===st.line?(st.err?'ln err':'ln cur'):'ln')+'">'+esc(l)+'</span>').join('');
+  const r=document.getElementById('rule');
+  r.className='rule'+(st.kind==='bad'?' bad':st.kind==='ok'?' ok':'');
+  r.innerHTML='<b class="t">'+st.title+'</b>'+st.text;
+  document.getElementById('stepno').textContent='Step '+(cur+1)+' / '+steps.length;
+  document.getElementById('back').disabled=cur===0;
+  document.getElementById('next').disabled=cur===steps.length-1;
+  document.getElementById('svgwrap').innerHTML=svg(st);
+  const N=k=>k<0?'NULL':vals[k];
+  document.getElementById('vars').innerHTML=
+    '<span class="vv" style="border-color:var(--cur);color:var(--cur)">current = '+N(st.c)+'</span>'+
+    '<span class="vv" style="border-color:var(--oth);color:var(--oth)">other = '+N(st.o)+'</span>'+
+    '<span class="vv" style="border-color:var(--tmp);color:var(--tmp)">temp = '+N(st.t)+'</span>';
+  const w=walk(st);
+  document.getElementById('reads').innerHTML='following arrows from head: head → '+(w.seq.length?w.seq.map(k=>vals[k]).join(' → '):'')+(w.cyc?' → (cycle!)':(w.seq.length?' → NULL':'NULL'))+
+    (w.seq.length<vals.length && !st.done ? ' <span style="color:var(--muted)">('+(vals.length-w.seq.length)+' node(s) temporarily unreachable from head)</span>':'');
+  // answer
+  const ans=document.getElementById('ans'), chk=document.getElementById('chk');
+  if(st.done){
+    if(st.err){ ans.innerHTML='<span style="color:var(--bad)">crash — no valid list</span>'; }
+    else ans.textContent='head -> '+(w.seq.length?w.seq.map(k=>vals[k]).join(' -> '):'NULL');
+  } else ans.innerHTML='head -> <span class="blank">_ _ _ (fills in at the end)</span>';
+  chk.innerHTML='';
+  if(vals.join(',')===KEY){
+    const got = st.done ? w.seq.map(k=>vals[k]) : null;
+    const pos=(v,idx)=> got && got[idx]===v;
+    const items=[
+      ['1, 5, 6, 7 unchanged (2)', got && pos(1,0)&&pos(5,4)&&pos(6,5)&&pos(7,6)],
+      ['4 in place (1)', pos(4,1)], ['2 in place (1)', pos(2,2)], ['3 in place (1)', pos(3,3)]
+    ];
+    let tot=0;
+    chk.innerHTML=items.map(([lab,ok],j)=>{ if(ok) tot+= j===0?2:1; return '<span class="sc '+(got?(ok?'got':'lost'):'')+'">'+(got?(ok?'✓ ':'✗ '):'')+lab+'</span>';}).join('')+
+      '<span class="sc" style="font-weight:700">'+(got?tot:0)+' / 5</span>'+
+      (got?'<span class="sc '+(got.join(',')===KEY_ANS.join(',')?'got':'lost')+'">key: 1 → 4 → 2 → 3 → 5 → 6 → 7</span>':'');
+  }
+  document.getElementById('jump').innerHTML='<span class="hint" style="margin:0 4px 0 0">Jump:</span>'+CPS.map(([k,lab])=>{
+    let idx=-1; for(let j=0;j<steps.length;j++) if(steps[j].cp===k){ idx=j; if(k!=='link1') break; }
+    if(k==='link1') idx=steps.findIndex(s=>s.cp===k);
+    return '<button data-k="'+idx+'" '+(idx<0?'disabled':'')+' class="'+(idx>=0&&st.cp===k?'on':'')+'">'+lab+'</button>';
+  }).join('');
+  document.querySelectorAll('#jump button').forEach(b=>b.onclick=()=>{cur=+b.dataset.k;render();});
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function run(){
+  const msg=document.getElementById('msg'); msg.textContent='';
+  const raw=document.getElementById('inp').value.trim();
+  const parts=raw?raw.split(',').map(s=>s.trim()).filter(Boolean):[];
+  if(parts.length>9){ msg.textContent='Max 9 nodes.'; return; }
+  for(const p of parts) if(!/^-?\d{1,4}$/.test(p)){ msg.textContent='"'+p+'" is not an int (max 4 digits).'; return; }
+  vals=parts.map(Number);
+  build(); cur=0; render();
+}
+document.getElementById('next').onclick=()=>{ if(cur<steps.length-1){cur++;render();} };
+document.getElementById('back').onclick=()=>{ if(cur>0){cur--;render();} };
+document.getElementById('reset').onclick=()=>{cur=0;render();};
+document.getElementById('run').onclick=run;
+document.querySelectorAll('.ex button').forEach(b=>b.onclick=()=>{document.getElementById('inp').value=b.dataset.v;run();});
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(e.key==='ArrowRight')document.getElementById('next').click(); if(e.key==='ArrowLeft')document.getElementById('back').click(); });
+run();
+</script>
+</body>
+</html>

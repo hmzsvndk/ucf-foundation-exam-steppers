@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime Scaling O(n·2ⁿ) (AAT Fall 2018)</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a65; --line:#dedbd2;
+    --acc:#2f6fdb; --accbg:#e6efff; --ok:#1f8a4c; --okbg:#e3f5ea;
+    --warn:#b26a00; --warnbg:#fff1d6; --hl:#fff6c2; --code:#f3f1ea;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222226; --ink:#ececea; --mute:#a3a29d; --line:#38383d;
+      --acc:#7aa7ff; --accbg:#22314d; --ok:#5cd08e; --okbg:#1d3427;
+      --warn:#f0b04a; --warnbg:#3a2d14; --hl:#3b3720; --code:#1c1c20;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+  h1{font-size:19px;margin:0 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+  code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font-size:13px;overflow-x:auto}
+  pre .ln{display:block;padding:1px 10px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.on{background:var(--hl);border-left-color:var(--acc)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=text]{flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+       background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,monospace}
+  button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;
+         padding:7px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;border-radius:0;font-weight:500;font-size:13px}
+  .seg button.on{background:var(--accbg);color:var(--acc);font-weight:700}
+  .err{color:#d33;font-size:13px;margin-top:6px;min-height:0}
+  .nav{display:flex;align-items:center;gap:8px}
+  .nav .count{flex:1;text-align:center;color:var(--mute);font-size:13px}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:5px 8px;font-weight:600}
+  .jumps button.here{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+  /* points */
+  .pts{display:flex;gap:4px;margin-top:4px}
+  .pt{flex:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:11px;
+      color:var(--mute);text-align:center;transition:.2s}
+  .pt.got{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .total{font-weight:700;font-size:13px;float:right;color:var(--ok)}
+  /* memory */
+  .vars{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+  .var b{font-family:ui-monospace,Menlo,monospace}
+  .cells{display:flex;flex-wrap:wrap;gap:0}
+  .cell{width:26px;height:26px;border:1px solid var(--mute);margin-left:-1px;display:flex;align-items:center;
+        justify-content:center;font:12px ui-monospace,Menlo,monospace;background:var(--card)}
+  .cell:first-child{margin-left:0}
+  .cell.cur{background:var(--hl);border-color:var(--acc);position:relative;z-index:1}
+  .cell.z{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .cell.g{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+  .more{font-size:11px;color:var(--mute);align-self:center;margin-left:6px;white-space:nowrap}
+  .idx{font-size:10px;color:var(--mute);display:flex}
+  .idx span{width:26px;text-align:center;margin-left:-1px}
+  .idx span:first-child{margin-left:0}
+  .sec{margin-top:10px}
+  .ptr{display:flex;align-items:center;gap:6px;font:13px ui-monospace,Menlo,monospace}
+  .slotgrid{margin-top:6px;border-left:2px solid var(--line);padding-left:8px}
+  .slot{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;min-height:32px}
+  .slot.cur{background:var(--hl)}
+  .slot .k{width:32px;font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-align:right}
+  .pbox{width:30px;height:26px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+        font:13px ui-monospace,Menlo,monospace;flex:none;background:var(--card)}
+  .pbox.g{border-color:var(--warn);color:var(--warn);background:var(--warnbg)}
+  .arrow{color:var(--acc);font-weight:700;flex:none}
+  .na{color:var(--mute);font-size:13px;font-style:italic}
+  /* explain */
+  .ttl{font-weight:700;font-size:16px;margin-bottom:4px}
+  .rule{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accbg);font-size:14px}
+  .rule b{color:var(--acc)}
+  .earn{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:700;font-size:13px}
+  ul.trap{margin:4px 0 0;padding-left:18px;font-size:14px}
+  ul.trap li{margin:3px 0}
+  .legend{font-size:12px;color:var(--mute);margin-top:8px}
+  .sw{display:inline-block;width:11px;height:11px;border:1px solid;vertical-align:-1px;margin:0 3px 0 8px}
+</style>
+</head>
+<body>
+<style>
+  .eq{font:16px "Cambria Math","Times New Roman",serif;background:var(--code);border-radius:8px;padding:10px 12px;line-height:2.2;overflow-x:auto}
+  .eq .hl{background:var(--hl);border-radius:4px;padding:1px 4px}
+  .eq .x{text-decoration:line-through;text-decoration-color:#d33;text-decoration-thickness:2px}
+  .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.25;margin:0 2px}
+  .fr span:first-child{border-bottom:1.5px solid var(--ink);padding:0 3px}
+  .fr span:last-child{padding:0 3px}
+  table.it{width:100%;border-collapse:collapse;font:13px ui-monospace,Menlo,monospace}
+  table.it th{text-align:right;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line);padding:3px 6px}
+  table.it td{text-align:right;padding:3px 6px;border-bottom:1px solid var(--line)}
+  table.it tr.key td{background:var(--hl);font-weight:700}
+  select{padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:14px inherit}
+  .grid2{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;font-size:13px}
+  .grid2 input{min-width:0}
+</style>
+
+<div class="wrap">
+  <h1>Runtime scaling: O(n·2ⁿ)</h1>
+  <div class="sub">AAT Fall 2018, Part A #2 (5 pts) · Algorithm analysis</div>
+
+  <div class="card">
+    <div class="lbl">Try your own</div>
+    <div class="grid2">
+      <span>Runtime</span>
+      <select id="f">
+        <option value="n2n">O(n·2ⁿ)</option>
+        <option value="2n">O(2ⁿ)</option>
+        <option value="n2">O(n²)</option>
+        <option value="n3">O(n³)</option>
+        <option value="nlogn">O(n log n)</option>
+      </select>
+      <span>Known</span>
+      <div class="row"><span>n =</span><input id="n1" type="text" value="10" style="flex:0 1 70px"><span>takes</span><input id="t1" type="text" value="5" style="flex:0 1 70px"><span>ms</span></div>
+      <span>Find</span>
+      <div class="row"><span>n =</span><input id="n2" type="text" value="20" style="flex:0 1 70px"><button class="pri" id="run">Run</button></div>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">◀ Back</button>
+      <div class="count" id="count"></div>
+      <button class="pri" id="next">Next ▶</button>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Points <span class="total" id="total"></span></div>
+    <div class="pts" id="pts"></div>
+  </div>
+
+  <div class="card" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Work so far (this is what you write)</div>
+    <div class="eq" id="work"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">How fast it grows</div>
+    <div id="tbl"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Where points get lost</div>
+    <ul class="trap">
+      <li>Using T(n) = c·2ⁿ and dropping the n: you get 5 × 2¹⁰ = 5120 ms, wrong</li>
+      <li>Giving 10240 without converting: the question asks for <b>seconds</b> (−1)</li>
+      <li>Thinking "n doubled so time doubles": that's only true for O(n)</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const PTS = [{k:"c", label:"solve for c", p:2},{k:"plug", label:"plug in & cancel", p:2},{k:"sec", label:"answer in seconds", p:1}];
+const F = {
+  n2n:   {name:"n·2ⁿ", f:n => n*Math.pow(2,n), tex:n => `${n}·2<sup>${n}</sup>`},
+  "2n":  {name:"2ⁿ",   f:n => Math.pow(2,n),   tex:n => `2<sup>${n}</sup>`},
+  n2:    {name:"n²",   f:n => n*n,             tex:n => `${n}<sup>2</sup>`},
+  n3:    {name:"n³",   f:n => n*n*n,           tex:n => `${n}<sup>3</sup>`},
+  nlogn: {name:"n log₂ n", f:n => n*Math.log2(n), tex:n => `${n}·log<sub>2</sub>${n}`}
+};
+let fk = "n2n", n1 = 10, t1 = 5, n2 = 20, steps = [], cur = 0;
+const fr = (a,b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const num = x => Number.isInteger(x) ? x.toLocaleString() : (Math.abs(x) < 1e-3 || Math.abs(x) > 1e9 ? x.toExponential(3) : +x.toPrecision(6) + "");
+const gcd = (a,b) => b ? gcd(b, a % b) : a;
+
+function build(){
+  const S = [], earned = [], lines = [];
+  const snap = o => S.push(Object.assign({earned: earned.slice(), lines: lines.slice()}, o));
+  const D = F[fk];
+  const T2 = t1 * D.f(n2) / D.f(n1);
+
+  lines.push(`T(n) = c · ${D.name}`);
+  snap({title:"Model the runtime",
+    text:`Big-O drops the constant, so the real runtime is some constant c times ${D.name}.`,
+    rule:`<b>Rule:</b> write T(n) = c·f(n). Use the <b>whole</b> f(n): here that's ${D.name}${fk === "n2n" ? ", not just 2ⁿ" : ""}.`});
+
+  lines.push(`T(${n1}) = c · ${D.tex(n1)} = ${t1} ms`);
+  snap({cp:"setup", title:"Plug in what you know",
+    text:`At n = ${n1} it takes ${t1} ms.`,
+    rule:`<b>Rule:</b> one known data point → one equation → solve for the one unknown c.`});
+
+  // solve c, with nice simplification for n·2ⁿ when possible
+  let cText;
+  if (fk === "n2n" && Number.isInteger(t1)){
+    const g = gcd(t1, n1), a = t1/g, b = n1/g;  // t1/(n1·2^n1) = a/(b·2^n1)
+    const parts = [fr(t1+" ms", D.tex(n1))];
+    if (g > 1) parts.push(fr(a+" ms", (b>1?b+"·":"")+`2<sup>${n1}</sup>`));
+    if (b > 1 && (b & (b-1)) === 0) parts.push(fr(a+" ms", `2<sup>${n1+Math.log2(b)}</sup>`));
+    parts[parts.length-1] = `<span class="hl">${parts[parts.length-1]}</span>`;
+    cText = "c = " + parts.join(" = ");
+  } else {
+    const c = t1 / D.f(n1);
+    cText = `c = ${fr(t1+" ms", D.tex(n1))} = <span class="hl">${num(c)} ms</span>`;
+  }
+  lines.push(cText); earned.push("c");
+  snap({cp:"c", title:"Solve for c",
+    text:`Divide both sides by ${D.tex(n1)}.${fk === "n2n" && t1 === 5 && n1 === 10 ? " 5/10 = 1/2, and ½ · 1/2¹⁰ = 1/2¹¹." : ""}`,
+    rule:`<b>Tip:</b> keep powers of 2 as powers. Don't multiply them out. They'll cancel in the next step.`,
+    pts:"+2: solving for c"});
+
+  // plug n2
+  lines.push(`T(${n2}) = c · ${D.tex(n2)}`);
+  snap({cp:"plug", title:`Plug in n = ${n2}`,
+    text:`Same c, new n.`,
+    rule:`<b>Rule:</b> c doesn't change. It's a property of the machine/code, not the input.`});
+
+  let cancel;
+  if (fk === "n2n" || fk === "2n"){
+    const lin = fk === "n2n";
+    const ratioLin = n2 / n1, dp = n2 - n1;
+    cancel = `= ${t1} ms · ${lin ? fr(n2, n1) + " · " : ""}${fr(`<span>2<sup>${n2}</sup></span>`, `2<sup>${n1}</sup>`)} = ${t1} ms · ${lin ? num(ratioLin) + " · " : ""}2<sup>${dp}</sup>`;
+    if (fk === "n2n" && t1 === 5 && n1 === 10 && n2 === 20)
+      cancel = `= ${fr("1 ms", "2<sup>11</sup>")} · 20 · 2<sup>20</sup> = 20 · 2<sup>9</sup> ms = 20 · 512 ms`;
+  } else {
+    cancel = `= ${t1} ms · ${fr(D.tex(n2), D.tex(n1))} = ${t1} ms · ${num(D.f(n2)/D.f(n1))}`;
+  }
+  lines.push(cancel);
+  lines.push(`= <span class="hl">${num(T2)} ms</span>`);
+  earned.push("plug");
+  snap({title:"Cancel and multiply",
+    text: fk === "n2n" ? `2<sup>${n2}</sup> / 2<sup>${n1}</sup> leaves 2<sup>${n2-n1}</sup>; the n part gives ×${num(n2/n1)}.` : `Divide out the common part.`,
+    rule:`<b>Rule:</b> 2<sup>a</sup> / 2<sup>b</sup> = 2<sup>a−b</sup>. 2<sup>9</sup> = 512, 2<sup>10</sup> = 1024.`,
+    pts:`+2: plug in and get ${num(T2)} ms`});
+
+  lines.push(`= <span class="hl"><b>${num(T2/1000)} seconds</b></span>`);
+  earned.push("sec");
+  snap({cp:"sec", title:`Answer: ${num(T2/1000)} seconds`,
+    text:`1 second = 1000 ms, so ${num(T2)} ms = ${num(T2/1000)} s.`,
+    rule:`<b>Rule:</b> answer in the unit they ask for. The question says <b>seconds</b>.`,
+    pts:"+1: answer in seconds. Total 5/5"});
+
+  snap({cp:"check", title:"Quick check: the ratio method",
+    text:`T(${n2}) / T(${n1}) = ${fr(D.tex(n2), D.tex(n1))} = ${num(D.f(n2)/D.f(n1))}. So ${t1} ms × ${num(D.f(n2)/D.f(n1))} = ${num(T2)} ms ✓`,
+    rule:`<b>Use this to check your answer.</b> On the exam, still show c: solving for c is worth 2 pts.`});
+  steps = S; cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], D = F[fk];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  const J = document.getElementById("jumps"); J.innerHTML = "";
+  [{cp:"setup",t:"① set up"},{cp:"c",t:"② solve c (2)"},{cp:"plug",t:"③ plug in (2)"},{cp:"sec",t:"④ seconds (1)"},{cp:"check",t:"⑤ check"}].forEach(j => {
+    const idx = steps.findIndex(x => x.cp === j.cp); if (idx < 0) return;
+    const b = document.createElement("button"); b.textContent = j.t;
+    if (idx === cur) b.className = "here"; b.onclick = () => { cur = idx; render(); }; J.appendChild(b);
+  });
+  let tot = 0;
+  document.getElementById("pts").innerHTML = PTS.map(P => {
+    const g = s.earned.includes(P.k); if (g) tot += P.p;
+    return `<div class="pt${g?' got':''}" style="--w:${P.p}">${P.label}<br>${P.p} pt${P.p>1?'s':''}</div>`;
+  }).join("");
+  document.getElementById("total").textContent = `${tot} / 5`;
+  document.getElementById("explain").innerHTML =
+    `<div class="lbl">What happens</div><div class="ttl">${s.title}</div><div>${s.text}</div>
+     <div class="rule">${s.rule}</div>${s.pts ? `<div class="earn">${s.pts}</div>` : ""}`;
+  document.getElementById("work").innerHTML = s.lines.join("<br>");
+
+  // growth table: n1 .. n2 (cap rows)
+  const a = Math.min(n1, n2), b = Math.max(n1, n2);
+  let ns = []; const span = b - a;
+  if (span <= 12) for (let n = a; n <= b; n++) ns.push(n);
+  else { for (let k = 0; k <= 10; k++) ns.push(Math.round(a + span * k / 10)); ns = [...new Set(ns)]; }
+  const c = t1 / D.f(n1);
+  let prev = null, rows = "";
+  ns.forEach(n => {
+    const t = c * D.f(n);
+    const unit = t >= 1000 ? `${num(+(t/1000).toPrecision(4))} s` : `${num(+t.toPrecision(4))} ms`;
+    rows += `<tr class="${n === n1 || n === n2 ? 'key' : ''}"><td>${n}</td><td>${unit}</td><td>${prev ? "×" + (t/prev).toFixed(2) : ""}</td></tr>`;
+    prev = t;
+  });
+  document.getElementById("tbl").innerHTML =
+    `<table class="it"><tr><th>n</th><th>T(n)</th><th>vs previous row</th></tr>${rows}</table>
+     <div style="font-size:12px;color:var(--mute);margin-top:6px">${fk === "n2n" ? "Each +1 in n slightly more than doubles the time (the 2ⁿ doubles, the n adds a bit)." : ""}</div>`;
+}
+
+function parse(){
+  const err = document.getElementById("err");
+  const a = Number(document.getElementById("n1").value), t = Number(document.getElementById("t1").value), b = Number(document.getElementById("n2").value);
+  if (![a,b].every(x => Number.isInteger(x) && x >= 2 && x <= 60)){ err.textContent = "n values: whole numbers 2–60."; return false; }
+  if (!(t > 0) || t > 1e9){ err.textContent = "Time must be a positive number of ms."; return false; }
+  err.textContent = ""; n1 = a; t1 = t; n2 = b; fk = document.getElementById("f").value; return true;
+}
+document.getElementById("run").onclick = () => { if (parse()) build(); };
+document.getElementById("f").onchange = () => { if (parse()) build(); };
+["n1","t1","n2"].forEach(id => document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter" && parse()) build(); }));
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+build();
+</script>
+
+</body>
+</html>

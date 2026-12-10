@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mysterious(x) Call Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-prep tool, clinical and direct
+   IDEA: the call tree you sketch for a double recursion: each call has two children, printed in preorder
+   PICTURE: full binary call tree, nodes appearing solid as they print, output strip underneath
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans + JetBrains Mono
+   LAYOUT: tabs a/b; part a: tree, output, step text + code; part b: recurrence table + formula */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ece8);--mut:light-dark(#6b6460,#a89d97);--line:light-dark(#d9d3cf,#3a302b);--acc:#ff4a1c;--accs:light-dark(#ffe3d9,#4a1e12);--card:light-dark(#f6f3f1,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0;max-width:72ch}
+.tabs{display:flex;margin-top:18px;border-bottom:2px solid var(--ink)}
+.tabs button{border-bottom:0}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.fig{background:var(--card);padding:14px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:520px;height:auto}
+svg text{font-family:"JetBrains Mono",monospace}
+.out{display:flex;flex-wrap:wrap;margin-top:12px}
+.out span{width:40px;height:42px;display:grid;place-items:center;border:1px solid var(--ink);margin:0 -1px -1px 0;font:600 18px "JetBrains Mono",monospace}
+.out span.new{background:var(--accs);box-shadow:inset 0 0 0 2px var(--acc)}
+.freq{display:flex;flex-wrap:wrap;gap:6px 18px;font:14px "JetBrains Mono",monospace;color:var(--mut);margin:10px 0 0}
+.freq b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.msg{background:var(--card);border-left:4px solid var(--acc);padding:14px 16px;margin:0 0 14px;min-height:110px;font-size:17px}
+.msg b{font-weight:600}
+.msg code{font:600 15px "JetBrains Mono",monospace}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{font:600 14px "JetBrains Mono",monospace;color:var(--mut);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jumps button{font-size:14px;padding:0 12px;border-width:1px}
+.jumps button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+pre.code{margin:0;padding:12px 0;background:var(--card);font:14px/1.7 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:flex;gap:8px;padding:0 12px;white-space:pre}
+.ln .no{color:var(--mut);width:2ch;text-align:right;flex:none}
+.ln.on{background:var(--accs);box-shadow:inset 4px 0 var(--acc)}
+.stack{display:flex;flex-direction:column;gap:4px;margin-top:18px}
+.fr{font:14px "JetBrains Mono",monospace;padding:8px 12px;border:1px solid var(--line)}
+.fr.top{border:2px solid var(--ink);font-weight:600}
+.fr.empty{color:var(--mut);border-style:dashed}
+.sl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;font-size:15px}
+.sl input{width:160px;accent-color:var(--acc)}
+.sl output{font:600 15px "JetBrains Mono",monospace}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.mono{font-family:"JetBrains Mono",monospace}
+tr.on td{background:var(--accs);font-weight:600}
+.steps{margin:0;padding-left:1.2em;font-size:17px}
+.steps li{margin-bottom:10px}
+.steps code,.big code{font:600 15px "JetBrains Mono",monospace}
+.big{font:800 clamp(36px,6vw,56px)/1 "Sofia Sans Condensed",sans-serif;margin:8px 0 4px}
+.pts{display:inline-block;font:600 13px "JetBrains Mono",monospace;background:var(--acc);color:#fff;padding:2px 7px;margin-left:6px}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <h1>mysterious(x): print, then call yourself twice</h1>
+  <p class="sub">FE Recursion, 10 points. Each call prints its x and then makes <b>two</b> calls with x&minus;1. That makes a full binary call tree, printed in preorder.</p>
+  <div class="tabs"><button id="ta" class="on">a) Output of mysterious(4)</button><button id="tb">b) Count for mysterious(9)</button></div>
+</header>
+
+<main class="band" style="padding-top:0" id="pa">
+  <div class="fig" id="fig"></div>
+  <div class="out" id="out"></div>
+  <div class="freq" id="freq"></div>
+  <div class="grid">
+    <section>
+      <div class="msg" id="msg" aria-live="polite"></div>
+      <div class="ctrl">
+        <button id="first">&#8676; Start</button>
+        <button id="back">&#8592; Back</button>
+        <button id="next" class="pri">Next &#8594;</button>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="jumps" id="jumps"></div>
+      <div class="sl"><label for="x"><b>Try your own x:</b></label><input id="x" type="range" min="1" max="5" value="4"><output id="xv">4</output></div>
+      <p class="note">Grading for a: 1 pt for 15 values, 2 pts for the right count of each value, 2 pts for the order.</p>
+    </section>
+    <section>
+      <pre class="code" id="code"></pre>
+      <div class="stack" id="stack"></div>
+    </section>
+  </div>
+</main>
+
+<main class="band" style="padding-top:0" id="pb" hidden>
+  <div class="grid">
+    <section>
+      <h2 style="margin-top:20px">Why it's 2<sup>x</sup> &minus; 1</h2>
+      <ol class="steps">
+        <li>Let D(x) = digits printed by <code>mysterious(x)</code>. A call prints <b>1</b> digit and then runs mysterious(x&minus;1) <b>twice</b>, so <code>D(x) = 2&middot;D(x&minus;1) + 1</code>, with D(0) = 0.</li>
+        <li>That's exactly the Towers of Hanoi recurrence: move n&minus;1 disks, move 1 disk, move n&minus;1 disks. <span class="pts">1 pt: say it's Hanoi</span></li>
+        <li>So <code>D(x) = 2<sup>x</sup> &minus; 1</code>. Check: D(4) = 15, which matches part a. <span class="pts">3 pts: formula</span></li>
+        <li>Plug in x = 9: 2<sup>9</sup> &minus; 1 = 512 &minus; 1. <span class="pts">1 pt: plug in</span></li>
+      </ol>
+      <div class="big">511 digits</div>
+      <p class="note">Every value in this range is a single digit (1&ndash;9), so number of digits = number of values printed.</p>
+    </section>
+    <section>
+      <h2 style="margin-top:20px">Build it up from 0</h2>
+      <div style="overflow-x:auto"><table><thead><tr><th style="text-align:left">x</th><th>2&middot;D(x&minus;1) + 1</th><th>D(x)</th><th>2<sup>x</sup> &minus; 1</th></tr></thead><tbody id="tbl"></tbody></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=['void mysterious(int x) {','  if (x == 0) return;','  printf("%d ", x);','  mysterious(x-1);','  mysterious(x-1);','}'];
+let X=4,N=[],S=[],k=0;
+
+function build(x0){
+  let id=0,leaf=0;const nodes=[],steps=[],out=[],done=new Set(),stk=[];
+  function mk(x,d){const n={x,d,id:id++,kids:[]};nodes.push(n);if(x>1){n.kids=[mk(x-1,d+1),mk(x-1,d+1)];n.px=(n.kids[0].px+n.kids[1].px)/2}else n.px=leaf++;return n}
+  const root=mk(x0,0);
+  const push=o=>steps.push(Object.assign({out:out.slice(),done:new Set(done),stk:stk.slice()},o));
+  push({lines:[1],msg:`Call <code>mysterious(${x0})</code>. Every call prints <b>first</b>, then makes its two calls. Nothing waits to print.`});
+  function run(n,par,which){
+    stk.push(n.id);out.push(n.x);done.add(n.id);
+    push({cur:n.id,lines:[2,3],slot:out.length,msg:`<b>mysterious(${n.x})</b>${par?`, the ${which} call from mysterious(${par.x})`:''}: x isn't 0, so <b>print ${n.x}</b> (value #${out.length}).`});
+    if(n.x===1){
+      push({cur:n.id,lines:[4,5],msg:`mysterious(1) calls mysterious(0) twice. Both hit <code>x == 0</code> and return without printing. Done with this 1.`});
+    }else{
+      run(n.kids[0],n,'1st');
+      push({cur:n.id,lines:[5],cp:par?null:'1st half done',msg:`Back in mysterious(${n.x}): its <b>first</b> call is finished. Now the <b>second</b> mysterious(${n.x-1}), which prints the same pattern again.`});
+      run(n.kids[1],n,'2nd');
+    }
+    stk.pop();
+  }
+  run(root,null,'');
+  push({lines:[6],end:1,cp:'Done',msg:`All calls returned. Output: <b>${out.join(' ')}</b>, which is ${out.length} values = 2<sup>${x0}</sup> &minus; 1.`});
+  return [nodes,steps];
+}
+function draw(s){
+  const leaves=2**(X-1),gx=Math.max(34,Math.min(64,640/leaves)),gy=64,r=Math.min(16,gx/2-2),pad=28;
+  const W=leaves*gx+pad*2-gx,H=(X-1)*gy+pad*2;
+  const px=n=>pad+n.px*gx,py=n=>pad+n.d*gy,on=new Set(s.stk);
+  let e='',nd='';
+  for(const n of N)for(const c of n.kids){const a=on.has(n.id)&&on.has(c.id);e+=`<line x1="${px(n)}" y1="${py(n)}" x2="${px(c)}" y2="${py(c)}" stroke="${a?'var(--acc)':'var(--line)'}" stroke-width="${a?3:1.5}"/>`}
+  for(const n of N){const dn=s.done.has(n.id),cur=s.cur===n.id;
+    nd+=`<circle cx="${px(n)}" cy="${py(n)}" r="${r}" fill="${cur?'var(--acc)':dn?'var(--ink)':'var(--bg)'}" stroke="${cur?'var(--acc)':dn?'var(--ink)':'var(--line)'}" stroke-width="2"${dn?'':' stroke-dasharray="3 3"'}/><text x="${px(n)}" y="${py(n)+5}" text-anchor="middle" font-size="14" font-weight="700" fill="${cur?'#fff':dn?'var(--bg)':'var(--mut)'}">${n.x}</text>`}
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Call tree for mysterious(${X})">${e}${nd}</svg>`;
+}
+function render(){
+  const s=S[k],total=2**X-1;
+  $('fig').innerHTML=draw(s);
+  $('out').innerHTML=Array.from({length:total},(_,i)=>`<span class="${s.slot===i+1?'new':''}">${i<s.out.length?s.out[i]:''}</span>`).join('');
+  const cnt={};s.out.forEach(v=>cnt[v]=(cnt[v]||0)+1);
+  $('freq').innerHTML='Count so far: '+Array.from({length:X},(_,i)=>X-i).map(v=>`<span>${v}: <b>${cnt[v]||0}</b> / ${2**(X-v)}</span>`).join('');
+  $('msg').innerHTML=s.msg;
+  $('code').innerHTML=CODE.map((l,j)=>`<div class="ln${s.lines.includes(j+1)?' on':''}"><span class="no">${j+1}</span><span>${l.replace(/</g,'&lt;')}</span></div>`).join('');
+  const st=s.stk.slice().reverse();
+  $('stack').innerHTML='<h2 style="margin:0 0 6px;font-size:20px">Call stack</h2>'+(st.length?st.map((id,j)=>`<div class="fr${j===0?' top':''}">mysterious(${N[id].x})${j===0?'  &#8592; running':''}</div>`).join(''):`<div class="fr empty">${s.end?'empty: all calls returned':'not called yet'}</div>`);
+  $('count').textContent=`step ${k+1} / ${S.length}`;
+  $('first').disabled=$('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  let cur=-1;S.forEach((x,j)=>{if(x.cp&&j<=k)cur=j});
+  $('jumps').innerHTML=S.map((x,j)=>x.cp?`<button data-j="${j}" class="${j===cur?'on':''}">${x.cp}</button>`:'').join('');
+}
+function load(){[N,S]=build(X);k=0;$('xv').textContent=X;render()}
+const go=d=>{k=Math.max(0,Math.min(S.length-1,k+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('first').onclick=()=>{k=0;render()};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render()}};
+$('x').oninput=()=>{X=+$('x').value;load()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||$('pa').hidden)return;if(e.key==='ArrowRight'){go(1);e.preventDefault()}if(e.key==='ArrowLeft'){go(-1);e.preventDefault()}});
+const tab=p=>{$('pa').hidden=p!=='a';$('pb').hidden=p!=='b';$('ta').classList.toggle('on',p==='a');$('tb').classList.toggle('on',p==='b')};
+$('ta').onclick=()=>tab('a');$('tb').onclick=()=>tab('b');
+let D=0,rows='<tr><td class="mono" style="text-align:left">0</td><td>base case</td><td class="mono">0</td><td class="mono">0</td></tr>';
+for(let x=1;x<=9;x++){const nd=2*D+1;rows+=`<tr class="${x===9||x===4?'on':''}"><td class="mono" style="text-align:left">${x}</td><td class="mono">2&middot;${D} + 1</td><td class="mono">${nd}</td><td class="mono">${2**x-1}</td></tr>`;D=nd}
+$('tbl').innerHTML=rows;
+load();
+}
+</script>
+</body>
+</html>

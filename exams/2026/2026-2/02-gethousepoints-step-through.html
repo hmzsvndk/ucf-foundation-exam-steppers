@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>getHousePoints — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#ffffff;
+    --read:#f59e0b; --match:#10b981; --nomatch:#9aa4b2; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8; --null:#8b94a3;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#ffffff;
+    --read:#f59e0b; --match:#10b981; --nomatch:#6b7482; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --null:#6b7482;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#ffffff;
+    --read:#f59e0b; --match:#10b981; --nomatch:#6b7482; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --null:#6b7482;
+  }
+
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:640px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:9px;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace; flex:0 0 auto;}
+  .inrow input[type=text]{flex:1 1 160px; min-width:0; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:.86rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.78rem; line-height:1.55;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--read);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;} .tok-s{color:#a5d6ff;}
+
+  .vars{display:grid; grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); gap:7px; margin-bottom:12px;}
+  .vbox{background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:6px 8px; text-align:center;}
+  .vbox .vk{font-size:.66rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .vbox .vv{font-size:1.02rem; font-weight:700; font-family:ui-monospace,monospace; min-height:1.3em; word-break:break-word;}
+
+  .listwrap{overflow-x:auto; padding:6px 2px 2px;}
+  .ll{display:flex; align-items:flex-end; gap:2px; min-width:min-content;}
+  .ncol{display:flex; flex-direction:column; align-items:center;}
+  .tag{min-height:20px; font-size:.68rem; font-weight:700; color:var(--read); font-family:ui-monospace,monospace; line-height:1;}
+  .nbox{border:1.5px solid var(--cell-line); border-radius:8px; background:var(--cell); min-width:66px; overflow:hidden;}
+  .nhouse{font-size:.74rem; font-weight:700; padding:4px 7px; text-align:center; border-bottom:1px solid var(--cell-line); white-space:nowrap;}
+  .npts{font-size:.82rem; font-family:ui-monospace,monospace; padding:3px 7px; text-align:center;}
+  .ncol.active .nbox{border-color:var(--read); box-shadow:0 0 0 2px color-mix(in srgb,var(--read) 28%,transparent);}
+  .ncol.match .nbox{border-color:var(--match); box-shadow:0 0 0 2px color-mix(in srgb,var(--match) 30%,transparent);}
+  .ncol.nomatch .nbox{opacity:.72;}
+  .ncol.done .nbox{opacity:.5;}
+  .arrow{align-self:flex-end; padding-bottom:12px; color:var(--muted); font-family:ui-monospace,monospace; font-size:.9rem;}
+  .nullcol{align-self:flex-end; display:flex; flex-direction:column; align-items:center;}
+  .nullcol .tag{color:var(--read);}
+  .nullbox{padding-bottom:12px; color:var(--null); font-family:ui-monospace,monospace; font-size:.82rem; font-weight:700;}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.76rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.74rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .15s;}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>getHousePoints — Step-Through</h1>
+  <p class="sub">Summer 2026 · Section A · DSN (Linked Lists). Traverse until NULL, add points only on a house match.</p>
+
+  <div class="panel">
+    <h2>The list &amp; the target house</h2>
+    <div class="inrow">
+      <label>list</label>
+      <input id="inpList" type="text" value="Gryffindor:50, Slytherin:30, Gryffindor:20, Hufflepuff:10, Gryffindor:15" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="inrow">
+      <label>houseName</label>
+      <input id="inpTarget" type="text" value="Gryffindor" autocomplete="off" spellcheck="false">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <div class="presets">
+      <button class="chip" data-l="Gryffindor:50, Slytherin:30, Gryffindor:20, Hufflepuff:10, Gryffindor:15" data-t="Gryffindor">Exam-style</button>
+      <button class="chip" data-l="Slytherin:30, Ravenclaw:40, Hufflepuff:10" data-t="Gryffindor">No match</button>
+      <button class="chip" data-l="Gryffindor:25, Gryffindor:25" data-t="Gryffindor">All match</button>
+      <button class="chip" data-l="" data-t="Gryffindor">Empty list</button>
+    </div>
+    <p class="hint">Each node is <code>House:points</code>. The list stands in for the nodes; <code>houseName</code> is what you’re summing for.</p>
+  </div>
+
+  <div class="panel"><pre class="code" id="code"></pre></div>
+
+  <div class="panel">
+    <h2>State</h2>
+    <div class="vars" id="vars"></div>
+    <div class="listwrap"><div class="ll" id="list"></div></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const CODE = [
+    [[], '<span class="tok-t">int</span> <span class="tok-f">getHousePoints</span>(<span class="tok-t">node_s</span>* head, <span class="tok-t">char</span>* houseName) {'],
+    [['init'], '    <span class="tok-t">int</span> res = <span class="tok-n">0</span>;'],
+    [['while'], '    <span class="tok-k">while</span> (head != <span class="tok-n">NULL</span>) {'],
+    [['if'], '        <span class="tok-k">if</span> (<span class="tok-f">strcmp</span>(head->house, houseName) == <span class="tok-n">0</span>)'],
+    [['add'], '            res += head->points;'],
+    [['adv'], '        head = head->next;'],
+    [['while'], '    }'],
+    [['ret'], '    <span class="tok-k">return</span> res;'],
+    [[], '}']
+  ];
+  function renderCode(hl){
+    const set=new Set(hl);
+    return CODE.map(([keys,html])=>{
+      const on=keys.some(k=>set.has(k))?' on':'';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  function build(nodes, target){
+    const steps=[]; const cpFirst={}; const CP=['init','traverse','return'];
+    function push(st){ if(st.cp&&cpFirst[st.cp]===undefined) cpFirst[st.cp]=steps.length; steps.push(st); }
+
+    let res=0;
+    push({cp:'init', phase:'Initialize', hl:['init'],
+      vars:{res:0}, headAt:0, mark:{},
+      explain:'Set <code>res = 0</code>. This accumulator survives the whole loop — it’s the running total of matching points.',
+      badge:'1 pt — initialize the accumulator'});
+
+    const n=nodes.length;
+    for(let i=0;i<n;i++){
+      const node=nodes[i], isMatch=(node.house===target);
+      // while check
+      push({phase:'Traverse', hl:['while'],
+        vars:{res, 'head->house':node.house, 'head->points':node.points}, headAt:i, mark:{active:i},
+        explain:`<code>head != NULL</code>? Yes — <code>head</code> points at node ${i}. The NULL check is what lets you safely read <code>head->…</code>; dereference without it and you crash. Enter the loop.`,
+        cp:(i===0?'traverse':undefined),
+        badge:(i===0?'1 pt — loop while head != NULL':null)});
+      // compare
+      push({phase:'Traverse', hl:['if'],
+        vars:{res, 'head->house':node.house, 'head->points':node.points}, headAt:i,
+        mark:{active:i, cmp:isMatch?'match':'nomatch'},
+        explain:`<code>strcmp("${node.house}", "${target}")</code> → <b>${isMatch?'0':'non-zero'}</b>. Remember: <code>strcmp</code> returns <b>0 when the strings are equal</b>, so <code>== 0</code> means “<b>${isMatch?'same house ✓':'different house'}</b>”. ${isMatch?'Match → add its points.':'No match → skip the add.'}`,
+        badge:(i===0?'3 pts — strcmp(...) == 0 is the equality test':null)});
+      if(isMatch){
+        res+=node.points;
+        push({phase:'Traverse', hl:['add'],
+          vars:{res, 'head->house':node.house, 'head->points':node.points}, headAt:i, mark:{active:i, cmp:'match'},
+          explain:`<code>res += head->points</code> → res = <b>${res-node.points} + ${node.points} = ${res}</b>.`,
+          badge:(res!==node.points?null:'2 pts — add head->points on a match')});
+      }
+      // advance
+      push({phase:'Traverse', hl:['adv'],
+        vars:{res, 'head->house':node.house, 'head->points':node.points}, headAt:i+1, mark:{done:i, next:true},
+        explain:`<code>head = head->next</code> — step to node ${i+1<n?i+1:'NULL'}. Reassigning <code>head</code> is safe: it’s a <b>copy</b> of the caller’s pointer (pass-by-value), so the caller’s list head is untouched.`,
+        badge:(i===0?'1 pt — advance head to the next node':null)});
+    }
+
+    // final while check -> exit
+    push({phase:'Traverse', hl:['while'],
+      vars:{res}, headAt:n, mark:{nullhead:true, allDone:true},
+      explain:`<code>head != NULL</code>? No — <code>head</code> is now <code>NULL</code>, past the last node. The loop ends.`,
+      cp:(n===0?'traverse':undefined)});
+
+    push({cp:'return', phase:'Return', hl:['ret'],
+      vars:{res}, headAt:n, mark:{nullhead:true, allDone:true},
+      explain:`<code>return res</code> → <b>${res}</b>. ${n===0?'Empty list, so the loop never ran and the answer is the initial 0 — the NULL check handled it with zero special-casing.':'That’s the sum of points across every <b>'+target+'</b> node.'}`,
+      badge:'1 pt — return the result'});
+
+    return {steps, cpFirst, CP, nodes, target};
+  }
+
+  let model=null, idx=0;
+  const $=id=>document.getElementById(id);
+  const $code=$('code'),$vars=$('vars'),$list=$('list'),$phase=$('phase'),$explain=$('explain'),
+        $badge=$('badge'),$counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+  const CP_LABEL={init:'Init', traverse:'Traverse', return:'Return'};
+
+  function varBoxes(v){
+    const order=['res','head->house','head->points'];
+    return order.filter(k=>v[k]!==undefined).map(k=>{
+      let val=v[k]; if(typeof val==='string') val='"'+val+'"';
+      return '<div class="vbox"><div class="vk">'+k+'</div><div class="vv">'+val+'</div></div>';
+    }).join('');
+  }
+
+  function renderList(st){
+    const m=st.mark||{}; const nodes=model.nodes; let html='';
+    for(let i=0;i<nodes.length;i++){
+      let cls='ncol';
+      if(m.active===i){ cls+=' active'; if(m.cmp==='match') cls+=' match'; else if(m.cmp==='nomatch') cls+=' nomatch'; }
+      if(typeof m.done==='number' && i<=m.done) cls+=' done';
+      if(m.allDone) cls+=' done';
+      const tag = (st.headAt===i && !m.nullhead) ? 'head ↓' : '';
+      html+='<div class="'+cls+'"><div class="tag">'+tag+'</div>'
+          + '<div class="nbox"><div class="nhouse">'+nodes[i].house+'</div><div class="npts">'+nodes[i].points+' pts</div></div></div>';
+      html+='<div class="arrow">→</div>';
+    }
+    const nullTag = m.nullhead ? 'head ↓' : '';
+    html+='<div class="nullcol"><div class="tag">'+nullTag+'</div><div class="nullbox">NULL</div></div>';
+    return html;
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $code.innerHTML=renderCode(s.hl);
+    $vars.innerHTML=varBoxes(s.vars);
+    $list.innerHTML=renderList(s);
+    $phase.textContent=s.phase;
+    $explain.innerHTML=s.explain;
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    // keep active node in view
+    const act=$list.querySelector('.ncol.active, .nullcol'); if(act&&act.scrollIntoView) act.scrollIntoView({block:'nearest',inline:'nearest'});
+    [...$cps.children].forEach(el=>{
+      const cp=el.dataset.cp;
+      const starts=model.CP.map(c=>model.cpFirst[c]).filter(x=>x!==undefined).sort((a,b)=>a-b);
+      const thisStart=model.cpFirst[cp]; const nextStart=starts.find(x=>x>thisStart);
+      el.classList.toggle('active', idx>=thisStart && (nextStart===undefined||idx<nextStart));
+    });
+  }
+
+  function buildCps(){
+    $cps.innerHTML='';
+    model.CP.forEach(cp=>{
+      if(model.cpFirst[cp]===undefined) return;
+      const b=document.createElement('button'); b.className='cp'; b.dataset.cp=cp; b.textContent=CP_LABEL[cp];
+      b.onclick=()=>{ idx=model.cpFirst[cp]; render(); }; $cps.appendChild(b);
+    });
+  }
+
+  function parseList(str){
+    return str.split(',').map(x=>x.trim()).filter(x=>x.length).map(pair=>{
+      const parts=pair.split(':');
+      const house=(parts[0]||'').trim()||'???';
+      const points=Math.trunc(Number((parts[1]||'0').trim()))||0;
+      return {house, points};
+    });
+  }
+
+  function load(){
+    const nodes=parseList($('inpList').value);
+    const target=($('inpTarget').value||'').trim()||'Gryffindor';
+    model=build(nodes, target); idx=0; buildCps(); render();
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=load;
+  ['inpList','inpTarget'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter') load(); }));
+  document.querySelectorAll('.chip').forEach(c=>{ c.onclick=()=>{
+    $('inpList').value=c.dataset.l; $('inpTarget').value=c.dataset.t; load();
+  };});
+  document.addEventListener('keydown',e=>{
+    if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

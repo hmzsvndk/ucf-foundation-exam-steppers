@@ -1,0 +1,359 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Postfix Evaluation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --pop:#C2561A; --pop-soft:#FBE6D6;
+  --hl:#FFE9A8; --bad:#9A2F2F; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --pop:#F2A365; --pop-soft:#3A2617;
+    --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --pop:#F2A365; --pop-soft:#3A2617;
+  --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:92px;text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.chunk .pips{display:flex;gap:3px;margin-top:4px}
+.chunk .pip{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk[aria-current="step"]{border-color:var(--ink)}
+.chunk:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+/* expression strip */
+.expr{display:flex;flex-wrap:wrap;gap:4px 2px;align-items:flex-end;margin-top:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.tok{display:flex;flex-direction:column;align-items:center;min-width:26px}
+.tok .t{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600;font-size:1.05rem;padding:2px 6px;border-radius:5px;border:1.5px solid transparent}
+.tok.done .t{color:var(--na)}
+.tok.now .t{background:var(--hl);border-color:var(--ink);color:var(--ink)}
+.cpm{display:flex;flex-direction:column;align-items:center;min-width:14px;color:var(--stack);font-weight:600;font-size:.8rem}
+.cpm .bar2{width:2px;height:22px;background:var(--stack);border-radius:1px;margin-top:1px}
+.cpm.now{color:var(--ink)}
+.cpm.now .bar2{background:var(--ink);width:3px}
+
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"explain" "live" "boxes"}
+@media (min-width:880px){
+  .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas:"explain live" "boxes boxes";align-items:start}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel > h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.explain{grid-area:explain}.live{grid-area:live}.boxes{grid-area:boxes}
+.explain h2{font-size:1.05rem}
+.explain .what{margin:0 0 10px}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+.gain{display:inline-block;margin-top:10px;font-weight:600;color:var(--heap);font-size:.9rem}
+
+/* operation card */
+.op{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-family:"JetBrains Mono",ui-monospace,monospace}
+.op .v{display:flex;flex-direction:column;align-items:center}
+.op .v b{font-size:1.25rem;padding:2px 10px;border-radius:6px;border:1.5px solid var(--pop);background:var(--pop-soft);color:var(--pop)}
+.op .v.res b{border-color:var(--heap);background:var(--heap-soft);color:var(--heap)}
+.op .v small{font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--muted);font-size:.72rem;margin-top:2px}
+.op .sym{font-size:1.25rem;font-weight:600}
+
+/* stacks */
+.livewrap{display:flex;gap:18px;align-items:flex-end;justify-content:center;flex-wrap:wrap}
+.stk{display:flex;flex-direction:column-reverse;width:96px}
+.stk .c{height:30px;border:1.5px solid var(--ink);border-top-width:0;display:flex;align-items:center;justify-content:center;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600;font-size:1rem}
+.stk .c:last-child{border-top-width:1.5px}
+.stk .c.push{background:var(--hl)}
+.stk .c.empty{color:transparent}
+.stk.big{width:120px}
+.stk.big .c{height:36px;font-size:1.1rem}
+.side{font-size:.85rem;color:var(--muted);min-width:110px}
+.side .popped{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.side .popped span{font-family:"JetBrains Mono",ui-monospace,monospace;color:var(--pop);border:1.5px dashed var(--pop);border-radius:5px;padding:2px 8px;text-decoration:line-through}
+.toplbl{text-align:center;font-size:.78rem;color:var(--muted);margin-bottom:2px}
+
+.boxrow{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.boxcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.boxcol .stk{width:84px}
+.boxcol .stk .c{height:26px;font-size:.95rem;color:var(--bad)}
+.boxcol .lbl{font-weight:600}
+.boxcol.wait .stk .c{color:transparent}
+.boxcol.wait .lbl{color:var(--muted)}
+.final{margin-top:14px;text-align:center;font-size:1rem}
+.final b{font-family:"JetBrains Mono",ui-monospace,monospace;color:var(--bad);font-size:1.15rem;text-decoration:underline}
+.check{display:block;margin-top:6px;font-size:.85rem;color:var(--heap);font-weight:600}
+
+.own{margin-top:16px}
+.own input{width:100%;font:14px "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px}
+.own p.help{margin:0 0 8px;font-size:.88rem;color:var(--muted)}
+.own .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.err{color:var(--bad);font-weight:600;margin:8px 0 0;min-height:1.2em}
+.ok{color:var(--heap);font-weight:600;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Evaluating a postfix expression with a stack</h1>
+    <p>Foundation Exam, ALG question 3 (5 pts). Use Next/Back or the arrow keys. Tap A, B, C or Final to jump to that checkpoint.</p>
+  </header>
+
+  <div class="expr" id="expr" aria-label="Expression"></div>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel explain" aria-live="polite">
+      <h2 id="title"></h2>
+      <div class="op" id="op"></div>
+      <p class="what" id="what"></p>
+      <div class="rule" id="rule"></div>
+      <div class="gain" id="gain"></div>
+    </section>
+
+    <section class="panel live">
+      <h2>Stack right now</h2>
+      <div class="livewrap" id="live"></div>
+    </section>
+
+    <section class="panel boxes">
+      <h2>Your answer sheet</h2>
+      <div class="boxrow" id="boxes"></div>
+      <div class="final" id="final"></div>
+    </section>
+  </div>
+
+  <section class="panel own">
+    <h2>Try your own expression</h2>
+    <p class="help">Separate tokens with spaces. Put a letter (A, B, C…) where the exam marks a checkpoint; it snapshots the stack at that point. Division is C integer division.</p>
+    <input id="input" spellcheck="false" aria-label="Your own postfix expression">
+    <div class="row">
+      <button class="btn" id="loadBtn">Load expression</button>
+      <button class="btn ghost" id="resetBtn">Back to exam question</button>
+    </div>
+    <p class="err" id="msg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const SAMPLE = "9 8 5 1 A * - 3 B 2 * + C / 9 + 5 /";
+const KEY = {A:[9,8,5,1], B:[9,3,3], C:[9,9], final:2};
+const OPS = {"+":(a,b)=>a+b, "-":(a,b)=>a-b, "*":(a,b)=>a*b, "/":(a,b)=>Math.trunc(a/b), "%":(a,b)=>a%b};
+const OPNAME = {"+":"add","-":"subtract","*":"multiply","/":"divide","%":"mod"};
+
+let tokens = [], steps = [], cur = 0, cps = [], isSample = true;
+
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function parse(t){
+  const raw = t.trim().split(/\s+/).filter(Boolean);
+  if(!raw.length) return {err:"Type an expression first, e.g. 4 2 + 3 *"};
+  if(raw.length > 40) return {err:"Keep it to 40 tokens or fewer."};
+  const seen = new Set();
+  for(const x of raw){
+    if(/^-?\d+$/.test(x)){ if(Math.abs(+x) > 9999) return {err:"Keep numbers to 4 digits."}; continue; }
+    if(OPS[x]) continue;
+    if(/^[A-Z]$/.test(x)){ if(seen.has(x)) return {err:"Checkpoint "+x+" is used twice."}; seen.add(x); continue; }
+    return {err:"“"+x+"” isn’t a number, an operator (+ - * / %) or a checkpoint letter."};
+  }
+  return {raw};
+}
+
+function build(raw){
+  const st = [], out = [], snaps = {};
+  const cpList = raw.filter(x => /^[A-Z]$/.test(x));
+  const push = o => out.push(Object.assign({op:null, popped:[], pushed:false}, o, {stack: st.slice(), snaps: JSON.parse(JSON.stringify(snaps))}));
+  push({ti:-1, title:"Start: the stack is empty",
+    what:"Read the expression left to right. Numbers go on the stack; each operator takes the top two off and puts its result back.",
+    rule:"Number → push. Operator → pop twice, compute, push the result."});
+  for(let i=0;i<raw.length;i++){
+    const x = raw[i];
+    if(/^[A-Z]$/.test(x)){
+      snaps[x] = st.slice();
+      push({ti:i, cp:x, title:"Checkpoint "+x+": copy the stack into box "+x,
+        what:"Write the stack exactly as it is now, bottom of the box = bottom of the stack ("+(st.length?st.join(", ")+" from bottom to top":"empty")+"). Checkpoints sit <em>between</em> tokens: everything to the left is done, nothing to the right has happened.",
+        rule:"Every value must be right and in the right cell; one wrong cell loses the whole point."});
+      continue;
+    }
+    if(OPS[x]){
+      if(st.length < 2) return {err:"“"+x+"” (token "+(i+1)+") needs two numbers on the stack but there "+(st.length===1?"is only 1":"are none")+". Check the order of your tokens."};
+      const b = st.pop(), a = st.pop();
+      if((x==="/"||x==="%") && b===0) return {err:"Division by zero at token "+(i+1)+" ("+a+" "+x+" 0)."};
+      const r = OPS[x](a,b);
+      st.push(r);
+      const order = (x==="-"||x==="/"||x==="%");
+      push({ti:i, op:{a,b,x,r}, popped:[b,a], pushed:true,
+        title:"“"+esc(x)+"”: pop "+b+", pop "+a+", push "+r,
+        what:"First pop is <strong>"+b+"</strong> (right side), second pop is <strong>"+a+"</strong> (left side). "+a+" "+esc(x)+" "+b+" = "+r+(x==="/"&&a%b!==0?" (integer division drops the remainder)":"")+".",
+        rule: order ? "Order matters for "+esc(x)+": it’s <code>second pop "+esc(x)+" first pop</code>, so "+a+" "+esc(x)+" "+b+", not "+b+" "+esc(x)+" "+a+"."
+                    : "Pop the right operand first, then the left: <code>a "+esc(x)+" b</code> where b came off first."});
+    } else {
+      st.push(+x);
+      push({ti:i, pushed:true, title:"Push "+x,
+        what:x+" is a number, so it goes on top of the stack. Nothing is computed yet.",
+        rule:"Numbers never trigger work; only operators pop."});
+    }
+  }
+  if(st.length !== 1) return {err:"The expression ends with "+st.length+" values on the stack instead of 1"+(st.length>1?" (too many numbers or a missing operator).":".")};
+  push({ti:raw.length, cp:"final", final:st[0], title:"End: the answer is "+st[0],
+    what:"Every token is used and exactly one value is left. That value is the answer.",
+    rule:"Valid postfix always ends with exactly one value on the stack. More than one means a missing operator."});
+  return {steps:out, cpList};
+}
+
+function stackHTML(vals, cls, minCells, pushTop){
+  const n = Math.max(minCells, vals.length);
+  let h = '<div class="stk '+cls+'">';
+  for(let i=0;i<n;i++){
+    const has = i < vals.length;
+    const top = has && i===vals.length-1 && pushTop;
+    h += '<div class="c'+(has?'':' empty')+(top?' push':'')+'">'+(has?esc(vals[i]):'·')+'</div>';
+  }
+  return h+'</div>';
+}
+
+function renderExpr(s){
+  let h = "";
+  tokens.forEach((x,i) => {
+    if(/^[A-Z]$/.test(x)){
+      h += '<span class="cpm'+(s.ti===i?' now':'')+'">'+x+'<span class="bar2"></span></span>';
+    } else {
+      const cls = i < s.ti ? "done" : i===s.ti ? "now" : "";
+      h += '<span class="tok '+cls+'"><span class="t">'+esc(x)+'</span></span>';
+    }
+  });
+  document.getElementById("expr").innerHTML = h;
+}
+
+function render(){
+  const s = steps[cur];
+  renderExpr(s);
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("what").innerHTML = s.what;
+  document.getElementById("rule").innerHTML = "<strong>Rule:</strong> "+s.rule;
+  const opEl = document.getElementById("op");
+  opEl.innerHTML = s.op ? '<span class="v"><b>'+s.op.a+'</b><small>2nd pop</small></span><span class="sym">'+esc(s.op.x)+'</span><span class="v"><b>'+s.op.b+'</b><small>1st pop</small></span><span class="sym">=</span><span class="v res"><b>'+s.op.r+'</b><small>push</small></span>' : "";
+  opEl.style.display = s.op ? "flex" : "none";
+
+  const depth = Math.max(6, ...steps.map(x => x.stack.length));
+  let live = '<div><div class="toplbl">top ↑</div>'+stackHTML(s.stack, "big", depth, s.pushed)+'</div>';
+  if(s.popped.length) live += '<div class="side">Popped this step<div class="popped">'+s.popped.map(v => '<span>'+v+'</span>').join("")+'</div></div>';
+  document.getElementById("live").innerHTML = live;
+
+  // answer boxes
+  let bx = "";
+  cps.forEach(c => {
+    const got = s.snaps[c] !== undefined;
+    bx += '<div class="boxcol'+(got?'':' wait')+'">'+stackHTML(got?s.snaps[c]:[], "", depth, false)+'<span class="lbl">'+c+'</span></div>';
+  });
+  document.getElementById("boxes").innerHTML = bx || '<p class="side">No checkpoints in this expression.</p>';
+  const done = s.cp === "final";
+  let fin = 'Value of the expression: '+(done ? '<b>'+s.final+'</b>' : '<span style="color:var(--muted)">not reached yet</span>');
+  if(isSample && done){
+    const ok = ["A","B","C"].every(c => JSON.stringify(s.snaps[c])===JSON.stringify(KEY[c])) && s.final===KEY.final;
+    fin += '<span class="check">'+(ok?"Matches the answer key: A, B, C and final value 2.":"Doesn’t match the answer key.")+'</span>';
+  }
+  document.getElementById("final").innerHTML = fin;
+
+  // rubric
+  const items = cps.map(c => ({id:c, label:"Stack "+c, pts:1})).concat([{id:"final", label:"Final value", pts:2}]);
+  const earned = new Set(Object.keys(s.snaps)); if(done) earned.add("final");
+  const r = document.getElementById("rubric");
+  r.innerHTML = items.map(c => '<button class="chunk'+(earned.has(c.id)?' earned':'')+'" data-cp="'+c.id+'"'+(s.cp===c.id?' aria-current="step"':'')+
+    ' aria-label="Jump to '+c.label+', '+c.pts+(c.pts===1?' point':' points')+'">'+c.label+'<span class="pips">'+
+    Array.from({length:c.pts}, () => '<span class="pip"></span>').join("")+'</span></button>').join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => {
+    const idx = steps.findIndex(x => x.cp === b.dataset.cp); if(idx>=0){cur=idx; render();}
+  });
+  const total = items.reduce((a,c) => a+c.pts, 0);
+  const pts = items.filter(c => earned.has(c.id)).reduce((a,c) => a+c.pts, 0);
+  document.getElementById("score").textContent = pts+" / "+total+" pts";
+
+  document.getElementById("gain").textContent = s.cp ? (s.cp==="final" ? "+2 pts (all or nothing)" : "+1 pt") : "";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+steps.length;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===steps.length-1;
+}
+
+function load(t){
+  const msg = document.getElementById("msg");
+  const p = parse(t);
+  if(p.err){ msg.className="err"; msg.textContent=p.err; return; }
+  const b = build(p.raw);
+  if(b.err){ msg.className="err"; msg.textContent=b.err; return; }
+  tokens = p.raw; steps = b.steps; cps = b.cpList; cur = 0;
+  isSample = tokens.join(" ") === SAMPLE;
+  msg.className = "ok"; msg.textContent = isSample ? "" : "Loaded. Stepping through your expression from the start.";
+  render();
+}
+
+document.getElementById("nextBtn").onclick = () => {if(cur<steps.length-1){cur++; render();}};
+document.getElementById("backBtn").onclick = () => {if(cur>0){cur--; render();}};
+document.getElementById("startBtn").onclick = () => {cur=0; render();};
+document.getElementById("loadBtn").onclick = () => load(document.getElementById("input").value);
+document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter") load(e.target.value); });
+document.getElementById("resetBtn").onclick = () => {document.getElementById("input").value = SAMPLE; load(SAMPLE);};
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight") document.getElementById("nextBtn").click();
+  if(e.key==="ArrowLeft") document.getElementById("backBtn").click();
+});
+document.getElementById("input").value = SAMPLE;
+load(SAMPLE);
+</script>
+</body>
+</html>
+
+</body></html>

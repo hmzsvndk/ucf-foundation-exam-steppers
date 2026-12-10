@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algorithm P1 Stepper</title>
+<meta name="claude:search" content="An interactive step-through tracer for an exam algorithm that rewrites an integer array using two pointers, i and j, that close in from both ends. Step forward and back through each comparison and running sum, watch the array boxes, pointers and variables update, and jump to the end of each pass. A trace table summarizes every pass, and you can type your own array to trace it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, direct, no filler
+   IDEA: the exam's own answer-box array, with pointers walking in from both ends
+   PICTURE: big array boxes with i / j / k markers and the summed range lit up
+   COLOUR and TYPE: sky #4fb3e8 for i, orange #ff7a1a for j, ink #10223a; Outfit + Inter
+   LAYOUT: one narrow column: stage, controls, rule, code + variables, trace table, try your own */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--soft:light-dark(#5a6b80,#9fb3c8);--line:light-dark(#d5e1ec,#22364f);--card:light-dark(#f3f8fc,#112238);--sky:#4fb3e8;--skyb:light-dark(#dff1fb,#123a55);--org:#ff7a1a;--orgb:light-dark(#fff0e4,#4a2a12);--ok:light-dark(#127a46,#5fd49a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,14px)}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.head p{margin:8px 0 0;color:var(--soft)}
+h1{font-size:clamp(28px,5vw,40px)}
+</style>
+<header class="head">
+  <h1>Algorithm P1, step by step</h1>
+  <p id="sub">Exam array <span class="mono">X = 3 2 1 2 3 4</span>. Use Next / Back or the ← → keys.</p>
+</header>
+
+<style>
+.stage{margin-top:22px;padding:22px 14px 18px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+.row{display:grid;gap:6px;max-width:520px;margin:0 auto}
+.kmark{height:26px;text-align:center;font:600 13px "JetBrains Mono",monospace;color:var(--soft)}
+.kmark b{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--ink);color:var(--bg)}
+.cell{aspect-ratio:1/1;max-height:76px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:8px;background:var(--bg);font:700 clamp(18px,4.5vw,28px) Outfit,sans-serif;transition:background .25s,transform .25s}
+.cell.sum{background:var(--skyb)}
+.cell.sumj{background:var(--orgb)}
+.cell.read{transform:translateY(-4px);box-shadow:0 4px 0 var(--ink)}
+.cell.chg{border-color:var(--ok);color:var(--ok);border-width:3px}
+.cell.cmpi{border-color:var(--sky);border-width:3px}
+.cell.cmpj{border-color:var(--org);border-width:3px}
+.pos{text-align:center;font-size:13px;color:var(--soft)}
+.ptr{height:30px;display:flex;justify-content:center;gap:3px}
+.ptr span{font:700 13px "JetBrains Mono",monospace;padding:3px 8px;border-radius:6px;color:#10223a}
+.pi{background:var(--sky)}.pj{background:var(--org)}
+.msg{margin:16px auto 0;max-width:560px;text-align:center;font-size:17px;font-weight:500;min-height:3.2em}
+.check{margin:12px auto 0;max-width:560px;padding:10px 14px;border-radius:10px;border:2px solid var(--ok);color:var(--ok);font-weight:600;text-align:center}
+</style>
+<section class="stage" aria-live="polite">
+  <div class="row" id="kRow"></div>
+  <div class="row" id="cells"></div>
+  <div class="row" id="posRow"></div>
+  <div class="row" id="ptrRow"></div>
+  <p class="msg" id="msg"></p>
+  <div class="check" id="check" hidden></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctl .count{margin-left:auto;color:var(--soft);font-size:14px;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{min-height:38px;padding:0 12px;font-size:14px}
+.jumps button.on{border-color:var(--sky);background:var(--skyb)}
+</style>
+<div class="ctl">
+  <button id="back">← Back</button>
+  <button id="next" class="main">Next →</button>
+  <button id="reset">Restart</button>
+  <span class="count" id="count"></span>
+</div>
+<div class="jumps" id="jumps"></div>
+
+<style>
+.rule{margin-top:22px;padding:16px 18px;border-left:5px solid var(--sky);background:var(--card);border-radius:0 12px 12px 0}
+.rule h2{font-size:20px;margin-bottom:6px}
+.rule ul{margin:0;padding-left:20px}.rule li{margin:4px 0}
+</style>
+<section class="rule">
+  <h2>The rule that gets the points</h2>
+  <ul>
+    <li><b>If X[i] ≥ X[j]:</b> X[i] becomes the sum of everything <b>right</b> of i (X[i+1] … X[n]); then i moves right.</li>
+    <li><b>Else:</b> X[j] becomes the sum of everything <b>left</b> of j (X[1] … X[j−1]); then j moves left.</li>
+    <li>Sums use the <b>current</b> values, including boxes already rewritten.</li>
+    <li>Stop when i = j. <b>a</b> and <b>b</b> keep the last sum each branch wrote.</li>
+  </ul>
+</section>
+
+<style>
+.pair{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:22px}
+.code{margin:0;padding:12px 0;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font:13.5px/1.5 "JetBrains Mono",monospace;overflow-x:auto}
+.code div{padding:0 12px;white-space:pre}
+.code div.on{background:var(--skyb);box-shadow:inset 4px 0 0 var(--sky);font-weight:600}
+.vars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+.var{padding:10px 12px;border-radius:10px;border:1.5px solid var(--line)}
+.var small{display:block;color:var(--soft);font-size:13px}
+.var b{font:700 24px Outfit,sans-serif}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.vars{grid-template-columns:repeat(5,minmax(0,1fr))}.var{padding:8px}.var b{font-size:20px}}
+</style>
+<section class="pair">
+  <div class="code" id="code"></div>
+  <div class="vars" id="vars"></div>
+</section>
+
+<style>
+.tbl{margin-top:26px}
+.tbl h2{font-size:22px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.on td{background:var(--skyb)}
+</style>
+<section class="tbl">
+  <h2>Trace table (what to scribble on scratch paper)</h2>
+  <div class="scroll"><table class="stack" id="tbl"></table></div>
+</section>
+
+<style>
+.try{margin-top:26px;padding:16px 18px;border-radius:12px;border:1.5px dashed var(--line)}
+.try h2{font-size:20px;margin-bottom:6px}
+.try p{margin:0 0 10px;color:var(--soft);font-size:15px}
+.try form{display:flex;flex-wrap:wrap;gap:8px}
+.try input{flex:1 1 200px;min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
+.err{color:var(--org);font-size:14px;margin-top:6px;min-height:1.2em}
+</style>
+<section class="try">
+  <h2>Try your own array</h2>
+  <p>2 to 10 integers, separated by spaces or commas. The loop bound uses your array length instead of 6.</p>
+  <form id="form"><input id="inp" class="mono" value="3 2 1 2 3 4" aria-label="Array values"><button class="main" type="submit">Trace it</button><button type="button" id="exam">Back to exam</button></form>
+  <div class="err" id="err"></div>
+</section>
+
+</div>
+
+<script>
+{
+const KEY={X:[19,38,1,58,24,11],a:38,b:58};
+const EXAM=[3,2,1,2,3,4];
+const $=id=>document.getElementById(id);
+let S=[],P=[],cur=0,isExam=true,N=6;
+
+const codeFor=n=>["i ← 1",`j ← ${n}`,"loop","  if (X[i] >= X[j]) then","    k ← i + 1","    a ← 0","    loop",`      exitif (k > ${n})`,"      a ← a + X[k]","      k ← k + 1","    endloop","    X[i] ← a","    i ← i + 1","  else","    k ← j - 1","    b ← 0","    loop","      exitif (k < 1)","      b ← b + X[k]","      k ← k - 1","    endloop","    X[j] ← b","    j ← j - 1","  endif","  exitif (i = j)","endloop"];
+
+function trace(arr){
+  const n=arr.length,X=[0,...arr],out=[],passes=[];
+  let i=1,j=n,k=null,a=null,b=null,pass=0;
+  const snap=(line,msg,o={})=>out.push({X:X.slice(),i,j,k,a,b,line,msg,pass,range:o.range||null,side:o.side||null,read:o.read||null,cmp:o.cmp||null,chg:o.chg||null,cp:o.cp||null,done:!!o.done});
+  snap(1,`Start: i ← 1, j ← ${n}. i walks right, j walks left until they meet.`,{cp:"Start"});
+  for(let g=0;g<60;g++){
+    pass++;
+    const t=X[i]>=X[j];
+    snap(3,`Pass ${pass}: is X[${i}] = ${X[i]} ≥ X[${j}] = ${X[j]}? ${t?"Yes → then-branch, rewrite X[i].":"No → else-branch, rewrite X[j]."}`,{cmp:[i,j]});
+    if(t){
+      k=i+1;a=0;const lo=k;
+      snap(5,`k ← i + 1 = ${k}, a ← 0. a will add X[${k}] … X[${n}], everything right of i.`,{range:[lo,n],side:"i"});
+      while(k<=n){const o=a;a+=X[k];snap(8,`a ← ${o} + X[${k}] (${X[k]}) = ${a}, then k ← ${k+1}.`,{range:[lo,n],side:"i",read:k});k++;}
+      X[i]=a;
+      passes.push({pass,br:"i",from:lo,to:n,val:a,pos:i});
+      snap(11,`k = ${k} > ${n} → exit. X[${i}] ← a = ${a}, then i ← ${i+1}.`,{chg:i});
+      i++;
+    }else{
+      k=j-1;b=0;const hi=k;
+      snap(15,`k ← j − 1 = ${k}, b ← 0. b will add X[${k}] … X[1], everything left of j.`,{range:[1,hi],side:"j"});
+      while(k>=1){const o=b;b+=X[k];snap(18,`b ← ${o} + X[${k}] (${X[k]}) = ${b}, then k ← ${k-1}.`,{range:[1,hi],side:"j",read:k});k--;}
+      X[j]=b;
+      passes.push({pass,br:"j",from:1,to:hi,val:b,pos:j});
+      snap(21,`k = ${k} < 1 → exit. X[${j}] ← b = ${b}, then j ← ${j-1}.`,{chg:j});
+      j--;
+    }
+    const done=i===j;
+    passes.at(-1).after=X.slice(1).join(" ");passes.at(-1).ij=`i=${i}, j=${j}`;
+    snap(24,`exitif (i = j): i = ${i}, j = ${j} → ${done?"equal, the algorithm ends.":"not equal, loop again."}`,{cp:done?"Final":`After pass ${pass}`,done});
+    if(done)break;
+  }
+  return {out,passes};
+}
+
+function load(arr,exam){
+  isExam=exam;N=arr.length;
+  const r=trace(arr);S=r.out;P=r.passes;cur=0;
+  $("sub").innerHTML=exam?`Exam array <span class="mono">X = ${arr.join(" ")}</span>. Use Next / Back or the ← → keys.`:`Your array <span class="mono">X = ${arr.join(" ")}</span>. Use Next / Back or the ← → keys.`;
+  const cols=`repeat(${N},minmax(0,1fr))`;
+  for(const id of ["kRow","cells","posRow","ptrRow"])$(id).style.gridTemplateColumns=cols;
+  $("posRow").innerHTML=arr.map((_,x)=>`<div class="pos">${x+1}</div>`).join("");
+  $("code").innerHTML=codeFor(N).map((l,x)=>`<div data-l="${x}">${l}</div>`).join("");
+  $("jumps").innerHTML=S.map((s,x)=>s.cp?`<button data-s="${x}">${s.cp}</button>`:"").join("");
+  $("tbl").innerHTML=`<thead><tr><th>Pass</th><th>Branch</th><th>Sum of</th><th>Writes</th><th>Then</th><th>X after</th></tr></thead><tbody>`+
+    P.map(p=>`<tr data-p="${p.pass}"><td class="n">${p.pass}</td><td>${p.br==="i"?"X[i] ≥ X[j]":"X[i] &lt; X[j]"}</td><td class="mono">X[${p.from}..${p.to}]</td><td class="mono">X[${p.pos}] = ${p.val}</td><td class="mono">${p.ij}</td><td class="mono">${p.after}</td></tr>`).join("")+"</tbody>";
+  render();
+}
+
+function render(){
+  const s=S[cur];
+  $("kRow").innerHTML=s.X.slice(1).map((_,x)=>`<div class="kmark">${s.k===x+1&&s.read?"<b>k</b>":""}</div>`).join("");
+  $("cells").innerHTML=s.X.slice(1).map((v,x)=>{
+    const p=x+1,c=["cell"];
+    if(s.range&&p>=s.range[0]&&p<=s.range[1])c.push(s.side==="i"?"sum":"sumj");
+    if(s.read===p)c.push("read");
+    if(s.chg===p)c.push("chg");
+    if(s.cmp){if(s.cmp[0]===p)c.push("cmpi");if(s.cmp[1]===p)c.push("cmpj");}
+    return `<div class="${c.join(" ")}">${v}</div>`;}).join("");
+  $("ptrRow").innerHTML=s.X.slice(1).map((_,x)=>`<div class="ptr">${s.i===x+1?'<span class="pi">i</span>':""}${s.j===x+1?'<span class="pj">j</span>':""}</div>`).join("");
+  $("msg").textContent=s.msg;
+  for(const d of $("code").children)d.classList.toggle("on",+d.dataset.l===s.line);
+  const show=v=>v===null?"–":v;
+  $("vars").innerHTML=[["i",s.i],["j",s.j],["k",s.k],["a",s.a],["b",s.b]].map(([n,v])=>`<div class="var"><small>${n}</small><b>${show(v)}</b></div>`).join("");
+  $("count").textContent=`Step ${cur+1} of ${S.length}`;
+  $("back").disabled=cur===0;$("next").disabled=cur===S.length-1;
+  let lastCp=0;S.forEach((t,x)=>{if(t.cp&&x<=cur)lastCp=x;});
+  for(const b of $("jumps").children)b.classList.toggle("on",+b.dataset.s===lastCp);
+  for(const r of $("tbl").querySelectorAll("tbody tr"))r.classList.toggle("on",+r.dataset.p===s.pass&&cur>0);
+  const ck=$("check");
+  if(s.done){
+    const fx=s.X.slice(1);
+    if(isExam){
+      const ok=fx.join()===KEY.X.join()&&s.a===KEY.a&&s.b===KEY.b;
+      ck.textContent=ok?`Matches your answer: X = ${fx.join(" ")}, a = ${s.a}, b = ${s.b} ✓`:`Final: X = ${fx.join(" ")}, a = ${show(s.a)}, b = ${show(s.b)}`;
+    }else ck.textContent=`Final: X = ${fx.join(" ")}, a = ${show(s.a)}, b = ${show(s.b)}`;
+    ck.hidden=false;
+  }else ck.hidden=true;
+}
+
+const go=x=>{cur=Math.max(0,Math.min(S.length-1,x));render();};
+$("next").addEventListener("click",()=>go(cur+1));
+$("back").addEventListener("click",()=>go(cur-1));
+$("reset").addEventListener("click",()=>go(0));
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(+b.dataset.s);});
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1);});
+$("form").addEventListener("submit",e=>{
+  e.preventDefault();
+  const parts=$("inp").value.trim().split(/[\s,]+/).filter(Boolean);
+  const nums=parts.map(Number);
+  if(parts.length<2||parts.length>10||nums.some(v=>!Number.isInteger(v))){$("err").textContent="Enter 2 to 10 whole numbers.";return;}
+  $("err").textContent="";
+  const same=nums.join()===EXAM.join();
+  load(nums,same);
+});
+$("exam").addEventListener("click",()=>{$("inp").value=EXAM.join(" ");$("err").textContent="";load(EXAM,true);});
+load(EXAM,true);
+}
+</script>
+</body>
+</html>

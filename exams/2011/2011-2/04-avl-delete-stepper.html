@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Delete Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper precise
+   IDEA: the exam's own grey-circle tree drawings, redrawn after every move, balance factors pencilled beside each node
+   PICTURE: one large tree, unbalanced node in red, z / y / x tags, moved subtree tinted
+   COLOUR and TYPE: exam-blue band, paper white, grey nodes like the exam, red for out-of-balance; IBM Plex Sans + Mono
+   LAYOUT: tree + explanation + controls left; checkpoints, answer-key check and your-own tree right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#3a3f4c);
+--node:light-dark(#e4e4e0,#2c3039);
+--blue:light-dark(#1f5fd6,#78a3ff);--wait:light-dark(#dbe6ff,#243659);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#d9f1e3,#163826);
+--bad:light-dark(#c5302a,#ff6c63);--badbg:light-dark(#fbdfdc,#4a1e1c);
+--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 0;color:#c9d6f2;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.presets span{color:var(--mut);font-size:14px;margin-right:4px}
+button,select{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.side{display:grid;gap:16px}
+.stage{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.stage b{font-size:17px}.stage span{font-size:13px;color:var(--mut)}
+#tree svg{width:100%;height:auto;display:block;margin:6px auto 0}
+.ed{stroke:var(--mut);stroke-width:1.6}
+.nd circle{fill:var(--node);stroke:var(--ink);stroke-width:1.6}
+.nd text.k{font:600 15px "IBM Plex Sans",sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.bf{font:600 11px "IBM Plex Mono",monospace;fill:var(--mut)}
+.bf.x{fill:var(--bad);font-size:13px}
+.nd.path circle{fill:var(--wait);stroke:var(--blue)}
+.nd.moved circle{fill:var(--hl);stroke:#b08a00}
+.nd.unb circle{fill:var(--badbg);stroke:var(--bad);stroke-width:2.5}
+.nd.gone circle{fill:var(--badbg);stroke:var(--bad);stroke-dasharray:4 3}
+.nd .ring{fill:none!important;stroke:var(--blue)!important;stroke-width:3.5!important;stroke-dasharray:none!important}
+.tag rect{fill:var(--ink)}.tag text{font:700 12px "IBM Plex Mono",monospace;fill:var(--card);text-anchor:middle;dominant-baseline:central}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px;border:2px solid}
+.why{margin-top:14px;min-height:130px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--blue);min-height:44px}
+.jumps{display:grid;gap:8px}
+.jumps button{text-align:left;font-size:14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.jumps small{font-weight:400;color:var(--mut)}
+.chk{margin:10px 0 0;font-size:14px;display:grid;gap:4px}
+.chk .y{color:var(--ok);font-weight:600}.chk .n{color:var(--bad);font-weight:600}
+.f{display:grid;gap:10px}
+.f label{font-size:14px;font-weight:600}
+input{display:block;width:100%;font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+.two{display:grid;gap:10px;grid-template-columns:auto minmax(0,1fr)}
+.err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:1em}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>AVL tree: delete 25, then rebalance twice</h1>
+  <p>FE Summer 2011 · Part A, Q4 · AVL Trees (10 pts) — every check and rotation, one step at a time</p>
+</header>
+<div class="wrap">
+  <div class="presets" id="presets"><span>Examples:</span></div>
+  <div class="main">
+    <div>
+      <section class="card">
+        <div class="stage"><b id="stage"></b><span>number beside a node = balance = height(left) − height(right)</span></div>
+        <div id="tree"></div>
+        <div class="legend">
+          <span><i style="background:var(--wait);border-color:var(--blue)"></i>search path</span>
+          <span><i style="background:var(--badbg);border-color:var(--bad)"></i>out of balance (±2)</span>
+          <span><i style="background:var(--hl);border-color:#b08a00"></i>subtree that moves</span>
+          <span><i style="border-color:var(--blue);border-width:3px"></i>node being checked</span>
+        </div>
+      </section>
+      <section class="card why" aria-live="polite">
+        <p class="msg" id="msg"></p>
+        <p class="rule" id="rule"></p>
+      </section>
+      <div class="ctl">
+        <button id="first" aria-label="First step">⏮</button>
+        <button id="back">◀ Back</button>
+        <button id="next" class="on">Next ▶</button>
+        <span class="cnt" id="cnt"></span>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+      </div>
+    </div>
+    <div class="side">
+      <section class="card">
+        <h2>Exam checkpoints</h2>
+        <div class="jumps" id="jumps"></div>
+        <div class="chk" id="chk"></div>
+      </section>
+      <section class="card">
+        <h2>Try your own tree</h2>
+        <div class="f">
+          <label>Starting tree, keys in preorder<input id="keys" autocomplete="off" spellcheck="false"></label>
+          <div class="two">
+            <label>Operation<select id="op" style="display:block;margin-top:4px"><option value="del">Delete</option><option value="ins">Insert</option></select></label>
+            <label>Key<input id="key" type="number"></label>
+          </div>
+          <label>Deleting a node with two children uses<select id="two" style="display:block;margin-top:4px;width:100%"><option value="succ">its successor (smallest in right subtree)</option><option value="pred">its predecessor (largest in left subtree)</option></select></label>
+          <button id="run" class="on">Trace it</button>
+        </div>
+        <p class="err" id="err"></p>
+        <p class="note">Preorder (root, left, right) rebuilds the exact shape. The exam tree is 30 20 10 15 25 50 40 35 70 60 65 80. Heights: leaf = 0, empty = −1. Up to 25 keys. Check which two-child rule your class uses; the exam question only needs it when the deleted node has two children.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const EXAM='30 20 10 15 25 50 40 35 70 60 65 80';
+const KEY_A='30 15 10 20 50 40 35 70 60 65 80',KEY_B='50 30 15 10 20 40 35 70 60 65 80';
+const PRESETS=[
+ {name:'Exam: delete 25',keys:EXAM,op:'del',key:25},
+ {name:'Delete 50 (two children)',keys:EXAM,op:'del',key:50},
+ {name:'Insert 66',keys:EXAM,op:'ins',key:66}];
+let steps=[],cur=0,isExam=true;
+
+const h=n=>n?1+Math.max(h(n.l),h(n.r)):-1;
+const bf=n=>h(n.l)-h(n.r);
+const clone=n=>n?{k:n.k,l:clone(n.l),r:clone(n.r)}:null;
+const pre=n=>n?[n.k,...pre(n.l),...pre(n.r)]:[];
+const keysOf=n=>n?[n.k,...keysOf(n.l),...keysOf(n.r)]:[];
+const sg=x=>x>0?'+'+x:x<0?'−'+(-x):'0';
+
+function bstInsert(T,k){
+  if(!T.root){T.root={k,l:null,r:null};return}
+  let n=T.root;
+  while(true){
+    if(k===n.k) throw `${k} appears twice`;
+    const d=k<n.k?'l':'r';
+    if(!n[d]){n[d]={k,l:null,r:null};return}
+    n=n[d];
+  }
+}
+function build(keyStr){
+  const t=keyStr.split(/[\s,]+/).filter(Boolean);
+  if(t.length>25) throw 'Keep it to 25 keys or fewer';
+  const T={root:null};
+  for(const x of t){if(!/^-?\d{1,4}$/.test(x)) throw `"${x}" isn't a whole number`;bstInsert(T,parseInt(x,10))}
+  const bad=keysOf(T.root).length?(function f(n){if(!n)return null;if(Math.abs(bf(n))>1)return n.k;return f(n.l)??f(n.r)})(T.root):null;
+  if(bad!==null) throw `That isn't a valid AVL tree to start with: node ${bad} has balance ${sg(bf(findK(T.root,bad)))}`;
+  return T;
+}
+function findK(n,k){while(n&&n.k!==k)n=k<n.k?n.l:n.r;return n}
+const rotL=z=>{const y=z.r;z.r=y.l;y.l=z;return y};
+const rotR=z=>{const y=z.l;z.l=y.r;y.r=z;return y};
+
+function trace(T,op,key,rule2){
+  const S=[];let rebal=0;
+  const snap=o=>S.push(Object.assign({tree:clone(T.root),path:[],focus:null,tags:{},moved:[],unb:null,gone:null},o));
+  const set=(p,d,n)=>{if(!p)T.root=n;else p[d]=n};
+  const P=[],D=[];
+  snap({stage:'Starting tree',msg:'The starting AVL tree. Every balance is −1, 0 or +1.',rule:'<b>Balance</b> = height(left) − height(right), where a leaf has height 0 and an empty subtree −1.'});
+  // search
+  let n=T.root;const words=[];
+  while(n&&n.k!==key){const d=key<n.k?'l':'r';words.push(`${key} ${key<n.k?'<':'>'} ${n.k} → ${d==='l'?'left':'right'}`);P.push(n);D.push(d);n=n[d]}
+  if(op==='del'){
+    if(!n) throw `${key} isn't in the tree`;
+    snap({stage:'Find '+key,path:P.map(x=>x.k),gone:key,msg:`Search like a BST: ${words.join('; ')||key+' is the root'}. Found ${key}.`,rule:'<b>Remember this path.</b> After deleting, you walk back up it, checking every node.'});
+    const kids=(n.l?1:0)+(n.r?1:0);
+    if(kids===2){
+      const useS=rule2==='succ';let p=n,d=useS?'r':'l';P.push(n);D.push(d);let m=n[d];
+      while(m[useS?'l':'r']){P.push(m);D.push(useS?'l':'r');m=m[useS?'l':'r']}
+      snap({stage:`Delete ${key}`,path:P.map(x=>x.k),gone:key,focus:m.k,msg:`${key} has two children. Its ${useS?'successor (smallest in the right subtree)':'predecessor (largest in the left subtree)'} is <b>${m.k}</b>: copy ${m.k} into ${key}'s spot, then delete the old ${m.k}.`,rule:'<b>Two children:</b> replace with the in-order neighbour, which has at most one child, so it is easy to remove.'});
+      n.k=m.k;set(P[P.length-1],D[D.length-1],m.l||m.r);
+      snap({stage:`Delete ${key}`,tag:'delete',path:P.map(x=>x.k),msg:`${key} is gone; ${m.k} now sits where it was.`,rule:'Heights may have dropped along the path. Now walk back up it.'});
+    }else{
+      const c=n.l||n.r;set(P[P.length-1],D[D.length-1],c);
+      snap({stage:`Delete ${key}`,tag:'delete',path:P.map(x=>x.k),msg:kids?`${key} has one child, ${c.k}, which takes its place.`:`${key} is a leaf: just remove it.`,rule:'<b>Grading:</b> the delete itself is worth 1 point. The work is in the rebalancing.'});
+    }
+  }else{
+    if(n) throw `${key} is already in the tree`;
+    const m={k:key,l:null,r:null};set(P[P.length-1],D[D.length-1],m);
+    snap({stage:`Insert ${key}`,tag:'delete',path:P.map(x=>x.k),focus:key,msg:`Insert like a BST: ${words.join('; ')}. ${key} becomes a new leaf.`,rule:'Now walk back up the path, checking each balance.'});
+  }
+  // walk up
+  for(let i=P.length-1;i>=0;i--){
+    const z=P[i],par=i?P[i-1]:null,pd=i?D[i-1]:null,b=bf(z),hl=h(z.l),hr=h(z.r);
+    const pk=P.slice(0,i+1).map(x=>x.k);
+    if(Math.abs(b)<=1){
+      snap({stage:'Walk back up',path:pk,focus:z.k,msg:`At ${z.k}: height(left) = ${sg(hl).replace('+','')}, height(right) = ${sg(hr).replace('+','')} → balance ${sg(b)}. Fine.`,rule:'Keep going up toward the root; a delete can unbalance more than one node.'});
+      continue;
+    }
+    snap({stage:'Walk back up',path:pk,focus:z.k,unb:z.k,msg:`At ${z.k}: height(left) = ${sg(hl).replace('+','')}, height(right) = ${sg(hr).replace('+','')} → balance <b>${sg(b)}</b>. Out of balance!`,rule:'<b>Rule:</b> |balance| = 2 means rotate here, at the lowest unbalanced node first.'});
+    const L=b>0,y=L?z.l:z.r,by=bf(y);
+    const dbl=L?by<0:by>0,x=dbl?(L?y.r:y.l):(L?y.l:y.r);
+    const cs=L?(dbl?'Left-Right':'Left-Left'):(dbl?'Right-Left':'Right-Right');
+    const tags={[z.k]:'z',[y.k]:'y'};if(x) tags[x.k]='x';
+    const mid=[z.k,y.k,x?x.k:null].filter(v=>v!==null).sort((a,c)=>a-c)[1];
+    snap({stage:'Pick the rotation',path:pk,focus:z.k,unb:z.k,tags,msg:`${z.k} leans <b>${L?'left':'right'}</b> (${sg(b)}). Its taller child ${y.k} has balance ${sg(by)}${dbl?`, leaning the <b>other</b> way`:by===0?', even':`, leaning the <b>same</b> way`} → <b>${cs}</b> case: ${dbl?'double':'single'} rotation.`,
+      rule:`<b>Rule:</b> same lean (or even) = single rotation; zig-zag = double. z, y, x = ${[z.k,y.k,x?x.k:null].filter(v=>v!==null).join(', ')}: the middle value, <b>${mid}</b>, ends up on top.`});
+    let top;
+    if(dbl){
+      const mv=L?(x.l?keysOf(x.l):[]):(x.r?keysOf(x.r):[]);
+      if(L) z.l=rotL(y); else z.r=rotR(y);
+      snap({stage:'Rotation, part 1',path:pk,tags,moved:mv,focus:x.k,msg:`Rotate ${L?'left':'right'} at ${y.k}: ${x.k} moves up and ${y.k} becomes its ${L?'left':'right'} child.${mv.length?` ${x.k}'s ${L?'left':'right'} subtree (${mv[0]}) moves to ${y.k}.`:''}`,rule:'This turns the zig-zag into a straight line, so one more single rotation finishes it.'});
+      const mv2=L?(x.r?keysOf(x.r):[]):(x.l?keysOf(x.l):[]);
+      top=L?rotR(z):rotL(z);set(par,pd,top);rebal++;
+      snap({stage:`Rebalance #${rebal} done`,tag:'rebal',rebal,path:[],tags,moved:mv2,focus:top.k,msg:`Rotate ${L?'right':'left'} at ${z.k}: <b>${top.k}</b> takes ${z.k}'s place, with ${L?y.k:z.k} on its left and ${L?z.k:y.k} on its right.${mv2.length?` ${top.k}'s old ${L?'right':'left'} subtree (${mv2[0]}) moves to ${z.k}.`:''}`,rule:`<b>Rebalance #${rebal} finished.</b> Keep walking up from here.`});
+    }else{
+      const mv=L?(y.r?keysOf(y.r):[]):(y.l?keysOf(y.l):[]);
+      top=L?rotR(z):rotL(z);set(par,pd,top);rebal++;
+      snap({stage:`Rebalance #${rebal} done`,tag:'rebal',rebal,path:[],tags,moved:mv,focus:top.k,msg:`Rotate ${L?'right':'left'} at ${z.k}: <b>${y.k}</b> moves up into ${z.k}'s place and ${z.k} becomes its ${L?'right':'left'} child.${mv.length?` ${y.k}'s ${L?'right':'left'} subtree (rooted at ${mv[0]}) moves across to become ${z.k}'s ${L?'left':'right'} subtree.`:''}`,
+        rule:mv.length?`<b>The step people miss:</b> ${y.k} can't keep that subtree (its ${L?'right':'left'} slot now holds ${z.k}), and every key in it sits between ${Math.min(y.k,z.k)} and ${Math.max(y.k,z.k)}, so it goes under ${z.k}.`:`<b>Rebalance #${rebal} finished.</b>`});
+    }
+    P[i]=top;
+  }
+  snap({stage:'Final tree',tag:'final',msg:`Done: every balance is −1, 0 or +1. ${rebal===0?'No rotation was needed.':rebal===1?'One rebalance was needed.':rebal+' rebalances were needed.'}`,rule:'Read the final tree off level by level when you copy it into the answer box.'});
+  return S;
+}
+
+function draw(s){
+  const t=s.tree;if(!t) return '<p class="note">The tree is empty.</p>';
+  const items=[];let x=0,D=0;
+  (function go(n,d){if(!n)return;D=Math.max(D,d);go(n.l,d+1);items.push({n,x:x++,d});go(n.r,d+1)})(t,0);
+  const sw=50,lh=64,pad=34,W=x*sw+30,H=D*lh+pad*2;
+  const pos=new Map(items.map(it=>[it.n,{x:it.x*sw+sw/2+15,y:pad+it.d*lh}]));
+  let e='',g='';
+  for(const it of items){const c=pos.get(it.n);for(const ch of [it.n.l,it.n.r]) if(ch){const q=pos.get(ch);e+=`<line class="ed" x1="${c.x}" y1="${c.y}" x2="${q.x}" y2="${q.y}"/>`}}
+  for(const it of items){
+    const c=pos.get(it.n),k=it.n.k,b=bf(it.n);
+    const cls=[s.unb===k?'unb':s.gone===k?'gone':s.moved.includes(k)?'moved':s.path.includes(k)?'path':''].join(' ');
+    g+=`<g class="nd ${cls}" transform="translate(${c.x},${c.y})"><circle r="18"/><text class="k">${Number(k)}</text>`;
+    if(s.focus===k) g+='<circle class="ring" r="24"/>';
+    g+=`<text class="bf${Math.abs(b)>1?' x':''}" x="${b===0?20:20}" y="22">${sg(b)}</text>`;
+    if(s.tags[k]) g+=`<g class="tag" transform="translate(-22,-24)"><rect x="-9" y="-9" width="18" height="18" rx="4"/><text>${s.tags[k]}</text></g>`;
+    g+='</g>';
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W*1.35)}px" role="img" aria-label="AVL tree">${e}${g}</svg>`;
+}
+function render(){
+  const s=steps[cur];
+  $('stage').textContent=s.stage;$('tree').innerHTML=draw(s);
+  $('msg').innerHTML=s.msg;$('rule').innerHTML=s.rule;
+  $('cnt').textContent=`Step ${cur+1} / ${steps.length}`;$('scrub').value=cur;
+  $('back').disabled=$('first').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+}
+function jumps(){
+  const b=[];
+  steps.forEach((s,k)=>{
+    if(s.tag==='delete') b.push([k,s.stage,isExam?'1 pt':'']);
+    if(s.tag==='rebal') b.push([k,(isExam?(s.rebal===1?'(a) ':'(b) '):'')+`After rebalance #${s.rebal}`,isExam?(s.rebal===1?'2 pts':'7 pts'):'']);
+    if(s.tag==='final'&&!isExam) b.push([k,'Final tree','']);
+  });
+  $('jumps').innerHTML=b.map(([k,l,p])=>`<button data-k="${k}"><span>${l}</span><small>${p}</small></button>`).join('');
+  let c='';
+  if(isExam){
+    const r=steps.filter(s=>s.tag==='rebal').map(s=>pre(s.tree).join(' '));
+    c=`<div class="${r[0]===KEY_A?'y':'n'}">${r[0]===KEY_A?'✓':'✗'} (a) matches the answer key</div><div class="${r[1]===KEY_B?'y':'n'}">${r[1]===KEY_B?'✓':'✗'} (b) matches the answer key</div>`;
+  }
+  $('chk').innerHTML=c;
+}
+function load(keys,op,key,pi){
+  let S;
+  try{const T=build(keys);if(!Number.isFinite(key)) throw 'Enter a key';S=trace(T,op,key,$('two').value)}catch(e){$('err').textContent=String(e);return}
+  $('err').textContent='';$('keys').value=keys;$('op').value=op;$('key').value=key;
+  isExam=keys.trim().split(/[\s,]+/).join(' ')===EXAM&&op==='del'&&key===25;
+  steps=S;cur=0;$('scrub').max=S.length-1;
+  document.querySelectorAll('#presets button').forEach((x,i)=>x.classList.toggle('on',i===pi));
+  jumps();render();
+}
+$('presets').insertAdjacentHTML('beforeend',PRESETS.map((p,i)=>`<button data-i="${i}">${p.name}</button>`).join(''));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const p=PRESETS[+b.dataset.i];load(p.keys,p.op,p.key,+b.dataset.i)}});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.k;render()}});
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('first').onclick=()=>{cur=0;render()};
+$('scrub').oninput=e=>{cur=+e.target.value;render()};
+$('run').onclick=()=>load($('keys').value,$('op').value,parseInt($('key').value,10),-1);
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName)&&e.target.type!=='range')return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}
+});
+load(EXAM,'del',25,0);
+}
+</script>
+</body>
+</html>

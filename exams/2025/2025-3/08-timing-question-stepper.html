@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timing Question Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F1F5F8; --ink:#1B2631; --muted:#566676; --rule:#1B2631;
+  --box:#FFFFFF; --soft:#E4EBF1;
+  --accent:#1D64A8; --accent-bg:#DCEBFA;
+  --win:#3F7F5B; --win-bg:#E2F2E8;
+  --bad:#B8322A; --bad-bg:#FCE4E1;
+  --hl:#FFE7A0; --hl-ink:#1B2631; --hl-line:#C99A00;
+  --bar:#FFFFFF;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11171E; --ink:#E4ECF3; --muted:#93A4B4; --rule:#C3CFDA;
+    --box:#19222C; --soft:#222D39;
+    --accent:#72B4F2; --accent-bg:#17314B;
+    --win:#7FD0A0; --win-bg:#17352A;
+    --bad:#FF8E84; --bad-bg:#40201C;
+    --hl:#4C4216; --hl-ink:#FFF3CF; --hl-line:#EBC05A;
+    --bar:#19222C;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11171E; --ink:#E4ECF3; --muted:#93A4B4; --rule:#C3CFDA;
+  --box:#19222C; --soft:#222D39;
+  --accent:#72B4F2; --accent-bg:#17314B;
+  --win:#7FD0A0; --win-bg:#17352A;
+  --bad:#FF8E84; --bad-bg:#40201C;
+  --hl:#4C4216; --hl-ink:#FFF3CF; --hl-line:#EBC05A;
+  --bar:#19222C;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:17px; line-height:1.5;
+  padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.6rem;line-height:1.2;margin:4px 0 4px;letter-spacing:-0.01em}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.95rem}
+h3{font-size:1rem;margin:0 0 8px;color:var(--muted);font-weight:700}
+
+.reading{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font-size:.92rem}
+.reading button{font:inherit;font-size:.9rem;cursor:pointer;border:1.5px solid var(--rule);background:var(--box);color:var(--ink);padding:4px 10px;border-radius:6px}
+.reading button.on{background:var(--accent);border-color:var(--accent);color:var(--box)}
+
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.checks button{
+  font:inherit;font-size:.9rem;cursor:pointer;
+  border:1.5px solid var(--rule);background:var(--box);color:var(--ink);
+  padding:6px 10px;border-radius:6px;display:flex;gap:8px;align-items:baseline
+}
+.checks button small{color:var(--muted);font-size:.8rem}
+.checks button.on{background:var(--ink);color:var(--paper)}
+.checks button.on small{color:var(--paper);opacity:.8}
+
+.work{background:var(--box);border:1.5px solid var(--rule);border-radius:6px;padding:12px 14px;margin:0 0 14px}
+.mline{padding:6px 8px;border-radius:5px;font-size:1.05rem;line-height:2;overflow-x:auto;white-space:nowrap}
+.mline .lab{display:inline-block;min-width:28px;color:var(--muted);font-size:.8rem;vertical-align:middle}
+.mline.cur{background:var(--hl);color:var(--hl-ink)}
+.mline.cur .lab{color:var(--hl-ink)}
+.mline.ans b{color:var(--win)}
+.mline sup{font-size:.68em}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.25;margin:0 3px}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px}
+.frac>span:last-child{padding:0 3px}
+.empty{color:var(--muted);font-size:.92rem}
+
+.explain{border-left:4px solid var(--accent);padding:2px 0 2px 14px;margin:0 0 18px}
+.explain h2{font-size:1.2rem;margin:0 0 4px;line-height:1.3}
+.explain h2 .gain{font-size:.85rem;font-weight:700;color:var(--accent);margin-left:8px;white-space:nowrap}
+.explain p{margin:0 0 8px}
+.rule{background:var(--accent-bg);border-radius:6px;padding:8px 12px;margin:0 0 8px}
+.rule b{color:var(--accent)}
+
+.tiles{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:0 0 6px;min-height:44px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:2px}
+.tile .t{height:40px;min-width:40px;border:1.5px solid var(--rule);border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;padding:0 4px;background:var(--box)}
+.tile .t.n{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
+.tile .t.r{background:var(--win-bg);color:var(--win);border-color:var(--win)}
+.tile .t.part{border-style:dashed;min-width:0}
+.tile .t.ratio{background:var(--hl);color:var(--hl-ink);border-color:var(--hl-line);flex-direction:column;line-height:1.1;font-size:12.5px;height:52px}
+.tile .t.ratio .eq{font-size:15px}
+.tile .cap{font-size:10.5px;color:var(--muted)}
+.tilenote{color:var(--muted);font-size:.88rem;margin:0 0 16px}
+.tilelegend{display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin:0 0 8px}
+.tilelegend span{display:inline-flex;gap:6px;align-items:center}
+.sq{width:14px;height:14px;border-radius:3px;display:inline-block;border:1.5px solid}
+
+.bars{margin:0 0 6px}
+.brow{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center;margin:0 0 6px;font-size:.9rem}
+.btrack{height:22px;background:var(--soft);border-radius:4px;position:relative;overflow:hidden}
+.bfill{height:100%;border-radius:4px;display:flex;align-items:center;padding:0 6px;font-size:12px;font-weight:700;white-space:nowrap}
+.bfill.a{background:var(--accent);color:var(--box)}
+.bfill.b{background:var(--win);color:var(--box)}
+.bnote{color:var(--muted);font-size:.85rem;margin:0 0 16px}
+
+.try{margin:28px 0 12px;border-top:1.5px solid var(--rule);padding-top:16px}
+.try h2{font-size:1.2rem;margin:0 0 4px}
+.try p{margin:0 0 12px;color:var(--muted);font-size:.92rem}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 12px}
+.grid label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:3px}
+.grid input,.grid select{
+  font:inherit;font-size:15px;color:var(--ink);background:var(--box);
+  border:1.5px solid var(--rule);border-radius:5px;padding:6px 8px;width:100%
+}
+@media (max-width:480px){.grid{grid-template-columns:1fr 1fr}}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{
+  font:inherit;font-size:.95rem;cursor:pointer;border-radius:6px;padding:8px 14px;
+  border:1.5px solid var(--rule);background:var(--box);color:var(--ink)
+}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.err{color:var(--bad);font-size:.9rem;min-height:1.2em;margin:8px 0 0}
+
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bar);
+  border-top:1.5px solid var(--rule);
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));
+}
+.bar .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.bar .mid{text-align:center;font-size:.9rem;line-height:1.3}
+.bar .mid b{font-size:1rem}
+.bar .mid .sc{color:var(--accent);font-weight:700}
+.bar .btn{min-width:84px}
+.bar .btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">Timing: O(n∛n), 40³ → 80³</h1>
+  <p class="sub">Fall 2025, Section C, Q2 (10 pts). Every line matches the answer key. Use ← → keys or the buttons below.</p>
+
+  <div class="reading" id="reading"></div>
+  <div class="checks" id="checks"></div>
+
+  <h3>Your written work</h3>
+  <div class="work" id="work"></div>
+
+  <div class="explain" id="explain"></div>
+
+  <h3>Counting the factors</h3>
+  <div class="tilelegend" id="tilelegend"></div>
+  <div class="tiles" id="tiles"></div>
+  <p class="tilenote" id="tilenote"></p>
+
+  <h3>Time</h3>
+  <div class="bars" id="bars"></div>
+  <p class="bnote" id="bnote"></p>
+
+  <section class="try" aria-labelledby="tryh">
+    <h2 id="tryh">Try your own timing question</h2>
+    <p>Pick the run time, then write both sizes as base<sup>p</sup> with the same p, like the exam does.</p>
+    <div class="grid">
+      <label>Run time<select id="fin">
+        <option value="n">O(n)</option>
+        <option value="n2">O(n²)</option>
+        <option value="n3">O(n³)</option>
+        <option value="sqrt">O(√n)</option>
+        <option value="cbrt">O(∛n)</option>
+        <option value="nsqrt">O(n√n)</option>
+        <option value="ncbrt" selected>O(n∛n)</option>
+        <option value="n3sqrt">O(n³√n)</option>
+      </select></label>
+      <label>Power p<select id="pin"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+      <label>Known time (ms)<input id="tin" inputmode="decimal" value="2.5"></label>
+      <label>Known base<input id="ain" inputmode="numeric" value="40"></label>
+      <label>New base<input id="bin" inputmode="numeric" value="80"></label>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="load">Load my question</button>
+      <button class="btn" id="reset">Back to exam question</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn" id="back">Back</button>
+    <div class="mid"><b id="stepno">Step 1</b><br><span class="sc" id="pts"></span></div>
+    <button class="btn primary" id="next">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  // parts: list of [num, den] powers of n that get multiplied
+  const F = {
+    n:{label:"n", parts:[[1,1]]},
+    n2:{label:"n²", parts:[[2,1]]},
+    n3:{label:"n³", parts:[[3,1]]},
+    sqrt:{label:"√n", parts:[[1,2]]},
+    cbrt:{label:"∛n", parts:[[1,3]]},
+    nsqrt:{label:"n√n", parts:[[1,1],[1,2]]},
+    ncbrt:{label:"n∛n", parts:[[1,1],[1,3]]},
+    n3sqrt:{label:"n³√n", parts:[[3,1],[1,2]]}
+  };
+  const EXAM = {f:"ncbrt", p:3, a:40, b:80, t:2.5};
+  let cfg = Object.assign({}, EXAM), exam = true, S = [], cur = 0;
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const gcd = (x,y) => y ? gcd(y, x % y) : Math.abs(x);
+  const R = (n,d) => { const g = gcd(n,d) || 1; return {n:n/g, d:d/g}; };
+  const radd = (x,y) => R(x.n*y.d + y.n*x.d, x.d*y.d);
+  const rmul = (x,k) => R(x.n*k, x.d);
+  const rstr = x => x.d === 1 ? String(x.n) : (x.d === 2 ? String(x.n/2) : `${x.n}/${x.d}`);
+  const rval = x => x.n / x.d;
+  const fmt = v => {
+    if(!isFinite(v)) return "∞";
+    if(Math.abs(v) >= 1e7) return v.toExponential(3);
+    return String(Math.round(v*10000)/10000);
+  };
+  const pw = (base, e) => { const s = typeof e === "string" ? e : rstr(e); return s === "1" ? `${base}` : `${base}<sup>${s}</sup>`; };
+  const frac = (top, bot) => `<span class="frac"><span>${top}</span><span>${bot}</span></span>`;
+
+  function partExpr(part, nStr){
+    const [k, d] = part;
+    if(d === 1) return k === 1 ? nStr : `(${nStr})<sup>${k}</sup>`;
+    if(d === 2) return `√(${nStr})`;
+    return `∛(${nStr})`;
+  }
+
+  function build(){
+    const {f, p, a, b, t} = cfg, fn = F[f];
+    const nA = pw(a, String(p)), nB = pw(b, String(p));
+    const exps = fn.parts.map(([k,d]) => rmul(R(k,d), p));
+    const E = exps.reduce(radd, R(0,1));
+    const plugA = fn.parts.map(pt => partExpr(pt, nA)).join(" · ");
+    const plugB = fn.parts.map(pt => partExpr(pt, nB)).join(" · ");
+    const midA = exps.map(e => pw(a, e)).join(" · ");
+    const midB = exps.map(e => pw(b, e)).join(" · ");
+    const ratio = b / a;
+    const factor = Math.pow(ratio, rval(E));
+    const T2 = t * factor;
+
+    // exact-looking ratio text
+    let factorTxt, finalTxt;
+    const rInt = Number.isInteger(ratio);
+    if(rInt && E.d === 1){ factorTxt = `${ratio}<sup>${E.n}</sup> = ${fmt(factor)}`; finalTxt = `${fmt(t)} × ${fmt(factor)} = <b>${fmt(T2)} ms</b>`; }
+    else if(rInt && E.d === 2){
+      const whole = Math.floor(rval(E)), wv = Math.pow(ratio, whole);
+      factorTxt = `${ratio}<sup>${rstr(E)}</sup> = ${whole ? `${ratio}<sup>${whole}</sup>·` : ""}√${ratio}`;
+      const coef = t * wv;
+      finalTxt = Number.isInteger(Math.sqrt(ratio))
+        ? `${fmt(t)} × ${fmt(factor)} = <b>${fmt(T2)} ms</b>`
+        : `${fmt(t)} × ${fmt(wv)}√${ratio} = <b>${fmt(coef)}√${ratio} ms</b> ≈ ${fmt(T2)} ms`;
+    } else { factorTxt = `(${fmt(ratio)})<sup>${rstr(E)}</sup> ≈ ${fmt(factor)}`; finalTxt = `${fmt(t)} × ${fmt(factor)} ≈ <b>${fmt(T2)} ms</b>`; }
+
+    const L = [];
+    L[0] = `<span class="lab">1</span>T(n) = c · ${fn.label}`;
+    L[1] = `<span class="lab">2</span>T(${nA}) = c · ${plugA} = c · ${midA}${exps.length > 1 ? ` = c · ${pw(a, E)}` : ""} = ${fmt(t)} ms`;
+    L[2] = `<span class="lab">3</span>c = ${frac(fmt(t) + " ms", pw(a, E))}`;
+    L[3] = `<span class="lab">4</span>T(${nB}) = c · ${plugB} = c · ${pw(b, E)} = ${frac(fmt(t) + " ms", pw(a, E))} · ${pw(b, E)}`;
+    L[4] = `<span class="lab">5</span>= ${fmt(t)} ms · ${frac(pw(b, E), pw(a, E))} = ${fmt(t)} ms · (${frac(b, a)})<sup>${rstr(E)}</sup> = ${fmt(t)} ms · ${factorTxt}`;
+    L[5] = `<span class="lab">6</span>T(${nB}) = ${finalTxt}`;
+
+    const rootWord = fn.parts.some(pt => pt[1] === 3) ? `∛(${a}<sup>${p}</sup>)` : (fn.parts.some(pt => pt[1] === 2) ? `√(${a}<sup>${p}</sup>)` : null);
+    const steps = [];
+    const push = o => steps.push(Object.assign({shown:0, tiles:null, bars:false}, o));
+
+    push({shown:0, title:"What you know", pts:0,
+      why:`Run time is O(${fn.label}). At n = ${a}^${p} it takes ${fmt(t)} ms. You want the time at n = ${b}^${p}.`,
+      rule:"Big-O hides a constant c. Every timing question: write T(n) = c·f(n), find c, then use it.",
+      cp:"Start"});
+    push({shown:1, title:"Set up the equation", pts:1,
+      why:`Write the run time with an unknown constant: T(n) = c · ${fn.label}.`,
+      rule:"Always start with T(n) = c · f(n). This line alone is a point.", cp:"Set up", cpPts:"1 pt"});
+    push({shown:2, tiles:"A", title:`Plug in n = ${a}^${p}`, pts:3,
+      why: (rootWord ? `${rootWord} undoes part of the power. ` : "") + `Add the exponents: ${exps.map(rstr).join(" + ")} = ${rstr(E)}. So the right side is c · ${a}^${rstr(E)} = ${fmt(t)} ms.`,
+      rule:"Keep everything as powers of the base. Exponents add when you multiply: aˣ · aʸ = aˣ⁺ʸ.", cp:`Plug ${a}^${p}`, cpPts:"3 pts"});
+    push({shown:3, title:"Solve for c", pts:1,
+      why:`Divide both sides by ${a}^${rstr(E)}: c = ${fmt(t)} / ${a}^${rstr(E)}.`,
+      rule:`Leave c as a fraction. Don’t multiply out ${a}^${rstr(E)}, it cancels later.`, cp:"Solve c", cpPts:"1 pt"});
+    push({shown:4, tiles:"B", title:`Plug in n = ${b}^${p}`, pts:1,
+      why:`Same work with the new size: c · ${pw(b,E).replace(/<\/?sup>/g, m => m === "<sup>" ? "^" : "")}. Then swap in c = ${fmt(t)} / ${a}^${rstr(E)}.`,
+      rule:"Use the same c. It’s the same algorithm on the same machine.", cp:`Plug ${b}^${p}`, cpPts:"1 pt"});
+    push({shown:5, tiles:"ratio", title:"Simplify the ratio", pts:0,
+      why:`${b}^${rstr(E)} / ${a}^${rstr(E)} = (${b}/${a})^${rstr(E)}. Each ${b} over a ${a} is ${fmt(ratio)}, so the time grows by ${fmt(ratio)}^${rstr(E)}${E.d===1 && rInt ? " = " + fmt(factor) : ""}.`,
+      rule:"Same exponent on top and bottom? Divide the bases first: aᴱ / bᴱ = (a/b)ᴱ.", cp:"Simplify", cpPts:"4 pts"});
+    push({shown:6, tiles:"ratio", bars:true, final:true, title:`Answer: ${fmt(T2)} ms`, pts:4,
+      why:`${fmt(t)} ms × ${fmt(factor)} = ${fmt(T2)} ms. Sanity check: the input got bigger, so the time should too.`,
+      rule:"New time = old time × (f(new n) / f(old n)). The constant c never needs a decimal value."});
+    return {steps, L, E, exps, ratio, factor, T2};
+  }
+
+  let B;
+  function tilesHTML(kind){
+    const {a, b} = cfg, fn = F[cfg.f];
+    const out = [];
+    const addTiles = (base, e, cls, capBase) => {
+      const whole = Math.floor(rval(e)), fracPart = rval(e) - whole;
+      for(let i=0;i<whole;i++) out.push(`<div class="tile"><div class="t mono ${cls}">${base}</div></div>`);
+      if(fracPart > 1e-9){
+        const w = Math.max(18, Math.round(40 * fracPart));
+        const lab = fracPart === 0.5 ? `√${base}` : `${base}^${rstr(R(Math.round(fracPart*3),3))}`;
+        out.push(`<div class="tile"><div class="t mono part ${cls}" style="width:${w+10}px">${lab}</div><span class="cap">part</span></div>`);
+      }
+    };
+    if(kind === "A" || kind === "B"){
+      const base = kind === "A" ? a : b;
+      B.exps.forEach((e,i) => addTiles(base, e, fn.parts[i][1] === 1 ? "n" : "r"));
+    } else if(kind === "ratio"){
+      const whole = Math.floor(rval(B.E)), fp = rval(B.E) - whole;
+      for(let i=0;i<whole;i++) out.push(`<div class="tile"><div class="t mono ratio"><span>${b}/${a}</span><span class="eq">${fmt(B.ratio)}</span></div></div>`);
+      if(fp > 1e-9) out.push(`<div class="tile"><div class="t mono ratio part"><span>part</span><span class="eq">${fp===0.5?"√"+fmt(B.ratio):fmt(Math.pow(B.ratio,fp))}</span></div></div>`);
+    }
+    return out.join("");
+  }
+
+  function render(){
+    const s = S[cur], fn = F[cfg.f];
+
+    document.getElementById("title").textContent = `Timing: O(${fn.label}), ${cfg.a}^${cfg.p} → ${cfg.b}^${cfg.p}`.replace(/\^3/g,"³").replace(/\^2/g,"²").replace(/\^4/g,"⁴").replace(/\^1(?!\d)/g,"");
+
+    document.getElementById("reading").innerHTML = exam
+      ? `<span>Reading:</span><button data-r="ncbrt" class="${cfg.f==="ncbrt"?"on":""}">O(n∛n), main key</button><button data-r="n3sqrt" class="${cfg.f==="n3sqrt"?"on":""}">O(n³√n), accepted too</button>`
+      : "";
+
+    const cps = [];
+    S.forEach((st,i) => { if(st.cp) cps.push({label:st.cp, pts:st.cpPts, step:i}); });
+    let active = 0; cps.forEach((c,i) => { if(cur >= c.step) active = i; });
+    document.getElementById("checks").innerHTML = cps.map((c,i) =>
+      `<button data-go="${c.step}" class="${i===active?"on":""}">${esc(c.label)}${c.pts?` <small>${c.pts}</small>`:""}</button>`).join("");
+
+    let w = "";
+    for(let i=0;i<s.shown;i++) w += `<div class="mline mono ${i===s.shown-1?"cur":""} ${i===5?"ans":""}">${B.L[i]}</div>`;
+    document.getElementById("work").innerHTML = w || `<p class="empty">Nothing written yet. Press Next.</p>`;
+
+    const gain = s.pts ? `<span class="gain">${s.pts} pt${s.pts>1?"s":""}</span>` : (s.cp === "Simplify" ? `<span class="gain">part of 4 pts</span>` : "");
+    document.getElementById("explain").innerHTML =
+      `<h2>${esc(s.title)}${gain}</h2><p>${esc(s.why)}</p><div class="rule"><b>Rule:</b> ${esc(s.rule)}</div>`;
+
+    const leg = s.tiles === "A" || s.tiles === "B"
+      ? `<span><i class="sq" style="background:var(--accent-bg);border-color:var(--accent)"></i>from the n part</span>${fn.parts.length>1 || fn.parts[0][1]>1 ? `<span><i class="sq" style="background:var(--win-bg);border-color:var(--win)"></i>from the root part</span>` : ""}`
+      : s.tiles === "ratio" ? `<span><i class="sq" style="background:var(--hl);border-color:var(--hl-line)"></i>one new factor over one old factor</span>` : "";
+    document.getElementById("tilelegend").innerHTML = leg;
+    document.getElementById("tiles").innerHTML = s.tiles ? tilesHTML(s.tiles) : "";
+    document.getElementById("tilenote").textContent = s.tiles === "A" ? `${rstr(B.E)} factors of ${cfg.a} in total, so f(${cfg.a}^${cfg.p}) = ${cfg.a}^${rstr(B.E)}.`
+      : s.tiles === "B" ? `Same count, now with ${cfg.b}: ${cfg.b}^${rstr(B.E)}.`
+      : s.tiles === "ratio" ? `Line each ${cfg.b} up over a ${cfg.a}. Every pair is ${fmt(B.ratio)}, and there are ${rstr(B.E)} pairs.`
+      : "Tiles appear when you plug in a size.";
+
+    const t1 = cfg.t, t2 = s.bars ? B.T2 : null;
+    if(t2 === null){
+      document.getElementById("bars").innerHTML = `<div class="brow"><span class="mono">${cfg.a}^${cfg.p}</span><div class="btrack"><div class="bfill a" style="width:${Math.max(8, 100/Math.max(1.0001, B.factor))}%">${fmt(t1)} ms</div></div></div>`;
+      document.getElementById("bnote").textContent = "The new time appears at the answer step.";
+    } else {
+      const big = Math.max(t1, t2);
+      document.getElementById("bars").innerHTML =
+        `<div class="brow"><span class="mono">${cfg.a}^${cfg.p}</span><div class="btrack"><div class="bfill a" style="width:${Math.max(3, t1/big*100)}%">${t1/big > .25 ? fmt(t1)+" ms" : ""}</div></div></div>
+         <div class="brow"><span class="mono">${cfg.b}^${cfg.p}</span><div class="btrack"><div class="bfill b" style="width:${Math.max(3, t2/big*100)}%">${fmt(t2)} ms</div></div></div>`;
+      document.getElementById("bnote").textContent = `${fmt(B.factor)} times longer${t1/big <= .25 ? ` (the first bar is ${fmt(t1)} ms)` : ""}.`;
+    }
+
+    const earned = S.slice(0, cur+1).reduce((acc, st) => acc + (st.pts||0), 0);
+    document.getElementById("stepno").textContent = `Step ${cur+1} of ${S.length}`;
+    document.getElementById("pts").textContent = `${earned} / 10 pts`;
+    document.getElementById("back").disabled = cur===0;
+    document.getElementById("next").disabled = cur===S.length-1;
+  }
+
+  function go(x){ cur = Math.max(0, Math.min(S.length-1, x)); render(); }
+  function load(){ B = build(); S = B.steps; cur = 0; render(); }
+
+  document.getElementById("back").onclick = () => go(cur-1);
+  document.getElementById("next").onclick = () => go(cur+1);
+  document.getElementById("checks").addEventListener("click", e => {
+    const b = e.target.closest("button[data-go]"); if(b) go(parseInt(b.dataset.go,10));
+  });
+  document.getElementById("reading").addEventListener("click", e => {
+    const b = e.target.closest("button[data-r]"); if(!b) return;
+    cfg.f = b.dataset.r; const keep = cur; B = build(); S = B.steps; go(keep);
+  });
+  document.addEventListener("keydown", e => {
+    if(e.target.matches("input,select")) return;
+    if(e.key==="ArrowRight") go(cur+1);
+    if(e.key==="ArrowLeft") go(cur-1);
+  });
+  const $ = id => document.getElementById(id);
+  $("load").onclick = () => {
+    const t = parseFloat($("tin").value), a = $("ain").value.trim(), b = $("bin").value.trim();
+    if(!(t > 0) || t > 1e6){ $("err").textContent = "Known time must be a positive number."; return; }
+    if(!/^[1-9]\d{0,3}$/.test(a) || !/^[1-9]\d{0,3}$/.test(b)){ $("err").textContent = "Bases must be whole numbers from 1 to 9999."; return; }
+    if(+a < 2 || +b < 2){ $("err").textContent = "Use bases of 2 or more."; return; }
+    $("err").textContent = "";
+    cfg = {f:$("fin").value, p:+$("pin").value, a:+a, b:+b, t};
+    exam = cfg.p === 3 && cfg.a === 40 && cfg.b === 80 && cfg.t === 2.5 && (cfg.f === "ncbrt" || cfg.f === "n3sqrt");
+    load();
+    window.scrollTo({top:0, behavior:"smooth"});
+  };
+  $("reset").onclick = () => {
+    $("fin").value = "ncbrt"; $("pin").value = "3"; $("tin").value = "2.5"; $("ain").value = "40"; $("bin").value = "80";
+    $("err").textContent = ""; cfg = Object.assign({}, EXAM); exam = true; load();
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>

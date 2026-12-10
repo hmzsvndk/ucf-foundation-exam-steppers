@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>activate floodfill stepper (Fall 2023 D1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --ptr:#2357c6; --ptr-bg:#e3ebfb; --done:#1f7f6a; --done-bg:#dff3ee; --garb:#9aa3b2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1100px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+h1 code{font-size:1.35rem}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 9px;font-size:.82rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-left:auto;font-size:.9rem}
+.opts input,.opts select{padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code);max-width:100%}
+.opts #gIn{width:15em}.opts .rc{width:3.2em}
+.opts .msg{color:var(--red);font-size:.85rem}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.err{background:var(--red-bg);color:var(--red);border-radius:8px;padding:8px 12px;font-weight:600;margin-bottom:10px}
+.score{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.chip{font-size:.8rem;border:1px dashed var(--rule);border-radius:999px;padding:2px 9px;color:var(--muted)}
+.chip.got{border:1px solid var(--done);background:var(--done-bg);color:var(--done)}
+.chip.lost{border:1px solid var(--red);background:var(--red-bg);color:var(--red)}
+.total{font-family:"Caveat",cursive;font-size:1.6rem;color:var(--red);margin-left:auto}
+.codebox{overflow-x:auto;background:var(--code);border-radius:8px;padding:8px 0}
+.ln{display:flex;align-items:baseline;gap:10px;padding:1px 12px;white-space:pre;min-width:max-content}
+.ln code{font-size:.84rem}
+.ln.caller{background:var(--ptr-bg)}
+.ln.cur{background:var(--hl);color:var(--hl-ink)}
+.ln.bad code{color:var(--red)}
+.mark{font-family:"Caveat",cursive;font-size:1.25rem;color:var(--red);line-height:1}
+.codenote{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+.codenote i{display:inline-block;width:10px;height:10px;background:var(--ptr-bg);border:1px solid var(--ptr);margin-right:4px;vertical-align:-1px}
+.grids{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.gwrap{overflow-x:auto}
+.grid{display:grid;gap:3px}
+.g{width:42px;height:42px;display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-weight:600;border:1.5px solid var(--ink);border-radius:6px;background:var(--sheet);transition:background .25s;position:relative}
+.g.oob{border:1.5px dashed var(--rule);background:transparent;color:transparent}
+.g.oob.act{border-color:var(--red);color:var(--red);background:var(--red-bg)}
+.g.odd{color:var(--muted)}
+.g.chg{background:var(--done-bg);color:var(--done);border-color:var(--done)}
+.g.stk{box-shadow:inset 0 0 0 3px var(--ptr)}
+.g.act{background:var(--hl);color:var(--hl-ink);box-shadow:inset 0 0 0 3px var(--ptr)}
+.g.act.stop{background:var(--red-bg);color:var(--red);box-shadow:inset 0 0 0 3px var(--red)}
+.g .dir{position:absolute;top:1px;right:3px;font-size:.6rem;color:var(--ptr)}
+.cap{font-size:.8rem;color:var(--muted);margin-top:4px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted);margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1.5px solid var(--ink)}
+.legend .l1::before{background:var(--hl);box-shadow:inset 0 0 0 2px var(--ptr)}
+.legend .l2::before{box-shadow:inset 0 0 0 2px var(--ptr)}
+.legend .l3::before{background:var(--done-bg);border-color:var(--done)}
+.legend .l4::before{background:var(--red-bg);border-color:var(--red)}
+.frames{display:flex;flex-direction:column-reverse;gap:4px;max-height:260px;overflow-y:auto}
+.frame{font-family:"IBM Plex Mono",monospace;font-size:.82rem;border:1px solid var(--rule);border-radius:6px;padding:3px 8px;display:flex;justify-content:space-between;gap:8px}
+.frame.top{border-color:var(--ptr);background:var(--ptr-bg)}
+.frame .nx{color:var(--muted)}
+.verdict{font-weight:600;margin-top:10px}
+.verdict.ok{color:var(--done)}
+.empty{color:var(--muted);font-style:italic;font-size:.9rem}
+.full{grid-column:1/-1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section D, Q1: <code>activate</code></h1>
+  <p class="sub">Floodfill: stop on out of bounds or an odd value; otherwise add 1 (making it odd, so it can’t be activated again) and spread up, left, right, down.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>Grid <input id="gIn" value="3 2 4 5; 6 1 8 10; 2 4 2 7; 5 2 9 8" aria-label="Grid rows separated by semicolons"></label>
+    <label>row <input id="rIn" class="rc" type="number" value="2"></label>
+    <label>col <input id="cIn" class="rc" type="number" value="0"></label>
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="key">Answer key</option>
+      <option value="late">Mistake: ++ after the calls</option>
+      <option value="noodd">Mistake: no odd check</option>
+    </select></label>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+    <p class="codenote"><i></i>blue = the caller’s line that made this call</p>
+  </section>
+  <section class="panel full">
+    <h2>Grid (dashed ring = out of bounds)</h2>
+    <div class="grids">
+      <div><div class="gwrap"><div class="grid" id="grid"></div></div><div class="cap">current</div></div>
+      <div><div class="gwrap"><div class="grid" id="before"></div></div><div class="cap">before</div></div>
+    </div>
+    <div class="legend"><span class="l1">current call</span><span class="l2">waiting on the call stack</span><span class="l3">activated (+1)</span><span class="l4">call that returns right away</span></div>
+    <div id="verdict"></div>
+  </section>
+  <section class="panel full">
+    <h2>Call stack (top is running)</h2>
+    <div class="frames" id="frames"></div>
+  </section>
+</main>
+
+<script>
+const EX_IN=[[3,2,4,5],[6,1,8,10],[2,4,2,7],[5,2,9,8]], EX_OUT=[[3,3,5,5],[7,1,9,11],[3,5,3,7],[5,3,9,8]];
+const RUB=[{id:'col',label:'col bounds',pts:2},{id:'odd',label:'odd check',pts:3},{id:'inc',label:'++ right cell',pts:1},{id:'cU',label:'up',pts:1},{id:'cL',label:'left',pts:1},{id:'cR',label:'right',pts:1},{id:'cD',label:'down',pts:1}];
+const DIRS=[['cU',-1,0,'up'],['cL',0,-1,'left'],['cR',0,1,'right'],['cD',1,0,'down']];
+function codeFor(mode){
+  const L=[{id:'sig',t:'void activate(int** grid, int n, int row, int col) {'},
+    {id:'r',t:'    if (row < 0 || row >= n) return;'},
+    {id:'c',t:'    if (col < 0 || col >= n) return;',m:'2 pts'},
+    mode==='noodd'?{id:'o',t:'    // missing: if (grid[row][col]%2 == 1) return;',bad:true}:{id:'o',t:'    if (grid[row][col]%2 == 1) return;',m:'3 pts'}];
+  const inc={id:'inc',t:'    grid[row][col]++;',m:'1 pt',bad:mode==='late'};
+  const calls=[{id:'cU',t:'    activate(grid, n, row-1, col);',m:'1 pt'},{id:'cL',t:'    activate(grid, n, row, col-1);',m:'1 pt'},{id:'cR',t:'    activate(grid, n, row, col+1);',m:'1 pt'},{id:'cD',t:'    activate(grid, n, row+1, col);',m:'1 pt'}];
+  return L.concat(mode==='late'?calls.concat([inc]):[inc].concat(calls),[{id:'end',t:'}'}]);
+}
+function build(G0,r0,c0,mode){
+  const n=G0.length,G=G0.map(r=>r.slice()),steps=[],stack=[],chg=new Set();const earned=new Set(),lost=new Set();
+  if(mode==='noodd')lost.add('odd');if(mode==='late')lost.add('inc');
+  let stop=false;
+  const push=o=>steps.push(Object.assign({err:'',cp:null,act:null,caller:null,stopped:false},o,{G:G.map(r=>r.slice()),stack:stack.map(f=>Object.assign({},f)),chg:[...chg],earned:[...earned],lost:[...lost]}));
+  function call(r,c,from,dirLine){
+    if(stop)return;
+    if(steps.length>400){stop=true;return}
+    const fromTxt=from?`From (${from[0]},${from[1]}) going ${from[2]}: `:'';
+    if(r<0||r>=n){push({act:[r,c],stopped:true,line:'r',caller:dirLine,title:`activate(${r}, ${c}): row out of bounds`,text:fromTxt+`row ${r} is outside 0…${n-1}. Return before touching the array.`,rule:'Bounds checks come before any grid[row][col] access.'});return}
+    if(c<0||c>=n){earned.add('col');push({act:[r,c],stopped:true,line:'c',caller:dirLine,title:`activate(${r}, ${c}): col out of bounds`,text:fromTxt+`col ${c} is outside 0…${n-1}. Return.`,rule:'Check col the same way: col < 0 || col >= n.'});return}
+    if(mode!=='noodd'&&G[r][c]%2===1){earned.add('odd');push({act:[r,c],stopped:true,line:'o',caller:dirLine,title:`(${r}, ${c}) = ${G[r][c]} is odd: stop`,text:fromTxt+(chg.has(r+','+c)?`This cell was already activated (it became odd), so the virus can’t raise it again.`:`An odd square blocks the virus. Return.`),rule:'Odd → return. This is also what stops the recursion from looping forever.'});return}
+    if(stack.some(f=>f.r===r&&f.c===c)){
+      push({act:[r,c],line:mode==='late'?'o':'inc',caller:dirLine,title:`(${r}, ${c}) is visited again`,text:fromTxt+(mode==='late'?`It is still ${G[r][c]} (even) because its ++ only happens after its four calls. So it gets activated again, which calls its neighbors again, which come back here… forever.`:`With no odd check, nothing ever stops a cell from being activated again. The neighbors keep calling each other forever.`),rule:'Increment BEFORE recursing, and stop on odd: that marks the cell as visited.',err:'Infinite recursion → stack overflow.'});
+      stop=true;return;
+    }
+    const f={r,c,next:'up'};stack.push(f);
+    if(mode==='late'){earned.add('odd');push({act:[r,c],line:'o',caller:dirLine,cp:from?null:'start',title:`(${r}, ${c}) = ${G[r][c]} is even`,text:fromTxt+`Passes all checks. This version recurses first and increments last.`,rule:'Increment before recursing.'})}
+    else{const old=G[r][c];G[r][c]++;chg.add(r+','+c);if(mode==='key')earned.add('inc');
+      push({act:[r,c],line:'inc',caller:dirLine,cp:'inc',title:`(${r}, ${c}): ${old} → ${G[r][c]}`,text:fromTxt+(mode==='noodd'?`No odd check, so it always increments: ${old} → ${G[r][c]}.`:`${old} is even, so the virus activates here: +1 makes it ${G[r][c]} (odd). Now spread to the 4 neighbors.`),rule:'Even → ++, then recurse on all 4 neighbors.'});}
+    for(const [id,dr,dc,name] of DIRS){if(stop)return;f.next=name;earned.add(id);call(r+dr,c+dc,[r,c,name],id);if(stop)return}
+    if(mode==='late'){G[r][c]++;chg.add(r+','+c)}
+    stack.pop();
+  }
+  call(r0,c0,null,null);
+  if(!stop){if(mode==='key')RUB.forEach(x=>earned.add(x.id));push({line:'end',cp:'done',title:'Done: every call returned',text:`${chg.size} cells activated. Each one became odd, which is why the recursion ended.`,rule:'Floodfill = base cases (bounds, blocked) + mark + recurse 4 ways.'})}
+  return steps;
+}
+
+const $=id=>document.getElementById(id);
+let steps=[],k=0,mode='key',G0=EX_IN,isEx=true;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function drawGrid(el,G,s){
+  const n=G.length;el.style.gridTemplateColumns=`repeat(${n+2},42px)`;let h='';
+  const stk=s?new Set(s.stack.map(f=>f.r+','+f.c)):new Set(),chg=s?new Set(s.chg):new Set();
+  for(let r=-1;r<=n;r++)for(let c=-1;c<=n;c++){
+    const oob=r<0||c<0||r>=n||c>=n;const act=s&&s.act&&s.act[0]===r&&s.act[1]===c;
+    let cl='g';if(oob)cl+=' oob';else{if(G[r][c]%2)cl+=' odd';if(chg.has(r+','+c))cl+=' chg';if(stk.has(r+','+c))cl+=' stk'}
+    if(act)cl+=' act'+(s.stopped||s.err?' stop':'');
+    const top=s&&s.stack.length&&s.stack[s.stack.length-1];
+    h+=`<div class="${cl}">${oob?(act?'✕':''):G[r][c]}</div>`;
+  }
+  el.innerHTML=h;
+}
+function render(){
+  const s=steps[k];let total=0;s.earned.forEach(id=>{if(!s.lost.includes(id))total+=RUB.find(r=>r.id===id).pts});
+  const last=k===steps.length-1;
+  let h=(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'<h3>'+esc(s.title)+'</h3><p>'+esc(s.text)+'</p><div class="rule"><b>Rule</b>'+esc(s.rule)+'</div><div class="score">';
+  RUB.forEach(r=>{const c=s.lost.includes(r.id)?'lost':(s.earned.includes(r.id)?'got':'');h+='<span class="chip '+c+'">'+r.label+' '+r.pts+'</span>'});
+  h+='<span class="total">'+(mode==='key'?total+' / 10':(last?'code loses '+(mode==='late'?'the ++ point and runs forever':'3 pts and runs forever'):''))+'</span></div>';
+  $('explain').innerHTML=h;
+  $('code').innerHTML=codeFor(mode).map(l=>'<div class="ln'+(l.id===s.line?' cur':(l.id===s.caller?' caller':''))+(l.bad?' bad':'')+'"><code>'+esc(l.t)+'</code>'+(l.m?'<span class="mark">'+l.m+'</span>':'')+'</div>').join('');
+  drawGrid($('grid'),s.G,s);drawGrid($('before'),G0,null);
+  $('frames').innerHTML=s.stack.length?s.stack.map((f,i)=>'<div class="frame'+(i===s.stack.length-1?' top':'')+'"><span>activate('+f.r+', '+f.c+')</span><span class="nx">'+(s.cp==='inc'&&i===s.stack.length-1?'about to go up':'waiting on '+f.next)+'</span></div>').join(''):'<p class="empty">No calls running.</p>';
+  let vd='';if(last&&isEx&&mode==='key'){const ok=s.G.every((row,r)=>row.every((v,c)=>v===EX_OUT[r][c]));vd='<p class="verdict'+(ok?' ok':'')+'">'+(ok?'Final grid matches the exam’s “after” picture ✓':'Does not match the exam’s after picture')+'</p>'}
+  $('verdict').innerHTML=vd;
+  $('count').textContent=(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=last;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+function renderJumps(){
+  const b=[];let first={r:0,c:0,o:0};
+  steps.forEach((s,i)=>{
+    if(s.cp==='inc')b.push(['+1 ('+s.act[0]+','+s.act[1]+')',i]);
+    else if(s.cp==='start')b.push(['Start',i]);
+    else if(s.cp==='done')b.push(['Done',i]);
+    if(s.stopped){const t=s.line;if(t==='r'&&!first.r){first.r=1;b.push(['row OOB',i])}if(t==='c'&&!first.c){first.c=1;b.push(['col OOB',i])}if(t==='o'&&!first.o){first.o=1;b.push(['odd stop',i])}}
+  });
+  if(mode!=='key')b.push(['Mistake',steps.length-1]);
+  $('jumps').innerHTML=b.map(([t,i])=>'<button data-i="'+i+'">'+t+'</button>').join('');
+  $('jumps').querySelectorAll('button').forEach(x=>x.onclick=()=>{k=+x.dataset.i;render()});
+}
+function rebuild(){
+  const rows=$('gIn').value.split(';').map(r=>r.trim().split(/[\s,]+/).filter(Boolean).map(Number)).filter(r=>r.length);
+  const n=rows.length;
+  if(n<1||n>6||rows.some(r=>r.length!==n||r.some(x=>!Number.isInteger(x)||x<0))){$('msg').textContent='Square grid, 1–6 rows of non-negative whole numbers, rows split by “;”.';return}
+  const r=parseInt($('rIn').value,10),c=parseInt($('cIn').value,10);
+  if(!(r>=0&&r<n&&c>=0&&c<n)){$('msg').textContent='row and col must be inside the grid.';return}
+  $('msg').textContent='';G0=rows;mode=$('mode').value;
+  isEx=JSON.stringify(rows)===JSON.stringify(EX_IN)&&r===2&&c===0;
+  steps=build(rows,r,c,mode);k=0;renderJumps();render();
+}
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<steps.length-1){k++;render()}};
+['gIn','rIn','cIn','mode'].forEach(id=>$(id).onchange=rebuild);
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select'))return;
+  if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('back').click();
+});
+rebuild();
+</script>
+</body>
+</html>

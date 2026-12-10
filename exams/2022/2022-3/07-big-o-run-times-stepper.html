@@ -1,0 +1,392 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Big-O Run-Times Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --pop:#C2561A; --pop-soft:#FBE6D6;
+  --hl:#FFE9A8; --bad:#9A2F2F; --bad-soft:#F6DCDC; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --pop:#F2A365; --pop-soft:#3A2617;
+    --hl:#3D3616; --bad:#FF8A8A; --bad-soft:#3A1C1C; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --pop:#F2A365; --pop-soft:#3A2617;
+  --hl:#3D3616; --bad:#FF8A8A; --bad-soft:#3A1C1C; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:44px;text-align:center;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:5px 6px;cursor:pointer;font:600 .9rem "JetBrains Mono",ui-monospace,monospace}
+.chunk .pip{display:block;width:12px;height:12px;margin:4px auto 0;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk.wrong .pip{border-color:var(--bad);background:var(--bad-soft)}
+.chunk[aria-current="step"]{border-color:var(--ink);background:var(--hl)}
+.chunk:focus-visible,.btn:focus-visible,input:focus-visible,.tgl:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.tgl{font:inherit;font-size:.88rem;font-weight:600;border-radius:999px;padding:6px 14px;cursor:pointer;border:1.5px solid var(--stack);background:transparent;color:var(--stack)}
+.tgl[aria-pressed="true"]{background:var(--stack);color:var(--panel)}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px}
+.qhead{display:flex;gap:12px;align-items:baseline}
+.qletter{font:600 1.5rem "JetBrains Mono",ui-monospace,monospace;color:var(--stack)}
+.qtext{font-size:1.05rem;margin:0}
+.quiz{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.quiz input{font:15px "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;width:12em}
+.verdict{font-weight:600;margin:8px 0 0;min-height:1.3em}
+.verdict.ok{color:var(--heap)}.verdict.no{color:var(--bad)}.verdict.warn{color:var(--pop)}
+
+.body{display:grid;gap:16px;margin-top:14px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:880px){ .body{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:start} }
+.hidden{display:none !important}
+.ans{font:600 1.6rem "JetBrains Mono",ui-monospace,monospace;color:var(--bad);text-decoration:underline;margin:0 0 8px}
+.why{margin:0 0 10px}
+.trap{border-left:4px solid var(--pop);background:var(--pop-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.92rem;margin:0 0 10px}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+
+.vis h3{font-size:.9rem;margin:0 0 6px;font-weight:600}
+.slider{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:.88rem;flex-wrap:wrap}
+.slider input{flex:1 1 140px;accent-color:var(--stack)}
+.slider b{font-family:"JetBrains Mono",ui-monospace,monospace}
+svg.v{display:block;width:100%;height:auto;max-height:240px}
+svg text{font-family:"JetBrains Mono",ui-monospace,monospace}
+.barr{fill:var(--stack)}
+.barr.alt{fill:var(--heap)}
+.axis{stroke:var(--line);stroke-width:1.5}
+.lbl{fill:var(--muted);font-size:11px;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.cellr{fill:var(--heap-soft);stroke:var(--heap);stroke-width:1}
+.box{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+.box.new{fill:var(--pop-soft);stroke:var(--pop)}
+.box.r{fill:var(--stack-soft);stroke:var(--stack)}
+.box.s{fill:var(--heap-soft);stroke:var(--heap)}
+.btxt{fill:var(--ink);font-size:11px;text-anchor:middle;dominant-baseline:central}
+.arrow{stroke:var(--ink);stroke-width:1.5;fill:none}
+.total{font-size:.9rem;margin:8px 0 0}
+.total span{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600}
+.grow{font-size:.9rem;margin:4px 0 0;color:var(--heap);font-weight:600}
+
+.intro ul{margin:8px 0 0;padding-left:20px}
+.intro li{margin:4px 0}
+table.sum{border-collapse:collapse;width:100%;font-size:.92rem}
+table.sum td,table.sum th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.sum th{color:var(--muted);font-weight:600;font-size:.82rem}
+table.sum td.a{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600;color:var(--bad);white-space:nowrap}
+table.sum td.you{font-family:"JetBrains Mono",ui-monospace,monospace;white-space:nowrap}
+.check{display:block;margin-top:10px;font-size:.9rem;color:var(--heap);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Worst-case run-times in simplified Big-O</h1>
+    <p>Foundation Exam, ANL question 1 (10 pts, 1 per part). Use Next/Back or the arrow keys, or tap a letter to jump to that part.</p>
+  </header>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <button class="tgl" id="quizBtn" aria-pressed="false">Quiz me: hide answers</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <main id="main"></main>
+</div>
+
+<script>
+const lg = x => Math.log2(Math.max(x,1));
+const PARTS = [
+ {L:"a", q:"Inserting <b>k</b> items, each into the front of a linked list which starts with <b>n</b> items.", key:"O(k)", acc:["k"], vars:"k",
+  why:"A front insert is: make the node, point it at the old head, move head. That’s a few pointer steps no matter how long the list is. Do it k times → k × constant.",
+  trap:"O(n) or O(n+k) gets no credit. The n existing nodes are never walked, so n doesn’t appear.",
+  rule:"Linked-list front insert = O(1). Repeating an O(1) step k times = O(k).",
+  vis:"list", sl:{name:"k", min:1, max:10, v:4},
+  total:k => k, form:k => "k = "+k+" inserts × 1 step", grow:"Double k → work ×2 (linear in k; n is irrelevant)."},
+ {L:"b", q:"Running a floodfill on a grid with <b>r</b> rows and <b>c</b> columns.", key:"O(rc)", acc:["rc","cr"], vars:"r, c",
+  why:"Floodfill fills each cell at most once, and each fill only checks its 4 neighbors. Constant work per cell, and there are r·c cells.",
+  trap:"Don’t write O(r+c) or O(n²): the grid isn’t square and its size is the product r·c.",
+  rule:"Grid traversal (floodfill, DFS/BFS on a grid) = O(number of cells) = O(rc).",
+  vis:"grid", sl:{name:"r", min:2, max:10, v:5},
+  total:r => r*(r+3), form:r => "r·c = "+r+" × "+(r+3)+" cells (c = r+3 here)", grow:"Double r (keep c) → work ×2. Double both → ×4."},
+ {L:"c", q:"Sorting <b>n</b> elements via the Quick Sort algorithm.", key:"O(n²)", acc:["n2"], vars:"n",
+  why:"Worst case: every pivot is the smallest or largest (e.g. already sorted, pivot = first element). Each partition only peels off one element: n−1, then n−2, …, 1 comparisons. That staircase sums to n(n−1)/2.",
+  trap:"O(n lg n) is Quick Sort’s <em>average</em> case. The question says worst case.",
+  rule:"Quick Sort: average O(n lg n), worst O(n²). Merge Sort is O(n lg n) in every case.",
+  vis:"bars", sl:{name:"n", min:2, max:24, v:12},
+  costs:n => Array.from({length:n-1},(_,i)=>n-1-i), total:n => n*(n-1)/2, form:n => "(n−1)+(n−2)+…+1 = "+(n*(n-1)/2)+" comparisons", grow:"Double n → work ×4 (quadratic).", barLbl:"partition #"},
+ {L:"d", q:"Efficiently forming a heap out of <b>n</b> unsorted items.", key:"O(n)", acc:["n"], vars:"n",
+  why:"Bottom-up heapify: about half the nodes are leaves (sink 0 levels), a quarter sink at most 1 level, an eighth at most 2… Most nodes barely move, and the sum n/4·1 + n/8·2 + n/16·3 + … stays under n.",
+  trap:"O(n lg n) is what you get by inserting n items one at a time. “Efficiently forming” means the Make Heap algorithm, which is O(n).",
+  rule:"Make Heap / heapify = O(n). n separate inserts = O(n lg n).",
+  vis:"bars", sl:{name:"n", min:3, max:63, v:31},
+  costs:n => { const h = Math.floor(lg(n)); const out=[]; for(let lvl=0; lvl<=h; lvl++){ const nodes = Math.min(2**lvl, n-(2**lvl-1)); if(nodes>0) out.push(nodes*(h-lvl)); } return out; },
+  total:n => { const h=Math.floor(lg(n)); let t=0; for(let l=0;l<=h;l++){ const nodes=Math.min(2**l, n-(2**l-1)); if(nodes>0) t+=nodes*(h-l);} return t; },
+  form:n => "Σ (nodes on level) × (levels it can sink) = "+PARTS[3].total(n)+" swaps max, ≤ n = "+n, grow:"Double n → work ≈ ×2 (linear).", barLbl:"tree level (root → leaves)"},
+ {L:"e", q:"Removing all of <b>n</b> items, one by one, from a Priority Queue that originally has <b>n</b> items.", key:"O(n lg n)", acc:["nlgn"], vars:"n",
+  why:"Each delete-min moves the last item to the root and percolates it down: O(lg size). Doing that for sizes n, n−1, …, 1 gives about n·lg n total.",
+  trap:"Not O(n): only <em>building</em> the heap is linear. Each removal costs a full percolate-down.",
+  rule:"Heap delete-min = O(lg n). n of them = O(n lg n).",
+  vis:"bars", sl:{name:"n", min:2, max:32, v:16},
+  costs:n => Array.from({length:n},(_,i)=>Math.floor(lg(n-i))), total:n => Array.from({length:n},(_,i)=>Math.floor(lg(n-i))).reduce((a,b)=>a+b,0),
+  form:n => "Σ lg(size) for size n…1 ≈ "+PARTS[4].total(n)+" swaps", grow:"Double n → work a bit more than ×2 (n lg n).", barLbl:"removal # (heap shrinks)"},
+ {L:"f", q:"Inserting <b>n</b> items, one by one, into a Binary Search Tree.", key:"O(n²)", acc:["n2"], vars:"n",
+  why:"Worst case: insert in sorted order (1, 2, 3, …). Every value goes right of the last one, so the tree is a straight chain. Insert #i walks i−1 nodes: 0+1+…+(n−1) = n(n−1)/2.",
+  trap:"O(n lg n) assumes a balanced tree. A plain BST has no balancing, so its worst case is a chain.",
+  rule:"Plain BST worst insert = O(n) (chain); n inserts = O(n²).",
+  vis:"bars", sl:{name:"n", min:2, max:24, v:12},
+  costs:n => Array.from({length:n},(_,i)=>i), total:n => n*(n-1)/2, form:n => "0+1+…+(n−1) = "+(n*(n-1)/2)+" comparisons (sorted input → chain)", grow:"Double n → work ×4 (quadratic).", barLbl:"insert # (chain keeps growing)"},
+ {L:"g", q:"Inserting <b>n</b> items, one by one, into a AVL Tree.", key:"O(n lg n)", acc:["nlgn"], vars:"n",
+  why:"AVL rotations keep the height about lg n, so each insert walks at most ~lg n nodes and does O(1) rotations. n inserts → n·lg n.",
+  trap:"Don’t copy the BST answer: AVL is self-balancing, so the chain worst case can’t happen.",
+  rule:"AVL insert/delete/search = O(lg n) each, guaranteed.",
+  vis:"bars", sl:{name:"n", min:2, max:32, v:16},
+  costs:n => Array.from({length:n},(_,i)=>Math.ceil(lg(i+1))), total:n => Array.from({length:n},(_,i)=>Math.ceil(lg(i+1))).reduce((a,b)=>a+b,0),
+  form:n => "Σ height when inserting ≈ "+PARTS[6].total(n)+" comparisons", grow:"Double n → work a bit more than ×2 (n lg n).", barLbl:"insert # (height grows like lg)"},
+ {L:"h", q:"Printing out the set of moves to solve the Towers of Hanoi with a tower of <b>n</b> disks.", key:"O(2ⁿ)", acc:["2n"], vars:"n",
+  why:"T(n) = 2T(n−1) + 1: move n−1 disks off, move the big one, move n−1 back on. That solves to 2ⁿ − 1 moves, and every move gets printed.",
+  trap:"Write O(2ⁿ), not O(2ⁿ − 1). Each extra disk doubles the work, so it’s not polynomial.",
+  rule:"Towers of Hanoi = 2ⁿ − 1 moves = O(2ⁿ).",
+  vis:"bars", sl:{name:"n", min:1, max:8, v:5},
+  costs:n => Array.from({length:n},(_,i)=>2**(n-1-i)), total:n => 2**n-1, form:n => "2ⁿ − 1 = "+(2**n-1)+" moves (smallest disk moves most)", grow:"Add ONE disk → work ×2 (exponential).", barLbl:"disk (smallest → largest): times it moves"},
+ {L:"i", q:"Merging two <b>sorted lists</b>, one with <b>r</b> elements, the other with <b>s</b> elements, into a single sorted list.", key:"O(r+s)", acc:["r+s","s+r","max(r,s)","max(s,r)"], vars:"r, s",
+  why:"Compare the two front items, move the smaller one to the output, repeat. Each comparison places one element, so there are at most r+s steps.",
+  trap:"Not O(rs) or O((r+s)lg(r+s)): the lists are already sorted, so you never re-sort. O(max(r,s)) is also accepted.",
+  rule:"Merging sorted lists = O(total length). That’s the merge step inside Merge Sort.",
+  vis:"merge", sl:{name:"r", min:1, max:8, v:4},
+  total:r => r+(r+2), form:r => "r + s = "+r+" + "+(r+2)+" placements (s = r+2 here)", grow:"Double both lists → work ×2 (linear)."},
+ {L:"j", q:"Writing out the first 10 Fibonacci numbers.", key:"O(1)", acc:["1"], vars:"none",
+  why:"There’s no input variable: it’s always exactly 10 numbers. A fixed amount of work is constant time, however you compute them.",
+  trap:"O(10) gets no credit (constant not dropped), and O(n) or O(2ⁿ) answer a different question: the nth Fibonacci number.",
+  rule:"Fixed-size work with no variable in the problem = O(1).",
+  vis:"fib", sl:null, total:()=>10, form:()=>"always 10 numbers: 1 1 2 3 5 8 13 21 34 55", grow:"Nothing to double: the work never changes."}
+];
+
+let cur = 0, quiz = false;
+const typed = {}, verdict = {}, revealed = {}, sliders = {};
+PARTS.forEach(p => { if(p.sl) sliders[p.L] = p.sl.v; });
+
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function norm(s){
+  let x = s.toLowerCase().replace(/\s+/g,"").replace(/²/g,"2").replace(/ⁿ/g,"n").replace(/·|\*|×/g,"").replace(/\^/g,"");
+  if(/^o\(.*\)$/.test(x)) x = x.slice(2,-1);
+  x = x.replace(/log_?2|log|ln/g,"lg").replace(/lg\((\w+)\)/g,"lg$1").replace(/\(lgn\)/g,"lgn");
+  return x;
+}
+function judge(p, s){
+  if(!s.trim()) return null;
+  const x = norm(s);
+  if(p.acc.includes(x)) return {ok:true, msg:"Correct: matches the key exactly. +1 pt"};
+  const noCoef = x.replace(/^\d+(?=[a-z(])/,"");
+  if(noCoef !== x && p.acc.includes(noCoef)) return {ok:false, warn:true, msg:"Right growth, but drop the constant. As written it gets no credit."};
+  if(p.L!=="i" && x.includes("+") && x.split("+").some(t => p.acc.includes(t.replace(/^\d+(?=[a-z(])/,""))))
+    return {ok:false, warn:true, msg:"Right leading term, but drop the lower-order terms. As written it gets no credit."};
+  const NEAR = {c:{nlgn:"That’s Quick Sort’s average case. The question asks for the worst case."},
+    f:{nlgn:"That assumes a balanced tree. A plain BST’s worst case is a chain."},
+    d:{nlgn:"That’s n separate inserts. Make Heap (heapify) is faster."},
+    e:{n:"Only building a heap is linear. Each removal costs a percolate-down."},
+    a:{n:"n never gets walked: front inserts don’t touch the old nodes.", "n+k":"Drop n: the old nodes are never touched.", "k+n":"Drop n: the old nodes are never touched."},
+    h:{n2:"Each extra disk doubles the moves; that’s exponential, not polynomial."},
+    i:{rs:"Each comparison places one element; nothing is multiplied."},
+    j:{n:"There’s no n here: it’s always 10 numbers."}};
+  if(NEAR[p.L] && NEAR[p.L][x]) return {ok:false, msg:NEAR[p.L][x]};
+  if(p.L==="j" && /^\d+$/.test(x)) return {ok:false, warn:true, msg:"A fixed amount of work is written O(1), not O("+x+")."};
+  return {ok:false, msg:"Not this one. Show the answer to see why."};
+}
+
+function barsSVG(costs, alt, lbl){
+  const W = 460, H = 180, P = 26, max = Math.max(1, ...costs), n = costs.length;
+  const bw = (W-P*2)/n;
+  let h = '<svg class="v" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Work per operation">';
+  h += '<line class="axis" x1="'+P+'" y1="'+(H-P)+'" x2="'+(W-P/2)+'" y2="'+(H-P)+'"/>';
+  costs.forEach((c,i) => {
+    const bh = (H-P*2)*c/max;
+    h += '<rect class="barr'+(alt?' alt':'')+'" x="'+(P+i*bw+bw*.12)+'" y="'+(H-P-bh)+'" width="'+(bw*.76)+'" height="'+Math.max(bh,0)+'" rx="2"/>';
+    if(n <= 16 && c>0) h += '<text class="lbl" x="'+(P+i*bw+bw/2)+'" y="'+(H-P-bh-4)+'" text-anchor="middle">'+c+'</text>';
+  });
+  h += '<text class="lbl" x="'+P+'" y="'+(H-6)+'">'+esc(lbl)+'</text>';
+  h += '<text class="lbl" x="'+P+'" y="14">work per step</text>';
+  return h+'</svg>';
+}
+function listSVG(k){
+  const W = 460, H = 90, bw = 30, gap = 8;
+  let h = '<svg class="v" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Linked list with new front nodes">';
+  const total = k+4; const step = Math.min(bw+gap, (W-60)/total);
+  for(let i=0;i<total;i++){
+    const x = 40 + i*step, isNew = i<k;
+    h += '<rect class="box'+(isNew?' new':'')+'" x="'+x+'" y="40" width="'+(step-gap)+'" height="26" rx="3"/>';
+    h += '<text class="btxt" x="'+(x+(step-gap)/2)+'" y="53">'+(isNew?'k'+(k-i):'n')+'</text>';
+  }
+  h += '<text class="lbl" x="40" y="30">head →</text>';
+  h += '<text class="lbl" x="40" y="84">orange: '+k+' new front nodes, each 1 step · grey: n old nodes, never touched</text>';
+  return h+'</svg>';
+}
+function gridSVG(r){
+  const c = r+3, W = 460, H = 220, cs = Math.min((W-40)/c, (H-40)/r);
+  let h = '<svg class="v" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grid of cells">';
+  for(let i=0;i<r;i++) for(let j=0;j<c;j++) h += '<rect class="cellr" x="'+(20+j*cs)+'" y="'+(10+i*cs)+'" width="'+(cs-2)+'" height="'+(cs-2)+'" rx="2"/>';
+  h += '<text class="lbl" x="20" y="'+(10+r*cs+16)+'">'+r+' rows × '+c+' columns: each cell filled once</text>';
+  return h+'</svg>';
+}
+function mergeSVG(r){
+  const s = r+2, W = 460, H = 150, bw = 26;
+  let h = '<svg class="v" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Merging two sorted lists">';
+  const A = Array.from({length:r},(_,i)=>2*i+1), B = Array.from({length:s},(_,i)=>2*i+2);
+  const out = [...A.map(v=>({v,t:"r"})),...B.map(v=>({v,t:"s"}))].sort((x,y)=>x.v-y.v);
+  A.forEach((v,i) => h += '<rect class="box r" x="'+(30+i*bw)+'" y="14" width="'+(bw-4)+'" height="22" rx="3"/><text class="btxt" x="'+(30+i*bw+(bw-4)/2)+'" y="25">'+v+'</text>');
+  B.forEach((v,i) => h += '<rect class="box s" x="'+(250+i*bw)+'" y="14" width="'+(bw-4)+'" height="22" rx="3"/><text class="btxt" x="'+(250+i*bw+(bw-4)/2)+'" y="25">'+v+'</text>');
+  h += '<text class="lbl" x="30" y="50">list r ('+r+')</text><text class="lbl" x="250" y="50">list s ('+s+')</text>';
+  h += '<path class="arrow" d="M120,56 L200,84"/><path class="arrow" d="M300,56 L230,84"/>';
+  const ob = Math.min(bw, (W-40)/out.length);
+  out.forEach((o,i) => h += '<rect class="box '+o.t+'" x="'+(20+i*ob)+'" y="92" width="'+(ob-4)+'" height="22" rx="3"/><text class="btxt" x="'+(20+i*ob+(ob-4)/2)+'" y="103">'+o.v+'</text>');
+  h += '<text class="lbl" x="20" y="134">output: '+(r+s)+' slots, one comparison fills each</text>';
+  return h+'</svg>';
+}
+function fibSVG(){
+  const f = [1,1,2,3,5,8,13,21,34,55], W = 460, H = 70, bw = 42;
+  let h = '<svg class="v" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="First 10 Fibonacci numbers">';
+  f.forEach((v,i) => h += '<rect class="box s" x="'+(10+i*bw)+'" y="10" width="'+(bw-6)+'" height="26" rx="3"/><text class="btxt" x="'+(10+i*bw+(bw-6)/2)+'" y="23">'+v+'</text>');
+  h += '<text class="lbl" x="10" y="58">always exactly 10 boxes: no n anywhere</text>';
+  return h+'</svg>';
+}
+
+function partHTML(p){
+  const hide = quiz && !revealed[p.L];
+  const v = verdict[p.L];
+  let h = '<section class="panel"><div class="qhead"><span class="qletter">'+p.L+')</span><p class="qtext">'+p.q+'</p></div>';
+  h += '<div class="quiz"><input id="ans" placeholder="your answer, e.g. O(n lg n)" value="'+esc(typed[p.L]||"")+'" aria-label="Your answer for part '+p.L+'">'+
+       '<button class="btn" id="checkBtn">Check</button>'+(hide?'<button class="btn ghost" id="revealBtn">Show answer</button>':'')+'</div>';
+  h += '<p class="verdict '+(v?(v.ok?'ok':v.warn?'warn':'no'):'')+'" role="status">'+(v?esc(v.msg):'')+'</p>';
+  h += '<div class="body'+(hide?' hidden':'')+'"><div>';
+  h += '<p class="ans">'+p.key+'</p><p class="why">'+p.why+'</p><div class="trap"><strong>Trap:</strong> '+p.trap+'</div><div class="rule"><strong>Rule:</strong> '+p.rule+'</div></div>';
+  h += '<div class="vis"><h3>Where the work goes</h3>';
+  if(p.sl) h += '<div class="slider"><label for="sl">'+p.sl.name+' = <b id="slv">'+sliders[p.L]+'</b></label><input type="range" id="sl" min="'+p.sl.min+'" max="'+p.sl.max+'" value="'+sliders[p.L]+'"></div>';
+  h += '<div id="pic"></div><p class="total">Total work: <span id="tot"></span></p><p class="grow">'+p.grow+'</p></div></div></section>';
+  return h;
+}
+function drawPic(p){
+  const n = p.sl ? sliders[p.L] : 0;
+  let s = "";
+  if(p.vis==="bars") s = barsSVG(p.costs(n), p.L==="d"||p.L==="g", p.barLbl);
+  else if(p.vis==="list") s = listSVG(n);
+  else if(p.vis==="grid") s = gridSVG(n);
+  else if(p.vis==="merge") s = mergeSVG(n);
+  else s = fibSVG();
+  document.getElementById("pic").innerHTML = s;
+  document.getElementById("tot").textContent = p.form(n);
+}
+
+function render(){
+  const m = document.getElementById("main");
+  const N = PARTS.length + 2;
+  if(cur===0){
+    m.innerHTML = '<section class="panel intro"><h2 style="margin:0 0 6px;font-size:1.1rem">How these are graded</h2>'+
+      '<p style="margin:0">Each part is 1 pt and must match the key <em>exactly</em> in simplified Big-O. Before writing an answer, ask:</p><ul>'+
+      '<li><strong>Worst case</strong>, not average. Picture the input that hurts most (sorted input for Quick Sort and BST).</li>'+
+      '<li><strong>Efficient algorithm</strong>: assume the standard good method (Make Heap, not n inserts).</li>'+
+      '<li><strong>Only the problem’s variables</strong>: k, r, c, s… A variable that doesn’t affect the work stays out.</li>'+
+      '<li><strong>Simplified</strong>: drop constants and lower terms. O(2n²) or O(n² + lg n) gets 0.</li></ul>'+
+      '<p style="margin:10px 0 0;color:var(--muted)">Turn on “Quiz me” to hide answers and test yourself first.</p></section>';
+  } else if(cur===N-1){
+    let rows = PARTS.map(p => {
+      const v = verdict[p.L];
+      return '<tr><td>'+p.L+')</td><td>'+p.q.replace(/<[^>]+>/g,"")+'</td><td class="a">'+p.key+'</td><td class="you">'+(typed[p.L]?esc(typed[p.L])+(v?(v.ok?' ✓':' ✗'):''):'–')+'</td></tr>';
+    }).join("");
+    const right = PARTS.filter(p => verdict[p.L] && verdict[p.L].ok).length;
+    m.innerHTML = '<section class="panel"><h2 style="margin:0 0 8px;font-size:1.1rem">All 10 answers</h2><div style="overflow-x:auto"><table class="sum"><tr><th></th><th>Operation</th><th>Key</th><th>You</th></tr>'+rows+'</table></div>'+
+      '<span class="check">These are the answer key’s answers. Your checked answers: '+right+' / 10.</span></section>';
+  } else {
+    const p = PARTS[cur-1];
+    m.innerHTML = partHTML(p);
+    const inp = document.getElementById("ans");
+    const doCheck = () => { typed[p.L] = inp.value; verdict[p.L] = judge(p, inp.value); if(verdict[p.L] && verdict[p.L].ok) revealed[p.L] = true; render(); document.getElementById("ans").focus(); };
+    document.getElementById("checkBtn").onclick = doCheck;
+    inp.addEventListener("keydown", e => { if(e.key==="Enter") doCheck(); });
+    inp.addEventListener("input", () => { typed[p.L] = inp.value; });
+    const rb = document.getElementById("revealBtn"); if(rb) rb.onclick = () => { revealed[p.L] = true; render(); };
+    if(!(quiz && !revealed[p.L])){
+      const sl = document.getElementById("sl");
+      if(sl) sl.oninput = () => { sliders[p.L] = +sl.value; document.getElementById("slv").textContent = sl.value; drawPic(p); };
+      drawPic(p);
+    }
+  }
+  const r = document.getElementById("rubric");
+  r.innerHTML = PARTS.map((p,i) => {
+    const v = verdict[p.L];
+    const cls = v ? (v.ok?' earned':' wrong') : (!quiz && cur > i ? ' earned' : '');
+    return '<button class="chunk'+cls+'" data-i="'+(i+1)+'"'+(cur===i+1?' aria-current="step"':'')+' aria-label="Jump to part '+p.L+'">'+p.L+'<span class="pip"></span></button>';
+  }).join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+  const checked = PARTS.filter(p => verdict[p.L]).length;
+  const right = PARTS.filter(p => verdict[p.L] && verdict[p.L].ok).length;
+  document.getElementById("score").textContent = (quiz || checked) ? right+" / 10 correct" : Math.min(Math.max(cur,0),10)+" / 10 parts seen";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+N;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===N-1;
+}
+
+document.getElementById("nextBtn").onclick = () => { if(cur < PARTS.length+1){ cur++; render(); } };
+document.getElementById("backBtn").onclick = () => { if(cur>0){ cur--; render(); } };
+document.getElementById("startBtn").onclick = () => { cur=0; render(); };
+document.getElementById("quizBtn").onclick = e => {
+  quiz = !quiz; e.currentTarget.setAttribute("aria-pressed", quiz);
+  e.currentTarget.textContent = quiz ? "Quiz me: on" : "Quiz me: hide answers";
+  Object.keys(revealed).forEach(k => delete revealed[k]);
+  PARTS.forEach(p => { if(verdict[p.L] && verdict[p.L].ok) revealed[p.L] = true; });
+  render();
+};
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight") document.getElementById("nextBtn").click();
+  if(e.key==="ArrowLeft") document.getElementById("backBtn").click();
+});
+render();
+</script>
+</body>
+</html>
+
+</body></html>

@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>getClassicGames stepper (Fall 2024 A1)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+pre.code{margin:0;font:12.5px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent;}
+.ln.given{color:var(--muted);}
+.ln.trapline{color:var(--trap);}
+.ln.on{background:var(--hl);border-left-color:var(--ink);color:var(--ink);}
+.legend{font-size:.78rem;color:var(--muted);margin-top:6px;}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+.vars{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+.var{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82rem;border:1px solid var(--line);border-radius:6px;padding:2px 8px;}
+.var.changed{background:var(--hl);border-color:var(--ink);}
+.memhead{font-size:.82rem;color:var(--muted);margin:10px 0 4px;}
+.memhead b{color:var(--ink);font-weight:600;}
+.tbl{overflow-x:auto;}
+table.mem{border-collapse:collapse;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;}
+table.mem th{font-weight:400;text-align:left;color:var(--muted);font-size:.75rem;padding:1px 8px 1px 0;}
+table.mem td{border:1px solid var(--line);padding:3px 8px;}
+table.mem td.idx{border:none;color:var(--muted);padding-left:0;}
+tr.hl td:not(.idx){background:var(--hl);}
+tr.out td:not(.idx){color:var(--muted);}
+.addr{color:var(--ptr);background:var(--ptr-bg);border-radius:4px;padding:0 4px;}
+.addr.shared{color:var(--trap);background:var(--trap-bg);}
+.garb{color:var(--muted);}
+.blocks{display:grid;gap:5px;}
+.blk{display:flex;flex-wrap:wrap;align-items:center;gap:2px;}
+.blk .lab{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.75rem;width:56px;flex:none;}
+.blk.hl .lab{background:var(--hl);border-radius:4px;}
+.c{width:22px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;background:var(--panel);}
+.blk.new .c{border-color:var(--ok);}
+.c.nul{color:var(--ok);font-size:.68rem;}
+.c.empty{color:var(--muted);}
+.c.over{border:1px dashed var(--trap);background:var(--trap-bg);color:var(--trap);font-size:.68rem;}
+.blk.sharedblk .lab{color:var(--trap);}
+.none{font-size:.82rem;color:var(--muted);}
+.done{margin-top:10px;padding:8px 10px;border-radius:6px;background:var(--ptr-bg);color:var(--ink);font-size:.9rem;}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li.lost .pts{color:var(--trap);}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+textarea{width:100%;min-height:120px;font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;}
+.load{margin-top:8px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+@media (prefers-reduced-motion: no-preference){ .ln,.var,tr td{transition:background-color .15s;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>getClassicGames: deep copy, step by step</h1>
+  <p class="sub">Fall 2024, Section A Q1 (10 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="ok">Correct</button>
+    <button class="chip trap" data-mode="shallow">Trap: name = …</button>
+    <button class="chip trap" data-mode="nonul">Trap: no +1</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Code</h2>
+    <pre class="code" id="code"></pre>
+    <div class="legend">Grey lines were given on the exam. You write the loop.</div>
+  </div>
+
+  <div class="panel">
+    <h2>Memory</h2>
+    <div class="vars" id="vars"></div>
+    <div id="mem"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own inventory</h2>
+    <p class="hint">One game per line: name, year, price. Up to 8 games.</p>
+    <textarea id="input" spellcheck="false" aria-label="Your inventory"></textarea>
+    <button class="load" id="loadBtn">Load my games</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const DEFAULT = [
+    {name:"Asteroids", year:1979, price:4.99},
+    {name:"Pac-Man",   year:1980, price:19.99},
+    {name:"Tetris",    year:1984, price:9.99},
+    {name:"Halo",      year:2001, price:59.99},
+    {name:"Zelda",     year:1986, price:29.99},
+    {name:"Dr. Mario", year:1990, price:14.99}
+  ];
+  const RUBRIC = [
+    {k:"loop", t:"for loop", p:1},
+    {k:"if",   t:"if statement (−1 if -> used)", p:3},
+    {k:"mal",  t:"malloc for string (+1 for \\0)", p:2},
+    {k:"cpy",  t:"strcpy (0 if = used)", p:1},
+    {k:"yr",   t:"copy year", p:1},
+    {k:"pr",   t:"copy price", p:1},
+    {k:"ng",   t:"update index nG", p:1}
+  ];
+  const RES_BASE = 0x500, INV_BASE = 0x100, NEW_BASE = 0x900;
+  let games = DEFAULT.slice(), mode = "ok", steps = [], cur = 0;
+
+  const $ = id => document.getElementById(id);
+  const hex = a => "0x" + a.toString(16).toUpperCase();
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const q = s => "“" + s + "”";
+
+  function earnedPts(k){
+    const r = RUBRIC.find(x => x.k === k);
+    if (mode === "shallow" && (k === "mal" || k === "cpy")) return 0;
+    if (mode === "nonul" && k === "mal") return 1;
+    return r.p;
+  }
+  function totalFor(){ return RUBRIC.reduce((s,r) => s + earnedPts(r.k), 0); }
+
+  function codeLines(){
+    const L = [
+      ["H",  "videogame_t* getClassicGames(", "g"],
+      ["H",  "    videogame_t* inventory, int n,", "g"],
+      ["H",  "    int* ptrNumGames) {", "g"],
+      ["L1", "  videogame_t* res =", "g"],
+      ["L1", "      malloc(n*sizeof(videogame_t));", "g"],
+      ["L2", "  int nG = 0;", "g"],
+      ["L3", "  for (int i=0; i<n; i++) {", ""],
+      ["L4", "    if (inventory[i].year >= 1980 &&", ""],
+      ["L4", "        inventory[i].year < 1990) {", ""]
+    ];
+    if (mode === "shallow") {
+      L.push(["L5", "      res[nG].name = inventory[i].name;", "t"]);
+    } else {
+      L.push(["L5", "      res[nG].name = malloc(sizeof(char)*", mode === "nonul" ? "t" : ""]);
+      L.push(["L5", mode === "nonul" ? "          strlen(inventory[i].name));" : "          (1+strlen(inventory[i].name)));", mode === "nonul" ? "t" : ""]);
+      L.push(["L6", "      strcpy(res[nG].name, inventory[i].name);", ""]);
+    }
+    L.push(
+      ["L7", "      res[nG].year = inventory[i].year;", ""],
+      ["L8", "      res[nG].price = inventory[i].price;", ""],
+      ["L9", "      nG++;", ""],
+      ["-",  "    }", ""],
+      ["L3", "  }", ""],
+      ["L12","  res = realloc(res,", "g"],
+      ["L12","      nG*sizeof(videogame_t));", "g"],
+      ["L13","  *ptrNumGames = nG;", "g"],
+      ["L14","  return res;", "g"],
+      ["H",  "}", "g"]
+    );
+    return L;
+  }
+
+  function build(){
+    const n = games.length;
+    const invAddr = games.map((g,k) => INV_BASE + k*0x20);
+    const st = {resCap:0, res:[], heap:[], i:null, nG:null, ptrNum:null, ret:false, loopDone:false};
+    const out = [];
+    const firstSeen = {};
+    let nextNew = NEW_BASE;
+    function push(line, title, what, rule, o){
+      o = o || {};
+      const earn = (o.earn || []).filter(k => { if (firstSeen[k]) return false; firstSeen[k] = true; return true; });
+      out.push({line, title, what, rule, bad:!!o.bad, earn, hl:o.hl || {}, snap:JSON.parse(JSON.stringify(st))});
+    }
+
+    push("H", "Start: the array you’re given",
+      `n = ${n}. Each struct holds a name pointer, a year and a price. The name strings live in their own blocks of memory (blue addresses).`,
+      "Goal: copy every game from 1980 to 1989 into a new array. Deep copy means each name gets its own new memory.");
+
+    st.resCap = n;
+    st.res = Array.from({length:n}, () => ({name:null, year:null, price:null}));
+    push("L1", `res = malloc(${n} * sizeof(videogame_t))`,
+      `Room for ${n} structs, the most that could match. Every field is garbage (?) until you write it.`,
+      "Given code. Allocate for the worst case, shrink with realloc at the end.");
+
+    st.nG = 0;
+    push("L2", "nG = 0",
+      "nG counts the matches and is also the next free slot in res.",
+      "Two indexes: i reads inventory, nG writes res. Never write res[i].");
+
+    for (let i = 0; i < n; i++) {
+      const g = games[i];
+      st.i = i;
+      push("L3", `i = ${i}: ${i} < ${n} → enter the loop`,
+        i === 0 ? "Visit every game in inventory, one at a time." : `Next game: ${q(esc(g.name))}.`,
+        "for (int i=0; i<n; i++). 1 pt.",
+        {earn:["loop"], hl:{inv:i}});
+
+      const hit = g.year >= 1980 && g.year < 1990;
+      let why;
+      if (hit) why = `${q(esc(g.name))} is from the 80s, so copy it into res[${st.nG}].`;
+      else if (g.year < 1980) why = `${g.year} is before 1980: skip. nG stays ${st.nG}.`;
+      else if (g.year === 1990) why = `1990 fails &lt; 1990, the upper bound is exclusive: skip. nG stays ${st.nG}.`;
+      else why = `${g.year} is 1990 or later: skip. nG stays ${st.nG}.`;
+      push("L4", `${g.year} >= 1980 && ${g.year} < 1990 → ${hit}`, why,
+        "Use the dot: inventory[i] is a struct, not a pointer. Writing inventory[i]->year costs 1 pt. 3 pts total.",
+        {earn:["if"], hl:{inv:i}});
+      if (!hit) continue;
+
+      const k = st.nG, len = g.name.length;
+      if (mode === "shallow") {
+        st.res[k].name = invAddr[i];
+        push("L5", `res[${k}].name = inventory[${i}].name`,
+          `Copies only the pointer. res[${k}] and inventory[${i}] now share the same string at ${hex(invAddr[i])} (red). No new memory.`,
+          "Shallow copy: 0 for malloc and 0 for strcpy. If the store frees its inventory, your list’s names are gone too.",
+          {bad:true, earn:["mal","cpy"], hl:{inv:i, res:k, blk:invAddr[i]}});
+      } else {
+        const size = mode === "nonul" ? len : len + 1;
+        const addr = nextNew; nextNew += 0x20;
+        st.heap.push({addr, size, chars:Array(size).fill(null), over:null});
+        st.res[k].name = addr;
+        if (mode === "nonul") {
+          push("L5", `malloc(strlen(${q(esc(g.name))})) = ${size} bytes`,
+            `strlen gives ${len}. That holds the letters but leaves no byte for the '\\0'.`,
+            "Missing +1: lose 1 of the 2 pts. strcpy will write the \\0 past the end.",
+            {bad:true, earn:["mal"], hl:{inv:i, res:k, blk:addr}});
+        } else {
+          push("L5", `malloc(1 + strlen(${q(esc(g.name))})) = ${size} bytes`,
+            `strlen gives ${len}, which does not count the '\\0'. res[${k}].name now points to a new, empty block at ${hex(addr)} (green).`,
+            "+1 for the \\0, or lose 1 pt. 2 pts.",
+            {earn:["mal"], hl:{inv:i, res:k, blk:addr}});
+        }
+        const b = st.heap[st.heap.length - 1];
+        for (let c = 0; c < len; c++) b.chars[c] = g.name[c];
+        if (mode === "nonul") b.over = true; else b.chars[len] = "\\0";
+        push("L6", `strcpy(res[${k}].name, ${q(esc(g.name))})`,
+          mode === "nonul"
+            ? "The letters fit, but the '\\0' lands one byte past the block (dashed red). Undefined behavior."
+            : "Copies every char plus the '\\0' into the new block. Now the two strings are separate copies.",
+          "Strings copy with strcpy, never =. 1 pt.",
+          {bad: mode === "nonul", earn:["cpy"], hl:{inv:i, res:k, blk:addr}});
+      }
+
+      st.res[k].year = g.year;
+      push("L7", `res[${k}].year = ${g.year}`,
+        "An int copies with a plain =.",
+        "1 pt.", {earn:["yr"], hl:{inv:i, res:k}});
+
+      st.res[k].price = g.price;
+      push("L8", `res[${k}].price = ${g.price.toFixed(2)}`,
+        "A double copies with a plain = too. Only the char* needed malloc + strcpy.",
+        "1 pt.", {earn:["pr"], hl:{inv:i, res:k}});
+
+      st.nG++;
+      push("L9", `nG++ → ${st.nG}`,
+        `The next match goes in res[${st.nG}].`,
+        "Only inside the if, never in the loop header. 1 pt.", {earn:["ng"], hl:{res:k}});
+    }
+
+    st.i = n; st.loopDone = true;
+    push("L3", `i = ${n}: ${n} < ${n} is false → loop ends`,
+      `${st.nG} of ${n} games matched.`,
+      "Everything you had to write is done. The rest was given.");
+
+    const nG = st.nG;
+    st.resCap = nG; st.res = st.res.slice(0, nG);
+    push("L12", `res = realloc(res, ${nG} * sizeof(videogame_t))`,
+      nG === 0
+        ? "nG is 0, so this is realloc(res, 0). Not graded on this question."
+        : `Shrinks res from ${n} slots to ${nG}. The name blocks don’t move: realloc copies the structs, and the pointers inside them still point to the same strings.`,
+      "Given code. Shrink to the exact count.");
+
+    st.ptrNum = nG;
+    push("L13", `*ptrNumGames = ${nG}`,
+      "The caller learns the size through the pointer.",
+      "Write *ptrNumGames, not ptrNumGames. Given code.");
+
+    st.ret = true;
+    const tot = totalFor();
+    push("L14", "return res",
+      mode === "ok"
+        ? `The caller gets ${nG} structs, each with its own copy of the name.`
+        : mode === "shallow"
+          ? "The returned array shares every name with inventory. That is not a deep copy."
+          : "Every copied name is missing its terminator inside the block. Printing it can run into other memory.",
+      `This version scores ${tot}/10.`, {bad: mode !== "ok"});
+    return out;
+  }
+
+  function render(){
+    const s = steps[cur], sn = s.snap, prev = cur > 0 ? steps[cur-1].snap : null;
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").innerHTML = s.title;
+    $("what").innerHTML = s.what;
+    const r = $("rule"); r.innerHTML = esc(s.rule); r.className = "rule" + (s.bad ? " bad" : "");
+
+    $("code").innerHTML = codeLines().map(([id, txt, cls]) => {
+      let c = "ln";
+      if (cls === "g") c += " given";
+      if (cls === "t") c += " trapline";
+      if (id === s.line) c += " on";
+      return `<span class="${c}">${esc(txt)}</span>`;
+    }).join("");
+
+    const vs = [["n", games.length], ["i", sn.i], ["nG", sn.nG], ["*ptrNumGames", sn.ptrNum]];
+    const pv = prev ? {i:prev.i, nG:prev.nG, "*ptrNumGames":prev.ptrNum} : {};
+    $("vars").innerHTML = vs.map(([k, v]) => {
+      const show = v === null ? "–" : v;
+      const ch = prev && k !== "n" && pv[k] !== v ? " changed" : "";
+      return `<span class="var${ch}">${k} = ${show}</span>`;
+    }).join("");
+
+    const shared = new Set(sn.res.map(x => x.name).filter(a => a !== null && a < NEW_BASE));
+    let h = "";
+    h += `<div class="memhead"><b>inventory</b> (given, ${games.length} structs)</div><div class="tbl"><table class="mem"><tr><th></th><th>name</th><th>year</th><th>price</th></tr>`;
+    games.forEach((g, k) => {
+      const a = INV_BASE + k*0x20;
+      const out = g.year < 1980 || g.year >= 1990;
+      const done = sn.i !== null && (k < sn.i || sn.loopDone);
+      const cls = (s.hl.inv === k ? "hl" : "") + (done && out ? " out" : "");
+      h += `<tr class="${cls}"><td class="idx">[${k}]</td><td><span class="addr${shared.has(a) ? " shared" : ""}">${hex(a)}</span></td><td>${g.year}</td><td>${g.price.toFixed(2)}</td></tr>`;
+    });
+    h += `</table></div>`;
+    h += `<div class="memhead">inventory’s name strings</div><div class="blocks">`;
+    games.forEach((g, k) => {
+      const a = INV_BASE + k*0x20;
+      const cls = "blk" + (s.hl.blk === a ? " hl" : "") + (shared.has(a) ? " sharedblk" : "");
+      h += `<div class="${cls}"><span class="lab">${hex(a)}</span>${[...g.name].map(ch => `<span class="c">${ch === " " ? "␣" : esc(ch)}</span>`).join("")}<span class="c nul">\\0</span></div>`;
+    });
+    h += `</div>`;
+
+    if (sn.resCap === 0 && sn.nG === null) {
+      h += `<div class="memhead"><b>res</b></div><div class="none">Not allocated yet.</div>`;
+    } else {
+      h += `<div class="memhead"><b>res</b> at ${hex(RES_BASE)} (${sn.resCap} slot${sn.resCap === 1 ? "" : "s"})</div>`;
+      if (sn.resCap === 0) h += `<div class="none">0 slots.</div>`;
+      else {
+        h += `<div class="tbl"><table class="mem"><tr><th></th><th>name</th><th>year</th><th>price</th></tr>`;
+        sn.res.forEach((x, k) => {
+          const nm = x.name === null ? `<span class="garb">?</span>` : `<span class="addr${x.name < NEW_BASE ? " shared" : ""}">${hex(x.name)}</span>`;
+          const yr = x.year === null ? `<span class="garb">?</span>` : x.year;
+          const pr = x.price === null ? `<span class="garb">?</span>` : x.price.toFixed(2);
+          h += `<tr class="${s.hl.res === k ? "hl" : ""}"><td class="idx">[${k}]</td><td>${nm}</td><td>${yr}</td><td>${pr}</td></tr>`;
+        });
+        h += `</table></div>`;
+      }
+    }
+
+    if (mode !== "shallow") {
+      h += `<div class="memhead">new name blocks (your malloc)</div>`;
+      if (!sn.heap.length) h += `<div class="none">None yet.</div>`;
+      else {
+        h += `<div class="blocks">`;
+        sn.heap.forEach(b => {
+          h += `<div class="blk new${s.hl.blk === b.addr ? " hl" : ""}"><span class="lab">${hex(b.addr)}</span>` +
+            b.chars.map(ch => ch === null ? `<span class="c empty">·</span>` : ch === "\\0" ? `<span class="c nul">\\0</span>` : `<span class="c">${ch === " " ? "␣" : esc(ch)}</span>`).join("") +
+            (b.over ? `<span class="c over">\\0</span>` : "") + `</div>`;
+        });
+        h += `</div>`;
+      }
+    }
+    if (sn.ret) h += `<div class="done">Returned res. *ptrNumGames = ${sn.ptrNum}.</div>`;
+    $("mem").innerHTML = h;
+
+    const got = new Set();
+    for (let j = 0; j <= cur; j++) steps[j].earn.forEach(k => got.add(k));
+    let sum = 0;
+    $("rub").innerHTML = RUBRIC.map(r => {
+      const e = earnedPts(r.k), has = got.has(r.k);
+      if (has) sum += e;
+      const lost = has && e < r.p;
+      return `<li class="${has ? "got" : ""}${lost ? " lost" : ""}"><span class="mk">${has ? (lost ? "✗" : "✓") : ""}</span><span>${esc(r.t)}</span><span class="pts">${has ? e : "–"}/${r.p}</span></li>`;
+    }).join("");
+    $("total").textContent = `${sum} / 10 so far`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const targets = RUBRIC.map(r => ({label:r.t.split(" (")[0], idx:steps.findIndex(s => s.earn.includes(r.k))}));
+    targets.push({label:"loop ends", idx:steps.findIndex(s => s.snap.loopDone)});
+    targets.push({label:"realloc", idx:steps.findIndex(s => s.line === "L12")});
+    targets.push({label:"return", idx:steps.length - 1});
+    targets.filter(t => t.idx >= 0).forEach(t => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = t.label;
+      b.addEventListener("click", () => { cur = t.idx; render(); });
+      wrap.appendChild(b);
+    });
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    buildJumps();
+    render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "TEXTAREA") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+
+  $("input").value = DEFAULT.map(g => `${g.name}, ${g.year}, ${g.price}`).join("\n");
+  $("loadBtn").addEventListener("click", () => {
+    const lines = $("input").value.split("\n").map(l => l.trim()).filter(Boolean);
+    const err = $("err"); err.textContent = "";
+    if (!lines.length) { err.textContent = "Add at least one game: name, year, price."; return; }
+    if (lines.length > 8) { err.textContent = "Use 8 games or fewer so the trace stays short."; return; }
+    const parsed = [];
+    for (let j = 0; j < lines.length; j++) {
+      const parts = lines[j].split(",");
+      if (parts.length < 3) { err.textContent = `Line ${j+1} needs three parts: name, year, price.`; return; }
+      const price = parseFloat(parts.pop()), year = parseInt(parts.pop(), 10), name = parts.join(",").trim();
+      if (!name || name.length > 16) { err.textContent = `Line ${j+1}: name must be 1 to 16 characters.`; return; }
+      if (!Number.isFinite(year)) { err.textContent = `Line ${j+1}: year must be a whole number.`; return; }
+      if (!Number.isFinite(price)) { err.textContent = `Line ${j+1}: price must be a number.`; return; }
+      parsed.push({name, year, price});
+    }
+    games = parsed;
+    rebuild(false);
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

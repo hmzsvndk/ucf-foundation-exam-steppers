@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why an Insertion-Sort Base Case Speeds Up Merge/Quick Sort (Summer 2019 AAT B2)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc; --grid:#eeede8;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --s1:#2a78d6; --s2:#eb6834; --stack:#f5f3ee; --cut:#d4d2ca;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e; --grid:#2c2c30;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --s1:#3987e5; --s2:#d95926; --stack:#2a2a2d; --cut:#3d3d42;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:4px 9px}
+  .jumps button.on{border-color:var(--accent);color:var(--accent);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+
+  .why h2{font-size:16px;margin:0 0 6px}
+  .why p{margin:0 0 8px}
+  .rule{border-left:3px solid var(--accent);padding:6px 10px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:8px 0}
+  .rule.ok{border-color:var(--ok);background:var(--ok-bg)}
+  code{font-family:var(--mono);font-size:.92em}
+
+  /* recursion tree */
+  .tree{display:flex;flex-direction:column;gap:3px}
+  .lvl{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center}
+  .row{display:flex;gap:2px;height:22px}
+  .seg{flex:1;border-radius:3px;background:var(--s1);display:flex;align-items:center;justify-content:center;font:10px var(--mono);color:#fff;min-width:0;overflow:hidden}
+  .seg.leaf{background:var(--s2)}
+  .seg.gone{background:var(--cut);color:transparent}
+  .lvl .cnt{font:12px var(--mono);color:var(--muted);white-space:nowrap}
+  .lvl .cnt b{color:var(--ink)}
+  .lvl.hot .cnt b{color:var(--accent)}
+  .key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+
+  /* call frame diagram */
+  .frames{display:flex;flex-direction:column-reverse;gap:3px;max-width:340px}
+  .fr{font:12px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--stack);display:flex;justify-content:space-between}
+  .fr.new{border-color:var(--accent);background:var(--accent-bg)}
+  .ovh{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){.ovh{grid-template-columns:1fr}}
+  ul.tick{margin:0;padding-left:18px;font-size:14px}
+  ul.tick li{margin:2px 0}
+  .ins{display:flex;gap:2px;flex-wrap:wrap}
+  .ins span{width:22px;height:22px;border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px var(--mono);background:var(--bg)}
+  .ins span.k{background:var(--s2);color:#fff;border-color:var(--s2)}
+
+  /* charts */
+  .chart{position:relative}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .gl{stroke:var(--grid);stroke-width:1}
+  .axl{font:11px var(--mono);fill:var(--muted)}
+  .bar1{fill:var(--s1)} .bar2{fill:var(--s2)}
+  .hit{fill:transparent;cursor:default}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:12px var(--mono);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:5}
+  table.data{border-collapse:collapse;font:12px var(--mono);width:100%;margin-top:6px}
+  table.data th,table.data td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:right}
+  table.data th:first-child,table.data td:first-child{text-align:left}
+  details summary{cursor:pointer;font-size:13px;color:var(--muted);margin-top:6px}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+
+  .answer p{margin:0 0 8px;font-size:15px}
+  .answer ol{margin:4px 0;padding-left:20px}
+
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try select,.try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .out{font:13px var(--mono);background:var(--stack);border-radius:6px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Why does an insertion-sort base case make Merge/Quick Sort faster? (5 pts)</h1>
+  <div class="sub">Summer 2019 · AAT Part B · Q2 · DSN (Sorting) · explanation question · ← / → keys step</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+  <div class="card" id="vis"></div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="try">
+      <label>array size n<select id="inN"></select></label>
+      <label>base-case size k<select id="inK"></select></label>
+      <button id="load" class="primary">Show</button>
+    </div>
+    <div class="out" id="out"></div>
+    <div id="tryTree" style="margin-top:8px"></div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+// ---- measured in C (gcc -O2, random ints) on a shared cloud machine ----
+const SMALL = [ // ns per sort of one array of size n, best of 3 × 200,000 runs
+  {n:4, ins:10, mer:46}, {n:8, ins:75, mer:168}, {n:16, ins:216, mer:480},
+  {n:32, ins:494, mer:947}, {n:64, ins:1113, mer:2091}, {n:128, ins:3166, mer:4985}];
+const FULL = [ // n = 200,000, best of 41 runs, ms
+  {k:1, mer:18.6, q:14.8}, {k:4, mer:17.6, q:16.2}, {k:16, mer:16.2, q:13.5},
+  {k:48, mer:12.3, q:12.4}, {k:128, mer:12.0, q:9.7}, {k:1024, mer:19.3, q:16.9}];
+
+const $ = id => document.getElementById(id);
+const tip = $("tip");
+function bindTips(root){
+  root.querySelectorAll("[data-tip]").forEach(el=>{
+    el.addEventListener("mousemove", e=>{ tip.textContent = el.dataset.tip; tip.style.display="block"; tip.style.left=(e.pageX+12)+"px"; tip.style.top=(e.pageY-28)+"px"; });
+    el.addEventListener("mouseleave", ()=>{ tip.style.display="none"; });
+  });
+}
+
+// merge sort recursion tree (split until size <= k)
+function treeLevels(n, k){
+  const lv = []; let cur = [n];
+  while (cur.length){
+    lv.push(cur);
+    const nx = [];
+    cur.forEach(s => { if (s > k){ const a = Math.ceil(s/2); nx.push(a, s-a); } });
+    cur = nx;
+  }
+  return lv;
+}
+function callsOf(n,k){ return treeLevels(n,k).reduce((a,l)=>a+l.length,0); }
+function treeHTML(n, k, ghostBelow){
+  // ghostBelow: if set (=1), draw the full k=1 tree and grey the levels removed by cutoff k
+  const full = treeLevels(n, ghostBelow ? 1 : k);
+  const cutDepth = treeLevels(n, k).length;  // levels kept
+  let total = 0;
+  const rows = full.map((l,d) => {
+    total += l.length;
+    const gone = ghostBelow && d >= cutDepth;
+    const isLeafLvl = !gone && d === (ghostBelow ? cutDepth-1 : full.length-1);
+    const show = l.length <= 64;
+    const segs = show ? l.map(s=>`<div class="seg ${gone?"gone":isLeafLvl&&k>1?"leaf":""}" data-tip="subarray size ${s}${gone?" — call removed":""}">${l.length<=16?s:""}</div>`).join("")
+                      : `<div class="seg ${gone?"gone":isLeafLvl&&k>1?"leaf":""}" style="flex:1" data-tip="${l.length} calls of size ~${l[0]}">${l.length} calls</div>`;
+    return `<div class="lvl${l[0]<=4&&!gone?" hot":""}"><div class="row">${segs}</div><div class="cnt">${gone?"<s>":""}<b>${l.length}</b> call${l.length>1?"s":""} · size ${l[0]}${gone?"</s>":""}</div></div>`;
+  }).join("");
+  return `<div class="tree">${rows}</div>`;
+}
+
+function barChart(data, keys, names, cls, yLabel, xKey, xFmt){
+  const W = 640, H = 230, L = 52, B = 28, T = 10, R = 8;
+  const max = Math.max(...data.flatMap(d=>keys.map(k=>d[k])));
+  const nice = (()=>{ const p = Math.pow(10, Math.floor(Math.log10(max))); const m = max/p; return (m<=2?2:m<=5?5:10)*p; })();
+  const gw = (W-L-R)/data.length, bw = Math.min(26, (gw-10)/keys.length);
+  let g = "";
+  for (let t=0;t<=4;t++){ const v = nice*t/4, y = T + (H-T-B)*(1-v/nice); g += `<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text class="axl" x="${L-6}" y="${y+4}" text-anchor="end">${+v.toFixed(1)}</text>`; }
+  data.forEach((d,i)=>{
+    const x0 = L + i*gw + (gw - bw*keys.length - 2*(keys.length-1))/2;
+    keys.forEach((k,j)=>{
+      const h = (H-T-B)*d[k]/nice, x = x0 + j*(bw+2), y = H-B-h;
+      g += `<path class="${cls[j]}" d="M${x},${H-B} V${y+4} Q${x},${y} ${x+4},${y} H${x+bw-4} Q${x+bw},${y} ${x+bw},${y+4} V${H-B} Z"/>`;
+      g += `<rect class="hit" x="${x-3}" y="${T}" width="${bw+6}" height="${H-T-B}" data-tip="${xFmt(d[xKey])}: ${names[j]} ${d[k]} ${yLabel}"/>`;
+    });
+    g += `<text class="axl" x="${L+i*gw+gw/2}" y="${H-B+16}" text-anchor="middle">${xFmt(d[xKey])}</text>`;
+  });
+  g += `<text class="axl" x="6" y="${(H-B)/2}" text-anchor="middle" transform="rotate(-90 6 ${(H-B)/2})">${yLabel}</text>`;
+  const legend = keys.length > 1 ? `<div class="legend">${names.map((n,j)=>`<span><span class="sw" style="background:var(${j?"--s2":"--s1"})"></span>${n}</span>`).join("")}</div>` : "";
+  const table = `<details><summary>Table view</summary><table class="data"><tr><th>${xKey}</th>${names.map(n=>`<th>${n}</th>`).join("")}</tr>${data.map(d=>`<tr><td>${xFmt(d[xKey])}</td>${keys.map(k=>`<td>${d[k]}</td>`).join("")}</tr>`).join("")}</table></details>`;
+  return `${legend}<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>${table}`;
+}
+
+const STEPS = [
+  { jump:"The puzzle", title:"The puzzle: O(n²) beats O(n log n)?",
+    text:`<p>Big-O only describes how time <b>grows for large n</b>. It throws away constant factors — the real cost of each step. For <b>small</b> n, those constants decide who wins.</p>
+      <div class="rule">So the question is really: what extra cost does Merge/Quick Sort pay on small arrays that Insertion Sort doesn't?</div>`,
+    vis:()=>`<div class="label">Measured: time to sort ONE small array (ns)</div>${barChart(SMALL,["ins","mer"],["insertion sort","merge sort"],["bar2","bar1"],"ns","n",n=>"n="+n)}
+      <div class="note">On small arrays insertion sort was ~2× faster at every size tried (4 to 128) on this machine. Where exactly the lines cross depends on the computer; textbooks quote 20–50.</div>` },
+  { jump:"Calls for n = 32", title:"Merge sort on 32 values makes 63 function calls",
+    text:`<p>Every split is a new recursive call. For n = 32: 1 + 2 + 4 + 8 + 16 + 32 = <b>63 calls</b> (2n − 1).</p>
+      <div class="rule">Most calls are at the <b>bottom</b>: 56 of the 63 calls work on subarrays of size 4 or less — tiny jobs that each pay the full price of a call.</div>`,
+    vis:()=>`<div class="label">Recursion tree, n = 32, base case size 1 (hover a box)</div>${treeHTML(32,1)}` },
+  { jump:"Cost of a call", title:"What one function call costs",
+    text:`<p>Before a recursive call does any sorting work, the machine has to:</p>
+      <ul class="tick"><li>allocate a new <b>stack frame</b></li><li><b>copy the parameters</b> (array pointer, low, high) into it</li><li>save the return address and jump</li><li>on return: pop the frame and jump back</li></ul>
+      <div class="rule">For a size-1 or size-2 subarray, this overhead is bigger than the actual sorting work.</div>`,
+    vis:()=>`<div class="ovh"><div><div class="label">Call stack while sorting a size-2 piece</div>
+      <div class="frames"><div class="fr"><span>mergeSort(a, 0, 31)</span><span>size 32</span></div><div class="fr"><span>mergeSort(a, 0, 15)</span><span>size 16</span></div><div class="fr"><span>mergeSort(a, 0, 7)</span><span>size 8</span></div><div class="fr"><span>mergeSort(a, 0, 3)</span><span>size 4</span></div><div class="fr"><span>mergeSort(a, 0, 1)</span><span>size 2</span></div><div class="fr new"><span>mergeSort(a, 0, 0)</span><span>size 1 → returns</span></div></div></div>
+      <div><div class="label">Work done by that top call</div><p style="margin:0;font-size:14px">Push frame, copy 3 params, jump… just to find <code>low == high</code> and return. <b>Zero</b> comparisons.</p></div></div>` },
+  { jump:"Insertion sort", title:"Insertion sort: more steps, but each step is cheap",
+    text:`<p>Insertion sort on 32 values does about n²/4 ≈ 256 compare/shift steps on average — more steps than merge sort's ~n log n = 160.</p>
+      <p>But they're all inside <b>one</b> function: a tight loop over neighbouring array cells (fast, cache-friendly), no calls, no extra arrays to copy into.</p>
+      <div class="rule">More steps × cheap steps can beat fewer steps × expensive steps. That's the whole trick.</div>`,
+    vis:()=>`<div class="label">One function, one loop — sorted part grows left to right</div><div class="ins">${[3,7,12,18,21,9,30,5,14,2,25,11].map((v,i)=>`<span class="${i<5?"k":""}">${v}</span>`).join("")}</div>
+      <div class="note">Orange = already sorted. The next value (9) slides left through a few neighbours — just local reads and writes.</div>` },
+  { jump:"Cut the tree", title:"The hybrid cuts off the bottom of the tree",
+    text:`<p>With a base case of size ≤ 32, a 1024-element merge sort stops splitting once a piece has 32 values and insertion-sorts it.</p>
+      <div class="rule ok">Calls drop from <b>2047</b> to <b>63</b>. Every grey level is replaced by one quick insertion sort per orange box. We're <b>substituting something slow</b> (a recursive sort of ~32 values) <b>with something faster</b> (insertion sort of ~32 values).</div>`,
+    vis:()=>`<div class="label">n = 1024, cutoff k = 32 — grey = calls that no longer happen</div>${treeHTML(1024,32,true)}
+      <div class="key"><span><span class="sw" style="background:var(--s1)"></span>recursive call (kept)</span><span><span class="sw" style="background:var(--s2)"></span>insertion-sorted base case</span><span><span class="sw" style="background:var(--cut)"></span>removed calls</span></div>` },
+  { jump:"Measured", title:"Measured: full sort of 200,000 numbers",
+    text:`<p>Same C code, only the base-case size changes. Merge sort goes from about 18.6 ms with a size-1 base case to about 12 ms with a cutoff of 48–128. Quick sort improves the same way.</p>
+      <div class="rule">Too large a base case gets slower again (k = 1024): insertion sort's n² finally takes over. Pick k near the <b>tipping point</b> where the two sorts cost the same — usually 20–50.</div>`,
+    vis:()=>`<div class="label">Time to sort n = 200,000 random ints (ms) vs base-case size k</div>${barChart(FULL,["mer","q"],["merge sort","quick sort"],["bar1","bar2"],"ms","k",k=>"k="+k)}
+      <div class="note">Best of 41 runs, gcc -O2. Run on a shared cloud machine, so expect ±10% noise between bars — look at the overall U-shape, not single bars.</div>` },
+  { jump:"Exam answer", title:"What to write (full credit)",
+    text:`<div class="answer"><p>Recursive calls are expensive: every call allocates a stack frame, copies the parameters and jumps there and back. Most of Merge/Quick Sort's calls happen on tiny subarrays — an array of 32 values alone generates 31+ more calls — and for those the call overhead outweighs the actual sorting work.</p>
+      <p>Insertion sort does more steps (O(n²)), but they are fast steps: one function, no calls, quick local array accesses. For small n (≈ 20–50) it is actually faster.</p>
+      <p>So making the base case larger <b>replaces a slower part of the algorithm (recursively sorting ~30 values) with a faster one (insertion-sorting them)</b>, which speeds up the whole sort. The best cutoff is near the point where the two sorts take equal time.</p></div>
+      <div class="rule ok">The grading crux: for small arrays, recursion overhead makes merge/quick sort slower than a simple sort with no calls and quick array accesses → substituting slow for fast speeds up the whole algorithm.</div>`,
+    vis:()=>`<div class="label">The argument in one line</div><p style="margin:0">Big-O ignores constants → small subarrays are dominated by call overhead → insertion sort is faster there → swap it in at the bottom of the recursion → fewer calls, faster overall.</p>` },
+];
+
+let step = 0;
+function render(){
+  const s = STEPS[step];
+  $("why").innerHTML = `<h2>${s.title}</h2>${s.text}`;
+  $("vis").innerHTML = s.vis();
+  bindTips($("vis"));
+  $("stepno").textContent = `Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled = step===0; $("next").disabled = step===STEPS.length-1;
+  [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on", i===step));
+}
+$("jumps").innerHTML = STEPS.map((s,i)=>`<button data-i="${i}">${s.jump}</button>`).join("");
+$("jumps").addEventListener("click", e=>{ const i=e.target.dataset.i; if(i!==undefined){step=+i;render();} });
+$("next").onclick = ()=>{ if(step<STEPS.length-1){step++;render();} };
+$("back").onclick = ()=>{ if(step>0){step--;render();} };
+document.addEventListener("keydown", e=>{
+  if (["INPUT","SELECT"].includes(e.target.tagName)) return;
+  if (e.key==="ArrowRight") $("next").click();
+  if (e.key==="ArrowLeft") $("back").click();
+});
+
+// try your own
+[16,32,64,128,256,1024,4096,65536,1000000].forEach(n=>$("inN").insertAdjacentHTML("beforeend",`<option ${n===1024?"selected":""}>${n}</option>`));
+[1,2,4,8,16,32,48,64,128].forEach(k=>$("inK").insertAdjacentHTML("beforeend",`<option ${k===32?"selected":""}>${k}</option>`));
+function tryIt(){
+  const n = +$("inN").value, k = +$("inK").value;
+  const pure = callsOf(n,1), hyb = callsOf(n,k);
+  const leaves = treeLevels(n,k).flat().filter(s=>s<=k).length;
+  const leafSize = n / Math.max(1,leaves);
+  const insWork = k>1 ? Math.round(leaves * leafSize*leafSize/4) : 0;
+  $("out").textContent =
+`merge sort, base case size 1 : ${pure.toLocaleString()} calls
+merge sort, base case size ${k}${" ".repeat(Math.max(0,3-String(k).length))}: ${hyb.toLocaleString()} calls  (${(100*(1-hyb/pure)).toFixed(1)}% of calls removed)
+insertion-sorted pieces      : ${leaves.toLocaleString()} pieces of ~${+leafSize.toFixed(1)} values
+insertion work               : ≈ ${insWork.toLocaleString()} cheap compare/shift steps (≈ n·k/4)`;
+  $("tryTree").innerHTML = n <= 1024 ? `<div class="label">Tree (grey = removed calls)</div>${treeHTML(n,k,true)}` : `<div class="note">Tree drawing shown for n ≤ 1024.</div>`;
+  bindTips($("tryTree"));
+}
+$("load").onclick = tryIt;
+render(); tryIt();
+</script>
+</body>
+</html>

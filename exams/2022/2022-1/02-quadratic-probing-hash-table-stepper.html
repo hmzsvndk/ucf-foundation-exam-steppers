@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadratic Probing — Hash Table Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e3df;--acc:#2f5bd3;--accbg:#e9effc;--hl:#fff1b8;--hlb:#d9a900;--bad:#c62828;--badbg:#fdecec;--ok:#1f8a4c;--okbg:#e7f6ee;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1d1d20;--ink:#ececef;--mute:#9a9aa2;--line:#34343a;--acc:#7da2ff;--accbg:#1f2a44;--hl:#4a3d0a;--hlb:#d6a800;--bad:#ff6b6b;--badbg:#3a1c1c;--ok:#4cc27f;--okbg:#173225}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;font-weight:600}
+code,.m{font-family:var(--mono);font-size:.92em}
+.key{border-left:3px solid var(--acc);padding-left:10px;font-size:14px}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.count{color:var(--mute);font-size:13px;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{font-size:12.5px;padding:3px 9px}
+.btns button.cur{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.exp h2{font-size:16px;margin:0 0 4px}
+.exp p{margin:0}
+.table{display:grid;grid-template-columns:repeat(var(--n),1fr);border:1.5px solid var(--ink);border-radius:4px;overflow:hidden}
+.cell{min-height:44px;border-right:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:12.5px;text-align:center;padding:2px;word-break:break-word;background:var(--card)}
+.cell:last-child{border-right:none}
+.cell.probe-bad{background:var(--badbg);color:var(--bad);font-weight:600}
+.cell.probe-ok{background:var(--hl)}
+.cell.placed{background:var(--okbg);color:var(--ok);font-weight:700}
+.idx{display:grid;grid-template-columns:repeat(var(--n),1fr);font:12px var(--mono);color:var(--mute);text-align:center;margin-top:3px}
+.math{font:14px var(--mono);margin-top:12px;line-height:1.9}
+.math .r{font-weight:700}
+.math .bad{color:var(--bad)}
+.math .ok{color:var(--ok)}
+.math .dim{color:var(--mute)}
+.list{display:grid;grid-template-columns:auto auto auto auto;gap:2px 14px;font-size:13.5px;align-items:center}
+.list .h{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.list .now{background:var(--hl);border-radius:4px;padding:0 4px}
+.list .m{font-size:13px}
+.try textarea,.try input{font:13px var(--mono);width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);margin:3px 0 8px}
+.try textarea{height:110px;resize:vertical}
+.try label{font-size:13px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Quadratic probing — step through the inserts</h1>
+  <div class="sub">FE Spring 2022 · Section B Q2 (ALG Hash Tables, 5 pts) · checked against the answer key · ← / → keys work</div>
+
+  <div class="card key"><b>The rule:</b> try <code>(h + i²) % size</code> for i = 0, 1, 2, 3 … → offsets <b>+0, +1, +4, +9, +16</b>. Always add to the <b>home index</b> <code>h % size</code>, never to the last cell you tried.</div>
+
+  <div class="card">
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <span class="count" id="count"></span>
+      <button id="next" class="pri">Next ▶</button>
+    </div>
+    <div class="btns" id="jumps"></div>
+  </div>
+
+  <div class="card exp" id="exp"></div>
+
+  <div class="card">
+    <div class="label">Hash table</div>
+    <div class="table" id="table"></div>
+    <div class="idx" id="idx"></div>
+    <div class="math" id="math"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Insert order</div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="card try">
+    <div class="label">Try your own</div>
+    <label>One per line: <code>word hashValue</code></label>
+    <textarea id="inItems">Wicked 35429
+Cheesy 171745742
+Lasagna 72457241
+For 559079
+Dinner 96879</textarea>
+    <label>Table size</label>
+    <input id="inSize" value="10" style="width:90px">
+    <div>
+      <button id="load" class="pri">Load</button>
+      <button id="reset">Exam example</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const EX_ITEMS = [["Wicked",35429],["Cheesy",171745742],["Lasagna",72457241],["For",559079],["Dinner",96879]];
+const EX_SIZE = 10;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let steps = [], cur = 0, items = [], size = 10;
+
+function build(){
+  const S = [], table = Array(size).fill(null), where = Array(items.length).fill(null);
+  const snap = (o) => S.push(Object.assign({table: table.slice(), where: where.slice(), probes: [], k: null, tag: null, mark: null}, o));
+
+  snap({title: "Start", text: `Empty table of size ${size}. Insert the strings in order, top to bottom.`, tag: "Start"});
+
+  items.forEach(([w, h], k) => {
+    const home = h % size;
+    const probes = [];
+    snap({k, title: `Insert "${esc(w)}"`, text: `Home index = <code>${h} % ${size} = ${home}</code>${size === 10 ? " (just the last digit)" : ""}.`, probes: [], tag: w});
+    let placed = false;
+    for (let i = 0; i < size; i++){
+      const raw = home + i*i, idx = raw % size;
+      const free = table[idx] === null;
+      probes.push({i, raw, idx, free, by: table[idx]});
+      if (free){
+        table[idx] = w; where[k] = idx;
+        snap({k, probes: probes.slice(), mark: {idx, kind: "placed"},
+          title: `"${esc(w)}" → cell ${idx}`,
+          text: i === 0
+            ? `Cell ${idx} is empty → place it. No collision.`
+            : `i = ${i}: <code>(${home} + ${i*i}) % ${size} = ${idx}</code>. Cell ${idx} is empty → place it.${raw >= size ? ` The <code>% ${size}</code> is the "standard technique" — it wraps past the end back to the front.` : ""}`});
+        placed = true;
+        break;
+      } else {
+        snap({k, probes: probes.slice(), mark: {idx, kind: "bad"},
+          title: `Cell ${idx} is taken`,
+          text: i === 0
+            ? `Cell ${idx} already holds "${esc(table[idx])}" → collision. Next try i = 1 → home + 1.`
+            : `i = ${i}: <code>(${home} + ${i*i}) % ${size} = ${idx}</code> holds "${esc(table[idx])}" → collision. Next try i = ${i+1} → home + ${(i+1)*(i+1)}.`});
+      }
+    }
+    if (!placed){
+      snap({k, probes: probes.slice(), title: `"${esc(w)}" can't be placed`, text: `Quadratic probing tried ${size} offsets and never hit an empty cell — it doesn't always visit every cell. (Won't happen on the FE example.)`});
+    }
+  });
+
+  snap({title: "Final table", text: `Done. Each string in the right cell = 1 pt.`, tag: "Final", done: true});
+  return S;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length - 1;
+  document.getElementById("exp").innerHTML = `<h2>${s.title}</h2><p>${s.text}</p>`;
+
+  const t = document.getElementById("table");
+  t.style.setProperty("--n", size);
+  document.getElementById("idx").style.setProperty("--n", size);
+  t.innerHTML = s.table.map((v, i) => {
+    let cls = "";
+    if (s.mark && s.mark.idx === i) cls = s.mark.kind === "placed" ? "placed" : "probe-bad";
+    return `<div class="cell ${cls}">${v === null ? "" : esc(v)}</div>`;
+  }).join("");
+  document.getElementById("idx").innerHTML = s.table.map((_, i) => `<div>${i}</div>`).join("");
+
+  let m = "";
+  if (s.k !== null){
+    const [w, h] = items[s.k], home = h % size;
+    m += `<div><span class="dim">home =</span> ${h} % ${size} = <span class="r">${home}</span></div>`;
+    s.probes.forEach(p => {
+      m += `<div>i=${p.i}: (${home} + ${p.i*p.i}) % ${size} = <span class="r">${p.idx}</span> → ` +
+        (p.free ? `<span class="ok">empty ✓</span>` : `<span class="bad">taken by ${esc(p.by)} ✗</span>`) + `</div>`;
+    });
+  }
+  document.getElementById("math").innerHTML = m;
+
+  let l = `<span class="h">String</span><span class="h">hash</span><span class="h">home</span><span class="h">cell</span>`;
+  items.forEach(([w, h], k) => {
+    const now = s.k === k ? " now" : "";
+    const cell = s.where[k] === null ? "—" : `<b>${s.where[k]}</b>`;
+    l += `<span class="${now}">${esc(w)}</span><span class="m">${h}</span><span class="m">${h % size}</span><span class="m">${cell}</span>`;
+  });
+  document.getElementById("list").innerHTML = l;
+
+  let tagIdx = 0;
+  steps.forEach((x, k) => { if (x.tag && k <= cur) tagIdx = k; });
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("cur", +b.dataset.k === tagIdx));
+}
+
+function load(its, sz){
+  items = its; size = sz;
+  steps = build(); cur = 0;
+  document.getElementById("jumps").innerHTML = steps
+    .map((s, k) => s.tag ? `<button data-k="${k}">${esc(s.tag)}</button>` : "").join("");
+  document.querySelectorAll("#jumps button").forEach(b => b.onclick = () => { cur = +b.dataset.k; render(); });
+  render();
+}
+
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+document.getElementById("load").onclick = () => {
+  const err = document.getElementById("err");
+  const lines = document.getElementById("inItems").value.split("\n").map(x => x.trim()).filter(Boolean);
+  const its = [];
+  for (const ln of lines){
+    const m = ln.match(/^(.+?)\s+(\d+)$/);
+    if (!m) return err.textContent = `Can't read "${ln}" — use: word hashValue`;
+    its.push([m[1], Number(m[2])]);
+  }
+  const sz = parseInt(document.getElementById("inSize").value, 10);
+  if (!its.length) return err.textContent = "Add at least one line.";
+  if (!(sz >= 2 && sz <= 15)) return err.textContent = "Table size must be 2–15.";
+  if (its.length > sz) return err.textContent = "More strings than cells.";
+  err.textContent = "";
+  load(its, sz);
+  window.scrollTo({top:0, behavior:"smooth"});
+};
+document.getElementById("reset").onclick = () => {
+  document.getElementById("inItems").value = EX_ITEMS.map(x => x.join(" ")).join("\n");
+  document.getElementById("inSize").value = EX_SIZE;
+  document.getElementById("err").textContent = "";
+  load(EX_ITEMS, EX_SIZE);
+};
+load(EX_ITEMS, EX_SIZE);
+</script>
+</body>
+</html>

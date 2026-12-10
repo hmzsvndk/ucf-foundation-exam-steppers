@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Leak Stepper – FE Fall 2017 A1</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1f1f1f;--mut:#6b6b6b;--card:#fff;--line:#d8d6d0;--acc:#2f6fdb;--accbg:#e8f0fd;--hl:#fff3c4;--red:#c62828;--redbg:#fdecea;--grn:#2e7d32;--grnbg:#e8f5e9;--grey:#9e9e9e}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1a1a;--fg:#ececec;--mut:#a0a0a0;--card:#242424;--line:#3b3b3b;--acc:#7aa7f5;--accbg:#22314d;--hl:#4a4020;--red:#ef7a72;--redbg:#3d2120;--grn:#7fcf86;--grnbg:#1f3322;--grey:#777}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:0 0 8px}
+.ctrls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.jump button{font-size:13px;padding:4px 9px}
+.cnt{color:var(--mut);font-size:13px;margin-left:auto}
+pre.code{margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.cl{display:block;padding:0 6px;border-radius:4px;white-space:pre}
+.cl .n{color:var(--mut);display:inline-block;width:2.4em}
+.cl.cur{background:var(--hl);font-weight:600}
+.vars{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font:14px ui-monospace,Menlo,Consolas,monospace}
+.var b{color:var(--acc)}
+.blk{margin:10px 0 4px}
+.blkhead{font-size:13px;margin-bottom:3px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ptr{font:600 13px ui-monospace,Menlo,Consolas,monospace;color:var(--acc)}
+.tag{font-size:12px;padding:1px 7px;border-radius:10px}
+.tag.leak{background:var(--redbg);color:var(--red);font-weight:600}
+.tag.freed{background:var(--line);color:var(--mut)}
+.tag.ok{background:var(--grnbg);color:var(--grn)}
+.cells{display:flex;flex-wrap:wrap;border-left:2px solid var(--fg)}
+.cell{width:22px;height:26px;border:2px solid var(--fg);border-left:none;display:flex;align-items:center;justify-content:center;font:600 13px ui-monospace,Menlo,Consolas,monospace}
+.cell.new{background:var(--hl)}
+.cell.ovf{border-color:var(--red);color:var(--red);border-style:dashed}
+.blk.freed .cell{border-color:var(--grey);color:var(--grey)}
+.blk.freed .cells{border-left-color:var(--grey)}
+.blk.leak .cells{outline:2px solid var(--red);outline-offset:2px}
+.idx{display:flex;font:10px ui-monospace,monospace;color:var(--mut)}
+.idx span{width:22px;text-align:center}
+.out{font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:30px;white-space:pre-wrap}
+.step-title{font-weight:700;margin-bottom:4px}
+.rule{background:var(--accbg);border-radius:6px;padding:8px 10px;margin-top:6px;font-size:14px}
+.ans{background:var(--grnbg);border-left:4px solid var(--grn);border-radius:6px;padding:8px 10px;margin-top:8px;font-size:14px}
+.ans b{color:var(--grn)}
+.note{color:var(--mut);font-size:13px;margin-top:6px}
+.warn{background:var(--redbg);color:var(--red);border-radius:6px;padding:6px 10px;margin-top:8px;font-size:14px;font-weight:600}
+.form{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:14px}
+.form input{font:14px ui-monospace,Menlo,Consolas,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:100%}
+.legend{font-size:12px;color:var(--mut);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Memory Leak Stepper</h1>
+<div class="sub">FE Fall 2017 · Part A Q1 (DSN, dynamic memory) — step through the code one line at a time.</div>
+
+<div class="card">
+  <div class="ctrls">
+    <button id="back">◀ Back</button>
+    <button id="next" class="pri">Next ▶</button>
+    <button id="reset">Reset</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="ctrls jump" style="margin-top:8px" id="jumps"></div>
+</div>
+
+<div class="card">
+  <h2>What happens</h2>
+  <div id="expl"></div>
+</div>
+
+<div class="card">
+  <h2>Memory</h2>
+  <div class="vars" id="vars"></div>
+  <div id="mem"></div>
+  <div class="legend">Empty cell = uninitialized char · yellow = just written · red outline = leaked (no pointer to it)</div>
+</div>
+
+<div class="card">
+  <h2>Code</h2>
+  <pre class="code" id="code"></pre>
+</div>
+
+<div class="card">
+  <h2>Printed output</h2>
+  <div class="out" id="out"></div>
+</div>
+
+<div class="card">
+  <h2>Try your own</h2>
+  <div class="form">
+    <label for="inN">malloc size</label><input id="inN" type="number" min="1" max="24" value="16">
+    <label for="inS">chars put in str1 (one per line, '\0' added)</label><input id="inS" value="pass," maxlength="20">
+    <label for="inC">strcpy string</label><input id="inC" value="pass the exam!" maxlength="24">
+  </div>
+  <div class="ctrls" style="margin-top:8px">
+    <button id="run" class="pri">Run my version</button>
+    <button id="exam">Back to exam version</button>
+  </div>
+  <div class="note">Make the strcpy string longer than size − 1 to see a buffer overflow.</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let steps = [], cur = 0, codeLines = [];
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function chLit(c){return c==='\0' ? "'\\0'" : "'"+c+"'"}
+
+function build(n, init, cp){
+  const chars = init.split('').concat(['\0']);
+  codeLines = [
+    'int main(void)', '{',
+    `  char *str1 = malloc(sizeof(char) * ${n});`,
+    `  char *str2 = malloc(sizeof(char) * ${n});`, ''
+  ];
+  const L3 = 3, L4 = 4, firstAssign = 6;
+  chars.forEach((c,i)=>codeLines.push(`  str1[${i}] = ${chLit(c)};`));
+  codeLines.push('');
+  const base = codeLines.length + 1;
+  codeLines.push('  printf("%s ", str1);', '  str2 = str1;', '  printf("%s ", str2);',
+    '  str2 = NULL;', `  strcpy(str1, "${cp}");`, '  printf("%s\\n", str1);', '',
+    '  free(str1);', '  free(str2);', '', '  return 0;', '}');
+  const Lp1=base, Lasg=base+1, Lp2=base+2, Lnull=base+3, Lcpy=base+4, Lp3=base+5, Lf1=base+7, Lf2=base+8, Lret=base+10;
+
+  const st = {A:null, B:null, s1:'?', s2:'?', out:'', newc:[]};
+  const snap = (line, title, rule, extra={}) => {
+    steps.push(Object.assign({line, title, rule,
+      A: st.A && {cells:[...st.A.cells], status:st.A.status},
+      B: st.B && {cells:[...st.B.cells], status:st.B.status},
+      s1:st.s1, s2:st.s2, out:st.out, newc:[...st.newc]}, extra));
+    st.newc = [];
+  };
+  const write = (blk, i, c) => {
+    while (blk.cells.length <= i) blk.cells.push(undefined);
+    blk.cells[i] = c; st.newc.push(i);
+  };
+  const strOf = blk => { let s=''; for (const c of blk.cells){ if(c==='\0'||c===undefined) break; s+=c;} return s; };
+  steps = [];
+  snap(null, 'Start', 'Nothing allocated yet. Press Next.');
+
+  st.A = {cells:Array(n).fill(undefined), status:'live'}; st.s1='A';
+  snap(L3, `Line ${L3}: str1 = malloc(${n} chars)`, `malloc gives a new block of ${n} bytes on the heap and returns its address. The cells are <b>uninitialized</b> (garbage) — drawn empty. str1 holds that address.`);
+  st.B = {cells:Array(n).fill(undefined), status:'live'}; st.s2='B';
+  snap(L4, `Line ${L4}: str2 = malloc(${n} chars)`, `A <b>second, separate</b> block of ${n} bytes. str2 points to it.`);
+
+  chars.forEach((c,i)=>{
+    write(st.A, i, c);
+    const ov = i >= n;
+    snap(firstAssign+i, `Line ${firstAssign+i}: str1[${i}] = ${chLit(c)}`,
+      c==='\0' ? `Store the null terminator at index ${i}. Now str1 is the string "${esc(strOf(st.A))}" — printf/strcpy stop at '\\0'.`
+               : `Store ${esc(chLit(c))} at index ${i} of the block str1 points to.`,
+      ov ? {warn:`Buffer overflow: index ${i} is past the end of a ${n}-byte block (undefined behavior).`} : {});
+  });
+
+  st.out += strOf(st.A) + ' ';
+  snap(Lp1, `Line ${Lp1}: printf("%s ", str1)`, `Prints characters from str1 up to '\\0', then a space.`);
+
+  st.s2 = 'A';
+  snap(Lasg, `Line ${Lasg}: str2 = str1`, `Pointer assignment copies the <b>address</b>, not the characters. str2 now points at the same block as str1. Block B has <b>no pointer left</b> → it can never be freed → <b>memory leak</b>.`,
+    {cp:'a', ans:`<b>(a)</b> Draw two ${n}-cell boxes. str1 → box holding <code>${esc(init)}\\0</code> (rest empty). str2 → the <b>same</b> box. Second box: no arrow.<br><b>(b)</b> When str2 moves to str1's block, nothing points to the memory str2 originally pointed to, so it can never be freed.`});
+
+  st.out += strOf(st.A) + ' ';
+  snap(Lp2, `Line ${Lp2}: printf("%s ", str2)`, `str2 points to block A, so it prints the same string as str1.`);
+
+  st.s2 = 'NULL';
+  snap(Lnull, `Line ${Lnull}: str2 = NULL`, `str2 now points to nothing. Block A is still reachable through str1, so no new leak here.`);
+
+  cp.split('').concat(['\0']).forEach((c,i)=>write(st.A, i, c));
+  const need = cp.length + 1;
+  snap(Lcpy, `Line ${Lcpy}: strcpy(str1, "${esc(cp)}")`, `Copies ${cp.length} chars + '\\0' = ${need} bytes into block A, overwriting the old contents. ${need<=n?`${need} ≤ ${n}, so it fits.`:''}`,
+    need>n ? {warn:`Buffer overflow: needs ${need} bytes but the block only has ${n}. Writes past the end = undefined behavior.`} : {});
+
+  st.out += strOf(st.A) + '\n';
+  snap(Lp3, `Line ${Lp3}: printf("%s\\n", str1)`, `Prints the new string and a newline.`);
+
+  st.A.status = 'freed';
+  snap(Lf1, `Line ${Lf1}: free(str1)`, `Block A is returned to the heap. (str1 still holds the old address — a dangling pointer — but it isn't used again.)`);
+
+  snap(Lf2, `Line ${Lf2}: free(str2)`, `str2 is NULL here, not an address that came from malloc.`,
+    {cp:'c', ans:`<b>(c)</b> str2 is pointing to NULL (nothing), so it's not pointing to dynamically allocated memory. Attempting to free memory that isn't dynamically allocated may crash the program.`,
+     note:`Reality check: the C standard says free(NULL) does nothing, so this line won't actually crash on a normal compiler. Write the answer above for the point anyway. Block B is still never freed.`});
+
+  snap(Lret, `Line ${Lret}: return 0`, `Program ends. Block B was <b>never freed</b> — it was lost at line ${Lasg}.`);
+}
+
+function cellsHTML(blk, n, newc){
+  let idx='', cells='';
+  const len = Math.max(n, blk.cells.length);
+  for (let i=0;i<len;i++){
+    const c = blk.cells[i];
+    const txt = c===undefined ? '' : (c==='\0' ? '\\0' : esc(c));
+    const cls = ['cell']; if (newc.includes(i)) cls.push('new'); if (i>=n) cls.push('ovf');
+    cells += `<div class="${cls.join(' ')}" style="${c==='\0'?'font-size:11px':''}">${txt}</div>`;
+    idx += `<span>${i}</span>`;
+  }
+  return `<div class="idx">${idx}</div><div class="cells">${cells}</div>`;
+}
+
+function render(){
+  const s = steps[cur], n = +($('inN').dataset.n || 16);
+  $('cnt').textContent = `Step ${cur} / ${steps.length-1}`;
+  $('back').disabled = cur===0; $('next').disabled = cur===steps.length-1;
+
+  $('code').innerHTML = codeLines.map((t,i)=>`<span class="cl${s.line===i+1?' cur':''}"><span class="n">${i+1}:</span>${esc(t)}</span>`).join('');
+
+  const pv = v => v==='?' ? '<span style="color:var(--mut)">? (not set)</span>' : v==='NULL' ? 'NULL' : `→ block ${v}`;
+  $('vars').innerHTML = `<div class="var"><b>str1</b> ${pv(s.s1)}</div><div class="var"><b>str2</b> ${pv(s.s2)}</div>`;
+
+  let mem = '';
+  for (const k of ['A','B']){
+    const blk = s[k]; if (!blk) continue;
+    const ptrs = [s.s1===k?'str1':null, s.s2===k?'str2':null].filter(Boolean);
+    const leaked = blk.status==='live' && ptrs.length===0;
+    let tag = blk.status==='freed' ? '<span class="tag freed">freed</span>' : leaked ? '<span class="tag leak">LEAKED — nothing points here</span>' : '<span class="tag ok">in use</span>';
+    mem += `<div class="blk ${blk.status==='freed'?'freed':''} ${leaked?'leak':''}"><div class="blkhead"><span class="ptr">${ptrs.length?ptrs.join(', ')+' ⇒':'(no pointer)'}</span> block ${k} ${tag}</div>${cellsHTML(blk, n, s.newc.length && (k==='A') ? s.newc : [])}</div>`;
+  }
+  $('mem').innerHTML = mem || '<div class="note">Heap is empty.</div>';
+  $('out').textContent = s.out || '';
+
+  let e = `<div class="step-title">${esc(s.title)}</div><div class="rule">${s.rule}</div>`;
+  if (s.warn) e += `<div class="warn">${s.warn}</div>`;
+  if (s.ans) e += `<div class="ans">${s.ans}</div>`;
+  if (s.note) e += `<div class="note">${s.note}</div>`;
+  $('expl').innerHTML = e;
+}
+
+function jumps(){
+  const ia = steps.findIndex(s=>s.cp==='a'), ic = steps.findIndex(s=>s.cp==='c');
+  $('jumps').innerHTML = `<span style="font-size:13px;color:var(--mut)">Jump:</span>
+    <button data-i="${ia}">(a) state after line 14</button>
+    <button data-i="${ia}">(b) why it leaks</button>
+    <button data-i="${ic}">(c) line 21 crash</button>
+    <button data-i="${steps.length-1}">End</button>`;
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;render();});
+}
+
+function load(n, init, cp){
+  $('inN').dataset.n = n;
+  build(n, init, cp); cur = 0; jumps(); render();
+}
+
+$('next').onclick = ()=>{ if(cur<steps.length-1){cur++;render();} };
+$('back').onclick = ()=>{ if(cur>0){cur--;render();} };
+$('reset').onclick = ()=>{ cur=0; render(); };
+document.addEventListener('keydown', e=>{ if(e.target.tagName==='INPUT') return; if(e.key==='ArrowRight') $('next').click(); if(e.key==='ArrowLeft') $('back').click(); });
+$('run').onclick = ()=>{
+  let n = Math.max(1, Math.min(24, parseInt($('inN').value)||16));
+  $('inN').value = n;
+  load(n, $('inS').value.replace(/\\0/g,''), $('inC').value.replace(/["\\]/g,''));
+};
+$('exam').onclick = ()=>{ $('inN').value=16; $('inS').value='pass,'; $('inC').value='pass the exam!'; load(16,'pass,','pass the exam!'); };
+load(16, 'pass,', 'pass the exam!');
+</script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trie stepper (Fall 2023 B3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --ptr:#2357c6; --ptr-bg:#e3ebfb; --done:#1f7f6a; --done-bg:#dff3ee; --garb:#9aa3b2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1100px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-left:auto;font-size:.9rem}
+.opts input{padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code);max-width:100%}
+.opts #wIn{width:19em}.opts #dIn{width:9em}
+.opts .msg{color:var(--red);font-size:.85rem}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:72ch}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.answers{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;align-items:baseline}
+.ans{font-size:.9rem;color:var(--muted)}
+.ans .v{font-family:"Caveat",cursive;font-size:1.7rem;color:var(--red);border-bottom:2px solid var(--ink);display:inline-block;min-width:1.6em;text-align:center;margin-left:4px;line-height:1}
+.ans .v.on{background:var(--hl);color:var(--hl-ink)}
+.tally{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:.85rem}
+.tally span{border:1px solid var(--rule);border-radius:6px;padding:1px 8px}
+.tally span.new{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.tally span.free{background:var(--red-bg);color:var(--red);border-color:var(--red)}
+.treewrap{overflow-x:auto}
+svg{display:block;max-width:none}
+.edge{stroke:var(--rule);stroke-width:2;fill:none}
+.edge.path{stroke:var(--ptr);stroke-width:3}
+.edge.new{stroke:#e0b100;stroke-width:3}
+.edge.free{stroke:var(--red);stroke-dasharray:4 3}
+.c{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5}
+.c.path{fill:var(--ptr-bg);stroke:var(--ptr);stroke-width:2.5}
+.c.new{fill:var(--hl);stroke:#c79a00;stroke-width:2.5}
+.c.free{fill:var(--red-bg);stroke:var(--red);stroke-width:2.5;stroke-dasharray:4 3}
+.ring{fill:none;stroke:var(--done);stroke-width:2}
+.lt{font-family:"IBM Plex Mono",monospace;font-size:14px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.cnt{font-family:"IBM Plex Mono",monospace;font-size:10px;fill:var(--muted);text-anchor:middle}
+.cnt.chg{fill:var(--red);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.82rem;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid var(--ink)}
+.legend .l1::before{background:var(--hl);border-color:#c79a00}
+.legend .l2::before{background:var(--ptr-bg);border-color:var(--ptr)}
+.legend .l3::before{background:var(--red-bg);border-color:var(--red)}
+.legend .l4::before{border-color:var(--done);box-shadow:0 0 0 2px var(--sheet),0 0 0 4px var(--done)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section B, Q3: tries</h1>
+  <p class="sub">Each node is one letter; a word shares every node of a prefix that’s already there. The small number above a node is its count: how many words end in its sub-trie.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>Insert <input id="wIn" value="cantaloupe, loop, lop, lobby, cantilever" aria-label="Words to insert"></label>
+    <label>Delete <input id="dIn" value="lobby, loop" aria-label="Words to delete"></label>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Trie</h2>
+    <div class="treewrap" id="tree"></div>
+    <div class="legend"><span class="l1">new node</span><span class="l2">shared prefix (reused)</span><span class="l3">freed</span><span class="l4">end of a word</span></div>
+  </section>
+</main>
+
+<script>
+const KEY={a:25,b:5,c:5};
+function build(words,dels){
+  const T=new Map([['',{count:0,end:false}]]);const steps=[];let freedTotal=0;let ans={a:null,b:null,c:null};
+  const push=o=>steps.push(Object.assign({path:[],nw:[],free:[],chg:[],cp:null,tally:null,on:null},o,{T:new Map([...T].map(([k,v])=>[k,Object.assign({},v)])),ans:Object.assign({},ans),size:T.size,freedTotal}));
+  push({title:'Start: just the root',text:'An empty trie is one node: the root, which holds no letter. It counts as a node in part (a).',rule:'Node count includes the root.'});
+  words.forEach((w,wi)=>{
+    let shared=0;while(shared<w.length&&T.has(w.slice(0,shared+1)))shared++;
+    const path=[''];for(let i=1;i<=shared;i++)path.push(w.slice(0,i));
+    const before=T.size;
+    if(shared>0)push({path,title:`“${w}”: walk the shared prefix “${w.slice(0,shared)}”`,text:`The first ${shared} letter${shared>1?'s':''} already exist${shared>1?'':'s'}, so ${shared>1?'they are':'it is'} reused. No new nodes for “${w.slice(0,shared)}”.`,rule:'Shared prefixes are stored once.'});
+    const nw=[];for(let i=shared+1;i<=w.length;i++){const p=w.slice(0,i);T.set(p,{count:0,end:false});nw.push(p)}
+    T.get(w).end=true;path.concat(nw).forEach(p=>T.get(p).count++);
+    const tally=nw.map(p=>p.slice(-1));
+    push({path,nw,chg:path.concat(nw),tally,cp:wi===words.length-1?'a':null,
+      title:nw.length?`“${w}”: +${nw.length} node${nw.length>1?'s':''} (${before} → ${T.size})`:`“${w}”: no new nodes`,
+      text:nw.length?`New letters: ${tally.join(', ')}. Every node on the path gets count + 1.`:`The whole word was already a prefix; it just gets marked as a word end. Counts on its path go up by 1.`,
+      rule:'New nodes per word = word length − length of the shared prefix.'});
+  });
+  ans.a=T.size;
+  push({title:`(a) ${T.size} nodes`,on:'a',cp:'a2',text:`${T.size-1} letter nodes + 1 root = ${T.size}. Forgetting the root gives ${T.size-1} (1 pt).`,rule:'Total = 1 + Σ (new letters per word).'});
+  ans.b=T.get('').count;
+  push({path:[''],on:'b',cp:'b',title:`(b) root count = ${ans.b}`,text:`Every word passes through the root, so the root’s count is the number of distinct words inserted: ${ans.b}.`,rule:'count(node) = number of words ending at or below it; root = all words.'});
+  dels.forEach((w,di)=>{
+    if(!T.has(w)||!T.get(w).end){push({title:`“${w}” is not in the trie`,text:'Nothing to delete.',rule:'Delete only finds words marked as an end.'});return}
+    const path=[];for(let i=0;i<=w.length;i++)path.push(w.slice(0,i));
+    path.forEach(p=>T.get(p).count--);T.get(w).end=false;
+    const free=path.filter(p=>p!==''&&T.get(p).count===0);
+    push({path,free,chg:path,title:`Delete “${w}”: count − 1 along the path`,text:free.length?`Nodes whose count drops to 0 hold no other word: ${free.map(p=>'“'+p+'”').join(', ')}. They get freed. The rest are still shared with other words.`:`Every node on the path still holds another word, so nothing is freed; only the word-end mark goes.`,rule:'A node is freed exactly when no remaining word uses it (count = 0).',tally:free.map(p=>p.slice(-1)),freeTally:true});
+    free.forEach(p=>T.delete(p));freedTotal+=free.length;
+    if(di===dels.length-1)ans.c=freedTotal;
+    push({cp:di===dels.length-1?'c':'d'+di,on:di===dels.length-1?'c':null,title:`Freed ${free.length} (total so far ${freedTotal})`,text:free.length?`Gone: ${free.map(p=>'“'+p+'”').join(', ')}. The trie now has ${T.size} nodes.`:`Nothing freed.`,rule:'Freed per delete = letters past the deepest node another word still needs.'});
+  });
+  return steps;
+}
+
+const $=id=>document.getElementById(id);
+let S=[],k=0,words=[],dels=[],isExam=true;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function draw(s){
+  // horizontal layout: depth → x, each leaf its own row
+  const kids=p=>[...s.T.keys()].filter(q=>q.length===p.length+1&&q.startsWith(p)).sort();
+  const pos=new Map();let row=0;
+  (function dfs(p){const c=kids(p);if(!c.length){pos.set(p,row++);return}c.forEach((q,i)=>{dfs(q)});pos.set(p,pos.get(c[0]))})('');
+  const DX=44,DY=52,ox=22,oy=34;const maxD=Math.max(...[...s.T.keys()].map(p=>p.length));
+  const W=ox*2+maxD*DX+10,H=oy+Math.max(row,1)*DY;
+  const X=p=>ox+p.length*DX,Y=p=>oy+pos.get(p)*DY;
+  const P=new Set(s.path),N=new Set(s.nw),F=new Set(s.free),C=new Set(s.chg);
+  let g='';
+  s.T.forEach((v,p)=>{if(p==='')return;const par=p.slice(0,-1);const cls=F.has(p)?'free':N.has(p)?'new':(P.has(p)&&P.has(par))?'path':'';
+    const x1=X(par),y1=Y(par),x2=X(p),y2=Y(p);
+    g+=y1===y2?`<line class="edge ${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`:`<path class="edge ${cls}" d="M${x1},${y1+14} L${x1},${y2} L${x2-14},${y2}"/>`});
+  s.T.forEach((v,p)=>{const cls=F.has(p)?'free':N.has(p)?'new':P.has(p)?'path':'';
+    g+=`<circle class="c ${cls}" cx="${X(p)}" cy="${Y(p)}" r="14"/>`;
+    if(v.end)g+=`<circle class="ring" cx="${X(p)}" cy="${Y(p)}" r="18"/>`;
+    g+=`<text class="lt" x="${X(p)}" y="${Y(p)}">${p===''?'•':esc(p.slice(-1))}</text>`;
+    g+=`<text class="cnt${C.has(p)?' chg':''}" x="${X(p)}" y="${Y(p)-21}">${v.count}</text>`});
+  $('tree').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Trie">${g}</svg>`;
+}
+
+function render(){
+  const s=S[k];
+  let h='<h3>'+esc(s.title)+'</h3><p>'+esc(s.text)+'</p><div class="rule"><b>Rule</b>'+esc(s.rule)+'</div>';
+  if(s.tally&&s.tally.length)h+='<div class="tally">'+s.tally.map(t=>'<span class="'+(s.freeTally?'free':'new')+'">'+esc(t)+'</span>').join('')+'</div>';
+  const A=(L,lab)=>{const v=s.ans[L];const ok=isExam&&v!==null?(v===KEY[L]?' ✓':' ✗ key '+KEY[L]):'';return '<span class="ans">'+lab+'<span class="v'+(s.on===L?' on':'')+'">'+(v===null?'&nbsp;':v)+'</span>'+(ok&&s.on===L?ok:'')+'</span>'};
+  h+='<div class="answers">'+A('a','(a) nodes')+A('b','(b) root count')+A('c','(c) freed')+'<span class="ans mono">now: '+s.size+' nodes</span></div>';
+  $('explain').innerHTML=h;draw(s);
+  $('count').textContent=(k+1)+' / '+S.length;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+function renderJumps(){
+  const b=[];S.forEach((s,i)=>{if(s.cp==='a2')b.push(['(a)',i]);else if(s.cp==='b')b.push(['(b)',i]);else if(s.cp&&s.cp[0]==='d')b.push(['Delete '+(+s.cp.slice(1)+1),i]);else if(s.cp==='c')b.push(['(c)',i])});
+  $('jumps').innerHTML=b.map(([t,i])=>'<button data-i="'+i+'">'+t+'</button>').join('');
+  $('jumps').querySelectorAll('button').forEach(x=>x.onclick=()=>{k=+x.dataset.i;render()});
+}
+function parse(v){return v.toLowerCase().split(/[\s,]+/).filter(Boolean)}
+function rebuild(){
+  const w=parse($('wIn').value),d=parse($('dIn').value);
+  if(!w.length||w.length>8||w.some(x=>!/^[a-z]{1,12}$/.test(x))){$('msg').textContent='Use 1–8 words, letters only, up to 12 letters each.';return}
+  if(new Set(w).size!==w.length){$('msg').textContent='Each word once, please.';return}
+  if(d.length>4||d.some(x=>!/^[a-z]+$/.test(x))){$('msg').textContent='Delete: up to 4 words.';return}
+  $('msg').textContent='';words=w;dels=d;
+  isExam=w.join()==='cantaloupe,loop,lop,lobby,cantilever'&&d.join()==='lobby,loop';
+  S=build(w,d);k=0;renderJumps();render();
+}
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render()}};
+$('wIn').onchange=rebuild;$('dIn').onchange=rebuild;
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input'))return;
+  if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('back').click();
+});
+rebuild();
+</script>
+</body>
+</html>

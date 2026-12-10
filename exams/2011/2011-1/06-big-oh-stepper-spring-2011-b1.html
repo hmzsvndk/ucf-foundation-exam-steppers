@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big-Oh Stepper (Spring 2011 B1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-sheet clarity, one loop iteration at a time.
+   IDEA: the code's own output is the picture: (a) prints a staircase whose area is the run time; (b) a and b walk toward each other on a log scale.
+   PICTURE: staircase grid filling in row by row / two markers closing in on a number line.
+   COLOUR and TYPE: white sheet / near-black night, cobalt for a and printed cells, berry for b; Inter Tight + JetBrains Mono.
+   LAYOUT: tabs (a)(b), code + variables beside the picture, explain, controls, growth table, try-your-own n. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121418);--ink:light-dark(#16181d,#eceef2);--mut:light-dark(#5d6370,#9aa1ad);
+--card:light-dark(#f4f5f7,#1c1f25);--line:light-dark(#dfe2e7,#2c3038);
+--now:light-dark(#2f5bff,#7d9bff);--nowbg:light-dark(#e6ecff,#1f2a4d);
+--b:light-dark(#c2366b,#ff7fae);--bbg:light-dark(#fbe6ee,#3a1c29);
+--yes:light-dark(#1d8a4c,#5fd394);--no:light-dark(#d23b2a,#ff7d6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0;max-width:64ch}
+.tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;margin-top:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:14px;font-weight:600;color:var(--mut);margin:0 0 8px}
+pre.code{margin:0;font:14px/1.7 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-radius:6px;white-space:pre}
+.ln.on{background:var(--nowbg);outline:2px solid var(--now)}
+.ln .n{color:var(--mut);display:inline-block;width:1.6em}
+.vars{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.var{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:4px 10px;font:14px "JetBrains Mono",monospace}
+.var b{font-weight:600}.var.a b{color:var(--now)}.var.bb b{color:var(--b)}
+.var.ch{outline:2px solid var(--now)}
+.stair{display:grid;gap:2px;font:11px "JetBrains Mono",monospace}
+.cell{aspect-ratio:1;border-radius:3px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.cell.f{background:var(--nowbg);border-color:var(--now);color:var(--now)}
+.cell.new{background:var(--now);color:#fff;border-color:var(--now)}
+.rl{font:12px "JetBrains Mono",monospace;color:var(--mut);display:flex;align-items:center;white-space:nowrap}
+.fig{position:relative;height:150px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{background:var(--nowbg)}
+.scroll{overflow-x:auto}
+.stat{margin-top:10px;font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px "Inter Tight",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--now);color:#fff;border-color:var(--now)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.cnt{color:var(--mut);font-size:14px;margin-left:auto;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.jumps button{font-size:14px;min-height:38px;padding:0 12px}
+.explain{margin-top:12px;border-left:4px solid var(--now);background:var(--card);border-radius:0 10px 10px 0;padding:12px 16px;font-size:17px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;margin-right:6px;color:#fff;background:var(--now)}
+.key{margin-top:10px;font-weight:600;color:var(--yes)}
+.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.try{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+input{font:16px "JetBrains Mono",monospace;width:110px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.err{color:var(--no);font-size:14px;min-height:1.4em;margin-top:6px}
+.pts p{margin:0 0 6px}
+@media(max-width:860px){.grid2,.notes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cnt{margin-left:0;width:100%}pre.code{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.cell,.ln{transition:background .2s}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1 id="h1"></h1>
+  <p class="sub" id="sub"></p>
+  <div class="tabs" id="tabs">
+    <button data-p="a">(a) nested for loops</button>
+    <button data-p="b">(b) while: a doubles, b halves</button>
+  </div>
+
+  <div class="grid2">
+    <div class="panel"><h2>Code (Spring 2011, Part B Q1)</h2><pre class="code" id="code"></pre><div class="vars" id="vars"></div></div>
+    <div class="panel"><h2 id="ptitle"></h2><div id="pic"></div><div class="stat" id="stat"></div></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="back">◀ Back</button>
+    <button id="next" class="pri">Next ▶</button>
+    <button id="reset">Restart</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<div class="band">
+  <div class="notes">
+    <div class="panel">
+      <h2 id="gtitle">Doubling n</h2>
+      <div class="scroll"><table id="grow"></table></div>
+      <p class="stat" id="gnote"></p>
+    </div>
+    <div class="panel">
+      <h2>Try your own n</h2>
+      <form class="try" id="form">
+        <label>n<input id="nIn" type="number" inputmode="numeric"></label>
+        <button class="pri" type="submit">Run</button>
+        <button type="button" id="exam">Default</button>
+      </form>
+      <div class="err" id="err"></div>
+      <div class="pts" id="pts" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE={
+ a:["int i;","for (i=0; i<n; i+=2) {","    for (j=i; j>0; j--)","        printf(\"%d\", j);","    printf(\"\\n\");","}"],
+ b:["int a = 1, b = n, sum = 0;","while (a < b) {","    sum++;","    a = a*2;","    b = b/2;","}"]
+};
+const INFO={
+ a:{h:"(a) The output is a staircase, and its area is the run time",
+    sub:"Row i prints i numbers, for i = 0, 2, 4, … below n. Adding the rows: 0 + 2 + 4 + … ≈ n²/4, so O(n²).",
+    lim:[2,40],def:12,
+    pts:"<p>2: the run time is the sum 0 + 2 + 4 + … + n</p><p>2: showing that sum is O(n²)</p><p>1: stating O(n²)</p>"},
+ b:{h:"(b) a and b walk toward each other, and the gap shrinks by 4 each lap",
+    sub:"a doubles and b halves, so b/a drops by a factor of 4 every iteration. It starts at n and stops near 1: n / 4ᵏ = 1, so k = log₄ n, which is O(log n).",
+    lim:[2,1048576],def:256,
+    pts:"<p>2: the answer O(log n)</p><p>3: the justification (b/a shrinks by 4 each time, so n / 4ᵏ = 1, k = log₄ n)</p>"}
+};
+let P="a",N=12,steps=[],i=0;
+
+function countA(n){let t=0;for(let k=0;k<n;k+=2)t+=k;return t}
+function countB(n){let a=1,b=n,s=0;while(a<b){s++;a*=2;b=Math.floor(b/2)}return s}
+
+function buildA(n){
+  const S=[],rows=[];let tot=0;
+  S.push({lines:[0,1],vars:{n},rows:[],tot:0,tag:"Start",msg:`n = ${n}. The outer loop runs i = 0, 2, 4, … while i &lt; ${n}, which is ${Math.ceil(n/2)} iterations. Each row of the picture is one outer iteration.`});
+  for(let k=0;k<n;k+=2){
+    rows.push(k);tot+=k;
+    S.push({lines:[1,2,3,4],vars:{n,i:k,"printf calls (inner)":tot},rows:[...rows],newRow:rows.length-1,tot,tag:`i = ${k}`,
+      msg:k==0?`i = 0: the inner loop starts at j = 0, and j &gt; 0 is already false, so it prints nothing. Only "\\n" prints.`
+        :`i = ${k}: the inner loop runs j = ${k<=3?Array.from({length:k},(_,q)=>k-q).join(", "):`${k}, ${k-1}, …, 1`}, which is <b>exactly ${k} prints</b>. Running total: ${rows.join(" + ")} = ${tot}.`,
+      first:k==2,last:k+2>=n});
+  }
+  const t=Math.ceil(n/2);
+  S.push({lines:[],vars:{n,"inner prints":tot,"newlines":t},rows:[...rows],tot,tag:"Big-Oh",final:true,
+    msg:`Total = 0 + 2 + 4 + … + ${rows.at(-1)} = ${tot} inner prints, plus ${t} newlines. That's an arithmetic series with about n/2 terms averaging about n/2, so the total is about n/2 · n/2 = n²/4 (here ${n*n/4}). Constants drop, so <b>O(n²)</b>.`});
+  return S;
+}
+function buildB(n){
+  const S=[],hist=[];let a=1,b=n,s=0;
+  hist.push([a,b]);
+  S.push({lines:[0],vars:{n,a,b,sum:s},hist:[...hist],tag:"Start",msg:`a = 1, b = ${n}, so the ratio b/a starts at <b>${n}</b>. The loop keeps going while a &lt; b, meaning while b/a &gt; 1.`});
+  while(a<b){
+    const pa=a,pb=b,pr=b/a;s++;a*=2;b=Math.floor(b/2);hist.push([a,b]);
+    S.push({lines:[1,2,3,4],vars:{n,a,b,sum:s},hist:[...hist],tag:`Lap ${s}`,
+      msg:`${pa} &lt; ${pb} is true, so loop. sum = ${s}. a doubles to <b>${a}</b>, b halves to <b>${b}</b>. Ratio b/a: ${fmt(pr)} → ${fmt(b/a)}, divided by about 4.`});
+  }
+  S.push({lines:[1],vars:{n,a,b,sum:s},hist:[...hist],tag:"Stop",stop:true,msg:`Check ${a} &lt; ${b}: false, so the loop ends after <b>${s}</b> iterations.`});
+  const l4=Math.log(n)/Math.log(4);
+  S.push({lines:[],vars:{n,iterations:s,"log₄ n":fmt(l4)},hist:[...hist],tag:"Big-Oh",final:true,
+    msg:`Each lap divides b/a by 4. After k laps it's n / 4ᵏ, and the loop stops when that reaches 1: n / 4ᵏ = 1, so <b>k = log₄ n</b> = ${fmt(l4)} here, and the loop ran ${s} times. log₄ n = (log₂ n)/2, and the base is just a constant, so <b>O(log n)</b>.`});
+  return S;
+}
+const fmt=x=>Number.isInteger(x)?String(x):x.toFixed(2).replace(/0+$/,"").replace(/\.$/,"");
+
+function load(){
+  steps=P=="a"?buildA(N):buildB(N);i=0;
+  const I=INFO[P];
+  $("h1").textContent=I.h;$("sub").textContent=I.sub;$("pts").innerHTML="<h2 style='font-size:14px;color:var(--mut);margin:0 0 6px'>Where the points are</h2>"+I.pts;
+  $("nIn").value=N;
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.p==P));
+  const J=[["Start",0]];
+  if(P=="a"){const f=steps.findIndex(s=>s.first),l=steps.findIndex(s=>s.last);if(f>0)J.push(["First real row (i = 2)",f]);if(l>0&&l!=f)J.push(["Last row",l])}
+  else{J.push(["Lap 1",Math.min(1,steps.length-1)]);J.push(["Loop stops",steps.findIndex(s=>s.stop)])}
+  J.push(["Total → Big-Oh",steps.length-1]);
+  $("jumps").innerHTML=J.map(j=>`<button data-j="${j[1]}">${j[0]}</button>`).join("");
+  growth();go(0);
+}
+function growth(){
+  const base=P=="a"?[10,20,40,80,160,320]:[16,64,256,1024,4096,16384,65536];
+  let h=P=="a"?"<tr><th>n</th><th>inner prints</th><th>n²/4</th><th>× vs previous</th></tr>":"<tr><th>n</th><th>iterations</th><th>log₄ n</th><th>change</th></tr>";
+  let prev=null;
+  for(const n of base){
+    const c=P=="a"?countA(n):countB(n);
+    h+=P=="a"?`<tr><td>${n}</td><td>${c}</td><td>${n*n/4}</td><td>${prev?"×"+fmt(c/prev):"–"}</td></tr>`
+             :`<tr><td>${n}</td><td>${c}</td><td>${fmt(Math.log(n)/Math.log(4))}</td><td>${prev!==null?"+"+(c-prev):"–"}</td></tr>`;
+    prev=c;
+  }
+  $("grow").innerHTML=h;
+  $("gtitle").textContent=P=="a"?"Doubling n":"Multiplying n by 4";
+  $("gnote").textContent=P=="a"?"Doubling n makes the count about 4 times bigger. That's the signature of n².":"Multiplying n by 4 adds just one iteration. That's the signature of log n.";
+}
+
+function render(){
+  const s=steps[i];
+  $("code").innerHTML=CODE[P].map((c,k)=>`<span class="ln${s.lines.includes(k)?" on":""}"><span class="n">${k+1}</span>${c.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</span>`).join("");
+  $("vars").innerHTML=Object.entries(s.vars).map(([k,v])=>`<span class="var ${k=="a"?"a":k=="b"?"bb":""}">${k} = <b>${v}</b></span>`).join("");
+  if(P=="a")picA(s);else picB(s);
+  $("explain").innerHTML=`<span class="tag">${s.tag}</span>${s.msg}`+(s.final?`<div class="key">✓ Matches the answer key: ${P=="a"?"O(n²)":"O(log n)"}</div>`:"");
+  $("cnt").textContent=`Step ${i+1} of ${steps.length}`;
+  $("back").disabled=i==0;$("next").disabled=i==steps.length-1;
+}
+function picA(s){
+  const R=Math.ceil(N/2),C=Math.max(N-1,1);
+  $("ptitle").textContent=`Screen output: row i prints i, i−1, …, 1`;
+  let h=`<div class="stair" style="grid-template-columns:3.2em repeat(${C},minmax(0,1fr))">`;
+  for(let r=0;r<R;r++){
+    const k=2*r,shown=r<s.rows.length;
+    h+=`<div class="rl">i=${k}</div>`;
+    for(let c=0;c<C;c++){
+      const f=shown&&c<k;
+      h+=`<div class="cell${f?(r===s.newRow?" new":" f"):""}">${f&&C<=24?k-c:""}</div>`;
+    }
+  }
+  h+="</div>";
+  $("pic").innerHTML=h;
+  $("stat").innerHTML=`Filled cells = inner prints = <b>${s.tot}</b>. The full box is ${R} rows × ${C} columns = ${R*C}, and the staircase fills about half of it, so about n²/4.`;
+}
+function picB(s){
+  $("ptitle").textContent="a and b on a log scale (each tick = ×2)";
+  $("pic").innerHTML=`<div class="fig"><svg id="sv" role="img" aria-label="a and b markers on a log scale"></svg></div><div class="scroll" style="margin-top:8px"><table id="ht"></table></div>`;
+  const sv=$("sv");
+  const draw=()=>{
+    const W=sv.clientWidth||500,H=sv.clientHeight||150,L=Math.log2(N),pad=24;
+    const X=v=>pad+(W-2*pad)*(Math.log2(Math.max(v,1))/Math.max(L,1));
+    let g=`<line x1="${pad}" y1="80" x2="${W-pad}" y2="80" stroke="var(--line)" stroke-width="2"/>`;
+    const step=W<520?Math.ceil(L/6):Math.ceil(L/12);
+    for(let p=0;p<=Math.floor(L);p+=Math.max(step,1)){g+=`<line x1="${X(2**p)}" y1="74" x2="${X(2**p)}" y2="86" stroke="var(--mut)"/><text x="${X(2**p)}" y="104" text-anchor="middle" font-size="11" fill="var(--mut)" font-family="JetBrains Mono">${2**p}</text>`}
+    s.hist.forEach(([a,b],k)=>{const last=k==s.hist.length-1,o=last?1:.25;
+      g+=`<circle cx="${X(a)}" cy="80" r="${last?9:6}" fill="var(--now)" opacity="${o}"/><circle cx="${X(Math.max(b,1))}" cy="80" r="${last?9:6}" fill="var(--b)" opacity="${o}"/>`});
+    const [a,b]=s.hist.at(-1);
+    g+=`<text x="${X(a)}" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="var(--now)" font-family="Inter Tight">a=${a}</text>`;
+    g+=`<text x="${X(Math.max(b,1))}" y="${Math.abs(X(a)-X(Math.max(b,1)))<60?36:56}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--b)" font-family="Inter Tight">b=${b}</text>`;
+    sv.innerHTML=g;
+  };
+  draw();const ro=new ResizeObserver(draw);ro.observe(sv);
+  $("ht").innerHTML="<tr><th>after lap</th><th>a</th><th>b</th><th>b/a</th></tr>"+s.hist.map(([a,b],k)=>`<tr class="${k==s.hist.length-1?"cur":""}"><td>${k}</td><td>${a}</td><td>${b}</td><td>${fmt(b/a)}</td></tr>`).join("");
+  $("stat").innerHTML=`On a log scale, a moves one tick right and b one tick left each lap, so the gap closes by 2 ticks = a factor of 4.`;
+}
+const go=k=>{i=Math.max(0,Math.min(steps.length-1,k));render()};
+$("next").onclick=()=>go(i+1);
+$("back").onclick=()=>go(i-1);
+$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.j)};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b){P=b.dataset.p;N=INFO[P].def;$("err").textContent="";load()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight")go(i+1);if(e.key=="ArrowLeft")go(i-1)});
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const n=parseInt($("nIn").value,10),[lo,hi]=INFO[P].lim;
+  if(isNaN(n)||n<lo||n>hi){$("err").textContent=`Pick n from ${lo} to ${hi}${P=="a"?" (bigger n won't fit the staircase; the table shows larger n)":""}.`;return}
+  $("err").textContent="";N=n;load();
+};
+$("exam").onclick=()=>{N=INFO[P].def;$("err").textContent="";load()};
+load();
+}
+</script>
+</body>
+</html>

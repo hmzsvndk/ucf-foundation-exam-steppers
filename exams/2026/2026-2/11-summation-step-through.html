@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summation — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --accent:#2563eb; --accent-ink:#fff;
+    --cur:#f59e0b; --cube:#3b82f6; --sq:#10b981; --lin:#f59e0b; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8; --warn:#ef4444; --ok:#10b981;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --cube:#60a5fa; --sq:#34d399; --lin:#fbbf24; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --warn:#f87171; --ok:#34d399;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --cube:#60a5fa; --sq:#34d399; --lin:#fbbf24; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff; --warn:#f87171; --ok:#34d399;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:640px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.14rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .ref{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.76rem; line-height:1.85; color:var(--muted);}
+  .ref b.cube{color:var(--cube);} .ref b.sq{color:var(--sq);} .ref b.lin{color:var(--lin);}
+
+  .eqbox{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:14px 13px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.88rem; line-height:1.95; overflow-x:auto;}
+  .eqbox .line{display:block; white-space:nowrap; opacity:.3; transition:opacity .15s; padding:1px 0;}
+  .eqbox .line.shown{opacity:1;}
+  .eqbox .line.cur{color:#fff; background:color-mix(in srgb,var(--cur) 20%,transparent); border-radius:5px; padding-left:4px; margin-left:-4px;}
+  .eqbox sup{font-size:.7em;}
+  .cube{color:var(--cube); font-weight:600;} .sq{color:var(--sq); font-weight:600;} .lin{color:var(--lin); font-weight:600;}
+
+  .inrow{display:flex; gap:8px; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input{flex:0 0 70px; width:70px; font-family:ui-monospace,monospace; font-size:.86rem; padding:7px 9px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .check{margin-top:10px; font-size:.8rem; font-family:ui-monospace,monospace;}
+  .check .ok{color:var(--ok); font-weight:700;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  .warnbox{background:color-mix(in srgb,var(--warn) 12%,transparent); border:1px solid var(--warn); border-radius:8px; padding:8px 10px; margin-top:8px; font-size:.83rem;}
+  .warnbox b{color:var(--warn);}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Σ (3i³ + 3i² + i) from i=1 to 2n</h1>
+  <p class="sub">Summer 2026 · Section C · ANL (Summation). Split into three standard sums, plug in the closed forms with m = 2n, expand to one polynomial.</p>
+
+  <div class="panel">
+    <h2>The three closed-form rules (m = upper limit)</h2>
+    <div class="ref">
+      <span class="cube">Σ i³</span> = [m(m+1)/2]²  &nbsp;→&nbsp; splits the <b class="cube">3i³</b> term<br>
+      <span class="sq">Σ i²</span> = m(m+1)(2m+1)/6  &nbsp;→&nbsp; splits the <b class="sq">3i²</b> term<br>
+      <span class="lin">Σ i</span> = m(m+1)/2  &nbsp;→&nbsp; splits the <b class="lin">i</b> term<br>
+      <span style="color:var(--muted)">here m = 2n</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="eqbox" id="eq"></div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="warn"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <h2>Check the final polynomial at a value of n</h2>
+    <div class="inrow">
+      <label>n =</label><input id="inpN" value="3" inputmode="numeric">
+      <button class="btn" id="chk">Verify</button>
+    </div>
+    <div class="check" id="checkOut"></div>
+    <p class="hint">Plugs n into both the original sum (brute-force) and <code>12n⁴+20n³+11n²+2n</code> — they must match.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // The derivation lines. Each step reveals through index `cur` and highlights `cur`.
+  const LINES=[
+    `<span>Σ (<span class="cube">3i³</span> + <span class="sq">3i²</span> + <span class="lin">i</span>)</span>`,
+    `= <span class="cube">3·Σi³</span> + <span class="sq">3·Σi²</span> + <span class="lin">Σi</span>`,
+    `<span class="cube">= 3·[2n(2n+1)/2]²</span>`,
+    `<span class="sq">  + 3·[2n(2n+1)(4n+1)/6]</span>`,
+    `<span class="lin">  + [2n(2n+1)/2]</span>`,
+    `= <span class="cube">3·(2n)²(2n+1)²/4</span> + <span class="sq">3·2n(2n+1)(4n+1)/6</span> + <span class="lin">2n(2n+1)/2</span>`,
+    `= <span class="cube">3n²(2n+1)²</span> + <span class="sq">n(2n+1)(4n+1)</span> + <span class="lin">n(2n+1)</span>`,
+    `= <span class="cube">3n²(4n²+4n+1)</span> + <span class="sq">(2n²+n)(4n+1)</span> + <span class="lin">(2n²+n)</span>`,
+    `= <span class="cube">(12n⁴+12n³+3n²)</span> + <span class="sq">(8n³+6n²+n)</span> + <span class="lin">(2n²+n)</span>`,
+    `= <b style="color:var(--ok)">12n⁴ + 20n³ + 11n² + 2n</b>`
+  ];
+
+  const STEPS=[
+    {cur:0, show:[0], phase:'The sum',
+     explain:`Goal: a single polynomial in n. The sum has three terms, so split it into three standard sums you have formulas for. Colors track each term: <span class="cube">cube</span>, <span class="sq">square</span>, <span class="lin">linear</span>.`,
+     badge:null},
+    {cur:1, show:[0,1], phase:'Split the sum',
+     explain:`<code>Σ(a+b+c) = Σa + Σb + Σc</code>, and constants pull out: <code>Σ3i³ = 3Σi³</code>. Now three separate sums, each with a known closed form.`,
+     badge:'1 pt — split into three sums'},
+    {cur:2, show:[0,1,2,3,4], phase:'Plug in the formulas',
+     explain:`Substitute each closed form with <b>m = 2n</b> (the upper limit): <code>Σi³=[m(m+1)/2]²</code>, <code>Σi²=m(m+1)(2m+1)/6</code>, <code>Σi=m(m+1)/2</code>. Note <code>2m+1 = 2(2n)+1 = 4n+1</code>.`,
+     badge:'3 pts — plug into each formula (1 pt each)'},
+    {cur:5, show:[0,1,5], phase:'Clear the fractions',
+     explain:`Simplify each piece. <span class="cube">Cube:</span> <code>3·4n²(2n+1)²/4 = 3n²(2n+1)²</code> — the 4s cancel. <span class="sq">Square:</span> <code>3·2n(…)/6 = n(2n+1)(4n+1)</code>. <span class="lin">Linear:</span> <code>2n(2n+1)/2 = n(2n+1)</code>.`,
+     badge:'2 pts — clear all fractions'},
+    {cur:7, show:[0,1,6,7], phase:'Expand the products',
+     explain:`Multiply out each factor. <code>(2n+1)² = 4n²+4n+1</code>, and <code>n(2n+1) = 2n²+n</code> is handy for the other two. Keep the three groups separate for now.`,
+     badge:null},
+    {cur:8, show:[0,1,7,8], phase:'Multiply out all terms',
+     explain:`Distribute fully: <span class="cube">3n²(4n²+4n+1) = 12n⁴+12n³+3n²</span>; <span class="sq">(2n²+n)(4n+1) = 8n³+6n²+n</span>; <span class="lin">(2n²+n)</span> stays. Three polynomials, ready to add.`,
+     badge:'2 pts — multiply out all terms'},
+    {cur:9, show:[0,1,8,9], phase:'Gather like terms',
+     explain:`Add column by column: <code>n⁴: 12</code>. <code>n³: 12+8 = 20</code>. <code>n²: 3+6+2 = 11</code>. <code>n: 1+1 = 2</code>. Result: <b>12n⁴ + 20n³ + 11n² + 2n</b> — polynomial form, done.`,
+     badge:'2 pts — gather into one polynomial',
+     warn:`<b>Where points leak:</b> (1) use <b>m = 2n</b> everywhere, so <code>2m+1</code> becomes <code>4n+1</code>, not <code>2n+1</code>. (2) The 4 under the cube term cancels the <code>(2n)²=4n²</code> — miss it and every coefficient is off. (3) "Polynomial form" means fully expanded: don't stop at the factored line.`}
+  ];
+
+  let idx=0;
+  const $=id=>document.getElementById(id);
+  const $eq=$('eq'),$phase=$('phase'),$explain=$('explain'),$warn=$('warn'),$badge=$('badge'),
+        $counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  function render(){
+    const s=STEPS[idx];
+    const showSet=new Set(s.show);
+    $eq.innerHTML=LINES.map((l,i)=>{
+      let cls='line';
+      if(showSet.has(i)) cls+=' shown';
+      if(i===s.cur) cls+=' cur';
+      return '<span class="'+cls+'">'+l+'</span>';
+    }).join('');
+    $phase.textContent=s.phase;
+    $explain.innerHTML=s.explain;
+    $warn.innerHTML=s.warn?'<div class="warnbox">'+s.warn+'</div>':'';
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+STEPS.length;
+    $bar.style.width=(idx/(STEPS.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===STEPS.length-1);
+    [...$cps.children].forEach(el=>el.classList.toggle('active', +el.dataset.at===idx));
+  }
+
+  const CPLABELS=['Sum','Split','Formulas','Clear ÷','Multiply','Gather'];
+  const CPATS=[0,1,2,3,5,6];
+  CPATS.forEach((at,i)=>{ const b=document.createElement('button'); b.className='cp'; b.dataset.at=at; b.textContent=CPLABELS[i];
+    b.onclick=()=>{ idx=at; render(); }; $cps.appendChild(b); });
+
+  $next.onclick=()=>{ if(idx<STEPS.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  // verify
+  $('chk').onclick=()=>{
+    const n=Math.trunc(Number($('inpN').value));
+    if(!Number.isFinite(n)||n<0){ $('checkOut').textContent='enter n ≥ 0'; return; }
+    let brute=0; for(let i=1;i<=2*n;i++) brute+=3*i**3+3*i**2+i;
+    const poly=12*n**4+20*n**3+11*n**2+2*n;
+    const match=brute===poly;
+    $('checkOut').innerHTML=
+      `Σ(3i³+3i²+i), i=1..${2*n} = <b>${brute}</b><br>`+
+      `12n⁴+20n³+11n²+2n at n=${n} = <b>${poly}</b><br>`+
+      (match?'<span class="ok">✓ match</span>':'<span style="color:var(--warn)">✗ mismatch</span>');
+  };
+  $('inpN').addEventListener('keydown',e=>{ if(e.key==='Enter') $('chk').click(); });
+
+  render();
+})();
+</script>
+</body>
+</html>

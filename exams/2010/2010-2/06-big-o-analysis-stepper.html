@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big-O Analysis Stepper</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-practice tool, exact, calm; guess first, then reveal
+   IDEA: an engineering datasheet of work counted: every cell touched is lit
+   PICTURE: the structure for item a–j drawn small, the cells the operation touches lit cobalt, with a live step counter
+   COLOUR and TYPE: cobalt strip, white, pale cobalt zones; cobalt = touched, green = answer, orange = trap; Space Grotesk + Inter + mono
+   LAYOUT: strip, item letters, question card, picture | reasoning, growth row, controls, inputs; stacks under 760px */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mute:light-dark(#5b6378,#9aa3bb);
+--zone:light-dark(#eef2ff,#131a30);--line:light-dark(#cfd8f5,#26304f);--cob:#1240e0;--cobt:light-dark(#1240e0,#7d9bff);
+--card:light-dark(#fff,#0f1426);--mv:light-dark(#1240e0,#7d9bff);--mvbg:light-dark(#dfe7ff,#1b2a5c);
+--tr:light-dark(#c2410c,#fb923c);--trbg:light-dark(#fdeee4,#3a2010);--ok:light-dark(#0a7a3d,#4fd58a);--okbg:light-dark(#e2f6ea,#123323)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.strip{background:var(--cob);color:#fff;padding:18px max(5vw,16px)}
+.strip h1{font:600 clamp(24px,3.4vw,34px)/1.05 'Space Grotesk',sans-serif;margin:0;text-wrap:balance}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 40px}
+.letters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.letters button{min-width:44px;padding:0;font:600 16px 'Space Grotesk',sans-serif}
+.letters button.got{border-color:var(--ok);color:var(--ok)}
+.q{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 16px;font-size:17px}
+.q b{font-family:'Space Grotesk',sans-serif}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:14px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font:600 15px 'Space Grotesk',sans-serif;margin:0 0 10px;color:var(--cobt)}
+.row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0}
+.c{min-width:30px;height:30px;display:grid;place-items:center;border:2px solid var(--line);background:var(--card);border-radius:5px;font:700 13px 'JetBrains Mono',monospace;padding:0 3px}
+.c.on{border-color:var(--mv);background:var(--mvbg);color:var(--mv)}
+.c.ok{border-color:var(--ok);background:var(--okbg);color:var(--ok)}
+.c.tr{border-color:var(--tr);background:var(--trbg);color:var(--tr)}
+.c.ghost{opacity:.35}
+.ar{color:var(--mute);font-size:13px}
+.tri .c{min-width:14px;height:14px;border-width:1px;border-radius:2px;font-size:0}
+.tri .row{gap:2px;margin:2px 0}
+.lab{font-size:13px;color:var(--mute);margin:8px 0 2px}
+.counter{margin-top:10px;font:600 15px 'Space Grotesk',sans-serif}
+.counter span{color:var(--mv)}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:190px}
+.msg .st{font:600 13px 'Space Grotesk',sans-serif;color:var(--cobt);margin-bottom:4px}
+.ans{font:700 26px 'Space Grotesk',sans-serif;color:var(--ok);margin:4px 0 8px}
+.trap{background:var(--trbg);border-left:4px solid var(--tr);padding:6px 10px;border-radius:4px;margin-top:8px;font-size:15px}
+.guess{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.guess button{min-height:40px;font:600 14px 'JetBrains Mono',monospace;padding:0 10px}
+.guess button.right{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.guess button.wrong{background:var(--trbg);border-color:var(--tr);color:var(--tr)}
+.growth{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.growth div{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px;color:var(--mute)}
+.growth b{display:block;font:700 16px 'JetBrains Mono',monospace;color:var(--ink);white-space:nowrap}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri,button.on{background:var(--cob);color:#fff;border-color:var(--cob)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cobt);outline-offset:2px}
+.cnt{color:var(--mute);font-size:14px;margin-left:auto}
+.try{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-top:14px;border-top:1px solid var(--line)}
+.try label{font-size:14px;display:flex;gap:8px;align-items:center}
+.try input[type=range]{width:140px;accent-color:var(--cob)}
+.try input[type=number]{font:16px 'JetBrains Mono',monospace;min-height:44px;width:110px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.notes{margin-top:22px}.notes ul{margin:0;padding-left:18px}.notes li{margin:3px 0}
+</style>
+</head>
+<body>
+<header class="strip">
+<h1>Big-O analysis: ten worst cases, counted</h1>
+<p>Guess each one first. Then reveal it and watch exactly which cells the operation has to touch.</p>
+</header>
+<main class="wrap">
+<div class="letters" id="letters"></div>
+<div class="q" id="q"></div>
+<div class="grid">
+  <section class="panel"><h2>Work done (worst case)</h2><div id="vis"></div><div class="counter" id="counter"></div>
+    <div class="growth" id="growth"></div></section>
+  <section class="panel"><h2 id="mh">Your guess</h2><div class="msg" id="msg" aria-live="polite"></div></section>
+</div>
+<div class="ctl">
+  <button id="back" type="button">← Back</button>
+  <button id="next" type="button" class="pri">Reveal →</button>
+  <span class="cnt" id="cnt"></span>
+</div>
+<form class="try" id="try" onsubmit="return false">
+  <label>n = <input type="range" id="n" min="10" max="24" value="12"><b id="nv">12</b></label>
+  <label>m = <input type="range" id="m" min="1" max="12" value="4"><b id="mv">4</b></label>
+  <label>num = <input type="number" id="num" min="1" max="1000000" value="37"></label>
+</form>
+<section class="panel notes"><h2>How to decide fast</h2>
+<ul>
+<li>Ask: <b>what does the worst input force me to touch?</b> Count that.</li>
+<li>A fixed number (10th node, 2 pointers) is O(1), even if it's large.</li>
+<li>BST worst case = completely skewed tree, so its height is n, not log n.</li>
+<li>Read the data's state <b>after</b> earlier calls: mergesort leaves AD sorted.</li>
+<li>Halving something each step takes log steps.</li>
+</ul></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const OPTS=['O(1)','O(log n)','O(n)','O(m)','O(n log n)','O(n²)','O(log num)'];
+let N=12,Mm=4,NUM=37,i=0,guess={};
+const cells=(arr,fn)=>`<div class="row">${arr.map((v,k)=>`<span class="c ${fn(k,v)}">${v}</span>`).join('')}</div>`;
+const rng=k=>Array.from({length:k},(_,j)=>j);
+const lg=x=>Math.log2(x);
+const fmt=x=>x>=1e6?x.toExponential(1).replace('e+','e'):Math.round(x).toLocaleString();
+
+const Q=[
+{L:'a',q:'Searching for an element in <b>AINC</b> (sorted increasing) using <b>linear</b> search.',A:'O(n)',
+ vis:()=>`<div class="lab">AINC, looking for a value that is not there (worst case)</div>`+cells(rng(N).map(k=>2*k+1),()=> 'on'),
+ count:()=>[N,'comparisons'],g:n=>n,
+ why:'Linear search checks one element at a time. In the worst case (target is last or missing) it checks all n.',
+ trap:'"Sorted" tempts you to say O(log n), but that\'s binary search. The question says <b>linear</b>.'},
+{L:'b',q:'Deleting the <b>10th</b> node of linked list LINK.',A:'O(1)',
+ vis:()=>`<div class="lab">Walk 9 nodes to reach the one before the 10th, then relink</div>`+cells(rng(N).map(k=>k+1),k=>k<9?'on':k===9?'tr':'ghost'),
+ count:()=>[10,'steps, no matter what n is'],g:()=>10,
+ why:'You always walk the same 9 nodes and change one pointer. The work doesn\'t grow with n: a constant.',
+ trap:'Linked list makes you think O(n). But 10 is a fixed number, not n. Move the n slider: the lit cells never change.'},
+{L:'c',q:'Calling a function that uses Q (linked-list queue, p elements) and calls <b>dequeue m times</b>.',A:'O(m)',
+ vis:()=>`<div class="lab">Each dequeue removes the front node: 1 step each</div>`+cells(rng(Math.max(Mm,8)).map(k=>'q'+(k+1)),k=>k<Mm?'on':'ghost'),
+ count:()=>[Mm,'dequeues × O(1)'],g:n=>n,
+ why:'A linked-list dequeue is O(1): take the front, move the front pointer. Doing it m times = m × O(1) = O(m).',
+ trap:'Answer in the variable the question uses: m, not n or p.'},
+{L:'d',q:'Inserting an element at the <b>end</b> of CIRC (C points to the last element).',A:'O(1)',
+ vis:()=>`<div class="lab">New node goes right after C; then C moves to it</div>`+cells([...rng(N).map(k=>k+1),'new'],k=>k===N-1?'tr':k===N?'on':'ghost')+`<div class="ar">↺ last → first (circular)</div>`,
+ count:()=>[3,'pointer changes'],g:()=>3,
+ why:'C gives you the last node and C→next is the first. Set new→next = C→next, C→next = new, C = new. Three steps, independent of n.',
+ trap:''},
+{L:'e',q:'Deleting the <b>last</b> element of CIRC.',A:'O(n)',
+ vis:()=>`<div class="lab">To unlink C you need the node <i>before</i> it: walk all the way around</div>`+cells(rng(N).map(k=>k+1),k=>k<N-1?'on':'tr'),
+ count:()=>[N-1,'hops to find the node before C'],g:n=>n,
+ why:'Singly linked: you can\'t go backward. Start at C→next and walk n−1 nodes to find the second-to-last, then relink it to the first.',
+ trap:'Compare with (d): inserting at the end is O(1), but deleting the end is O(n).'},
+{L:'f',q:'Finding the <b>largest</b> element of BST T.',A:'O(n)',
+ vis:()=>`<div class="lab">Worst-case BST: every node is a right child (a chain)</div>`+cells(rng(N).map(k=>k+1),()=> 'on')+`<div class="ar">each → is "go right"</div>`,
+ count:()=>[N,'nodes visited going right'],g:n=>n,
+ why:'Max = keep going right until there is no right child. That\'s a path of length = height, and the worst-case height of a BST is n.',
+ trap:'O(log n) only holds for a <b>balanced</b> tree. Worst case means skewed.'},
+{L:'g',q:'Determining the <b>height</b> of T.',A:'O(n)',
+ vis:()=>`<div class="lab">height(t) = 1 + max(height(left), height(right)): every node is visited</div>`+cells(rng(N).map(k=>k+1),()=> 'on'),
+ count:()=>[N,'nodes visited (any tree shape)'],g:n=>n,
+ why:'You can\'t know the longest path without checking every branch, so the recursion visits all n nodes once each.',
+ trap:''},
+{L:'h',q:'Making the call <b>selectionsort(AINC, n)</b>.',A:'O(n²)',
+ vis:()=>`<div class="lab">Comparisons per pass: n−1, n−2, …, 1 (even though AINC is sorted)</div><div class="tri">`+rng(N-1).map(r=>`<div class="row">${rng(N-1-r).map(()=>'<span class="c on"></span>').join('')}</div>`).join('')+'</div>',
+ count:()=>[N*(N-1)/2,'comparisons = n(n−1)/2'],g:n=>n*(n-1)/2,
+ why:'Selection sort always scans the whole unsorted part to find the minimum. It doesn\'t check whether the array is already sorted. Sum = n(n−1)/2 → O(n²).',
+ trap:'Sorted input doesn\'t help selection sort. It does help insertion sort (see i).'},
+{L:'i',q:'<b>mergesort(AD, n)</b>, then <b>insertionsort(AD, n)</b>.',A:'O(n log n)',
+ vis:()=>{const d=rng(N).map(k=>N-k),s=d.slice().reverse();return `<div class="lab">AD before (decreasing)</div>`+cells(d,()=>'')+
+  `<div class="lab">mergesort: ${Math.ceil(lg(N))} levels × n work → AD is now <b>increasing</b></div>`+cells(s,()=>'ok')+
+  `<div class="lab">insertionsort on sorted data: 1 comparison per element</div>`+cells(s,k=>k?'on':'')},
+ count:()=>[Math.round(N*Math.ceil(lg(N)))+(N-1),`= n·log n (merge) + (n−1) (insertion)`],g:n=>n*lg(n)+n,
+ why:'Mergesort = O(n log n) and sorts AD <b>in place</b>. Insertion sort then gets an already-sorted array: each element is compared once and stays → O(n). Total O(n log n) + O(n) = <b>O(n log n)</b>.',
+ trap:'Insertion sort on a <i>decreasing</i> array would be O(n²). But by the time it runs, AD is no longer decreasing.'},
+{L:'j',q:'Converting a decimal integer <b>num</b> into binary.',A:'O(log num)',
+ vis:()=>{let x=NUM,r=[];while(x>0){r.push(`${x} ÷ 2 = ${Math.floor(x/2)} r <b>${x%2}</b>`);x=Math.floor(x/2)}
+  return `<div class="lab">Repeated division by 2 (num = ${NUM})</div>`+r.map(t=>`<div class="row"><span class="c on" style="font-weight:500">${t}</span></div>`).join('')+
+  `<div class="lab">Read remainders bottom → top: <b>${NUM.toString(2)}</b></div>`},
+ count:()=>[Math.floor(lg(NUM))+1,'divisions = number of bits ≈ log₂ num'],g:n=>lg(n)+1,
+ why:'Each step halves num. You can halve num only about log₂(num) times before reaching 0, and each step is O(1).',
+ trap:'The input size here is the number num itself, so the answer is in terms of num, not n.'}
+];
+
+function steps(){return Q.length*2}
+function draw(){
+  const k=Math.floor(i/2),rev=i%2===1,it=Q[k];
+  $('letters').innerHTML=Q.map((x,j)=>`<button type="button" data-j="${j}" class="${j===k?'on':''} ${guess[j]===x.A&&j!==k?'got':''}">${x.L}</button>`).join('');
+  $('q').innerHTML=`<b>${it.L})</b> ${it.q}`;
+  $('vis').innerHTML=rev?it.vis():`<div class="lab">Pick your answer first. The picture shows up when you reveal.</div>`;
+  const [c,t]=it.count();
+  $('counter').innerHTML=rev?`Steps here: <span>${fmt(c)}</span> ${t}`:'';
+  const gl=it.L==='j'?['num=100','num=10⁴','num=10⁶']:['n=10','n=1,000','n=10⁶'],gv=it.L==='j'?[100,1e4,1e6]:it.L==='c'?[10,1000,1e6]:[10,1000,1e6];
+  $('growth').innerHTML=rev?gv.map((v,j)=>`<div>${it.L==='c'?gl[j].replace('n','m'):gl[j]}<b>${fmt(it.g(v))}</b></div>`).join(''):'';
+  $('mh').textContent=rev?'Answer and reason':'Your guess';
+  if(!rev){$('msg').innerHTML=`<div class="st">Worst case, efficient implementation. Which one?</div><div class="guess">${OPTS.map(o=>`<button type="button" data-o="${o}" class="${guess[k]===o?(o===it.A?'right':'wrong'):''}">${o}</button>`).join('')}</div>`+
+      (guess[k]?`<p>${guess[k]===it.A?'<span style="color:var(--ok);font-weight:600">Correct.</span> Reveal to check the reason.':'<span style="color:var(--tr);font-weight:600">Not it.</span> Try again or reveal.'}</p>`:'')}
+  else{$('msg').innerHTML=`<div class="ans">${it.A}</div>${it.why}`+(it.trap?`<div class="trap"><b>Trap:</b> ${it.trap}</div>`:'')+(k===Q.length-1?`<p style="margin-bottom:0"><b>All 10 match the answer key.</b> 1 pt each, no partial credit.</p>`:'')}
+  $('next').textContent=rev?(k<Q.length-1?'Next question →':'Done'):'Reveal →';
+  $('cnt').textContent=`Question ${k+1} of ${Q.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===steps()-1}
+
+$('next').onclick=()=>{if(i<steps()-1){i++;draw()}};
+$('back').onclick=()=>{if(i>0){i--;draw()}};
+$('letters').onclick=e=>{const b=e.target.closest('button');if(b){i=2*+b.dataset.j;draw()}};
+$('msg').onclick=e=>{const b=e.target.closest('button[data-o]');if(b){guess[Math.floor(i/2)]=b.dataset.o;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('n').oninput=e=>{N=+e.target.value;$('nv').textContent=N;draw()};
+$('m').oninput=e=>{Mm=+e.target.value;$('mv').textContent=Mm;draw()};
+$('num').oninput=e=>{const v=Math.floor(+e.target.value);if(v>=1&&v<=1e6){NUM=v;draw()}};
+draw();
+}
+</script>
+</body>
+</html>

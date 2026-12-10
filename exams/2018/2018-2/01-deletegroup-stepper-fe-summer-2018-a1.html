@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deleteGroup Stepper — FE Summer 2018 A1</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e2e2de;
+  --accent:#2f6fde; --accentBg:#e8f0fd; --ok:#1f8a4c; --okBg:#e6f5ec;
+  --bad:#c0392b; --badBg:#fdecea; --warn:#b26a00; --warnBg:#fff4e0;
+  --code:#f4f4f1; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#18181a; --card:#222225; --ink:#ececee; --muted:#9a9aa1; --line:#36363b;
+    --accent:#6ea0ff; --accentBg:#1f2a40; --ok:#4cc583; --okBg:#173326;
+    --bad:#ff7a6b; --badBg:#3a1d1a; --warn:#f0b04a; --warnBg:#3a2c12; --code:#1c1c1f; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:600}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stepno{margin-left:auto;font-size:13px;color:var(--muted);font-family:var(--mono)}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{font-size:12.5px;padding:4px 9px}
+.jumps button.on{background:var(--accentBg);border-color:var(--accent);color:var(--accent)}
+.score{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:12.5px}
+.pt{border:1px dashed var(--line);border-radius:6px;padding:2px 7px;color:var(--muted)}
+.pt.got{border-style:solid;border-color:var(--ok);background:var(--okBg);color:var(--ok)}
+.total{margin-left:auto;font-weight:600;font-family:var(--mono)}
+pre.code{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font:13px/1.65 var(--mono);overflow-x:auto}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln.cur{background:var(--accentBg);border-left-color:var(--accent)}
+.cmt{color:var(--ok)}
+.kw{color:#a626a4}
+@media (prefers-color-scheme: dark){.kw{color:#d58cf0}}
+.explain h2{font-size:16px;margin:0 0 4px}
+.explain p{margin:4px 0}
+.rule{margin-top:8px;padding:7px 10px;border-radius:7px;background:var(--warnBg);color:var(--ink);font-size:14px;border-left:3px solid var(--warn)}
+.rule b{color:var(--warn)}
+.mono{font-family:var(--mono)}
+/* memory */
+.counter{font-size:13px;margin-bottom:8px}
+.counter b{font-family:var(--mono)}
+.stack{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.var{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:13px var(--mono);background:var(--code)}
+.var .n{color:var(--muted)}
+.var.hot{border-color:var(--accent);box-shadow:0 0 0 2px var(--accentBg)}
+.dang{color:var(--warn)}
+.nul{color:var(--ok);font-weight:700}
+.blockhdr{font:12px var(--mono);color:var(--muted);margin-bottom:4px}
+.row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.cell{display:flex;border:1.5px solid var(--ink);border-radius:5px;overflow:hidden;font:12.5px var(--mono);flex-shrink:0;transition:opacity .25s}
+.cell .idx{padding:4px 6px;background:var(--code);border-right:1px solid var(--line);color:var(--muted)}
+.cell .f{padding:4px 7px;border-right:1px solid var(--line);white-space:nowrap}
+.cell .f:last-child{border-right:0}
+.cell .f small{display:block;color:var(--muted);font-size:10px;line-height:1.1}
+.arrayblock{border:1.5px dashed var(--line);border-radius:8px;padding:8px;position:relative;transition:opacity .25s}
+.arrow{color:var(--muted);font:13px var(--mono);flex-shrink:0}
+.str{display:flex;flex-shrink:0;transition:opacity .25s;position:relative}
+.str span{border:1.5px solid var(--ink);border-left-width:0;min-width:20px;text-align:center;padding:3px 3px;font:12.5px var(--mono)}
+.str span:first-child{border-left-width:1.5px;border-radius:4px 0 0 4px}
+.str span:last-child{border-radius:0 4px 4px 0;color:var(--muted)}
+.freed{opacity:.33}
+.freed .str span,.freed.str span{text-decoration:line-through}
+.tag{font:10.5px var(--mono);padding:1px 5px;border-radius:4px;margin-left:4px;flex-shrink:0}
+.tag.fr{background:var(--badBg);color:var(--bad)}
+.tag.now{background:var(--accentBg);color:var(--accent)}
+.flash{outline:2.5px solid var(--accent);outline-offset:2px;border-radius:5px}
+.bigfreed{position:absolute;top:6px;right:8px;font:700 12px var(--mono);color:var(--bad);background:var(--badBg);padding:2px 7px;border-radius:5px}
+.rows{overflow-x:auto}
+/* mistakes */
+ul.mist{margin:0;padding-left:18px}
+ul.mist li{margin:3px 0}
+.x{color:var(--bad);font-weight:700}
+.chk{color:var(--ok);font-weight:700}
+/* try own */
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.try input{flex:1;min-width:200px;font:14px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+.err{color:var(--bad);font-size:13px;margin-top:4px}
+kbd{font:11px var(--mono);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>deleteGroup — free a dynamic array of structs</h1>
+  <div class="sub">FE Summer 2018 · Part A · Q1 (5 pts) · DSN Dynamic Memory · use <kbd>←</kbd> <kbd>→</kbd> to step</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="reset">Reset</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+    <div class="score" id="score"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Answer (matches the key)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card explain">
+    <div class="label">This step</div>
+    <h2 id="title"></h2>
+    <p id="text"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Memory</div>
+    <div class="counter" id="counter"></div>
+    <div class="stack" id="stack"></div>
+    <div class="arrayblock" id="arr">
+      <div class="blockhdr" id="arrhdr"></div>
+      <div class="rows" id="rows"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Where people lose points</div>
+    <ul class="mist">
+      <li><span class="x">✗</span> <span class="mono">free(group);</span> <b>before</b> the loop → the names are now unreachable (leak), and reading <span class="mono">group[i]</span> after is use-after-free.</li>
+      <li><span class="x">✗</span> <span class="mono">free(group[i]);</span> → <span class="mono">group[i]</span> is a <i>struct</i>, not a pointer. Won't compile. The array was <b>one</b> malloc, so it gets <b>one</b> free.</li>
+      <li><span class="x">✗</span> <span class="mono">free(group[i].phoneNumber);</span> → it's an <span class="mono">int</span>, never malloc'd. Nothing to free.</li>
+      <li><span class="x">✗</span> Forgetting <span class="mono">return NULL;</span> → loses the last point.</li>
+      <li><span class="chk">✓</span> Rule of thumb: <b>free from the inside out</b>. Count the mallocs (here <span class="mono">n + 1</span>) — you need exactly that many frees.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own group</div>
+    <div class="try">
+      <input id="own" value="Ana, Ben, Cem" aria-label="names">
+      <button id="load" class="primary">Load</button>
+    </div>
+    <div class="hint">Comma-separated names (0–8). Leave empty to see <span class="mono">numMembers = 0</span>.</div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  '<span class="kw">GroupMember</span>* deleteGroup(<span class="kw">GroupMember</span> *group, <span class="kw">int</span> numMembers) {',
+  '    <span class="kw">int</span> i;',
+  '    <span class="kw">for</span> (i=0; i&lt;numMembers; i++)   <span class="cmt">// 1 pt</span>',
+  '        free(group[i].name);        <span class="cmt">// 2 pts</span>',
+  '    free(group);                    <span class="cmt">// 1 pt</span>',
+  '    <span class="kw">return</span> NULL;                    <span class="cmt">// 1 pt</span>',
+  '}'
+];
+const PTS = [
+  {id:'loop', label:'loop', v:1},
+  {id:'names', label:'free names', v:2},
+  {id:'arr', label:'free(group)', v:1},
+  {id:'ret', label:'return NULL', v:1},
+];
+let members = [], steps = [], cur = 0;
+
+function hex(n){return '0x'+n.toString(16).toUpperCase();}
+const ARR_ADDR = 0x1000;
+const strAddr = i => 0x2000 + i*0x20;
+
+function build(names){
+  members = names.map((nm,i)=>({name:nm, phone: 5550100 + i*37}));
+  const n = members.length;
+  steps = [];
+  const base = {line:0, i:null, freedStr:0, arrFreed:false, returned:false, flash:null, pts:[], cp:null};
+  const push = o => steps.push(Object.assign({}, base, steps.length?{
+    freedStr:steps[steps.length-1].freedStr, arrFreed:steps[steps.length-1].arrFreed,
+    pts:steps[steps.length-1].pts.slice()}:{}, o));
+
+  push({line:0, cp:'start',
+    title:'Start: what are we freeing?',
+    text:`<span class="mono">group</span> points to <b>one</b> malloc'd block holding ${n} struct${n==1?'':'s'}. Each <span class="mono">name</span> points to its <b>own</b> malloc'd string. <span class="mono">phoneNumber</span> is a plain <span class="mono">int</span> stored inside the struct.`,
+    rule:`<b>Count the mallocs:</b> ${n} name string${n==1?'':'s'} + 1 array = <b>${n+1}</b>. So we need exactly ${n+1} call${n+1==1?'':'s'} to <span class="mono">free</span>.`});
+
+  for(let i=0;i<n;i++){
+    const p = steps[steps.length-1].pts.slice();
+    if(i===0 && !p.includes('loop')) p.push('loop');
+    push({line:2, i, flash:null, pts:p, cp: i===0?'loop':null,
+      title:`Loop check: i = ${i}`,
+      text:`<span class="mono">${i} &lt; ${n}</span> is <b>true</b> → run the body for member ${i} (<span class="mono">"${esc(members[i].name)}"</span>).`,
+      rule:`<b>Why a loop:</b> every member has its own string, so we must visit all <span class="mono">numMembers</span> of them (indices 0 … ${n-1}).`});
+    const p2 = steps[steps.length-1].pts.slice();
+    if(i===n-1) p2.push('names');
+    push({line:3, i, freedStr:i+1, flash:'s'+i, pts:p2, cp: i===n-1?'names':null,
+      title:`free(group[${i}].name)`,
+      text:`Frees the string <span class="mono">"${esc(members[i].name)}"</span> at <span class="mono">${hex(strAddr(i))}</span>. The struct itself stays — it lives inside the array block. <span class="mono">phoneNumber</span> (${members[i].phone}) needs nothing.`,
+      rule:`<b>Inside first:</b> we can only reach the string <i>through</i> <span class="mono">group[${i}]</span>, so the array must still be alive here. The <span class="mono">.name</span> field now holds a dangling address — fine, we never use it again.`});
+  }
+  push({line:2, i:n, cp: n===0?'loop':null, pts: (()=>{const p=steps[steps.length-1].pts.slice(); if(!p.includes('loop'))p.push('loop'); if(n===0&&!p.includes('names'))p.push('names'); return p;})(),
+    title:`Loop check: i = ${n}`,
+    text:`<span class="mono">${n} &lt; ${n}</span> is <b>false</b> → exit the loop. ${n? 'All '+n+' name string'+(n==1?'':'s')+' are freed.' : 'No members, so the loop body never runs.'}`,
+    rule:`<b>Stop condition:</b> <span class="mono">i &lt; numMembers</span>, not <span class="mono">&lt;=</span> — <span class="mono">group[${n}]</span> is past the end of the array.`});
+  push({line:4, arrFreed:true, flash:'arr', pts:steps[steps.length-1].pts.concat('arr'), cp:'arr',
+    title:'free(group)',
+    text:`Frees the whole array block at <span class="mono">${hex(ARR_ADDR)}</span> — all ${n} struct${n==1?'':'s'} (and their <span class="mono">phoneNumber</span>s) go with it in one call.`,
+    rule:`<b>One malloc → one free.</b> The array was allocated as a single block, so it's freed once — never <span class="mono">free(group[i])</span>.`});
+  push({line:5, returned:true, pts:steps[steps.length-1].pts.concat('ret'), cp:'ret',
+    title:'return NULL',
+    text:`The caller writes <span class="mono">myGroup = deleteGroup(myGroup, ${n});</span> so its pointer becomes <span class="mono">NULL</span> instead of dangling.`,
+    rule:`<b>Spec says so:</b> "return a null pointer representing the now empty array." Blocks still allocated: <b>0</b> — no leaks. 5/5.`});
+  cur = 0;
+  renderJumps(); render();
+}
+
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+const CPS = [
+  {id:'start', label:'Start'},
+  {id:'loop', label:'Loop (1)'},
+  {id:'names', label:'Names freed (2)'},
+  {id:'arr', label:'free(group) (1)'},
+  {id:'ret', label:'return NULL (1)'},
+];
+function renderJumps(){
+  const j = document.getElementById('jumps'); j.innerHTML='';
+  CPS.forEach(c=>{
+    const idx = steps.findIndex(s=>s.cp===c.id);
+    if(idx<0) return;
+    const b=document.createElement('button'); b.textContent=c.label; b.dataset.idx=idx;
+    b.onclick=()=>{cur=idx;render();};
+    j.appendChild(b);
+  });
+}
+
+function render(){
+  const s = steps[cur], n = members.length;
+  document.getElementById('stepno').textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById('back').disabled = cur===0;
+  document.getElementById('next').disabled = cur===steps.length-1;
+  document.querySelectorAll('#jumps button').forEach(b=>{
+    const idx=+b.dataset.idx; b.classList.toggle('on', idx===cur);
+  });
+  // code
+  document.getElementById('code').innerHTML = CODE.map((l,i)=>`<span class="ln${i===s.line?' cur':''}">${l}</span>`).join('');
+  // explain
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('text').innerHTML = s.text;
+  document.getElementById('rule').innerHTML = s.rule;
+  // score
+  let tot=0;
+  document.getElementById('score').innerHTML = PTS.map(p=>{
+    const g=s.pts.includes(p.id); if(g) tot+=p.v;
+    return `<span class="pt${g?' got':''}">${g?'✓':'○'} ${p.label} · ${p.v}</span>`;
+  }).join('') + `<span class="total">${tot}/5</span>`;
+  // counter
+  const alive = (n - s.freedStr) + (s.arrFreed?0:1);
+  document.getElementById('counter').innerHTML = `Heap blocks still allocated: <b>${alive}</b> / ${n+1}`;
+  // stack
+  let gval;
+  if(s.returned) gval = `<span class="nul">NULL</span> <span class="n">(caller, after return)</span>`;
+  else if(s.arrFreed) gval = `<span class="dang">${hex(ARR_ADDR)} (dangling)</span>`;
+  else gval = `${hex(ARR_ADDR)} ──▶ array`;
+  document.getElementById('stack').innerHTML =
+    `<div class="var"><span class="n">group =</span> ${gval}</div>`+
+    `<div class="var"><span class="n">numMembers =</span> ${n}</div>`+
+    `<div class="var${s.line===2||s.line===3?' hot':''}"><span class="n">i =</span> ${s.i===null?'?':s.i}</div>`;
+  // array
+  const arr=document.getElementById('arr');
+  arr.classList.toggle('freed', s.arrFreed);
+  arr.classList.toggle('flash', s.flash==='arr');
+  document.getElementById('arrhdr').innerHTML =
+    `heap @ ${hex(ARR_ADDR)} · malloc(${n} * sizeof(GroupMember))` + (s.arrFreed?'':'');
+  const old = arr.querySelector('.bigfreed'); if(old) old.remove();
+  if(s.arrFreed){const t=document.createElement('div');t.className='bigfreed';t.textContent='FREED';arr.appendChild(t);}
+  const rows = document.getElementById('rows');
+  if(n===0){ rows.innerHTML = `<div class="hint">(empty array — nothing inside to free)</div>`; return; }
+  rows.innerHTML = members.map((m,i)=>{
+    const sf = i < s.freedStr;
+    const isNow = (s.line===2||s.line===3) && s.i===i;
+    const nameVal = sf ? `<span class="dang">${hex(strAddr(i))}</span>` : hex(strAddr(i));
+    const chars = [...m.name].map(c=>`<span>${esc(c)}</span>`).join('') + '<span>\\0</span>';
+    return `<div class="row">
+      <div class="cell${isNow?' flash':''}">
+        <div class="idx">[${i}]</div>
+        <div class="f"><small>name</small>${nameVal}</div>
+        <div class="f"><small>phoneNumber</small>${m.phone}</div>
+      </div>
+      <span class="arrow">──▶</span>
+      <div class="str${sf?' freed':''}${s.flash==='s'+i?' flash':''}" title="${hex(strAddr(i))}">${chars}</div>
+      ${s.flash==='s'+i?'<span class="tag now">freed now</span>':(sf?'<span class="tag fr">freed</span>':'')}
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('next').onclick=()=>{if(cur<steps.length-1){cur++;render();}};
+document.getElementById('back').onclick=()=>{if(cur>0){cur--;render();}};
+document.getElementById('reset').onclick=()=>{cur=0;render();};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.key==='ArrowRight'){document.getElementById('next').click();}
+  if(e.key==='ArrowLeft'){document.getElementById('back').click();}
+});
+document.getElementById('load').onclick=()=>{
+  const raw=document.getElementById('own').value;
+  const names=raw.split(',').map(s=>s.trim()).filter(Boolean);
+  const err=document.getElementById('err'); err.textContent='';
+  if(names.length>8){err.textContent='Max 8 names.';return;}
+  if(names.some(x=>x.length>12)){err.textContent='Keep each name ≤ 12 characters.';return;}
+  build(names);
+};
+document.getElementById('own').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('load').click();});
+build(['Ana','Ben','Cem']);
+</script>
+</body>
+</html>

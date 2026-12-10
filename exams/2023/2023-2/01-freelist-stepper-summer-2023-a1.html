@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>freeList stepper (Summer 2023 A1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#edf1f6; --panel:#ffffff; --ink:#1a2433; --muted:#5a6678; --line:#cdd5df;
+  --code:#f5f7fa; --hl:#ffefa6; --hl-ink:#3b2f00;
+  --live:#2c5fa8; --live-bg:#e4edfa; --freed:#8a94a0; --freed-bg:#eceff2;
+  --bad:#c0392b; --bad-bg:#fbe7e4; --ok:#1e7a4c; --ok-bg:#e0f2e8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121821; --panel:#1a222d; --ink:#e2e8f0; --muted:#9aa6b6; --line:#2f3a48;
+    --code:#161d27; --hl:#544712; --hl-ink:#fff2c2;
+    --live:#8cb2f0; --live-bg:#1d2b42; --freed:#7d8794; --freed-bg:#222a35;
+    --bad:#ff8b7d; --bad-bg:#3b1f1d; --ok:#67d39b; --ok-bg:#163327;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121821; --panel:#1a222d; --ink:#e2e8f0; --muted:#9aa6b6; --line:#2f3a48;
+  --code:#161d27; --hl:#544712; --hl-ink:#fff2c2;
+  --live:#8cb2f0; --live-bg:#1d2b42; --freed:#7d8794; --freed-bg:#222a35;
+  --bad:#ff8b7d; --bad-bg:#3b1f1d; --ok:#67d39b; --ok-bg:#163327;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,code,.codebox{font-family:"Source Code Pro",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.5rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--live);border-color:var(--live);color:var(--panel);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--live);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.9rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel);width:12em}
+.opts select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel)}
+.msg{color:var(--bad);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.2rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.rule{border-left:4px solid var(--live);background:var(--live-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--bad);background:var(--bad-bg)}
+.pts{font-size:.8rem;font-weight:600;background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:.92rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.ln.cur.badline{background:var(--bad-bg);color:var(--bad)}
+.heap{overflow-x:auto;padding:6px 0 4px}
+.chain{display:flex;align-items:flex-end;gap:0;min-width:max-content;padding-top:26px}
+.nodewrap{position:relative;display:flex;flex-direction:column;align-items:center}
+.ptr{position:absolute;top:-24px;font-size:.85rem;font-weight:600;color:var(--live);white-space:nowrap}
+.node{display:flex;border:2px solid var(--live);background:var(--live-bg);border-radius:6px;overflow:hidden}
+.node div{padding:6px 10px;font-family:"Source Code Pro",monospace;min-width:42px;text-align:center}
+.node .nx{border-left:2px solid currentColor;color:var(--live)}
+.node.freed{border-color:var(--freed);color:var(--freed);background:repeating-linear-gradient(135deg,var(--freed-bg) 0 6px,transparent 6px 12px)}
+.node.freed .nx{color:var(--freed)}
+.node.lost{border-color:var(--bad);border-style:dashed;color:var(--bad);background:var(--bad-bg)}
+.node.lost .nx{color:var(--bad)}
+.node.bad{border-color:var(--bad);color:var(--bad);background:repeating-linear-gradient(135deg,var(--bad-bg) 0 6px,transparent 6px 12px)}
+.node.bad .nx{color:var(--bad);background:var(--bad-bg);font-weight:600}
+.tag{font-size:.78rem;margin-top:4px;color:var(--muted);height:1.2em}
+.tag.bad{color:var(--bad);font-weight:600}
+.arrow{padding:0 6px 26px;color:var(--muted);font-family:"Source Code Pro",monospace}
+.nullbox{padding:0 0 26px;color:var(--muted);font-family:"Source Code Pro",monospace}
+.frontnull{font-weight:600;color:var(--live);margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.85rem;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:2px solid var(--live);background:var(--live-bg)}
+.legend .lf::before{border-color:var(--freed);background:var(--freed-bg)}
+.legend .lb::before{border-color:var(--bad);background:var(--bad-bg)}
+.stack{display:flex;flex-direction:column;gap:4px;font-family:"Source Code Pro",monospace;font-size:.92rem}
+.frame{border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--code)}
+.frame.top{border-color:var(--live);background:var(--live-bg);font-weight:600}
+.empty{color:var(--muted);font-style:italic}
+.sheet h4{margin:0 0 4px;font-size:1rem;text-decoration:underline;text-underline-offset:3px}
+.sheet .box{border:1px dashed var(--line);border-radius:6px;padding:8px 10px;margin-bottom:12px;min-height:3em}
+.sheet ol{margin:0;padding-left:1.3em}
+.sheet li{margin-bottom:4px}
+.blank{color:var(--muted);font-style:italic}
+.got{color:var(--ok);font-weight:600;font-size:.8rem;margin-left:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:no-preference){.node{transition:background-color .2s,border-color .2s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>freeList: why it breaks and the fix</h1>
+  <p>Summer 2023, Section A, Q1 (5 pts). Step through the original code, then the fix. The answer sheet fills in as you reach each graded point.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="bug">Original code</option>
+      <option value="fix">Fixed code</option>
+    </select></label>
+    <label>List <input id="listIn" value="10, 20, 30" aria-label="List values, comma separated"></label>
+    <button id="apply">Load list</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Call stack (top = running now)</h2>
+    <div class="stack" id="stack"></div>
+  </section>
+  <section class="panel full">
+    <h2>Heap</h2>
+    <div class="heap" id="heap"></div>
+    <div class="legend"><span>allocated</span><span class="lf">freed</span><span class="lb">bad read / lost</span></div>
+  </section>
+  <section class="panel full sheet">
+    <h2>Your answer sheet</h2>
+    <h4>Problem(s) with current code</h4>
+    <div class="box" id="probBox"></div>
+    <h4>Proposed fixes (conceptually, in words)</h4>
+    <div class="box" id="fixBox"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CODE={
+  bug:[
+    {id:'sig',t:'void freeList(node* front) {'},
+    {id:'b1',t:'    if (front != NULL)'},
+    {id:'b2',t:'        free(front);'},
+    {id:'b3',t:'    if (front->next != NULL)'},
+    {id:'b4',t:'        freeList(front->next);'},
+    {id:'end',t:'}'}],
+  fix:[
+    {id:'sig',t:'void freeList(node* front) {'},
+    {id:'f1',t:'    if (front == NULL)'},
+    {id:'f2',t:'        return;'},
+    {id:'f3',t:'    freeList(front->next);'},
+    {id:'f4',t:'    free(front);'},
+    {id:'end',t:'}'}]
+};
+const PROB='free(front) runs first. After that, front->next can’t be accessed, so the pointer to the rest of the list is lost and those nodes can never be freed.';
+const FIX=['If front is NULL, do nothing (return). Check this first.',
+  'Otherwise, recursively free the rest of the list (front->next).',
+  'Finally, free front last.'];
+const JUMPS=[
+  {label:'The bug',mode:'bug',cp:'bug'},
+  {label:'NULL check',mode:'fix',cp:'f1'},
+  {label:'Recurse',mode:'fix',cp:'f2'},
+  {label:'Free last',mode:'fix',cp:'f3'},
+  {label:'Done',mode:'fix',cp:'done'}];
+
+let vals=[10,20,30], mode='bug', S=[], k=0;
+
+function snap(o,st,front,stack,sheet){
+  return Object.assign({cp:null,trap:false,pts:''},o,{st:st.slice(),front,stack:stack.slice(),sheet:Object.assign({},sheet)});
+}
+
+function buildBug(v){
+  const n=v.length, st=v.map(()=>'live'), out=[];
+  const sheet={p:false,f1:false,f2:false,f3:false};
+  if(n===0){
+    out.push(snap({line:'sig',title:'Call freeList(NULL)',text:'The list is empty, so front is NULL.',rule:'Always test the empty list on these questions.'},st,-1,['freeList(NULL)'],sheet));
+    out.push(snap({line:'b1',title:'front != NULL is false',text:'free(front) is skipped. So far, fine.',rule:'An if without braces controls only the next line.'},st,-1,['freeList(NULL)'],sheet));
+    sheet.p=true;
+    out.push(snap({line:'b3',cp:'bug',trap:true,pts:'2 pts',title:'front->next on NULL: crash',text:'The second if runs no matter what, and front is NULL, so front->next dereferences NULL. The original code even crashes on an empty list. The fix’s first step (check NULL first, then stop) prevents this.',rule:'Never use p->field before you know p isn’t NULL.'},st,-1,['freeList(NULL)'],sheet));
+    return out;
+  }
+  const lab=`freeList(${v[0]})`;
+  out.push(snap({line:'sig',title:`Call freeList on the head (${v[0]})`,text:`front points at the first node, ${v[0]}.`,rule:'Draw front as an arrow above the node it points to.'},st,0,[lab],sheet));
+  out.push(snap({line:'b1',title:'front != NULL is true',text:'So the next line runs.',rule:'An if without braces controls only the next line.'},st,0,[lab],sheet));
+  st[0]='freed';
+  out.push(snap({line:'b2',title:`free(front): node ${v[0]} is gone`,text:`Node ${v[0]}’s memory goes back to the system. front still holds the old address, but that memory isn’t yours anymore. Its next field was the only path to the rest of the list.`,rule:'After free(p), never read p->anything.'},st,0,[lab],sheet));
+  st[0]='bad'; sheet.p=true;
+  const t3 = n>1
+    ? `The only pointer to node ${v[1]} was stored inside node ${v[0]}, which is already freed. Reading front->next is now invalid, so the link to the rest of the list is lost.`
+    : `Even with one node, this reads the next field of freed memory. That’s already the bug.`;
+  out.push(snap({line:'b3',cp:'bug',trap:true,pts:'2 pts',title:'front->next reads freed memory',text:t3,rule:'Grader wants this exact idea: the pointer to the rest of the list becomes inaccessible.'},st,0,[lab],sheet));
+  if(n>1){
+    for(let i=1;i<n;i++) st[i]='lost';
+    out.push(snap({line:'b4',trap:true,title:'The rest of the list is lost',text:`No valid pointer reaches ${v.slice(1).join(', ')}. Those nodes can never be freed: a memory leak, or a crash from the bad read. Switch to the fixed code to see the right order.`,rule:'Order matters: save or use what you need from a node before freeing it.'},st,0,[lab],sheet));
+  }
+  return out;
+}
+
+function buildFix(v){
+  const n=v.length, st=v.map(()=>'live'), out=[], stack=[];
+  const sheet={p:true,f1:false,f2:false,f3:false};
+  const name=i=>i<n?`freeList(${v[i]})`:'freeList(NULL)';
+  let firstCheck=true, firstRec=true, firstFree=true;
+  function call(i){
+    stack.push(name(i));
+    const fr=i<n?i:-1;
+    out.push(snap({line:'sig',title:`Call ${name(i)}`,text:i<n?`front points at node ${v[i]}.`:`front is NULL: we’ve walked past the last node.`,rule:'Each call gets its own front; the earlier calls wait underneath.'},st,fr,stack,sheet));
+    if(i===n){
+      const first=firstCheck; if(first){sheet.f1=true;firstCheck=false;}
+      out.push(snap({line:'f1',cp:first?'f1':null,pts:first?'1 pt':'',title:'front == NULL: stop',text:n===0?'Empty list. Nothing to free, so return right away. No crash.':'Base case. Nothing to free here, so return.',rule:'Fix 1: if front is NULL, take no action. Check it first.'},st,fr,stack,sheet));
+      out.push(snap({line:'f2',title:'return',text:'Control goes back to the waiting call.',rule:'Base case returns without touching memory.'},st,fr,stack,sheet));
+      stack.pop(); return;
+    }
+    const first=firstCheck; if(first){sheet.f1=true;firstCheck=false;}
+    out.push(snap({line:'f1',cp:first?'f1':null,pts:first?'1 pt':'',title:'front == NULL? No',text:'front is a real node, so keep going.',rule:'Fix 1: the NULL check comes before anything else.'},st,fr,stack,sheet));
+    const fr2=firstRec; if(fr2){sheet.f2=true;firstRec=false;}
+    out.push(snap({line:'f3',cp:fr2?'f2':null,pts:fr2?'1 pt':'',title:`Free the rest first: freeList(${i+1<n?v[i+1]:'NULL'})`,text:`Node ${v[i]} hasn’t been freed, so front->next is still safe to read. Hand the rest of the list to a recursive call.`,rule:'Fix 2: recursively free the rest of the list.'},st,fr,stack,sheet));
+    call(i+1);
+    st[i]='freed';
+    const ff=firstFree; if(ff){sheet.f3=true;firstFree=false;}
+    out.push(snap({line:'f4',cp:ff?'f3':null,pts:ff?'1 pt':'',title:`free(front): node ${v[i]}`,text:`Everything after ${v[i]} is already freed, and we don’t need its next field anymore. Now it’s safe to free it.`,rule:'Fix 3: free front last.'},st,fr,stack,sheet));
+    stack.pop();
+  }
+  call(0);
+  out.push(snap({line:'end',cp:'done',title:'Done: every node freed',text:n?`Free order: ${v.slice().reverse().join(', ')} (last to first). Nothing leaked, nothing read after free.`:'Empty list handled safely.',rule:'Recursive free = post-order: recurse, then free.'},st,-1,stack,sheet));
+  return out;
+}
+
+function rebuild(){S=mode==='bug'?buildBug(vals):buildFix(vals);k=0;}
+
+function renderJumps(){
+  $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-i="${i}">${j.label}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const j=JUMPS[+b.dataset.i];
+    if(mode!==j.mode){mode=j.mode;$('mode').value=mode;rebuild();}
+    const idx=S.findIndex(s=>s.cp===j.cp);
+    k=idx>=0?idx:S.length-1; render();
+  });
+}
+
+function render(){
+  const s=S[k];
+  $('explain').className='panel explain full'+(s.trap?' trap':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=CODE[mode].map(l=>`<div class="ln${l.id===s.line?' cur'+(s.trap?' badline':''):''}">${l.t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>`).join('');
+  $('stack').innerHTML=s.stack.length?s.stack.slice().reverse().map((f,i)=>`<div class="frame${i===0?' top':''}">${f}</div>`).join(''):'<div class="empty">empty: all calls returned</div>';
+  let h='';
+  if(s.front===-1) h+=`<div class="frontnull mono">front = NULL</div>`;
+  h+='<div class="chain">';
+  if(!vals.length) h+='<div class="nullbox">(empty list)</div>';
+  vals.forEach((v,i)=>{
+    const c=s.st[i];
+    const tag=c==='freed'?'freed':c==='bad'?'read after free':c==='lost'?'unreachable':'';
+    const nx=i<vals.length-1?'•':'NULL';
+    h+=`<div class="nodewrap">${s.front===i?'<span class="ptr">front ↓</span>':''}<div class="node ${c==='live'?'':c}"><div>${v}</div><div class="nx">${nx}</div></div><div class="tag${c==='bad'||c==='lost'?' bad':''}">${tag}</div></div>`;
+    h+= i<vals.length-1?'<div class="arrow">→</div>':'';
+  });
+  h+='</div>';
+  $('heap').innerHTML=h;
+  const sh=s.sheet;
+  $('probBox').innerHTML=sh.p?`${PROB}<span class="got">2 pts</span>`:'<span class="blank">Fills in when you reach the bug.</span>';
+  const fx=[sh.f1,sh.f2,sh.f3];
+  $('fixBox').innerHTML=fx.some(Boolean)?'<ol>'+FIX.map((t,i)=>fx[i]?`<li>${t}<span class="got">1 pt</span></li>`:'<li class="blank">…</li>').join('')+'</ol>':'<span class="blank">Fills in as you step through the fixed code.</span>';
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0; $('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>{const j=JUMPS[+b.dataset.i];b.classList.toggle('on',j.mode===mode&&s.cp===j.cp);});
+}
+
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key==='ArrowRight'){$('next').click();}
+  if(e.key==='ArrowLeft'){$('back').click();}
+});
+$('mode').onchange=e=>{mode=e.target.value;rebuild();render();};
+function load(){
+  const raw=$('listIn').value.trim();
+  const parts=raw===''?[]:raw.split(/[,\s]+/).filter(Boolean);
+  const nums=parts.map(Number);
+  if(nums.some(x=>!Number.isInteger(x))){$('msg').textContent='Use whole numbers separated by commas.';return;}
+  if(nums.length>6){$('msg').textContent='Use at most 6 values so the stack stays readable.';return;}
+  $('msg').textContent=nums.length?'':'Empty list loaded: try both versions.';
+  vals=nums; rebuild(); render();
+}
+$('apply').onclick=load;
+$('listIn').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+renderJumps(); rebuild(); render();
+</script>
+</body>
+</html>

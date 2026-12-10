@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the exam booklet page with the grader's red pen in the margin
+   PICTURE: the worked lines themselves, revealed one at a time, red "(1 point)" marks
+   COLOUR and TYPE: white ruled paper, blue-black ink, red pen accent; STIX math, Atkinson UI
+   LAYOUT: one narrow column: code, work lines, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--ok:light-dark(#137a3f,#4fd18a);--hi:light-dark(#fff4d6,#2c2716);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.on,button.pri{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:16px 16px 10px;box-shadow:0 1px 0 var(--rule),0 8px 24px -16px #0004;
+background-image:repeating-linear-gradient(to bottom,transparent 0 47px,var(--rule) 47px 48px);background-position:0 30px}
+pre{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--bg);font:14px/1.5 "JetBrains Mono",monospace;overflow-x:auto}
+.q{font:20px/1.3 "STIX Two Text",serif;margin:0 0 10px;overflow-x:auto}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 8px;border-radius:8px;margin:2px -8px;transition:background .25s}
+.line.cur{background:var(--hi)}
+.ex{font:19px/1.4 "STIX Two Text",serif;overflow-x:auto;white-space:nowrap;padding:4px 0}
+.pt{color:var(--red);font-size:13px;white-space:nowrap;text-align:right}
+.val{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.val b{color:var(--ok)}.val .bad{color:var(--red);font-weight:700}
+.final .ex{outline:2px solid var(--red);outline-offset:4px;border-radius:4px;display:inline-block;padding:4px 8px;justify-self:start}
+.sg{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 2px}
+.sg .s{font-size:1.5em;line-height:1}.sg .t,.sg .b{font-size:.62em;white-space:nowrap}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
+.fr>span:first-child{border-bottom:1.2px solid currentColor;padding:0 3px}
+.fr>span{font-size:.85em;line-height:1.25}
+sup{font-size:.65em}
+.card{margin-top:14px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 4px}
+.card p{margin:6px 0}.card .m{font:18px/1.4 "STIX Two Text",serif;overflow-x:auto;white-space:nowrap}
+.note{margin-top:10px;padding:10px 12px;border-radius:8px;background:light-dark(#fde8eb,#3a1a20);font-size:15px}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red)}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:10px 0}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.ref{font:17px/1.9 "STIX Two Text",serif}
+@media(prefers-reduced-motion:reduce){.line{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nested loops → closed form</h1>
+  <p class="sub">FE Summer 2008 · Part A · Q1 (8 pts). Red marks = where the key gives points.</p>
+  <div class="tabs" role="tablist">
+    <button id="tabA" class="on" role="tab">a) Code → sum (4 pts)</button>
+    <button id="tabB" role="tab">b) Σ rules (4 pts)</button>
+  </div>
+
+  <div class="paper">
+    <div id="given"></div>
+    <div id="work"></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details open>
+    <summary>Check every line with a number</summary>
+    <p class="sub" style="margin:6px 0 0">Each line must equal the brute-force loop. A line that doesn't = an algebra slip.</p>
+    <div class="grid"><label id="chkLbl">N =<input id="chk" type="number" step="1"></label></div>
+    <div id="brute" class="sub"></div>
+  </details>
+
+  <details>
+    <summary>Try your own version</summary>
+    <div class="grid" id="params"></div>
+    <button id="reset">Reset to exam question</button>
+  </details>
+
+  <details>
+    <summary>The 3 formulas you need</summary>
+    <div class="ref" id="refs"></div>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const M=x=>String(x).replace(/-/g,'−');
+const fx=x=>Number.isInteger(x)?M(x):(x<0?'−':'')+Math.abs(x*2)+'/2';
+const sg=(t,b)=>`<span class="sg"><span class="t">${t}</span><span class="s">Σ</span><span class="b">${b}</span></span>`;
+const fr=(n,d)=>`<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+const lin=(v,k)=>k===0?v:k>0?`${v} − ${k}`:`${v} + ${-k}`;
+const poly=(cs,v)=>{let s='';const deg=cs.length-1;cs.forEach((c,i)=>{if(c===0)return;const p=deg-i;const a=Math.abs(c);
+  const co=(a===1&&p>0)?'':fx(a);const vv=p===0?'':p===1?v:`${v}<sup>${p}</sup>`;
+  s+=s===''?(c<0?'−':'')+co+vv:(c<0?' − ':' + ')+co+vv;});return s||'0';};
+const fmt=n=>Number.isFinite(n)?M(n.toLocaleString('en-US')):'—';
+
+const DEF={a:{a:3,b:4,k:5,chk:7},b:{c:5,p:2,d:10,chk:12}};
+const S={part:'a',step:{a:0,b:0},P:JSON.parse(JSON.stringify(DEF))};
+const isDef=pt=>JSON.stringify({...S.P[pt],chk:0})===JSON.stringify({...DEF[pt],chk:0});
+
+function bruteA(N,{a,b,k}){let s=0;for(let i=1;i<=N*N;i++)for(let j=1;j<=N-k;j++)s+=a+b*j;return s}
+function bruteB(n,{c,p,d}){let s=0;for(let i=n-d;i<=n;i++)for(let j=1;j<=p*i;j++)s+=c;return s}
+
+function stepsA({a,b,k}){
+  const m=lin('N',k),m1=lin('N',k-1);
+  const A2=b/2,A1=a-b*(2*k-1)/2,A0=b*k*(k-1)/2-a*k;
+  const inner=[A2,A1,A0];
+  const mm=N=>N-k;
+  return [
+   {t:'Turn each loop into a Σ',pts:1,
+    ex:`sum = ${sg('N<sup>2</sup>','i=1')}${sg(m,'j=1')}(${a} + ${b}j)`,
+    rule:`<p>Each <code>for</code> becomes a Σ with the <b>same start and end</b>. The amount added each pass is the summand.</p><p class="m">i: 1 → N<sup>2</sup> &nbsp;·&nbsp; j: 1 → ${m} &nbsp;·&nbsp; adds ${a} + ${b}j</p>`,
+    v:N=>bruteA(N,{a,b,k})},
+   {t:'Split the inner sum',pts:0,
+    ex:`= ${sg('N<sup>2</sup>','i=1')}( ${sg(m,'j=1')}${a} + ${b}${sg(m,'j=1')}j )`,
+    rule:`<p>A Σ of a + is a + of Σ's. Constants come out in front.</p>`,
+    v:N=>N*N*(a*mm(N)+b*mm(N)*(mm(N)+1)/2)},
+   {t:'Apply the two formulas',pts:1,
+    ex:`= ${sg('N<sup>2</sup>','i=1')}( ${a}(${m}) + ${fr(`${b}(${m})(${m1})`,'2')} )`,
+    rule:`<p class="m">${sg('m','j=1')}c = c·m &nbsp;&nbsp;&nbsp; ${sg('m','j=1')}j = ${fr('m(m+1)','2')}</p><p>Here m = ${m}, so m + 1 = ${m1}.</p>`,
+    v:N=>N*N*(a*mm(N)+b*mm(N)*(mm(N)+1)/2)},
+   {t:'Expand and combine',pts:1,
+    ex:`= ${sg('N<sup>2</sup>','i=1')}( ${poly(inner,'N')} )`,
+    rule:`<p>Multiply out, then collect like terms:</p><p class="m">${a}(${m}) = ${poly([a,-a*k],'N')}</p><p class="m">${fr(`${b}(${m})(${m1})`,'2')} = ${poly([A2,-b*(2*k-1)/2,b*k*(k-1)/2],'N')}</p>`,
+    v:N=>N*N*(A2*N*N+A1*N+A0)},
+   {t:'Outer Σ: nothing depends on i',pts:1,final:true,
+    ex:`= ${poly([A2,A1,A0,0,0],'N')}`,
+    rule:`<p>The summand has no i in it, so summing it N<sup>2</sup> times = <b>multiply by N<sup>2</sup></b>.</p><p class="m">N<sup>2</sup>(${poly(inner,'N')}) = ${poly([A2,A1,A0,0,0],'N')}</p>`,
+    v:N=>A2*N**4+A1*N**3+A0*N*N}
+  ];
+}
+
+function stepsB({c,p,d}){
+  const cp=c*p,lo=lin('n',d),lo1=lin('n',d+1);
+  const B1=cp*(d+1),B0=-cp*d*(d+1)/2;
+  const T=n=>n*(n+1)/2;
+  const keyNote=isDef('b')?`<div class="note"><b>The answer key has a sign slip.</b> It prints 5(22n <b>+</b> 110). Distributing the minus: −(n<sup>2</sup> − 21n + 110) = −n<sup>2</sup> + 21n <b>− 110</b>. Correct answer: <b>5(22n − 110) = 110n − 550</b>. Quick check: 11 terms averaging n − 5 → 10 · 11(n − 5). ✓</div>`:'';
+  return [
+   {t:'Inner Σ of a constant',pts:1,
+    ex:`${sg('n','i='+lo)}${sg(p===1?'i':p+'i','j=1')}${c} = ${sg('n','i='+lo)}${cp}i`,
+    rule:`<p>Inner sum adds ${c}, ${p===1?'i':p+'i'} times → ${c}·${p===1?'i':p+'i'} = ${cp}i. The bound has i in it, so i stays.</p>`,
+    v:n=>bruteB(n,{c,p,d})},
+   {t:'Pull the constant out',pts:0,
+    ex:`= ${cp}${sg('n','i='+lo)}i`,
+    rule:`<p>Constants come out of a Σ.</p>`,
+    v:n=>cp*(T(n)-T(n-d-1))},
+   {t:'Shift to start at 1',pts:1,
+    ex:`= ${cp}( ${sg('n','i=1')}i − ${sg(lo1,'i=1')}i )`,
+    rule:`<p>The formula only works from 1. Take 1 → n, then <b>remove 1 → (lower − 1)</b>.</p><p class="m">lower = ${lo} &nbsp;⇒&nbsp; remove up to ${lo1}</p>`,
+    v:n=>cp*(T(n)-T(n-d-1))},
+   {t:'Use m(m+1)/2 twice',pts:1,
+    ex:`= ${cp}( ${fr('n(n+1)','2')} − ${fr(`(${lo1})(${lo})`,'2')} )`,
+    rule:`<p class="m">${sg('m','i=1')}i = ${fr('m(m+1)','2')}</p><p>First with m = n, then with m = ${lo1} (so m + 1 = ${lo}).</p>`,
+    v:n=>cp*(T(n)-T(n-d-1))},
+   {t:'Expand and simplify',pts:1,final:true,
+    ex:`= ${fx(cp/2)}( n<sup>2</sup> + n − (${poly([1,-(2*d+1),d*(d+1)],'n')}) ) = ${poly([B1,B0],'n')}`,
+    rule:`<p>Pull out ½, expand (${lo1})(${lo}), then <b>distribute the minus to every term</b>.</p><p class="m">${fx(cp/2)}( ${poly([2*d+2,-d*(d+1)],'n')} ) = ${poly([B1,B0],'n')}</p>${keyNote}`,
+    v:n=>B1*n+B0}
+  ];
+}
+
+const cur=()=>S.part==='a'?stepsA(S.P.a):stepsB(S.P.b);
+
+function render(){
+  const pt=S.part,P=S.P[pt],st=cur(),k=S.step[pt],N=P.chk;
+  $('tabA').classList.toggle('on',pt==='a');$('tabB').classList.toggle('on',pt==='b');
+  $('given').innerHTML=pt==='a'
+   ?`<pre>sum = 0;
+for(i=1; i &lt;= N*N; i++){
+    for(j=1; j &lt;= ${lin('N',S.P.a.k).replace(' − ','-').replace(' + ','+')}; j++) {
+        sum = sum + ${S.P.a.a} + ${S.P.a.b}*j;
+    }
+}</pre>`
+   :`<div class="q">${sg('n','i='+lin('n',S.P.b.d))}${sg(S.P.b.p===1?'i':S.P.b.p+'i','j=1')}${S.P.b.c}</div>`;
+  const truth=pt==='a'?bruteA(N,P):bruteB(N,P);
+  $('work').innerHTML=st.slice(0,k+1).map((s,i)=>{const v=s.v(N);const good=Math.abs(v-truth)<1e-9;
+    return `<div class="line${i===k?' cur':''}${s.final?' final':''}"><div class="ex">${s.ex}</div><div class="pt">${s.pts?'(1 point)':''}</div>
+    <div class="val">${pt==='a'?'N':'n'} = ${fmt(N)} → ${fmt(v)} ${good?'<b>✓</b>':'<span class="bad">✗</span>'}</div></div>`}).join('');
+  const s=st[k];
+  $('rule').innerHTML=`<h2>${s.t}</h2>${s.rule}`;
+  $('back').disabled=k===0;$('next').disabled=k===st.length-1;
+  $('cnt').textContent=`Step ${k+1} of ${st.length}`;
+  let c=0;$('jumps').innerHTML=st.map((x,i)=>x.pts?`<button data-i="${i}" class="${i===k?'on':''}">${++c} pt: ${x.t}</button>`:'').join('');
+  $('chkLbl').firstChild.textContent=(pt==='a'?'N':'n')+' =';
+  const ci=$('chk');if(document.activeElement!==ci)ci.value=N;
+  const lim=pt==='a'?(N<P.k?` Inner loop runs 0 times when N &lt; ${P.k} — the formula assumes N ≥ ${P.k}.`:''):(N-P.d<0?' Pick n ≥ d so every i is ≥ 0.':'');
+  const keyBad=pt==='b'&&isDef('b')?` Key's 5(22n + 110) would give <span style="color:var(--red)">${fmt(110*N+550)}</span>.`:'';
+  $('brute').innerHTML=`Brute-force loop: <b style="color:var(--ink)">${fmt(truth)}</b>.${keyBad}${lim}`;
+  const defs=pt==='a'?[['a','added constant',-20,20],['b','multiplier on j',-20,20],['k','inner bound N − k',-10,20]]
+                     :[['c','added constant',-20,20],['p','inner bound p·i',1,10],['d','lower bound n − d',0,30]];
+  if(!$('params').contains(document.activeElement))
+    $('params').innerHTML=defs.map(([id,l,mn,mx])=>`<label>${l} (${id})<input data-p="${id}" type="number" step="1" min="${mn}" max="${mx}" value="${P[id]}"></label>`).join('');
+  $('refs').innerHTML=`${sg('m','j=1')}c = c·m<br>${sg('m','j=1')}j = ${fr('m(m+1)','2')}<br>${sg('U','i=L')}f(i) = ${sg('U','i=1')}f(i) − ${sg('L−1','i=1')}f(i)`;
+}
+
+const go=d=>{const n=cur().length;S.step[S.part]=Math.max(0,Math.min(n-1,S.step[S.part]+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('tabA').onclick=()=>{S.part='a';render()};$('tabB').onclick=()=>{S.part='b';render()};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){S.step[S.part]=+b.dataset.i;render()}};
+$('chk').oninput=e=>{let v=parseInt(e.target.value,10);if(!Number.isFinite(v))return;
+  v=Math.max(S.part==='a'?0:-50,Math.min(S.part==='a'?30:300,v));S.P[S.part].chk=v;render()};
+$('params').oninput=e=>{const i=e.target.dataset.p;let v=parseInt(e.target.value,10);if(!i||!Number.isFinite(v))return;
+  v=Math.max(+e.target.min,Math.min(+e.target.max,v));S.P[S.part][i]=v;render()};
+$('reset').onclick=()=>{S.P[S.part]=JSON.parse(JSON.stringify(DEF[S.part]));$('params').innerHTML='';document.activeElement.blur();render()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+render();
+}
+</script>
+</body>
+</html>

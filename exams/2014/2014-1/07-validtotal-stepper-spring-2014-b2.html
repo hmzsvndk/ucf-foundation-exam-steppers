@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>validTotal Stepper (Spring 2014 B2)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: the answer key's code run live on a tree, one call at a time
+     PICTURE: the tree with in-range nodes marked + returned subtree sums, call stack beside it
+     COLOUR/TYPE: warm paper, amber = running, blue = waiting, green = returned, grey = out of range
+     LAYOUT: one narrow column: presets, controls, tree+stack, why, code, try, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --bad:#b91c1c;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .ln{display:flex;justify-content:space-between;gap:10px;padding:0 6px;border-left:3px solid transparent;white-space:pre;min-height:1.5em;width:max-content;min-width:100%}
+  .ln .pt{color:var(--accent);font-size:11px}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  svg{display:block;width:100%;height:auto;max-height:400px}
+  .edge{stroke:var(--muted);stroke-width:1.5}
+  .nd circle{fill:var(--card);stroke:var(--muted);stroke-width:1.5}
+  .nd text{font:13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .nd.out text{fill:var(--muted);text-decoration:line-through}
+  .nd.out circle{stroke-dasharray:3 3}
+  .nd.onstack circle{stroke:var(--stk);stroke-width:2.5;fill:var(--stk-bg)}
+  .nd.done circle{fill:var(--ok-bg);stroke:var(--ok);stroke-width:2}
+  .nd.cur circle{fill:var(--amber);stroke:var(--accent);stroke-width:3;stroke-dasharray:none}
+  .nd.cur text{fill:var(--amber-ink);font-weight:700}
+  .nul rect{fill:var(--amber);stroke:var(--accent);stroke-width:2}
+  .nul text{font:bold 10px var(--mono);fill:var(--amber-ink);text-anchor:middle;dominant-baseline:central}
+  .nul line{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:4 3}
+  .ret rect{fill:var(--ok)}
+  .ret text{font:bold 11px var(--mono);fill:#fff;text-anchor:middle;dominant-baseline:central}
+  .rng{font:12px var(--mono);fill:var(--muted)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid}
+  .two{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  @media (min-width:640px){ .two{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)} }
+  .frames{display:flex;flex-direction:column-reverse;gap:4px}
+  .fr{font:12px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--stack)}
+  .fr.top{border-color:var(--accent);background:var(--accent-bg)}
+  .fr small{display:block;color:var(--muted);font-size:11px}
+  .empty{font-size:13px;color:var(--muted)}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .big{font:700 22px var(--mono);color:var(--ok)}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .try input{font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .try input.t{flex:1 1 220px} .try input.n{width:80px}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>validTotal — sum the values in [min, max] (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part B · Q2 · DSN (Recursive Algorithms – Binary Trees) · sample tree (the exam gives none) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Key idea</div>
+    It's a plain <b>binary tree</b>, not a BST. Any node can be in the range, so you have to visit <b>both</b> children every time. Add <code>root->data</code> only when it's in the range, inclusive.
+    <div class="row" id="presets"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="label" id="treelabel">Tree</div>
+      <svg id="tree" role="img" aria-label="Binary tree"></svg>
+      <div class="legend"><span><span class="dot" style="background:var(--amber);border-color:var(--accent)"></span>running</span><span><span class="dot" style="background:var(--stk-bg);border-color:var(--stk)"></span>waiting</span><span><span class="dot" style="background:var(--ok-bg);border-color:var(--ok)"></span>returned (badge = sum)</span><span><span class="dot" style="border-color:var(--muted);border-style:dashed"></span>out of range</span></div>
+    </div>
+    <div class="card">
+      <div class="label">Call stack (top = running)</div>
+      <div class="frames" id="frames"></div>
+    </div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <div class="label">Answer key code</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card try">
+    <label for="lv">Try your own tree: level-order array, - for an empty spot (children of index i are 2i+1, 2i+2)</label>
+    <div class="in"><input id="lv" class="t" value="7 12 3 20 5 - 9" autocomplete="off" spellcheck="false"></div>
+    <div class="in" style="margin-top:6px">
+      <label for="mn" style="margin:0">min</label><input id="mn" class="n" value="4" inputmode="numeric">
+      <label for="mx" style="margin:0">max</label><input id="mx" class="n" value="12" inputmode="numeric">
+      <button id="go" class="primary">Build</button>
+    </div>
+    <div class="warn" id="warn"></div>
+    <div class="note">Up to 15 slots. Leave the array empty for an empty tree.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">int validTotal(treenode* root, int min, int max) {
+    if (root == NULL)
+        return 0;
+    if (root->data >= min && root->data <= max)
+        return root->data + validTotal(root->left, min, max)
+                          + validTotal(root->right, min, max);
+    return validTotal(root->left, min, max)
+         + validTotal(root->right, min, max);
+}</pre>
+    <ul class="traps">
+      <li><b>Inclusive</b> means <code>&gt;=</code> and <code>&lt;=</code>. With <code>&gt;</code> and <code>&lt;</code>, a value equal to min or max would be skipped.</li>
+      <li>Out of range doesn't mean stop. Its children can still be in range, so recurse on <b>both</b> anyway (that's 4 pts).</li>
+      <li>Don't prune like in a BST (for example, "data &lt; min, so skip the left side"). This tree has no order.</li>
+      <li>Pass <code>min</code> and <code>max</code> down unchanged in every call, and return <b>0</b> for NULL.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const CODE=[
+ ["int validTotal(treenode* root, int min, int max) {",""],
+ ["    if (root == NULL)","2 pts"],
+ ["        return 0;",""],
+ ["    if (root->data >= min && root->data <= max)","2 pts"],
+ ["        return root->data + validTotal(root->left, min, max)","1 pt"],
+ ["                          + validTotal(root->right, min, max);","1 pt"],
+ ["    else",""],
+ ["        return validTotal(root->left, min, max)","2 pts"],
+ ["             + validTotal(root->right, min, max);","2 pts"],
+ ["}",""]];
+const PRESETS=[
+ ["Sample: [4, 12] → 33","7 12 3 20 5 - 9",4,12],
+ ["Root out of range → 26","20 6 30 4 - 12 8",5,15],
+ ["Edges count (inclusive)","10 5 15",5,15],
+ ["Empty tree → 0","",1,9]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let root=null, nodes=[], maxD=0, MIN=4, MAX=12, steps=[], k=0, curPreset=0;
+
+function build(slots){
+  nodes=[]; maxD=0;
+  const ns=slots.map((x,i)=>x==="-"?null:{id:i,v:+x,l:null,r:null,d:Math.floor(Math.log2(i+1))});
+  ns.forEach((n,i)=>{if(n){n.l=ns[2*i+1]||null;n.r=ns[2*i+2]||null;nodes.push(n);maxD=Math.max(maxD,n.d);}});
+  root=ns[0]||null;
+  let c=0; const ino=n=>{if(!n)return;ino(n.l);n.x=c++;ino(n.r);}; ino(root);
+}
+const inR=n=>n.v>=MIN&&n.v<=MAX;
+
+function trace(){
+  const S=[], frames=[], ret={};
+  let firstNull=true, firstIn=true, firstOut=true;
+  const snap=o=>S.push(Object.assign({frames:frames.map(f=>({...f})),ret:{...ret}},o));
+  function rec(n,p,side){
+    if(!n){
+      frames.push({lab:"NULL",id:-1});
+      snap({lines:[1,2],nul:{p,side},t:"validTotal(NULL) → return 0",rule:"root == NULL  →  return 0",
+        why:p?`${p.v} has no ${side} child. An empty subtree adds nothing.`:"The tree is empty, so the total is 0.",
+        jump:firstNull?"NULL → 0":null});
+      firstNull=false; frames.pop(); return 0;
+    }
+    const ok=inR(n);
+    const f={lab:String(n.v),id:n.id,ok,L:null,R:null}; frames.push(f);
+    snap({lines:[3],cur:n,t:`validTotal(${n.v}): is ${n.v} in [${MIN}, ${MAX}]?`,
+      rule:`${n.v} >= ${MIN} && ${n.v} <= ${MAX}  →  ${ok?"true":"false"}`,
+      why:ok?`Yes${n.v===MIN||n.v===MAX?" (it's exactly on the edge, and inclusive means it counts)":""}. Count ${n.v}, then add whatever the left and right subtrees give back.`
+            :`No. Don't add ${n.v}, but still check BOTH children: they could be in range.`,
+      jump:ok&&firstIn?"In range":(!ok&&firstOut?"Out of range":null)});
+    if(ok)firstIn=false; else firstOut=false;
+    const L=rec(n.l,n,"left"); f.L=L;
+    snap({lines:ok?[4]:[7],cur:n,t:`Left side of ${n.v} gave ${L}`,rule:`validTotal(${n.l?n.l.v:"NULL"}, ${MIN}, ${MAX}) = ${L}`,
+      why:`Now do the right side of ${n.v}.`});
+    const R=rec(n.r,n,"right"); f.R=R;
+    const tot=(ok?n.v:0)+L+R;
+    snap({lines:ok?[4,5]:[7,8],cur:n,t:`validTotal(${n.v}) returns ${tot}`,
+      rule:ok?`${n.v} + ${L} + ${R} = ${tot}`:`${L} + ${R} = ${tot}   (${n.v} not added)`,
+      why:`That's the sum of every in-range value in ${n.v}'s subtree. It goes back to ${p?p.v:"the original caller"}.`});
+    ret[n.id]=tot; frames.pop(); return tot;
+  }
+  if(root) snap({lines:[0],t:"Start",rule:`range [${MIN}, ${MAX}], inclusive`,why:`Call validTotal(root = ${root.v}, ${MIN}, ${MAX}). Each call answers: what's the in-range sum of MY subtree?`,jump:"Start",frames:[]});
+  const res=rec(root,null,null);
+  const used=nodes.filter(inR).map(n=>n.v);
+  snap({lines:[],final:res,t:`Answer: ${res}`,rule:used.length?`${used.join(" + ")} = ${res}`:"no values in range → 0",
+    why:`Check by hand: the nodes in [${MIN}, ${MAX}] are ${used.length?used.join(", "):"none"}.`,jump:"Answer"});
+  return S;
+}
+
+function draw(s){
+  const svg=$("tree");
+  const n=nodes.length, gx=46, gy=58, top=34;
+  const W=Math.max(300,(n+1)*gx+40), H=top+maxD*gy+72;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const off=(W-(n-1)*gx)/2, X=nd=>off+nd.x*gx, Y=nd=>top+nd.d*gy;
+  let h=`<text class="rng" x="6" y="14">range [${MIN}, ${MAX}]</text>`;
+  for(const nd of nodes) for(const c of [nd.l,nd.r]) if(c) h+=`<line class="edge" x1="${X(nd)}" y1="${Y(nd)}" x2="${X(c)}" y2="${Y(c)}"/>`;
+  const onst=new Set((s.frames||[]).map(f=>f.id));
+  for(const nd of nodes){
+    let cls="nd"+(inR(nd)?"":" out");
+    if(s.cur===nd) cls+=" cur"; else if(onst.has(nd.id)) cls+=" onstack"; else if(nd.id in s.ret) cls+=" done";
+    h+=`<g class="${cls}"><circle cx="${X(nd)}" cy="${Y(nd)}" r="17"/><text x="${X(nd)}" y="${Y(nd)}">${nd.v}</text></g>`;
+    if(nd.id in s.ret&&!onst.has(nd.id)){const t=String(s.ret[nd.id]),bw=Math.max(22,t.length*8+8);
+      h+=`<g class="ret"><rect x="${X(nd)+10}" y="${Y(nd)-29}" width="${bw}" height="15" rx="4"/><text x="${X(nd)+10+bw/2}" y="${Y(nd)-21.5}">${t}</text></g>`;}
+  }
+  if(s.nul){
+    const p=s.nul.p;
+    if(p){const dx=s.nul.side==="left"?-22:22,x=X(p)+dx,y=Y(p)+gy*0.75;
+      h+=`<g class="nul"><line x1="${X(p)}" y1="${Y(p)+17}" x2="${x}" y2="${y-9}"/><rect x="${x-20}" y="${y-9}" width="40" height="18" rx="4"/><text x="${x}" y="${y}">NULL</text></g>`;}
+    else h+=`<g class="nul"><rect x="${W/2-24}" y="${top-10}" width="48" height="20" rx="4"/><text x="${W/2}" y="${top}">NULL</text></g>`;
+  }
+  svg.innerHTML=h;
+}
+
+function render(){
+  const s=steps[k];
+  draw(s);
+  $("stepno").textContent=`Step ${k+1} / ${steps.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===steps.length-1;
+  const L=new Set(s.lines);
+  $("code").innerHTML=CODE.map((c,i)=>`<div class="ln${L.has(i)?" hl":""}"><span>${esc(c[0])}</span><span class="pt">${c[1]?"// "+c[1]:""}</span></div>`).join("");
+  const fr=s.frames||[];
+  $("frames").innerHTML=fr.length?fr.map((f,i)=>`<div class="fr${i===fr.length-1?" top":""}">validTotal(${esc(f.lab)})${f.id>=0?`<small>${f.ok?"counts "+f.lab:"skip "+f.lab} · left ${f.L===null?"?":f.L} · right ${f.R===null?"?":f.R}</small>`:""}</div>`).join("")
+    :`<div class="empty">${s.final!==undefined?"All calls finished.":"Empty."}</div>`;
+  let w=`<h2>${esc(s.t)}</h2><div class="rule">${esc(s.rule||"")}</div><p>${esc(s.why)}</p>`;
+  if(s.final!==undefined) w+=`<div class="big">return ${s.final};</div>`;
+  $("why").innerHTML=w;
+  const ji=steps.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);
+  [...$("jumps").children].forEach((b,j)=>b.classList.toggle("on",ji[j]===k));
+}
+
+function load(txt,mn,mx){
+  const v=txt.trim()===""?[]:txt.trim().split(/[\s,]+/);
+  if(v.length>15) return $("warn").textContent="Max 15 slots.";
+  if(v.length&&v[0]==="-") return $("warn").textContent="The root slot can't be empty (leave the box blank for an empty tree).";
+  if(v.some(x=>x!=="-"&&!/^-?\d+$/.test(x))) return $("warn").textContent="Use whole numbers or -.";
+  const orphan=v.findIndex((x,i)=>i>0&&x!=="-"&&v[Math.floor((i-1)/2)]==="-");
+  if(orphan>=0) return $("warn").textContent=`Slot ${orphan} has a value but its parent slot is empty.`;
+  if(!Number.isInteger(mn)||!Number.isInteger(mx)) return $("warn").textContent="min and max must be whole numbers.";
+  if(mn>mx) return $("warn").textContent="min must be ≤ max.";
+  $("warn").textContent=""; MIN=mn; MAX=mx;
+  $("lv").value=txt; $("mn").value=mn; $("mx").value=mx;
+  build(v); steps=trace(); k=0;
+  [...$("presets").children].forEach((b,i)=>b.classList.toggle("on",PRESETS[i][1]===txt&&PRESETS[i][2]===mn&&PRESETS[i][3]===mx));
+  $("jumps").innerHTML=steps.filter(s=>s.jump).map(s=>`<button>${esc(s.jump)}</button>`).join("");
+  render();
+}
+$("presets").innerHTML=PRESETS.map(p=>`<button>${p[0]}</button>`).join("");
+$("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=PRESETS[[...$("presets").children].indexOf(b)];load(p[1],p[2],p[3]);});
+$("go").addEventListener("click",()=>load($("lv").value,Number($("mn").value),Number($("mx").value)));
+for(const id of ["lv","mn","mx"]) $(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click();});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ji=steps.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);k=ji[[...$("jumps").children].indexOf(b)];render();});
+$("next").addEventListener("click",()=>{if(k<steps.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<steps.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+load(PRESETS[0][1],PRESETS[0][2],PRESETS[0][3]);
+}
+</script>
+</body>
+</html>

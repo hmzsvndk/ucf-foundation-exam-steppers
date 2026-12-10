@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursion Stepper — solve() on a tree (Summer 2019 B1)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --gone:#c9c7c0; --amber:#f4c542; --amber-ink:#4a3700;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --gone:#55555a; --amber:#e0b23a; --amber-ink:#1c1400;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  pre.code{margin:0;font:13px/1.5 var(--mono);overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre;min-height:1.5em}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:4px 9px;min-width:34px}
+  .jumps button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  svg{display:block;width:100%;height:auto}
+  .edge{stroke:var(--muted);stroke-width:1.5}
+  .nd circle{fill:var(--card);stroke:var(--muted);stroke-width:1.5}
+  .nd text{font:13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .nd.onstack circle{stroke:var(--stk);stroke-width:2.5;fill:var(--stk-bg)}
+  .nd.cur circle{fill:var(--amber);stroke:var(--accent);stroke-width:3}
+  .nd.cur text{fill:var(--amber-ink);font-weight:700}
+  .nd.done circle{fill:var(--ok-bg);stroke:var(--ok);stroke-width:2}
+  .ret rect{fill:var(--ok);rx:4}
+  .ret text{font:bold 11px var(--mono);fill:#fff;text-anchor:middle;dominant-baseline:central}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid}
+
+  .two{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:640px){ .two{grid-template-columns:1fr 1fr} }
+  .frames{display:flex;flex-direction:column-reverse;gap:4px}
+  .fr{font:12px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--stack)}
+  .fr.top{border-color:var(--accent);background:var(--accent-bg)}
+  .fr b{font-weight:700}
+  .empty{font-size:13px;color:var(--muted)}
+
+  .slots{display:flex;flex-wrap:wrap;gap:4px}
+  .slot{min-width:38px;height:30px;padding:0 4px;display:flex;align-items:center;justify-content:center;border-bottom:2px solid var(--ink);font:14px var(--mono)}
+  .slot.w{background:var(--amber);color:var(--amber-ink);font-weight:700;border-radius:4px 4px 0 0}
+  .slot .i{font-size:10px;color:var(--muted);margin-right:2px}
+
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .calc{font:13px var(--mono);background:var(--stack);border-radius:6px;padding:6px 8px;margin:6px 0;overflow-x:auto;white-space:pre}
+  .badge{margin-top:6px;padding:5px 9px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:13px}
+  code{font-family:var(--mono);font-size:.92em}
+
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:8px 0}
+  .bad{color:#b91c1c} .good{color:var(--ok)}
+  @media (prefers-color-scheme: dark){ .bad{color:#f87171} }
+
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .row{display:flex;gap:8px;flex-wrap:wrap}
+  .try input{flex:1 1 260px;font:13px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:#b91c1c;font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>solve(root) — what does it print? (10 pts)</h1>
+  <div class="sub">Summer 2019 · Part B · Q1 · ALG (Binary Trees) · 1 pt per number in the right slot · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Tree</div>
+    <div id="tree"></div>
+    <div class="legend">
+      <span><span class="dot" style="border-color:var(--accent);background:var(--amber)"></span>current call</span>
+      <span><span class="dot" style="border-color:var(--stk);background:var(--stk-bg)"></span>waiting on call stack</span>
+      <span><span class="dot" style="border-color:var(--ok);background:var(--ok-bg)"></span>returned (green tag = return value)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Output (the exam's blanks)</div>
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="two">
+    <div class="card">
+      <div class="label">Code</div>
+      <pre class="code" id="code"></pre>
+    </div>
+    <div class="card">
+      <div class="label">Call stack (top = running)</div>
+      <div class="frames" id="frames"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Point traps (what loses marks)</summary>
+      <div class="trap"><span class="bad">✗</span> Using a child's <b>data</b> instead of its <b>return value</b>. At 16: 4 + 11 = 15 &lt; 16 → you'd print 16.
+        <br><span class="good">✓</span> 4 <b>returns 7</b>, so 7 + 11 = 18 &gt; 16 → prints <b>18</b>.</div>
+      <div class="trap"><span class="bad">✗</span> Printing on the way <b>down</b> (pre-order: 50 first).
+        <br><span class="good">✓</span> printf comes <b>after</b> both recursive calls → post-order. 50 prints <b>last</b>.</div>
+      <div class="trap"><span class="bad">✗</span> Forgetting a leaf prints too.
+        <br><span class="good">✓</span> Leaf: left = right = 0 → 0 &gt; data is false → prints its own data. Every node prints exactly once → 10 numbers.</div>
+      <div class="trap"><span class="bad">✗</span> Using <code>&gt;=</code> mentally. At 50: 36 + 13 = 49, not &gt; 50 → stays <b>50</b>.</div>
+    </details>
+  </div>
+
+  <div class="card try">
+    <label for="inTree">Try your own tree — level order, <code>null</code> for a missing child (LeetCode style). Up to 15 nodes.</label>
+    <div class="row">
+      <input id="inTree" value="50,5,13,18,16,3,8,null,null,4,11,null,null,null,null,null,7">
+      <button id="load">Load &amp; restart</button>
+    </div>
+    <div class="note" id="keynote"></div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "int solve(bstNode* root) {",
+  "    if (root == NULL) return 0;",
+  "    int res = root->data;",
+  "    int left = solve(root->left);",
+  "    int right = solve(root->right);",
+  "    if (left+right > res)",
+  "        res = left+right;",
+  "    printf(\"%d, \", res);",
+  "    return res;",
+  "}",
+];
+const EXAM_IN = "50,5,13,18,16,3,8,null,null,4,11,null,null,null,null,null,7";
+const EXAM_KEY = [18,7,7,11,18,36,3,8,13,50];
+
+let NODES = [], ROOT = -1, STEPS = [], step = 0, isExam = true, keyOK = true;
+const $ = id => document.getElementById(id);
+
+function parseTree(str){
+  const parts = str.split(",").map(s=>s.trim()).filter(s=>s.length);
+  if (!parts.length || parts[0].toLowerCase()==="null") throw new Error("Root can't be null.");
+  for (const p of parts) if (p.toLowerCase()!=="null" && !/^-?\d{1,4}$/.test(p)) throw new Error(`"${p}" isn't an int or null.`);
+  const vals = parts.map(p => p.toLowerCase()==="null" ? null : +p);
+  if (vals.filter(v=>v!==null).length > 15) throw new Error("Keep it to 15 nodes so it fits on screen.");
+  const nodes = [];
+  const mk = v => { nodes.push({data:v, left:-1, right:-1}); return nodes.length-1; };
+  const root = mk(vals[0]); const q = [root]; let i = 1;
+  while (q.length && i < vals.length){
+    const n = q.shift();
+    if (i < vals.length){ if (vals[i]!==null){ const c = mk(vals[i]); nodes[n].left = c; q.push(c);} i++; }
+    if (i < vals.length){ if (vals[i]!==null){ const c = mk(vals[i]); nodes[n].right = c; q.push(c);} i++; }
+  }
+  return {nodes, root};
+}
+
+function layout(){
+  let k = 0;
+  const walk = (n, d) => { if (n<0) return; walk(NODES[n].left, d+1); NODES[n].x = k++; NODES[n].d = d; walk(NODES[n].right, d+1); };
+  walk(ROOT, 0);
+}
+
+function build(){
+  STEPS = [];
+  const ret = {}, out = [], stack = [];
+  const snap = (o) => STEPS.push(Object.assign({ret:{...ret}, out:out.slice(), stack:stack.map(f=>({...f}))}, o));
+  const solve = (n) => {
+    const nd = NODES[n];
+    const f = {n, res:nd.data, left:null, right:null};
+    stack.push(f);
+    snap({kind:"enter", n, lines:[0,1,2]});
+    let L = 0;
+    if (nd.left >= 0) L = solve(nd.left);
+    f.left = L;
+    snap({kind:"gotL", n, lines:[3], nullChild: nd.left<0});
+    let R = 0;
+    if (nd.right >= 0) R = solve(nd.right);
+    f.right = R;
+    snap({kind:"gotR", n, lines:[4], nullChild: nd.right<0});
+    const bigger = L+R > nd.data;
+    if (bigger) f.res = L+R;
+    out.push(f.res); ret[n] = f.res;
+    stack.pop();
+    snap({kind:"print", n, lines: bigger?[5,6,7,8]:[5,7,8], L, R, bigger, res:f.res, slot:out.length-1});
+    stack.push(f); stack.pop(); // keep shape
+    return f.res;
+  };
+  solve(ROOT);
+  // print step should show frame as top-of-stack; re-attach for display
+  STEPS.forEach(s => { if (s.kind==="print") s.stack.push({n:s.n, res:s.res, left:s.L, right:s.R}); });
+  const final = STEPS[STEPS.length-1].out;
+  keyOK = !isExam || (final.length===EXAM_KEY.length && final.every((v,i)=>v===EXAM_KEY[i]));
+  $("keynote").textContent = isExam
+    ? (keyOK ? "Loaded with the exam's tree. All 10 printed numbers match the answer key (also checked by compiling the code in C)." : "Warning: does not match the answer key.")
+    : `Your tree: ${NODES.length} nodes → ${NODES.length} numbers printed.`;
+}
+
+function renderTree(){
+  const s = STEPS[step];
+  const onstack = new Set(s.stack.map(f=>f.n));
+  const W = 44, H = 56, R = 15;
+  const maxX = Math.max(...NODES.map(n=>n.x)), maxD = Math.max(...NODES.map(n=>n.d));
+  const w = (maxX+1)*W + 10, h = (maxD+1)*H + 20;
+  const px = n => n.x*W + W/2 + 5, py = n => n.d*H + 26;
+  let e = "", c = "";
+  NODES.forEach(n => {
+    [n.left, n.right].forEach(ch => { if (ch>=0){ const m = NODES[ch]; e += `<line class="edge" x1="${px(n)}" y1="${py(n)}" x2="${px(m)}" y2="${py(m)}"/>`; }});
+  });
+  NODES.forEach((n,i) => {
+    let cls = "nd";
+    if (i===s.n) cls += " cur"; else if (s.ret[i]!==undefined) cls += " done"; else if (onstack.has(i)) cls += " onstack";
+    c += `<g class="${cls}"><circle cx="${px(n)}" cy="${py(n)}" r="${R}"/><text x="${px(n)}" y="${py(n)}">${n.data}</text></g>`;
+    if (s.ret[i]!==undefined){
+      const t = String(s.ret[i]), bw = 8 + t.length*7;
+      c += `<g class="ret"><rect x="${px(n)+R-6}" y="${py(n)-R-10}" width="${bw}" height="15"/><text x="${px(n)+R-6+bw/2}" y="${py(n)-R-2.5}">${t}</text></g>`;
+    }
+  });
+  $("tree").innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="max-width:${Math.max(w*1.15,260)}px;margin:0 auto">${e}${c}</svg>`;
+}
+
+function renderSlots(){
+  const s = STEPS[step], N = NODES.length;
+  let h = "";
+  for (let i=0;i<N;i++){
+    const v = s.out[i];
+    h += `<div class="slot${s.kind==="print"&&s.slot===i?" w":""}"><span class="i">${i+1}</span>${v===undefined?"&nbsp;":v}</div>`;
+  }
+  $("slots").innerHTML = h;
+}
+
+function renderFrames(){
+  const s = STEPS[step];
+  if (!s.stack.length){ $("frames").innerHTML = `<div class="empty">empty</div>`; return; }
+  $("frames").innerHTML = s.stack.map((f,i) => {
+    const d = NODES[f.n].data;
+    const v = x => x===null ? "?" : x;
+    return `<div class="fr${i===s.stack.length-1?" top":""}">solve(<b>${d}</b>) · res=${f.res} · left=${v(f.left)} · right=${v(f.right)}</div>`;
+  }).join("");
+}
+
+function why(){
+  const s = STEPS[step], nd = NODES[s.n], d = nd.data;
+  const child = c => c>=0 ? NODES[c].data : "NULL";
+  switch (s.kind){
+    case "enter": return `<h2>Call solve(${d})</h2>
+      <p>Not NULL → <code>res = ${d}</code>. Now go <b>left</b> first: <code>solve(${child(nd.left)})</code>.</p>
+      ${s.n===ROOT ? `<div class="rule">printf is <b>after</b> both recursive calls → post-order: left subtree, right subtree, then this node. Nothing prints until a node's children are finished.</div>` : ""}`;
+    case "gotL": return `<h2>Back in solve(${d}): left = ${s.stack[s.stack.length-1].left}</h2>
+      <p>${s.nullChild ? `Left child is NULL → returns <b>0</b>.` : `solve(${child(nd.left)}) returned <b>${s.stack[s.stack.length-1].left}</b> (its green tag) — the <b>return value</b>, not its data.`}
+      Next: <code>solve(${child(nd.right)})</code>.</p>`;
+    case "gotR": return `<h2>Back in solve(${d}): right = ${s.stack[s.stack.length-1].right}</h2>
+      <p>${s.nullChild ? `Right child is NULL → returns <b>0</b>.` : `solve(${child(nd.right)}) returned <b>${s.stack[s.stack.length-1].right}</b>.`}</p>`;
+    case "print": {
+      const sum = s.L + s.R;
+      const badge = isExam && keyOK ? `<div class="badge">Slot ${s.slot+1}: ${s.res} ✓ matches the answer key</div>` : "";
+      return `<h2>solve(${d}) prints ${s.res}</h2>
+      <div class="calc">left + right = ${s.L} + ${s.R} = ${sum}
+${sum} > ${d} ?  ${s.bigger ? "yes → res = " + sum : "no  → res stays " + d}
+print ${s.res}, return ${s.res}</div>
+      ${s.bigger && (NODES[nd.left]?.data !== s.L || NODES[nd.right]?.data !== s.R) && nd.left>=0 && nd.right>=0
+        ? `<div class="rule">Uses the children's <b>returned</b> values (${s.L}, ${s.R}), not their data.</div>` : ""}
+      ${!s.bigger && s.L===0 && s.R===0 ? `<div class="rule">Leaf: 0 + 0 is never bigger → prints its own data.</div>` : ""}
+      ${badge}`;
+    }
+  }
+}
+
+function renderCode(){
+  const hl = new Set(STEPS[step].lines);
+  $("code").innerHTML = CODE.map((l,i)=>`<span class="ln${hl.has(i)?" hl":""}">${l.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</span>`).join("");
+}
+
+function render(){
+  renderTree(); renderSlots(); renderFrames(); renderCode();
+  $("why").innerHTML = why();
+  $("stepno").textContent = `Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled = step===0;
+  $("next").disabled = step===STEPS.length-1;
+  [...$("jumps").children].forEach(b=>b.classList.toggle("on", +b.dataset.i===step));
+}
+function renderJumps(){
+  let h = `<button data-i="0">Start</button>`;
+  STEPS.forEach((s,i)=>{ if (s.kind==="print") h += `<button data-i="${i}" title="slot ${s.slot+1}">#${s.slot+1}</button>`; });
+  $("jumps").innerHTML = h;
+}
+
+$("jumps").addEventListener("click", e=>{ const i=e.target.dataset.i; if(i!==undefined){step=+i;render();} });
+$("next").onclick = ()=>{ if(step<STEPS.length-1){step++;render();} };
+$("back").onclick = ()=>{ if(step>0){step--;render();} };
+document.addEventListener("keydown", e=>{
+  if (e.target.tagName==="INPUT") return;
+  if (e.key==="ArrowRight") $("next").click();
+  if (e.key==="ArrowLeft") $("back").click();
+});
+function load(str){
+  const t = parseTree(str);
+  NODES = t.nodes; ROOT = t.root;
+  isExam = str.replace(/\s+/g,"").toLowerCase() === EXAM_IN.toLowerCase();
+  layout(); build(); renderJumps(); step = 0; render();
+}
+$("load").onclick = ()=>{
+  try { load($("inTree").value); $("warn").textContent = ""; }
+  catch(err){ $("warn").textContent = err.message; }
+};
+$("inTree").addEventListener("keydown", e=>{ if (e.key==="Enter") $("load").click(); });
+load(EXAM_IN);
+</script>
+</body>
+</html>

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minimal AVL tree stepper (Fall 2024 B3)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.pic{overflow-x:auto;}
+.pic svg{display:block;margin:0 auto;max-width:100%;height:auto;}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted);margin-top:6px;}
+table.nt{border-collapse:collapse;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82rem;}
+table.nt th,table.nt td{border:1px solid var(--line);padding:3px 10px;text-align:left;}
+table.nt th{font-weight:400;color:var(--muted);font-family:"IBM Plex Sans",sans-serif;}
+table.nt tr.on td{background:var(--hl);}
+table.nt tr.future td{color:var(--line);}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.88rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+.expl{margin-top:8px;padding:10px;border:1px dashed var(--ink);border-radius:8px;font-size:.92rem;}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+.form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.9rem;}
+select{font:inherit;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;}
+.load{padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Build the unique minimal AVL tree</h1>
+  <p class="sub">Fall 2024, Section B Q3 (10 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+    <div id="extra"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Fewest nodes for each height</h2>
+    <div style="overflow-x:auto"><table class="nt" id="nt"></table></div>
+  </div>
+
+  <div class="panel">
+    <h2>Tree</h2>
+    <div class="pic" id="pic"></div>
+    <div class="legend">
+      <span>Dashed box = subtree still to fill (its values, its height)</span>
+      <span>Yellow = just placed</span>
+    </div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try another version</h2>
+    <p class="hint">Same question with a different height, or with the left side taller.</p>
+    <div class="form">
+      <label>Height <select id="hSel"></select></label>
+      <label>Shorter side <select id="dSel"><option value="L">left</option><option value="R">right</option></select></label>
+      <button class="load" id="loadBtn">Build it</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const KEY = {5:[2,8], 2:[1,3], 1:[null,null], 3:[null,4], 4:[null,null], 8:[6,10], 6:[null,7], 7:[null,null], 10:[9,11], 9:[null,null], 11:[null,12], 12:[null,null]};
+  const RUBRIC = [
+    {k:"valid", t:"valid AVL tree (BST + heights)", p:1},
+    {k:"count", t:"12 nodes storing 1 to 12", p:1},
+    {k:"root",  t:"5 at the root", p:1},
+    {k:"left",  t:"left subtree of the root", p:1},
+    {k:"r8",    t:"right child of the root (8)", p:1},
+    {k:"r8l",   t:"left subtree of 8", p:1},
+    {k:"r8r",   t:"right subtree of 8", p:1},
+    {k:"expl",  t:"(b) explanation", p:3}
+  ];
+  let H = 4, dir = "L", steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const memo = {};
+  const N = h => h < 0 ? 0 : h === 0 ? 1 : (memo[h] || (memo[h] = 1 + N(h-1) + N(h-2)));
+  const isExam = () => H === 4 && dir === "L";
+  const rng = (lo, hi) => hi < lo ? "none" : lo === hi ? `${lo}` : `${lo}–${hi}`;
+  const short = dir === "L" ? "left" : "right", tall = dir === "L" ? "right" : "left";
+
+  function build(){
+    const sh = dir === "L" ? "left" : "right", tl = dir === "L" ? "right" : "left";
+    const out = [], items = [], earned = new Set();
+    let tableRow = -1, last = null;
+    const snap = () => items.map(x => ({...x}));
+    function push(o){ out.push({...o, items:snap(), tableRow, last, earnedNow:[...earned]}); }
+
+    push({title:`Height ${H}, ${N(H)} nodes, ${sh} side strictly shorter`,
+      what:`Height counts edges on the longest root-to-leaf path, so a single node has height 0. The prompt says the tree is unique: that only happens when it has the fewest nodes possible for its height.`,
+      rule:"First find the fewest nodes an AVL tree of each height can have."});
+
+    for (let h = 0; h <= H; h++) {
+      tableRow = h;
+      let title, what, rule;
+      if (h === 0) { title = "N(0) = 1"; what = "Height 0 is just a root."; rule = "Base case."; }
+      else if (h === 1) { title = "N(1) = 1 + N(0) = 2"; what = `Root plus one child. The ${sh} side must be shorter, so the child goes on the ${tl}.`; rule = "An empty side has height −1."; }
+      else { title = `N(${h}) = 1 + N(${h-1}) + N(${h-2}) = 1 + ${N(h-1)} + ${N(h-2)} = ${N(h)}`;
+        what = `To use the fewest nodes, one side has height ${h-1} and the other only ${h-2} (AVL allows a difference of 1). The ${sh} side gets ${h-2}.`;
+        rule = "N(h) = 1 + N(h−1) + N(h−2). It grows like Fibonacci: 1, 2, 4, 7, 12, 20, 33."; }
+      if (h === H) what += ` ${N(H)} is exactly the node count in the prompt, so every subtree must also be a minimal AVL tree.`;
+      push({title, what, rule});
+    }
+    tableRow = -1;
+
+    items.push({type:"ph", lo:1, hi:N(H), h:H, depth:0, parent:-1, tag:"root"});
+    push({title:`Whole tree: values 1–${N(H)}, height ${H}`,
+      what:"Fill it from the top. Because it is a BST, the in-order sequence is 1, 2, 3, …, so each subtree holds a block of consecutive values.",
+      rule:"Root value = (lowest value in the block) + (number of nodes in the left subtree)."});
+
+    const tagOf = (parentTag, side) => {
+      if (parentTag === "root") return side === "L" ? "left" : "r8";
+      if (parentTag === "r8") return side === "L" ? "r8l" : "r8r";
+      return parentTag === "left" || parentTag === "r8l" || parentTag === "r8r" ? parentTag : "x";
+    };
+    const complete = tag => !items.some(x => x.type === "ph" && x.tagSet && x.tagSet.includes(tag));
+
+    while (true) {
+      const idx = items.findIndex(x => x.type === "ph");
+      if (idx < 0) break;
+      const p = items[idx];
+      const lh = dir === "L" ? p.h - 2 : p.h - 1, rh = dir === "L" ? p.h - 1 : p.h - 2;
+      const ls = p.h === 0 ? 0 : N(lh), v = p.lo + ls;
+      const ownTag = p.tag;
+      items[idx] = {type:"node", v, h:p.h, depth:p.depth, parent:p.parent, tag:ownTag, tagSet:p.tagSet};
+      const childTags = side => {
+        const set = (p.tagSet || []).slice();
+        const t = tagOf(ownTag, side);
+        if (t !== "x" && !set.includes(t)) set.push(t);
+        return set;
+      };
+      if (p.h >= 1) {
+        if (ls > 0) items.push({type:"ph", lo:p.lo, hi:v-1, h:lh, depth:p.depth+1, parent:idx, side:"L", tag:tagOf(ownTag,"L"), tagSet:childTags("L")});
+        if (p.hi > v) items.push({type:"ph", lo:v+1, hi:p.hi, h:rh, depth:p.depth+1, parent:idx, side:"R", tag:tagOf(ownTag,"R"), tagSet:childTags("R")});
+      }
+      last = v;
+      let title, what, rule;
+      if (p.h === 0) {
+        title = `${rng(p.lo,p.hi)}, height 0 → leaf ${v}`;
+        what = "A height-0 subtree is a single node.";
+        rule = "Leaves have no children, so the shorter-side rule doesn’t apply to them.";
+      } else if (p.h === 1) {
+        title = `${rng(p.lo,p.hi)}, height 1 → root ${v}`;
+        what = `Two nodes. The ${sh} side is empty (height −1), so ${v} is the root and ${dir === "L" ? p.hi : p.lo} is its ${tl} child.`;
+        rule = `Height 1 with the ${sh} side shorter: the child goes on the ${tl}.`;
+      } else {
+        title = `${rng(p.lo,p.hi)}, height ${p.h} → root ${p.lo} + ${ls} = ${v}`;
+        what = `Left subtree: height ${lh}, ${N(lh)} node${N(lh) === 1 ? "" : "s"} (${rng(p.lo, v-1)}). Right subtree: height ${rh}, ${N(rh)} node${N(rh) === 1 ? "" : "s"} (${rng(v+1, p.hi)}).`;
+        rule = p.depth === 0 ? `The ${sh} subtree is the smaller one: ${N(lh)} values go left, so the root is the ${v === 1 ? "1st" : v + "th"} smallest.` : "Same rule inside the subtree: skip past the left subtree’s block, then place the root.";
+      }
+      if (ownTag === "root") earned.add("root");
+      if (ownTag === "r8") earned.add("r8");
+      ["left","r8l","r8r"].forEach(t => { if (!earned.has(t) && complete(t) && items.some(x => x.type === "node" && (x.tag === t || (x.tagSet || []).includes(t)))) earned.add(t); });
+      push({title, what, rule, place:true});
+    }
+    last = null;
+    earned.add("valid"); earned.add("count");
+    let check = null;
+    const nodes = items;
+    const byV = {}; nodes.forEach((x, i) => byV[x.v] = i);
+    const kids = {}; nodes.forEach((x, i) => { kids[i] = kids[i] || [null,null]; if (x.parent >= 0) { kids[x.parent] = kids[x.parent] || [null,null]; kids[x.parent][x.v < nodes[x.parent].v ? 0 : 1] = x.v; } });
+    if (isExam()) {
+      const ok = nodes.every((x, i) => { const k = KEY[x.v]; return k && k[0] === kids[i][0] && k[1] === kids[i][1]; }) && nodes.length === 12;
+      check = {ok, text: ok ? "✓ Matches the answer key tree exactly." : "✗ Doesn’t match the answer key."};
+    }
+    push({title:"Check: is it a valid AVL tree?", final:true, check,
+      what:`In-order gives 1 to ${N(H)}, so it is a BST. The small numbers are each node’s height. At every non-leaf, ${sh} height + 1 = ${tl} height (an empty side counts as −1), so every balance is off by exactly 1 toward the ${tl}.`,
+      rule:"Quick check on the exam: count the nodes, read the tree in order, and compare the two child heights at each non-leaf."});
+
+    earned.add("expl");
+    push({title:"(b) Explain how you built it", final:true, check,
+      what:"Write the counting idea in a few lines. Any reasoning that finds how many nodes go on the left side earns full credit.",
+      rule:"The key point: the left subtree of the root is a minimal height-2 tree with 4 nodes, so the root is 5.",
+      expl: isExam()
+        ? "The fewest nodes for an AVL tree of height h is N(h) = 1 + N(h−1) + N(h−2): 1, 2, 4, 7, 12. Since N(4) = 12, the tree is minimal, so every subtree is minimal with the left side one shorter than the right. The root’s left subtree has height 2, so it holds 4 nodes (1–4) and the root is 5. The right subtree has height 3 (7 nodes, 6–12). Repeating inside it, its left subtree has height 1 (6, 7), so its root is 8. The rest follows the same way."
+        : `The fewest nodes for an AVL tree of height h is N(h) = 1 + N(h−1) + N(h−2). N(${H}) = ${N(H)}, so every subtree is minimal, with the ${sh} side one shorter. The root’s ${sh} subtree has height ${H-2} and ${N(H-2)} nodes, which fixes the root value; repeat inside each subtree.`});
+    return out;
+  }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    $("rule").textContent = st.rule;
+    $("extra").innerHTML = st.expl ? `<div class="expl"><b>Sample answer (b):</b> ${esc(st.expl)}</div>` : "";
+
+    let t = `<tr><th>h</th><th>fewest nodes N(h)</th></tr>`;
+    const shownMax = Math.max(...steps.slice(0, cur+1).map(s => s.tableRow));
+    for (let h = 0; h <= H; h++) {
+      const shown = h <= shownMax;
+      t += `<tr class="${st.tableRow === h ? "on" : shown ? "" : "future"}"><td>${h}</td><td>${shown ? (h < 2 ? N(h) : `1 + ${N(h-1)} + ${N(h-2)} = ${N(h)}`) : "?"}</td></tr>`;
+    }
+    $("nt").innerHTML = t;
+
+    const items = st.items, total = N(H);
+    const gx = 40, gy = 62, R = 15, W = total*gx + 20, depthMax = H, Hh = depthMax*gy + 70;
+    const X = v => 10 + gx/2 + (v-1)*gx, Y = d => 26 + d*gy;
+    const center = x => x.type === "node" ? {x:X(x.v), y:Y(x.depth)} : {x:(X(x.lo)+X(x.hi))/2, y:Y(x.depth) - 16};
+    // node heights for final check
+    const heights = {};
+    if (st.final) {
+      const ch = i => items.map((x, j) => x.parent === i ? j : -1).filter(j => j >= 0);
+      const hgt = i => { const c = ch(i); return c.length ? 1 + Math.max(...c.map(hgt)) : 0; };
+      items.forEach((x, i) => heights[i] = hgt(i));
+    }
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" role="img" aria-label="AVL tree">`;
+    items.forEach(x => {
+      if (x.parent < 0) return;
+      const a = center(items[x.parent]), b = center(x);
+      svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke:var(--ink);stroke-width:1.3"/>`;
+    });
+    items.forEach((x, i) => {
+      if (x.type === "ph") {
+        const x1 = X(x.lo) - 16, x2 = X(x.hi) + 16, y = Y(x.depth) - 16;
+        svg += `<rect x="${x1}" y="${y}" width="${x2-x1}" height="34" rx="6" style="fill:var(--code);stroke:var(--muted);stroke-dasharray:4 3"/>`;
+        svg += `<text x="${(x1+x2)/2}" y="${y+14}" text-anchor="middle" style="fill:var(--ink);font:600 11px 'IBM Plex Mono',monospace">${rng(x.lo,x.hi)}</text>`;
+        svg += `<text x="${(x1+x2)/2}" y="${y+27}" text-anchor="middle" style="fill:var(--muted);font:10px 'IBM Plex Mono',monospace">h=${x.h}</text>`;
+      } else {
+        const c = center(x), on = st.last === x.v;
+        svg += `<circle cx="${c.x}" cy="${c.y}" r="${R}" style="fill:var(${on ? "--hl" : "--panel"});stroke:var(--ink);stroke-width:${on ? 2.4 : 1.5}"/>`;
+        svg += `<text x="${c.x}" y="${c.y+5}" text-anchor="middle" style="fill:var(--ink);font:600 13px 'IBM Plex Mono',monospace">${x.v}</text>`;
+        if (st.final) svg += `<text x="${c.x+R-1}" y="${c.y-R+1}" style="fill:var(--ptr);font:600 9px 'IBM Plex Mono',monospace">${heights[i]}</text>`;
+      }
+    });
+    $("pic").innerHTML = svg + `</svg>`;
+
+    const c = $("check");
+    if (st.check) { c.className = "check " + (st.check.ok ? "ok" : "bad"); c.textContent = st.check.text; }
+    else { c.className = ""; c.textContent = ""; }
+
+    if (!isExam()) { $("rub").innerHTML = ""; $("total").textContent = "The point breakdown applies to the exam version (height 4, left shorter)."; return; }
+    const got = new Set(st.earnedNow);
+    let sum = 0;
+    const labels = isExam() ? RUBRIC : RUBRIC.map(r => ({...r, t: {count:`${N(H)} nodes storing 1 to ${N(H)}`, root:"correct root", r8:"right child of the root"}[r.k] || r.t.replace(" (8)","").replace("of 8","of the root’s right child")}));
+    $("rub").innerHTML = labels.map(r => { const has = got.has(r.k); if (has) sum += r.p; return `<li class="${has ? "got" : ""}"><span class="mk">${has ? "✓" : ""}</span><span>${esc(r.t)}</span><span class="pts">${has ? r.p : "–"}/${r.p}</span></li>`; }).join("");
+    $("total").textContent = `${sum} / 10 so far`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    add("Count table", steps.findIndex(s => s.tableRow === H));
+    const placed = steps.map((s, i) => s.place ? i : -1).filter(i => i >= 0);
+    add(`Root ${steps[placed[0]].last}`, placed[0]);
+    const rootTag = steps[placed[0]].items[0];
+    const r8 = steps.findIndex(s => s.place && s.items.some(x => x.type === "node" && x.tag === "r8" && x.v === s.last));
+    add(isExam() ? "Left subtree" : "Left side", placed[1]);
+    add(isExam() ? "Node 8" : "Right child of root", r8);
+    add("Final check", steps.length - 2);
+    add("Part (b)", steps.length - 1);
+  }
+
+  function rebuild(){
+    steps = build(); cur = 0; buildJumps(); render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "SELECT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  $("hSel").innerHTML = [2,3,4,5].map(h => `<option value="${h}"${h === 4 ? " selected" : ""}>${h} (${N(h)} nodes)</option>`).join("");
+  $("loadBtn").addEventListener("click", () => {
+    H = Number($("hSel").value); dir = $("dSel").value;
+    rebuild(); window.scrollTo({top:0, behavior:"smooth"});
+  });
+  rebuild();
+})();
+</script>
+</body>
+</html>

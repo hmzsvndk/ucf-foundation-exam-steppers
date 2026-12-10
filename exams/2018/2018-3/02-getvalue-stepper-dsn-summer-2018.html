@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>getValue Stepper (DSN Summer 2018)</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a65; --line:#dedbd2;
+    --acc:#2f6fdb; --accbg:#e6efff; --ok:#1f8a4c; --okbg:#e3f5ea;
+    --warn:#b26a00; --warnbg:#fff1d6; --hl:#fff6c2; --code:#f3f1ea;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222226; --ink:#ececea; --mute:#a3a29d; --line:#38383d;
+      --acc:#7aa7ff; --accbg:#22314d; --ok:#5cd08e; --okbg:#1d3427;
+      --warn:#f0b04a; --warnbg:#3a2d14; --hl:#3b3720; --code:#1c1c20;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+  h1{font-size:19px;margin:0 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+  code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font-size:13px;overflow-x:auto}
+  pre .ln{display:block;padding:1px 10px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.on{background:var(--hl);border-left-color:var(--acc)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=text]{flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+       background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,monospace}
+  button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;
+         padding:7px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;border-radius:0;font-weight:500;font-size:13px}
+  .seg button.on{background:var(--accbg);color:var(--acc);font-weight:700}
+  .err{color:#d33;font-size:13px;margin-top:6px;min-height:0}
+  .nav{display:flex;align-items:center;gap:8px}
+  .nav .count{flex:1;text-align:center;color:var(--mute);font-size:13px}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:5px 8px;font-weight:600}
+  .jumps button.here{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+  /* points */
+  .pts{display:flex;gap:4px;margin-top:4px}
+  .pt{flex:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:11px;
+      color:var(--mute);text-align:center;transition:.2s}
+  .pt.got{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .total{font-weight:700;font-size:13px;float:right;color:var(--ok)}
+  /* memory */
+  .vars{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+  .var b{font-family:ui-monospace,Menlo,monospace}
+  .cells{display:flex;flex-wrap:wrap;gap:0}
+  .cell{width:26px;height:26px;border:1px solid var(--mute);margin-left:-1px;display:flex;align-items:center;
+        justify-content:center;font:12px ui-monospace,Menlo,monospace;background:var(--card)}
+  .cell:first-child{margin-left:0}
+  .cell.cur{background:var(--hl);border-color:var(--acc);position:relative;z-index:1}
+  .cell.z{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .cell.g{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+  .more{font-size:11px;color:var(--mute);align-self:center;margin-left:6px;white-space:nowrap}
+  .idx{font-size:10px;color:var(--mute);display:flex}
+  .idx span{width:26px;text-align:center;margin-left:-1px}
+  .idx span:first-child{margin-left:0}
+  .sec{margin-top:10px}
+  .ptr{display:flex;align-items:center;gap:6px;font:13px ui-monospace,Menlo,monospace}
+  .slotgrid{margin-top:6px;border-left:2px solid var(--line);padding-left:8px}
+  .slot{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;min-height:32px}
+  .slot.cur{background:var(--hl)}
+  .slot .k{width:32px;font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-align:right}
+  .pbox{width:30px;height:26px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+        font:13px ui-monospace,Menlo,monospace;flex:none;background:var(--card)}
+  .pbox.g{border-color:var(--warn);color:var(--warn);background:var(--warnbg)}
+  .arrow{color:var(--acc);font-weight:700;flex:none}
+  .na{color:var(--mute);font-size:13px;font-style:italic}
+  /* explain */
+  .ttl{font-weight:700;font-size:16px;margin-bottom:4px}
+  .rule{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accbg);font-size:14px}
+  .rule b{color:var(--acc)}
+  .earn{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:700;font-size:13px}
+  ul.trap{margin:4px 0 0;padding-left:18px;font-size:14px}
+  ul.trap li{margin:3px 0}
+  .legend{font-size:12px;color:var(--mute);margin-top:8px}
+  .sw{display:inline-block;width:11px;height:11px;border:1px solid;vertical-align:-1px;margin:0 3px 0 8px}
+</style>
+</head>
+<body>
+<style>
+  .ptsg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px}
+  .ptsg .pt{flex:none}
+  .list{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0}
+  .node{display:flex;border:1.5px solid var(--ink);border-radius:5px;overflow:hidden;font:13px ui-monospace,Menlo,monospace;background:var(--card)}
+  .node .d{padding:4px 8px;font-weight:700}
+  .node .n{padding:4px 6px;border-left:1.5px solid var(--ink);color:var(--mute)}
+  .node.cur{border-color:var(--acc);background:var(--hl)}
+  .node.done{border-color:var(--ok);background:var(--okbg)}
+  .lk{color:var(--mute);margin:0 4px}
+  .nul{font:12px ui-monospace,Menlo,monospace;color:var(--mute);border:1.5px dashed var(--mute);border-radius:5px;padding:4px 6px}
+  .nul.cur{border-color:var(--acc);color:var(--acc);background:var(--hl)}
+  .stack{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+  .fr{border:1px solid var(--line);border-radius:7px;padding:6px 9px;font:13px ui-monospace,Menlo,monospace;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .fr.top{border-color:var(--acc);background:var(--accbg)}
+  .fr .st{color:var(--mute)}
+  .fr.ret .st{color:var(--ok);font-weight:700}
+  .fr.wait .st{color:var(--warn)}
+  .expr{font:14px ui-monospace,Menlo,monospace;background:var(--code);border-radius:8px;padding:8px 10px;word-break:break-word}
+  .digit{font-size:11px;color:var(--mute);text-align:center}
+</style>
+
+<div class="wrap">
+  <h1>getValue: recursive linked-list number</h1>
+  <div class="sub">DSN Summer 2018, Part A #2 (10 pts) · Linked lists + recursion</div>
+
+  <div class="card">
+    <div class="lbl">Your number (1–9 digits)</div>
+    <div class="row">
+      <input id="inp" type="text" value="295" inputmode="numeric" aria-label="number">
+      <button class="pri" id="run">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+    <div style="font-size:12px;color:var(--mute);margin-top:4px">Stored backwards: ones digit in the first node.</div>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">◀ Back</button>
+      <div class="count" id="count"></div>
+      <button class="pri" id="next">Next ▶</button>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Points <span class="total" id="total"></span></div>
+    <div class="ptsg" id="pts"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code</div>
+    <pre id="code"></pre>
+  </div>
+
+  <div class="card" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Linked list</div>
+    <div class="list" id="list"></div>
+    <div class="lbl" style="margin-top:12px">Call stack (top = running now)</div>
+    <div class="stack" id="stack"></div>
+    <div class="lbl" style="margin-top:12px">The math so far</div>
+    <div class="expr" id="expr"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Where points get lost</div>
+    <ul class="trap">
+      <li>No <code>head == NULL</code> check → crash on <code>head-&gt;data</code>: −2 (a size-1 base case like <code>if (head-&gt;next == NULL) return head-&gt;data;</code> also gets full credit)</li>
+      <li>Passing <code>head</code> instead of <code>head-&gt;next</code> → infinite recursion: −2</li>
+      <li>Calling <code>getValue(...)</code> without <code>return</code>-ing the result: −1</li>
+      <li><code>10*head-&gt;data + getValue(...)</code> builds the digits in the wrong order: lose the 10* point</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "int getValue(node *head) {",
+  "    if (head == NULL)",
+  "        return 0;",
+  "    return head->data + 10*getValue(head->next);",
+  "}"
+];
+const PTS = [
+  {k:"check", label:"head==NULL", p:2},
+  {k:"ret0",  label:"return 0", p:1},
+  {k:"ret",   label:"return", p:1},
+  {k:"data",  label:"head->data", p:1},
+  {k:"add",   label:"+ add", p:1},
+  {k:"mul",   label:"10*", p:1},
+  {k:"call",  label:"rec call", p:1},
+  {k:"param", label:"head->next", p:2}
+];
+const JUMPS = [
+  {cp:"check", t:"① NULL check"},
+  {cp:"call",  t:"② recursive call"},
+  {cp:"base",  t:"③ base case"},
+  {cp:"unwind",t:"④ first return"},
+  {cp:"final", t:"⑤ answer"}
+];
+
+let digits = [5,9,2], steps = [], cur = 0;
+
+function build(){
+  const n = digits.length, S = [];
+  let frames = []; const earned = [];
+  const snap = o => S.push(Object.assign({frames: frames.map(f => Object.assign({}, f)), earned: earned.slice()}, o));
+  const lab = k => k === n ? "NULL" : `node ${k} (data ${digits[k]})`;
+
+  for (let k = 0; k < n; k++){
+    const d = digits[k];
+    frames.push({k, state:"check"});
+    const first = k === 0;
+    if (first) earned.push("check");
+    snap({lines:[0,1], node:k, cp: first ? "check" : null,
+      title: first ? "Call getValue(head)" : `Recursive call #${k}`,
+      text:`<code>head</code> → ${lab(k)}. Check <code>head == NULL</code>? <b>No</b>, so skip the base case.`,
+      rule:`<b>Rule:</b> always check NULL <b>before</b> touching <code>head-&gt;data</code>.`,
+      pts: first ? "+2: head == NULL check" : null});
+
+    frames[k].state = "wait";
+    if (first) earned.push("call","param");
+    snap({lines:[3], node:k, cp: first ? "call" : null,
+      title:`Frame ${k} pauses`,
+      text:`To compute <code>${d} + 10*getValue(head-&gt;next)</code> it first needs <code>getValue</code> of the next ${k+1 === n ? "pointer, which is NULL" : "node"}. This frame waits; a new call goes on top of the stack.`,
+      rule:`<b>Rule:</b> pass <code>head-&gt;next</code>: the list gets 1 shorter each call, so it must reach NULL.`,
+      pts: first ? "+1 rec call · +2 parameter head->next" : null});
+  }
+
+  frames.push({k:n, state:"check"});
+  snap({lines:[0,1], node:n,
+    title:"Call on NULL",
+    text:`<code>head</code> is <b>NULL</b>: we walked past the last digit. <code>head == NULL</code>? <b>Yes</b>.`,
+    rule:`<b>Rule:</b> empty list = value 0. That's what stops the recursion.`});
+
+  frames[n].state = "ret"; frames[n].val = 0; earned.push("ret0");
+  snap({lines:[2], node:n, cp:"base",
+    title:"Base case returns 0",
+    text:`<code>return 0;</code> Now the paused frames finish one by one, newest first.`,
+    rule:`<b>Rule:</b> 0 is the neutral value: <code>d + 10*0 = d</code>, so the last digit comes out right.`,
+    pts:"+1: return 0"});
+
+  let prev = 0;
+  for (let k = n-1; k >= 0; k--){
+    frames.pop();
+    const d = digits[k], val = d + 10*prev;
+    frames[k].state = "ret"; frames[k].val = val;
+    const first = k === n-1, last = k === 0;
+    if (first) earned.push("ret","data","add","mul");
+    snap({lines:[3], node:k, done:k, cp: last ? "final" : first ? "unwind" : null,
+      title: last ? `Answer: ${val}` : `Frame ${k} finishes`,
+      text:`<code>head-&gt;data + 10*getValue(next)</code> = ${d} + 10×${prev} = <b>${val}</b>.` + (last ? ` That's the stored number.` : ` Returned to the frame below.`),
+      rule: last
+        ? `<b>Why it works:</b> each frame shifts the rest of the number one place left (×10) and drops its own digit into the ones place.`
+        : `<b>Rule:</b> ×10 moves the higher digits left; <code>head-&gt;data</code> fills the ones place.`,
+      pts: first ? "+1 return · +1 head->data · +1 add · +1 10*" : last ? "Total 10/10" : null});
+    prev = val;
+  }
+  steps = S; cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], n = digits.length;
+  document.getElementById("code").innerHTML = CODE
+    .map((t,k) => `<span class="ln${s.lines.includes(k)?' on':''}">${t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</span>`).join("");
+
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  const J = document.getElementById("jumps"); J.innerHTML = "";
+  JUMPS.forEach(j => {
+    const idx = steps.findIndex(x => x.cp === j.cp);
+    if (idx < 0) return;
+    const b = document.createElement("button"); b.textContent = j.t;
+    if (idx === cur) b.className = "here";
+    b.onclick = () => { cur = idx; render(); }; J.appendChild(b);
+  });
+
+  let tot = 0;
+  document.getElementById("pts").innerHTML = PTS.map(P => {
+    const g = s.earned.includes(P.k); if (g) tot += P.p;
+    return `<div class="pt${g?' got':''}">${P.label}<br>${P.p} pt${P.p>1?'s':''}</div>`;
+  }).join("");
+  document.getElementById("total").textContent = `${tot} / 10`;
+
+  document.getElementById("explain").innerHTML =
+    `<div class="lbl">What happens</div><div class="ttl">${s.title}</div><div>${s.text}</div>
+     <div class="rule">${s.rule}</div>${s.pts ? `<div class="earn">${s.pts}</div>` : ""}`;
+
+  // list
+  let L = "";
+  digits.forEach((d,k) => {
+    const cls = k === s.node ? " cur" : (s.done !== undefined && k > s.done) ? " done" : "";
+    L += `<div><div class="node${cls}"><span class="d">${d}</span><span class="n">•</span></div><div class="digit">10^${k}</div></div><span class="lk">→</span>`;
+  });
+  L += `<div><div class="nul${s.node === n ? ' cur' : ''}">NULL</div><div class="digit">&nbsp;</div></div>`;
+  document.getElementById("list").innerHTML = L;
+
+  // stack (top first)
+  const F = s.frames;
+  document.getElementById("stack").innerHTML = F.slice().reverse().map((f,i) => {
+    const name = f.k === n ? "getValue(NULL)" : `getValue(→${digits[f.k]})`;
+    const st = f.state === "ret" ? `returned ${f.val}` : f.state === "wait" ? `waiting: ${digits[f.k]} + 10*?` : "checking NULL";
+    return `<div class="fr${i===0?' top':''} ${f.state}"><span>${name}</span><span class="st">${st}</span></div>`;
+  }).join("");
+
+  // expression
+  const last = F[F.length-1];
+  let inner;
+  if (last.state === "ret") inner = String(last.val);
+  else if (last.state === "wait") inner = `${digits[last.k]} + 10*(?)`;
+  else inner = last.k === n ? "getValue(NULL)" : `getValue(→${digits[last.k]})`;
+  for (let j = F.length-2; j >= 0; j--) inner = `${digits[F[j].k]} + 10*(${inner})`;
+  document.getElementById("expr").textContent = inner;
+}
+
+function parse(){
+  const v = document.getElementById("inp").value.trim(), err = document.getElementById("err");
+  if (!/^\d{1,9}$/.test(v)){ err.textContent = "Enter 1–9 digits, like 295."; return false; }
+  err.textContent = ""; digits = v.split("").reverse().map(Number); return true;
+}
+document.getElementById("run").onclick = () => { if (parse()) build(); };
+document.getElementById("inp").addEventListener("keydown", e => { if (e.key === "Enter" && parse()) build(); });
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+build();
+</script>
+
+</body>
+</html>

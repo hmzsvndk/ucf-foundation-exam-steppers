@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>delLast Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool, like a marked exam page
+   IDEA: boxes and arrows like a hand-drawn list; each return rewires (or fails to rewire) one arrow
+   PICTURE: the linked list with data|next cells, freed node crossed out, live call stack beside the code
+   COLOUR and TYPE: aluminium, black ink, one orange pointer; Geist + Geist Mono
+   LAYOUT: list full width on top, step card + stack, then code; one column under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#62666d,#9aa0a8);--line:light-dark(#cfd2d6,#2e3136);--or:#ff4f00;--orT:light-dark(rgba(255,79,0,.10),rgba(255,79,0,.16));--bad:light-dark(#c1121f,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.list{display:flex;flex-wrap:wrap;align-items:center;gap:10px 0;min-height:96px;font:600 15px 'Geist Mono',monospace}
+.hd{font:13px 'Geist Mono',monospace;color:var(--mut);margin-right:8px;display:flex;flex-direction:column;align-items:flex-start}
+.hd b{color:var(--or)}
+.nd{display:flex;flex-direction:column;align-items:center}
+.box{display:flex;border:1.5px solid var(--ink);border-radius:4px;height:42px}
+.box span{display:flex;align-items:center;justify-content:center;padding:0 12px}
+.box span+span{border-left:1.5px solid var(--ink);width:28px;padding:0}
+.box span+span::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.nd.cur .box{background:var(--orT);border-color:var(--or)}
+.nd.fr .box{border-style:dashed;color:var(--mut);background:transparent}
+.nd.fr .box span:first-child{text-decoration:line-through}
+.nd.lk .box{border-color:var(--bad)}
+.tag{font:11px 'Geist Mono',monospace;color:var(--mut);height:16px;margin-top:3px;white-space:nowrap}
+.tag.o{color:var(--or);font-weight:600}.tag.b{color:var(--bad);font-weight:600}
+.ar{padding:0 6px;color:var(--ink);font-size:18px;align-self:flex-start;margin-top:9px}
+.ar.chg{color:var(--or)}.ar.dg{color:var(--bad)}
+.nul{color:var(--mut);align-self:flex-start;margin-top:10px;font-size:14px}
+.msg{font-size:17px;font-weight:500;min-height:4.6em;margin:0}.msg b{color:var(--or)}.msg em{color:var(--bad);font-style:normal;font-weight:600}
+pre{margin:0;font:13.5px/1.55 'Geist Mono',ui-monospace,monospace;overflow-x:auto}
+pre span{display:block;padding:0 8px;border-radius:4px;white-space:pre}
+pre span.hl{background:var(--orT);box-shadow:inset 3px 0 var(--or)}
+pre i{font-style:normal;color:var(--mut)}pre span.bug{color:var(--bad)}
+.stack{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.fm{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:13px 'Geist Mono',monospace;display:flex;flex-wrap:wrap;gap:4px 12px}
+.fm.top{border-color:var(--or);box-shadow:0 0 0 1px var(--or)}.fm .r{color:var(--or);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.j{min-height:36px;font-size:13px;padding:0 10px}
+button.j.on{border-color:var(--or);color:var(--or)}
+button:disabled{opacity:.4;cursor:default}
+.c{font:14px 'Geist Mono',monospace;color:var(--mut);margin-left:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button.on{background:var(--ink);color:var(--bg)}
+input[type=text]{font:16px 'Geist Mono',monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);flex:1 1 220px}
+.err{color:var(--bad);font-size:14px;min-height:1.4em;margin:6px 0 0}
+.res{font-size:15px;margin:10px 0 0}.res b{color:var(--or)}.res em{color:var(--bad);font-style:normal;font-weight:600}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="band">
+<h1>delLast: delete the last node, recursively</h1>
+<p class="sub">Fall 2013 Part B, Q3. Recurse to the last node, free it, and on the way back the node before it gets <code>next = NULL</code>. Watch out: the answer key's 4-point line has a typo. Switch versions below to see it lose the whole list.</p>
+<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Linked list</h2>
+ <div class="seg" role="group" aria-label="Version"><button id="vFix" class="on">Correct: front->next = …</button><button id="vKey">Key as printed: front = …</button></div></div>
+ <div class="list" id="list" style="margin-top:12px"></div><p class="res" id="res"></p></div>
+<div class="grid">
+ <div class="card"><h2>What happens this step</h2><p class="msg" id="msg"></p>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span class="c" id="cnt"></span></div>
+  <h2 style="margin-top:14px">Jump to checkpoint</h2><div class="row" id="jumps"></div>
+  <h2 style="margin-top:14px">Call stack (top = running now)</h2><ul class="stack" id="stack"></ul></div>
+ <div class="card"><h2>Code</h2><pre id="code"></pre></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Try your own list (leave empty for the empty-list case)</h2>
+ <div class="row"><input type="text" id="inp" value="1 2 3 4" aria-label="List values"><button id="load" class="pri">Load</button></div>
+ <div class="row" style="margin-top:8px"><button class="j" data-p="1 2 3 4">4 nodes</button><button class="j" data-p="7">1 node (3 pts case)</button><button class="j" data-p="">Empty (2 pts case)</button><button class="j" data-p="5 9">2 nodes</button></div>
+ <p class="err" id="err"></p></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+let vals=[1,2,3,4],buggy=false,steps=[],cur=0,jumps=[];
+function code(){return[["struct node* delLast(struct node *front) {",""],["    if (front == NULL)","// 2 pts"],["        return NULL;",""],["    if (front->next == NULL) {","// 3 pts"],["        free(front);",""],["        return NULL;",""],["    }",""],[buggy?"    front = delLast(front->next);":"    front->next = delLast(front->next);",buggy?"// 4 pts  ✗ typo in key":"// 4 pts"],["    return front;","// 1 pt"],["}",""]]}
+function sim(){
+ steps=[];jumps=[];const N=vals.map(v=>({v,nx:null,freed:false}));N.forEach((n,i)=>n.nx=i+1<N.length?i+1:null);
+ const st=[];let head=N.length?0:null;
+ const snap=o=>steps.push({N:N.map(n=>({...n})),st:st.map(f=>({...f})),head,...o});
+ const lbl=i=>i===null?"NULL":"node "+N[i].v;
+ function del(i,depth){
+  const fr={arg:i,ret:undefined,fv:i};st.push(fr);
+  if(i===null){fr.ret=null;snap({lines:[1,2,3],cur:null,msg:`front == NULL: the list is empty. Make no changes and <b>return NULL</b>.`});jumps.push({i:steps.length-1,t:"Empty case"});st.pop();return null}
+  snap({lines:[1,2],cur:i,msg:`Call ${depth}: delLast(${lbl(i)}). front isn't NULL.`});
+  if(N[i].nx===null){N[i].freed=true;fr.ret=null;
+   snap({lines:[4,5,6],cur:i,msg:`front->next == NULL, so <b>${N[i].v}</b> is the last node. <b>free(front)</b> and return NULL (the list after it is empty now).`});
+   jumps.push({i:steps.length-1,t:`Free last (${N[i].v})`});st.pop();return null}
+  snap({lines:[4,8],cur:i,msg:`front->next isn't NULL, so ${N[i].v} is not last. Recurse on the rest of the list: delLast(${lbl(N[i].nx)}).`});
+  const r=del(N[i].nx,depth+1);
+  if(!buggy){const was=N[i].nx;N[i].nx=r;fr.ret=i;
+   snap({lines:[8,9],cur:i,chg:i,msg:`Back in call ${depth}: the call returned ${r===null?"NULL":lbl(r)}, so <b>${N[i].v}->next = ${r===null?"NULL":lbl(r)}</b>${was!==r?" (it pointed at the freed node, now fixed)":" (same as before)"}. Return front = ${lbl(i)}.`});
+   if(depth===1)jumps.push({i:steps.length-1,t:"Back at the front"})}
+  else{fr.fv=r;fr.ret=r;
+   snap({lines:[8,9],cur:i,msg:`Back in call ${depth}: <em>front = ${r===null?"NULL":lbl(r)}</em>. That overwrites the local pointer; ${N[i].v}->next is never touched${N[i].nx!==null&&N[N[i].nx].freed?" and still points at the freed node":""}. Return <em>${r===null?"NULL":lbl(r)}</em>.`});
+   if(depth===1)jumps.push({i:steps.length-1,t:"Back at the front"})}
+  st.pop();return fr.ret}
+ const r=del(head,1);head=r;
+ const live=[];let p=r,g=0;while(p!==null&&g++<50){live.push(N[p].v);p=N[p].nx}
+ const lost=N.filter((n,i)=>!n.freed&&!live.includes(n.v)).length;
+ snap({lines:[],done:true,lost,msg:`The caller gets <b>${r===null?"NULL":lbl(r)}</b>. `+(buggy&&vals.length>1?`<em>Wrong:</em> the list should be ${vals.slice(0,-1).join(" → ")}, but every remaining node is lost (memory leak).`:`List is now ${live.length?live.join(" → "):"empty"}. ✓`)});
+ jumps.push({i:steps.length-1,t:"Result"});
+ const exp=vals.slice(0,-1);
+ $("res").innerHTML=`Expected ${exp.length?exp.join(" → "):"NULL"}. This version returns ${live.length?live.join(" → "):"NULL"} `+(JSON.stringify(exp)===JSON.stringify(live)?"<b>✓</b>":"<em>✗</em>");
+ $("jumps").innerHTML=jumps.map(j=>`<button class="j">${j.t}</button>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.onclick=()=>{cur=jumps[i].i;render()});
+}
+function render(){
+ const s=steps[cur];$("msg").innerHTML=s.msg;$("cnt").textContent="Step "+(cur+1)+" / "+steps.length;
+ $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+ $("code").innerHTML=code().map(([l,p],i)=>`<span class="${s.lines.includes(i+1)?"hl":""}${buggy&&i===7?" bug":""}">${esc(l)}${p?"  <i>"+p+"</i>":""}</span>`).join("");
+ const tags={};s.st.forEach((f,k)=>{if(f.arg!==null)(tags[f.arg]=tags[f.arg]||[]).push("call "+(k+1))});
+ const reach=new Set();let p=s.head,g=0;while(p!==null&&p!==undefined&&g++<50){reach.add(p);p=s.N[p].nx}
+ let h=`<div class="hd">front<b>${s.done?(s.head===null?"NULL":"→"):"→"}</b></div>`;
+ if(!s.N.length)h+=`<span class="nul">NULL</span>`;
+ s.N.forEach((n,i)=>{const lk=s.done&&!n.freed&&!reach.has(i);
+  h+=`<div class="nd${s.cur===i?" cur":""}${n.freed?" fr":""}${lk?" lk":""}"><div class="box"><span>${n.v}</span><span></span></div><div class="tag${lk?" b":n.freed?"":tags[i]?" o":""}">${n.freed?"freed":lk?"leaked":(tags[i]||[]).join(", ")}</div></div>`;
+  const tgt=n.nx;const dg=tgt!==null&&s.N[tgt].freed&&!n.freed;
+  if(tgt===null)h+=`<span class="ar${s.chg===i?" chg":""}">→</span><span class="nul">NULL</span>`;
+  else if(tgt!==i+1)h+=`<span class="ar">→ node ${s.N[tgt].v}</span>`;
+  else h+=`<span class="ar${dg?" dg":""}">${dg?"→✕":"→"}</span>`;
+  if(n.nx===null&&i<s.N.length-1)h+=`<span style="width:14px"></span>`});
+ $("list").innerHTML=h;
+ $("stack").innerHTML=s.st.slice().reverse().map((f,k)=>`<li class="fm${k===0?" top":""}"><span>call ${s.st.length-k}: delLast(${f.arg===null?"NULL":"node "+s.N[f.arg].v})</span>${buggy&&f.fv!==f.arg?`<span>front = ${f.fv===null?"NULL":"node "+s.N[f.fv].v}</span>`:""}<span class="r">ret ${f.ret===undefined?"?":f.ret===null?"NULL":"node "+s.N[f.ret].v}</span></li>`).join("")||'<li class="fm"><span>no calls running</span></li>';
+ [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",jumps[i].i===cur));
+}
+function go(){sim();cur=0;render()}
+function load(){const t=$("inp").value.split(/[\s,→>-]+/).filter(Boolean);
+ if(t.length>8||t.some(x=>!/^\d+$/.test(x))){$("err").textContent="Enter up to 8 whole numbers, or leave it empty";return}
+ if(new Set(t).size!==t.length){$("err").textContent="Use distinct values so the nodes are easy to tell apart";return}
+ $("err").textContent="";vals=t.map(Number);go()}
+const setV=b=>{buggy=b;$("vFix").classList.toggle("on",!b);$("vKey").classList.toggle("on",b);go()};
+$("vFix").onclick=()=>setV(false);$("vKey").onclick=()=>setV(true);
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("load").onclick=load;$("inp").addEventListener("keydown",e=>{if(e.key==="Enter")load()});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{$("inp").value=b.dataset.p;load()});
+go();
+}
+</script>
+</body></html>

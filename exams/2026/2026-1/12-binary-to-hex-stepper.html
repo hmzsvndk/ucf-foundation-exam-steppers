@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binary to hex stepper</title>
+<meta name="claude:search" content="A step-through for converting binary numbers to hexadecimal: split the bits into groups of four from the right, pad the leftmost group with zeros, then turn each group into one hex digit using the 8 4 2 1 weights. Next and Back walk each part, with a 0000 to 1111 lookup chart and a box to convert your own binary number. Like a worked exam answer key.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE: calm exam worksheet, answer-key red for what earns points.
+   IDEA: the bit string chopped into 4-bit groups like the answer key's spaced bits.
+   PICTURE: bit boxes in groups, the 8 4 2 1 weights under the group being read, hex digit dropping in beneath.
+   COLOUR and TYPE: white sheet, ink text, red for answers, teal for padding/weights; Plex Mono for bits.
+   LAYOUT: controls, the big bit picture, explanation, then lookup chart and own input; stacks on phones. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f8fb,#12151c);--panel:light-dark(#fff,#1a1e28);--ink:light-dark(#1b2130,#e6e9f0);
+  --muted:light-dark(#5d6577,#9aa2b4);--line:light-dark(#d9dde7,#2e3443);
+  --red:light-dark(#c8322b,#ff7a6e);--red-soft:light-dark(#fbe9e7,#3a2224);
+  --teal:light-dark(#1d7486,#5cc3d6);--teal-soft:light-dark(#e3f2f5,#16303a);
+  --hl:light-dark(#fff4c2,#3b3416);--ok:light-dark(#257a3e,#6fd38a);--ok-soft:light-dark(#e4f4e8,#183322)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:20px max(16px,4vw) 40px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:clamp(1.4rem,3.6vw,2rem);line-height:1.1;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;font-size:.92rem}
+.lab{font-size:.78rem;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font:13px "IBM Plex Mono",monospace;color:var(--muted)}
+.score{font:600 14px "IBM Plex Mono",monospace;color:var(--ok);background:var(--ok-soft);padding:3px 10px;border-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.chip{font:600 .85rem "IBM Plex Mono",monospace;padding:4px 12px;min-height:36px;border-radius:99px}
+.chip.got{border-color:var(--ok);color:var(--ok)}
+.chip.on{background:var(--red-soft);border-color:var(--red);color:var(--red)}
+.part{font:600 1rem "IBM Plex Mono",monospace;margin:4px 0 10px}
+.part b{color:var(--muted);font-weight:600}
+.stage{overflow-x:auto;padding-bottom:4px}
+.groups{display:flex;gap:14px;align-items:flex-start;width:max-content;margin:0 auto}
+.flat{display:flex;gap:4px;width:max-content;margin:0 auto}
+.g{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:8px;border:2px solid transparent}
+.g.cur{background:var(--hl);border-color:var(--red)}
+.bits{display:flex;gap:4px}
+.b{width:34px;height:40px;border:2px solid var(--ink);border-radius:5px;display:grid;place-items:center;font:700 1.15rem "IBM Plex Mono",monospace;background:var(--panel)}
+.b.pad{border-style:dashed;border-color:var(--teal);color:var(--teal);background:var(--teal-soft)}
+.b.on1{background:var(--red-soft);border-color:var(--red);color:var(--red)}
+.w{display:flex;gap:4px}
+.w span{width:34px;text-align:center;font:600 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.w span.on1{color:var(--red)}
+.hx{width:44px;height:44px;border:2px solid var(--red);border-radius:6px;display:grid;place-items:center;font:700 1.3rem "IBM Plex Mono",monospace;color:var(--red);background:var(--red-soft)}
+.hx.empty{border-style:dashed;border-color:var(--line);background:none}
+.title{font-weight:700;margin:14px 0 2px}
+.why{margin:0}
+.sum{font:600 1rem "IBM Plex Mono",monospace;margin-top:6px;color:var(--red)}
+.answer{display:inline-block;margin-top:10px;font:700 1.4rem "IBM Plex Mono",monospace;color:var(--red);border-bottom:3px solid var(--red);padding:0 4px}
+.ok{color:var(--ok);font-weight:600;margin-left:8px;font-size:.95rem}
+.chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+@media(max-width:520px){.chart{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cc{display:flex;justify-content:space-between;font:14px "IBM Plex Mono",monospace;padding:5px 10px;border:1px solid var(--line);border-radius:6px}
+.cc b{color:var(--red)}
+.cc.cur{background:var(--hl);border-color:var(--red)}
+.tip{margin:8px 0 0;font-size:.9rem;color:var(--muted)}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--muted)}
+input{font:16px "IBM Plex Mono",monospace;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.err{color:var(--red);font-size:.9rem;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Binary to hex: groups of four from the right</h1>
+    <p class="sub">Spring 2026 · Section D Q3 (ALG, 5 pts). Answers: 96, CF, 2D, 5EB, 26D10.</p>
+  </header>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">← Back</button>
+      <button id="next" class="pri">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+      <span class="score" id="score"></span>
+    </div>
+    <div class="chips"><span class="lab">Part</span><span id="cps" class="chips" style="margin:0"></span></div>
+  </div>
+
+  <div class="panel">
+    <div class="part" id="part"></div>
+    <div class="stage" id="stage"></div>
+    <div class="title" id="title"></div>
+    <p class="why" id="why"></p>
+    <div class="sum" id="sum"></div>
+    <div id="ans"></div>
+  </div>
+
+  <div class="panel">
+    <div class="lab">Memorize these 16 (current group highlighted)</div>
+    <div class="chart" id="chart"></div>
+    <p class="tip">Weights are 8 4 2 1. Add the weights under the 1s. 10 to 15 become A to F.</p>
+  </div>
+
+  <div class="panel">
+    <div class="lab">Try your own</div>
+    <form id="own">
+      <label for="fB">binary number (up to 32 bits)<input id="fB" value="1111010110" inputmode="numeric"></label>
+      <button class="pri" type="submit">Convert</button>
+    </form>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const HEX = '0123456789ABCDEF';
+const EXAM = [['a','10010110','96'],['b','11001111','CF'],['c','101101','2D'],['d','10111101011','5EB'],['e','100110110100010000','26D10']];
+let parts = [], steps = [], cur = 0;
+
+function build(list){
+  parts = list; steps = [];
+  list.forEach(([name, bin, key], pi) => {
+    const pad = (4 - bin.length % 4) % 4, full = '0'.repeat(pad) + bin, n = full.length / 4;
+    const groups = []; for (let i = 0; i < n; i++) groups.push(full.slice(i * 4, i * 4 + 4));
+    const digits = groups.map(g => HEX[parseInt(g, 2)]);
+    const ans = digits.join('');
+    const base = {pi, name, bin, key, pad, groups, digits, ans};
+    steps.push({...base, mode:'flat', start:true, t:'(' + name + ') ' + bin, w:bin.length + ' bits. Each hex digit stands for exactly 4 bits.'});
+    steps.push({...base, mode:'split', t:'Split into groups of 4, starting from the right',
+      w:'Always count from the right end (the 1s place). ' + (bin.length % 4 ? 'The leftmost group is short: only ' + (bin.length % 4) + ' bit' + (bin.length % 4 > 1 ? 's' : '') + '.' : 'It splits evenly into ' + n + ' groups.')});
+    if (pad) steps.push({...base, mode:'pad', t:'Pad the leftmost group with ' + pad + ' zero' + (pad > 1 ? 's' : ''),
+      w:'Zeros on the left do not change the value. Now every group has 4 bits.'});
+    groups.forEach((g, gi) => {
+      const ws = [8,4,2,1].filter((w, k) => g[k] === '1');
+      const v = parseInt(g, 2);
+      steps.push({...base, mode:'conv', gi, done:gi, t:'Group ' + (gi + 1) + ': ' + g + ' → ' + HEX[v],
+        w: ws.length ? 'Add the weights under the 1s.' + (v > 9 ? ' ' + v + ' is past 9, so it becomes the letter ' + HEX[v] + '.' : '') : 'All zeros, so this digit is 0. Keep it; it holds a place.',
+        sum:(ws.length ? ws.join(' + ') : '0') + ' = ' + v + (v > 9 ? ' = ' + HEX[v] : '')});
+    });
+    steps.push({...base, mode:'done', done:n - 1, final:true, t:'Answer: ' + ans,
+      w:'Read the hex digits left to right. That is the whole answer.'});
+  });
+}
+
+function render(){
+  const s = steps[cur];
+  $('part').innerHTML = '(' + s.name + ') <b>binary</b> ' + s.bin;
+  if (s.mode === 'flat'){
+    $('stage').innerHTML = '<div class="flat">' + s.bin.split('').map(c => '<div class="b">' + c + '</div>').join('') + '</div>';
+  } else {
+    let off = 0;
+    $('stage').innerHTML = '<div class="groups">' + s.groups.map((g, gi) => {
+      const isCur = s.mode === 'conv' && s.gi === gi;
+      const bits = g.split('').map((c, k) => {
+        const padded = gi === 0 && k < s.pad;
+        if (padded && s.mode === 'split') return '';
+        return '<div class="b' + (padded ? ' pad' : '') + (isCur && c === '1' ? ' on1' : '') + '">' + c + '</div>';
+      }).join('');
+      const w = isCur ? '<div class="w">' + [8,4,2,1].map((x, k) => '<span class="' + (g[k] === '1' ? 'on1' : '') + '">' + x + '</span>').join('') + '</div>' : '';
+      const shown = s.done !== undefined && gi <= s.done;
+      const hx = (s.mode === 'conv' || s.mode === 'done') ? '<div class="hx' + (shown ? '' : ' empty') + '">' + (shown ? s.digits[gi] : '') + '</div>' : '';
+      return '<div class="g' + (isCur ? ' cur' : '') + '"><div class="bits">' + bits + '</div>' + w + hx + '</div>';
+    }).join('') + '</div>';
+  }
+  $('title').textContent = s.t; $('why').textContent = s.w; $('sum').textContent = s.sum || '';
+  $('ans').innerHTML = s.final ? '<span class="answer">' + s.ans + '</span>' + (s.key ? (s.ans === s.key ? '<span class="ok">✓ matches the key</span>' : '<span class="ok" style="color:var(--red)">key says ' + s.key + '</span>') : '') : '';
+  const curG = s.mode === 'conv' ? s.groups[s.gi] : null;
+  $('chart').innerHTML = Array.from({length:16}, (_, v) => { const g = v.toString(2).padStart(4, '0');
+    return '<div class="cc' + (g === curG ? ' cur' : '') + '"><span>' + g + '</span><b>' + HEX[v] + '</b></div>'; }).join('');
+  let got = 0; const seen = {};
+  steps.forEach((x, i) => { if (x.final && i <= cur){ got++; seen[x.pi] = 1; } });
+  $('score').textContent = got + ' / ' + parts.length + ' done';
+  $('cps').innerHTML = parts.map((p, i) => '<button class="chip' + (s.pi === i ? ' on' : seen[i] ? ' got' : '') + '" data-p="' + i + '">(' + p[0] + ') ' + (seen[i] ? steps.find(x => x.pi === i && x.final).ans : '') + '</button>').join('');
+  $('count').textContent = 'step ' + (cur + 1) + ' / ' + steps.length;
+  $('back').disabled = cur === 0; $('next').disabled = cur === steps.length - 1;
+}
+const go = i => { cur = Math.max(0, Math.min(steps.length - 1, i)); render(); };
+$('back').onclick = () => go(cur - 1);
+$('next').onclick = () => go(cur + 1);
+$('reset').onclick = () => go(0);
+$('cps').onclick = e => { const b = e.target.closest('[data-p]'); if (b) go(steps.findIndex(x => x.pi === +b.dataset.p)); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+$('own').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('fB').value.replace(/\s/g, '');
+  if (!/^[01]{1,32}$/.test(v)){ $('err').textContent = 'Use only 0s and 1s, up to 32 bits.'; $('err').hidden = false; return; }
+  $('err').hidden = true;
+  build([...EXAM, ['yours', v, '']]); go(steps.findIndex(x => x.pi === 5));
+});
+build(EXAM); render();
+}
+</script>
+</body>
+</html>

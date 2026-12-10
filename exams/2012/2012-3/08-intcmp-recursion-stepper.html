@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>intcmp Recursion Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, same family as the maxNode stepper.
+   IDEA: the graded exam page beside two linked lists on a whiteboard, walked in lockstep.
+   PICTURE: lists A and B as [data|next] boxes, ptrA and ptrB moving together, each place labelled ones/tens/hundreds.
+   COLOUR and TYPE: paper white and ink, blue for ptrA/ptrB, red pen for points and the deciding digit; IBM Plex Sans + Mono.
+   LAYOUT: list band on top, code left and stack/explanation right, controls between; stacks on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf8,#15171b);--paper:light-dark(#ffffff,#1d2026);--ink:light-dark(#1b1b1b,#e9e7e2);
+--mute:light-dark(#62605b,#a3a09a);--line:light-dark(#d9d6cf,#363a42);
+--blue:light-dark(#1f5fbf,#7fb0ff);--bluebg:light-dark(#e6efff,#1d2f4f);
+--red:light-dark(#c8102e,#ff7b8c);--redbg:light-dark(#fde8eb,#4a1d25);
+--hl:light-dark(#fff4c2,#3d3518);--ok:light-dark(#1d6b3a,#7fd69c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:72ch}
+code{font-family:"IBM Plex Mono",ui-monospace,monospace}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+.lists{display:flex;flex-direction:column;gap:6px;overflow-x:auto}
+.lrow{display:flex;align-items:center;gap:10px;padding:26px 0 18px}
+.lname{font:600 15px "IBM Plex Mono",monospace;width:84px;flex:none}
+.lname small{display:block;font:13px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.list{display:flex;align-items:center}
+.cell{position:relative;display:flex;align-items:center;flex:none}
+.node{display:grid;grid-template-columns:auto auto;border:2px solid var(--ink);border-radius:6px;font-family:"IBM Plex Mono",monospace;background:var(--paper)}
+.node .d{padding:6px 12px;font-size:20px;font-weight:600;border-right:2px solid var(--ink);text-align:center;min-width:42px}
+.node .n{padding:6px 7px;font-size:13px;color:var(--mute);display:grid;place-items:center}
+.arrow{width:26px;text-align:center;font-size:18px;color:var(--mute)}
+.null{border:2px dashed var(--mute);border-radius:6px;padding:6px 9px;font-family:"IBM Plex Mono",monospace;color:var(--mute);font-size:14px}
+.place{position:absolute;left:0;right:26px;bottom:-20px;text-align:center;font-size:12px;color:var(--mute);white-space:nowrap}
+.tag{position:absolute;left:0;right:26px;top:-22px;text-align:center;font:600 13px "IBM Plex Mono",monospace;color:var(--blue);white-space:nowrap}
+.cell.last .tag{right:0}
+.cell.on .node,.cell.on .null{background:var(--bluebg);border-color:var(--blue)}
+.cell.done .node{opacity:.55}
+.cell.decide .node{background:var(--redbg);border-color:var(--red);opacity:1}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.count{font-size:14px;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.jumps button{font-weight:400;font-size:14px;border-color:var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.code{font:13.5px/1.45 "IBM Plex Mono",monospace;margin:0;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:2px 8px;border-radius:5px;white-space:pre}
+.ln.on{background:var(--hl);outline:1.5px solid light-dark(#e0c24a,#8a7426)}
+.pts{color:var(--red);font-weight:600;font-size:13px;font-family:"IBM Plex Sans",sans-serif}
+.explain{font-size:17px;margin:0 0 14px;min-height:3.2em}
+.explain b{font-family:"IBM Plex Mono",monospace}
+.stack{display:flex;flex-direction:column;gap:6px}
+.frame{border:1.5px solid var(--line);border-radius:7px;padding:7px 10px;font:14px "IBM Plex Mono",monospace;display:flex;flex-wrap:wrap;gap:4px 14px;opacity:.6}
+.frame.top{opacity:1;border-color:var(--ink)}
+.frame .p{color:var(--blue);font-weight:600}
+.empty{color:var(--mute);font-size:14px}
+.result{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--redbg);font-weight:600;display:none}
+.try{margin-top:16px}
+.try form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.try input{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);width:170px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.key{font-size:15px;margin-top:10px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fall 2012 Part B Q3: recursive intcmp on digit lists</h1>
+  <p class="sub">10 pts. Digits are stored ones place first, so the most significant digit is at the <b>end</b> of the list. Recurse to the end first, then compare on the way back. The highest place that differs decides the answer.</p>
+
+  <section class="card" aria-label="Linked lists">
+    <div class="lists" id="lists"></div>
+  </section>
+
+  <div class="controls">
+    <button id="back">Back</button>
+    <button id="next" class="primary">Next</button>
+    <button id="reset">Restart</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Answer key code (10 pts)</h2>
+      <pre class="code" id="code"></pre>
+    </section>
+    <section class="card">
+      <h2>What happens now</h2>
+      <p class="explain" id="explain"></p>
+      <h2>Call stack (top = running now)</h2>
+      <div class="stack" id="stack"></div>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
+
+  <section class="card try">
+    <h2>Try your own numbers</h2>
+    <form id="form">
+      <label>A<input id="inA" value="1387" inputmode="numeric"></label>
+      <label>B<input id="inB" value="1392" inputmode="numeric"></label>
+      <button class="primary" type="submit">Load</button>
+    </form>
+    <p class="note">Whole numbers up to 9 digits, no leading zeros (the code compares lengths, so 0123 would count as longer than 999). Try 1387 vs 999 for different lengths, or 1387 vs 1387.</p>
+    <div class="key" id="key"></div>
+  </section>
+</div>
+
+<script>
+{
+const CODE=[
+ ["int intcmp(struct node *ptrA,",""],
+ ["           struct node *ptrB) {",""],
+ ["    if (ptrA == NULL && ptrB == NULL)","1 pt"],
+ ["        return 0;",""],
+ ["    if (ptrA == NULL)","1 pt"],
+ ["        return -1;",""],
+ ["    if (ptrB == NULL)","1 pt"],
+ ["        return 1;",""],
+ ["    int ans = intcmp(ptrA->next, ptrB->next);","3 pts"],
+ ["    if (ans != 0)","1 pt"],
+ ["        return ans;",""],
+ ["    if (ptrA->data < ptrB->data)","1 pt"],
+ ["        return -1;",""],
+ ["    else if (ptrA->data > ptrB->data)","1 pt"],
+ ["        return 1;",""],
+ ["    else",""],
+ ["        return 0;","1 pt"],
+ ["}",""]];
+const ROW={call:[0,1],both:[2],both2:[2,3],aN:[4],aN2:[4,5],bN:[6],bN2:[6,7],rec:[8],ans:[9],ans2:[9,10],lt:[11],lt2:[11,12],gt:[13],gt2:[13,14],eq:[15,16],end:[]};
+const PLACE=["ones","tens","hundreds","thousands","10 thou.","100 thou.","millions","10 mil.","100 mil."];
+const JUMPS=[["first","First call"],["base","Reach the end"],["cmp","First digit compare"],["decide","Digit decides"],["pass","Pass ans up"],["final","Final answer"]];
+const $=id=>document.getElementById(id);
+let A=[],B=[],SA="",SB="",steps=[],cur=0,result=0;
+const sgn=x=>x<0?"-1":x>0?"1":"0";
+
+function build(){
+  steps=[];const frames=[];let decided=null;
+  const snap=(line,text,tag,i)=>steps.push({line,text,tag:tag||"",i,frames:frames.map(f=>({...f})),decided});
+  const dl=(L,i)=>i<L.length?L[i]:"NULL";
+  function call(i){
+    const f={i,a:dl(A,i),b:dl(B,i),ans:"?"};frames.push(f);
+    snap("call",i===0?`First call: <b>intcmp(ptrA, ptrB)</b> at the ones digits (${f.a} and ${f.b}).`:`New call one node further: ptrA = ${f.a}, ptrB = ${f.b} (${PLACE[i]||"next"} place). Call ${i-1} waits.`,i===0?"first":"",i);
+    const aN=i>=A.length,bN=i>=B.length;
+    if(aN&&bN){snap("both2",`<b>Both NULL</b>: both numbers ran out of digits at the same time, so they have the same length. Nothing left to compare: <b>return 0</b>.`,"base",i);frames.pop();return 0}
+    snap("both",`Both NULL? No.`,"",i);
+    if(aN){snap("aN2",`<b>ptrA is NULL</b> but ptrB isn't: A has fewer digits, so A is smaller. <b>return -1</b>.`,"base",i);frames.pop();return -1}
+    snap("aN",`ptrA NULL? No.`,"",i);
+    if(bN){snap("bN2",`<b>ptrB is NULL</b> but ptrA isn't: B has fewer digits, so A is bigger. <b>return 1</b>.`,"base",i);frames.pop();return 1}
+    snap("bN",`ptrB NULL? No.`,"",i);
+    snap("rec",`<b>Recurse first</b>: intcmp(ptrA->next, ptrB->next). The higher places must be checked before this digit matters.`,"",i);
+    const r=call(i+1);f.ans=r;
+    snap("ans",`Back at the ${PLACE[i]||"this"} place: the higher places returned <b>ans = ${r}</b>. Is it non-zero?`,"",i);
+    if(r!==0){snap("ans2",`<b>ans != 0</b>: a higher place already decided. Pass <b>${r}</b> up without looking at ${f.a} vs ${f.b}.`,"pass",i);frames.pop();return r}
+    const t=i===0?"cmp":"";
+    if(f.a<f.b){decided=i;snap("lt2",`Higher places are all equal (ans = 0), so this digit decides: ${f.a} &lt; ${f.b}. <b>return -1</b>.`,decided===i?"decide":t,i);frames.pop();return -1}
+    snap("lt",`ans is 0, so compare this place: ${f.a} &lt; ${f.b}? No.`,steps.some(s=>s.tag==="cmp")?"":"cmp",i);
+    if(f.a>f.b){decided=i;snap("gt2",`${f.a} &gt; ${f.b}. This is the highest place that differs, so it decides: <b>return 1</b>.`,"decide",i);frames.pop();return 1}
+    snap("eq",`${f.a} == ${f.b}: equal so far. <b>return 0</b> and let the lower place decide.`,"",i);frames.pop();return 0;
+  }
+  result=call(0);
+  snap("end",`Done: intcmp returns <b>${result}</b>, meaning ${SA} ${result<0?"&lt;":result>0?"&gt;":"=="} ${SB}.`,"final",-1);
+  const exp=BigInt(SA)<BigInt(SB)?-1:BigInt(SA)>BigInt(SB)?1:0;
+  $("key").innerHTML=`Comparing the numbers directly: <b>${exp}</b>. Trace result: <b>${result}</b>. `+(exp===result?`<span class="ok">Matches.</span>`:`<span class="bad">Mismatch.</span>`);
+  cur=0;render();
+}
+
+function row(name,num,L,i,dec){
+  const cells=L.map((d,k)=>`<div class="cell${k===i?" on":""}${dec===k?" decide":""}${i>=0&&k>i?"":""}">${k===i?`<span class="tag">ptr${name}</span>`:""}<div class="node"><span class="d">${d}</span><span class="n">${k<L.length-1?"•":"/"}</span></div><span class="arrow" aria-hidden="true">→</span><span class="place">${PLACE[k]||""}</span></div>`).join("");
+  const nul=`<div class="cell last${i===L.length?" on":""}">${i===L.length?`<span class="tag">ptr${name}</span>`:""}<span class="null">NULL</span></div>`;
+  return `<div class="lrow"><div class="lname">${name}<small>= ${num}</small></div><div class="list">${cells}${i>L.length?`<span class="arrow"></span>`:""}${nul}</div></div>`;
+}
+function render(){
+  const s=steps[cur];
+  $("lists").innerHTML=row("A",SA,A,s.i,s.decided)+row("B",SB,B,s.i,s.decided);
+  const on=ROW[s.line];
+  $("code").innerHTML=CODE.map((r,k)=>`<div class="ln${on.includes(k)?" on":""}"><span>${r[0].replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</span><span class="pts">${r[1]}</span></div>`).join("");
+  $("explain").innerHTML=s.text;
+  $("stack").innerHTML=s.frames.length?s.frames.slice().reverse().map((f,k)=>`<div class="frame${k===0?" top":""}"><span>call ${f.i}</span><span class="p">ptrA=${f.a}</span><span class="p">ptrB=${f.b}</span><span>ans=${f.ans}</span></div>`).join(""):`<div class="empty">Stack is empty. Every call has returned.</div>`;
+  const r=$("result");if(cur===steps.length-1){r.style.display="block";r.textContent=`Answer: ${result}  (${SA} ${result<0?"<":result>0?">":"=="} ${SB})`}else r.style.display="none";
+  $("count").textContent=`Step ${cur+1} of ${steps.length}`;
+  $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+  $("jumps").innerHTML=JUMPS.map(([t,l])=>`<button data-t="${t}"${steps.some(x=>x.tag===t)?"":" disabled"}>${l}</button>`).join("");
+}
+function go(k){cur=Math.max(0,Math.min(steps.length-1,k));render()}
+$("next").onclick=()=>go(cur+1);$("back").onclick=()=>go(cur-1);$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.t;
+  let k=steps.findIndex((x,j)=>j>cur&&x.tag===t);if(k<0)k=steps.findIndex(x=>x.tag===t);if(k>=0)go(k)};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+function load(a,b){SA=a;SB=b;A=[...a].reverse().map(Number);B=[...b].reverse().map(Number);build()}
+$("form").onsubmit=e=>{e.preventDefault();const a=$("inA").value.trim(),b=$("inB").value.trim();
+  const ok=x=>/^(0|[1-9]\d{0,8})$/.test(x);
+  if(!ok(a)||!ok(b)){$("key").innerHTML=`<span class="bad">Use whole numbers up to 9 digits with no leading zeros.</span>`;return}
+  load(a,b)};
+load("1387","1392");
+}
+</script>
+</body>
+</html>

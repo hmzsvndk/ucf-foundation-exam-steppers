@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selection + Merge Sort Stepper (Spring 2014 B5)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: the exam's own answer tables filling in, row by row
+     PICTURE: (a) the iteration table + live array; (b) indented split tree with post-order merge numbers
+     COLOUR/TYPE: warm paper, amber = current, blue = min/being merged, green = sorted, red answer ink
+     LAYOUT: one narrow column: tabs + stepper, picture, why, try box, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --red:#c62828; --bad:#b91c1c;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --red:#ff6b6b; --bad:#f87171; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --red:#ff6b6b; --bad:#f87171; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button.tab.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  .sticky{position:sticky;top:0;z-index:5}
+  .hidden{display:none}
+  /* live array */
+  .arr{display:flex;flex-wrap:wrap;gap:3px}
+  .cell{display:flex;flex-direction:column;align-items:center}
+  .cell b{font:14px var(--mono);font-weight:400;min-width:34px;text-align:center;padding:5px 3px;border:1.5px solid var(--line);border-radius:6px;background:var(--stack)}
+  .cell small{font:10px var(--mono);color:var(--muted)}
+  .cell.sorted b{background:var(--ok-bg);border-color:var(--ok)}
+  .cell.pos b{border-color:var(--accent);border-width:2.5px}
+  .cell.scan b{background:var(--card)}
+  .cell.min b{background:var(--stk-bg);border-color:var(--stk);font-weight:700}
+  .cell.swap b{background:var(--amber);border-color:var(--accent);color:var(--amber-ink);font-weight:700}
+  .cell.inm b{background:var(--stk-bg);border-color:var(--stk)}
+  .cell.dim b{opacity:.4}
+  /* exam table */
+  .scroll{overflow-x:auto}
+  table.ex{border-collapse:collapse;font:13px var(--mono);margin-top:10px;width:100%}
+  table.ex td,table.ex th{border:1px solid var(--muted);padding:3px 6px;text-align:center;min-width:30px}
+  table.ex th{font:600 12px system-ui,sans-serif;text-align:left;white-space:nowrap;color:var(--muted)}
+  table.ex td.ans{color:var(--red);font-weight:700}
+  table.ex tr.cur td{background:var(--accent-bg)}
+  table.ex td.mv{background:var(--amber);color:var(--amber-ink)}
+  .pt{font:11px var(--mono);color:var(--accent);white-space:nowrap}
+  /* split tree */
+  .tree{font:13px var(--mono);margin-top:4px}
+  .tn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 6px;border-radius:6px;border-left:3px solid transparent;margin-bottom:2px}
+  .tn.cur{background:var(--accent-bg);border-left-color:var(--accent)}
+  .tn.last{outline:1.5px dashed var(--red)}
+  .tn .no{font:700 11px var(--mono);min-width:30px;text-align:center;padding:1px 5px;border-radius:10px;background:var(--stack);color:var(--muted);border:1px solid var(--line)}
+  .tn.done .no{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+  .tn.cur .no{background:var(--amber);color:var(--amber-ink);border-color:var(--accent)}
+  .tn .rg{font-size:11px;color:var(--muted);min-width:52px}
+  .tn .vals{display:flex;gap:2px;flex-wrap:wrap}
+  .tn .vals i{font-style:normal;padding:1px 4px;border-radius:3px;background:var(--stack);border:1px solid var(--line)}
+  .tn.done .vals i{background:var(--ok-bg);border-color:var(--ok)}
+  .tn .vals i.l{background:var(--stk-bg);border-color:var(--stk)}
+  .tn .vals i.sep{background:none;border:none;color:var(--muted);padding:0}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .pts{display:inline-block;font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:0 8px;margin-left:6px;vertical-align:2px}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap}
+  .try input{flex:1 1 240px;font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Selection Sort + Merge Sort (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part B · Q5 · ALG (Sorting) · ← / → keys step</div>
+
+  <div class="card sticky">
+    <div class="controls" id="tabs">
+      <button class="tab on" data-p="a">(a) Selection Sort</button>
+      <button class="tab" data-p="b">(b) Merge Sort</button>
+    </div>
+    <div class="controls" style="margin-top:6px">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card" id="viewA">
+    <div class="label">Array right now</div>
+    <div class="arr" id="arrA"></div>
+    <div class="scroll"><table class="ex" id="tblA"></table></div>
+  </div>
+
+  <div class="card hidden" id="viewB">
+    <div class="label">Split tree: #n = order the merges happen (post-order)</div>
+    <div class="tree" id="treeB"></div>
+    <div class="label" style="margin-top:12px">Array right now</div>
+    <div class="arr" id="arrB"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card try">
+    <div id="tryA">
+      <label for="inA">(a) Your own array for Selection Sort (2 to 10 numbers)</label>
+      <div class="in"><input id="inA" value="3 2 5 1 6 4" autocomplete="off" spellcheck="false"><button id="goA" class="primary">Run</button></div>
+    </div>
+    <div id="tryB" class="hidden">
+      <label for="inB">(b) Your own array for Merge Sort (2 to 16 numbers)</label>
+      <div class="in"><input id="inB" value="11 48 83 7 1 77 67 61 90 75 54 23 64 42 65 93" autocomplete="off" spellcheck="false"><button id="goB" class="primary">Run</button></div>
+      <div class="note">Split like the usual C code: mid = (low + high) / 2, left half is low..mid.</div>
+    </div>
+    <div class="warn" id="warn"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">(a)          3  2  5  1  6  4
+   1st:      1  2  5  3  6  4      swap 3↔1
+   2nd:      1  2  5  3  6  4      2 already in place
+   3rd:      1  2  3  5  6  4      swap 5↔3
+   4th:      1  2  3  4  6  5      swap 5↔4
+   5th:      1  2  3  4  5  6      swap 6↔5
+             (1 pt per row, only if the row is exactly right)
+
+(b) before the LAST merge = each half sorted, not merged:
+   1  7 11 48 61 67 77 83 | 23 42 54 64 65 75 90 93</pre>
+    <ul class="traps">
+      <li><b>(a)</b> Copy the row even when nothing moves (2nd iteration). A row that's skipped or shifted loses that point and can throw off the rows after it.</li>
+      <li><b>(a)</b> Selection sort <b>swaps</b> the min with the first unsorted spot. It doesn't shift everything over like insertion sort.</li>
+      <li><b>(a)</b> n = 6 needs only 5 iterations: the last element is automatically in place.</li>
+      <li><b>(b)</b> Before the last merge, the two halves (indexes 0–7 and 8–15) are <b>each fully sorted</b>. You don't need to trace every merge: just sort each half. Sorting only the pairs gets 1 pt, and sorting the whole list gets 0.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const ORD=["1st","2nd","3rd"]; const ord=i=>ORD[i-1]||i+"th";
+let A=[3,2,5,1,6,4], B=[11,48,83,7,1,77,67,61,90,75,54,23,64,42,65,93];
+let part="a", SA=[], SB=[], k=0;
+const EXAM_A=[3,2,5,1,6,4].join(" "), EXAM_B=[11,48,83,7,1,77,67,61,90,75,54,23,64,42,65,93].join(" ");
+
+// ---------- (a) selection sort ----------
+function buildA(){
+  const a=[...A], n=a.length, S=[], rows=[];
+  const exam=A.join(" ")===EXAM_A;
+  S.push({arr:[...a],cls:{},rows:[],t:"Selection Sort: grow a sorted part on the left",rule:"each iteration: find the MIN of the unsorted part, swap it into the first unsorted spot",
+    why:`${n} values, so ${n-1} iterations. After iteration i, the first i spots hold the i smallest values in order.`,jump:"Start"});
+  for(let i=0;i<n-1;i++){
+    let m=i; for(let j=i+1;j<n;j++) if(a[j]<a[m]) m=j;
+    const cls={}; for(let j=0;j<i;j++)cls[j]="sorted"; for(let j=i;j<n;j++)cls[j]="scan"; cls[i]="pos"; cls[m]=m===i?"pos min":"min";
+    S.push({arr:[...a],cls,rows:[...rows],curRow:null,t:`Iteration ${i+1}: find the min of index ${i}..${n-1}`,
+      rule:`min(${a.slice(i).join(", ")}) = ${a[m]} at index ${m}`,
+      why:m===i?`The smallest unsorted value is already at index ${i}.`:`${a[m]} is the smallest of the unsorted part. It belongs at index ${i}, where ${a[i]} is now.`});
+    const moved=m===i?[]:[i,m];
+    [a[i],a[m]]=[a[m],a[i]];
+    rows.push({vals:[...a],mv:moved});
+    const cls2={}; for(let j=0;j<=i;j++)cls2[j]="sorted"; for(const x of moved)cls2[x]="swap";
+    if(i===n-2) cls2[n-1]="sorted";
+    S.push({arr:[...a],cls:cls2,rows:[...rows],curRow:i,pts:exam?"1 pt":"",
+      t:m===i?`Iteration ${i+1}: no swap, copy the row`:`Iteration ${i+1}: swap ${a[m]} ↔ ${a[i]}`,
+      rule:`${ord(i+1)} iteration row: ${a.join("  ")}`,
+      why:(m===i?"Nothing moves, but you still write the whole row.":`Only these two values move. Everything else stays where it was.`)+(i===n-2?" The last value is automatically in place, so we're done.":""),
+      jump:`${ord(i+1)} row`});
+  }
+  return S;
+}
+function renderA(s){
+  $("arrA").innerHTML=s.arr.map((v,i)=>`<div class="cell ${s.cls[i]||""}"><b>${v}</b><small>${i}</small></div>`).join("");
+  const n=A.length;
+  let h=`<tr><th>Original</th>${A.map(v=>`<td>${v}</td>`).join("")}<td class="pt"></td></tr>`;
+  for(let r=0;r<n-1;r++){
+    const row=s.rows[r];
+    h+=`<tr class="${s.curRow===r?"cur":""}"><th>${ord(r+1)} iteration</th>${Array.from({length:n},(_,j)=>row?`<td class="ans${row.mv.includes(j)&&s.curRow===r?" mv":""}">${row.vals[j]}</td>`:"<td></td>").join("")}<td class="pt">${row&&A.join(" ")===EXAM_A?"1 pt":""}</td></tr>`;
+  }
+  $("tblA").innerHTML=h;
+}
+
+// ---------- (b) merge sort ----------
+function buildB(){
+  const a=[...B], n=a.length, S=[], nodes=[];
+  let cnt=0;
+  // build tree (top-down split), number merges in post-order
+  function mk(lo,hi,d){
+    const nd={lo,hi,d,no:null,kids:[]};
+    nodes.push(nd);
+    if(lo<hi){const mid=(lo+hi)>>1;nd.kids=[mk(lo,mid,d+1),mk(mid+1,hi,d+1)];nd.mid=mid;nd.no=++cnt;}
+    return nd;
+  }
+  const root=mk(0,n-1,0);
+  const total=cnt;
+  const done=new Set();
+  const snapT=(o)=>S.push(Object.assign({arr:[...a],done:new Set(done)},o));
+  snapT({t:"Merge Sort: split all the way down, then merge back up",rule:`${total} merges in total. The LAST one is #${total} (the whole array)`,
+    why:"Read the tree top to bottom. Each line is a recursive call on an index range. The #number is when that range gets merged: children always finish before their parent.",jump:"Start"});
+  let pairsJump=false;
+  function rec(nd){
+    if(nd.lo>=nd.hi) return;
+    rec(nd.kids[0]); rec(nd.kids[1]);
+    const L=a.slice(nd.lo,nd.mid+1), R=a.slice(nd.mid+1,nd.hi+1);
+    if(nd.no===total){
+      snapT({cur:nd,pre:true,t:`Right BEFORE merge #${total}: this is the answer`,
+        rule:`left ${L.join(" ")} | right ${R.join(" ")}`,pts:B.join(" ")===EXAM_B?"5 pts":"",
+        why:`Both halves (index ${nd.lo}–${nd.mid} and ${nd.mid+1}–${nd.hi}) are fully sorted, but they haven't been merged yet. Write this row. Shortcut: just sort each half on its own.`,jump:"Before LAST merge"});
+    }
+    const m=[]; let p=0,q=0; while(p<L.length||q<R.length){if(q>=R.length||(p<L.length&&L[p]<=R[q]))m.push(L[p++]);else m.push(R[q++]);}
+    for(let i=0;i<m.length;i++) a[nd.lo+i]=m[i];
+    done.add(nd.no);
+    const isPair=nd.hi-nd.lo===1;
+    snapT({cur:nd,t:`Merge #${nd.no}: index ${nd.lo}–${nd.hi}`,rule:`[${L.join(" ")}] + [${R.join(" ")}] → [${m.join(" ")}]`,
+      why:nd.no===total?"The final merge. The whole array is sorted. That's one step too far for this question, which gets 0 pts.":
+        isPair?"Two single values become a sorted pair.":`Both halves were already sorted by earlier merges. Repeatedly take the smaller front value.`,
+      jump:(!pairsJump&&!isPair)?"First bigger merge":(nd.no===total?"Fully sorted (too far)":null)});
+    if(!isPair) pairsJump=true;
+  }
+  rec(root);
+  return {S,nodes,total};
+}
+let TB=null;
+function renderB(s){
+  const {nodes,total}=TB;
+  const curNo=s.cur?s.cur.no:null;
+  $("treeB").innerHTML=nodes.filter(nd=>nd.lo<nd.hi).map(nd=>{
+    const isDone=s.done.has(nd.no), isCur=curNo===nd.no;
+    let vals;
+    if(isDone||(isCur&&!s.pre)) vals=s.arr.slice(nd.lo,nd.hi+1).map(v=>`<i>${v}</i>`).join("");
+    else{
+      const L=s.arr.slice(nd.lo,nd.mid+1), R=s.arr.slice(nd.mid+1,nd.hi+1);
+      const lDone=nd.kids[0].lo===nd.kids[0].hi||s.done.has(nd.kids[0].no), rDone=nd.kids[1].lo===nd.kids[1].hi||s.done.has(nd.kids[1].no);
+      vals=L.map(v=>`<i class="${isCur&&lDone?"l":""}">${v}</i>`).join("")+`<i class="sep">|</i>`+R.map(v=>`<i class="${isCur&&rDone?"l":""}">${v}</i>`).join("");
+    }
+    return `<div class="tn${isDone?" done":""}${isCur?" cur":""}${nd.no===total?" last":""}" style="margin-left:${nd.d*14}px"><span class="no">#${nd.no}</span><span class="rg">${nd.lo}–${nd.hi}</span><span class="vals">${vals}</span></div>`;
+  }).join("");
+  const c=s.cur;
+  $("arrB").innerHTML=s.arr.map((v,i)=>{
+    let cls="";
+    if(c&&i>=c.lo&&i<=c.hi) cls=s.pre?"inm":"swap";
+    return `<div class="cell ${cls}"><b>${v}</b><small>${i}</small></div>`;}).join("");
+}
+
+// ---------- engine ----------
+const steps=()=>part==="a"?SA:SB;
+function render(){
+  const S=steps(), s=S[k];
+  if(part==="a") renderA(s); else renderB(s);
+  $("why").innerHTML=`<h2>${esc(s.t)}${s.pts?`<span class="pts">${s.pts}</span>`:""}</h2><div class="rule">${esc(s.rule)}</div><p>${esc(s.why)}</p>`;
+  $("stepno").textContent=`Step ${k+1} / ${S.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===S.length-1;
+  const ji=S.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);
+  [...$("jumps").children].forEach((b,j)=>b.classList.toggle("on",ji[j]===k));
+}
+function setPart(p,keepK){
+  part=p; if(!keepK) k=0;
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
+  for(const [id,show] of [["viewA",p==="a"],["viewB",p==="b"],["tryA",p==="a"],["tryB",p==="b"]]) $(id).classList.toggle("hidden",!show);
+  $("jumps").innerHTML=steps().filter(s=>s.jump).map(s=>`<button>${esc(s.jump)}</button>`).join("");
+  render();
+}
+function nums(t,lo,hi){const v=t.trim()?t.trim().split(/[\s,]+/).map(Number):[];if(v.length<lo||v.length>hi||v.some(x=>!Number.isInteger(x)))return null;return v;}
+$("goA").addEventListener("click",()=>{const v=nums($("inA").value,2,10);if(!v){$("warn").textContent="Enter 2 to 10 whole numbers.";return;}$("warn").textContent="";A=v;SA=buildA();setPart("a");});
+$("goB").addEventListener("click",()=>{const v=nums($("inB").value,2,16);if(!v){$("warn").textContent="Enter 2 to 16 whole numbers.";return;}$("warn").textContent="";B=v;TB=buildB();SB=TB.S;setPart("b");});
+for(const [i,b] of [["inA","goA"],["inB","goB"]]) $(i).addEventListener("keydown",e=>{if(e.key==="Enter")$(b).click();});
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{$("warn").textContent="";setPart(b.dataset.p);}));
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ji=steps().map((x,i)=>x.jump?i:-1).filter(i=>i>=0);k=ji[[...$("jumps").children].indexOf(b)];render();});
+$("next").addEventListener("click",()=>{if(k<steps().length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<steps().length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+SA=buildA(); TB=buildB(); SB=TB.S;
+setPart("a");
+}
+</script>
+</body>
+</html>

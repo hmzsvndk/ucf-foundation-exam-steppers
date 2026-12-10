@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>canXWin stepper (Summer 2024 D1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9;
+  --x:#2457c5; --o:#b45a00; --new-bg:#ffe9a8; --undo-bg:#fde4da; --undo:#d0471f; --win-bg:#d6f0e1; --lose-bg:#fde4da; --bad:#b42318; --bad-bg:#fde8e6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+    --x:#86aaff; --o:#f0a54a; --new-bg:#4a3f15; --undo-bg:#4a2416; --undo:#ff8a5c; --win-bg:#163527; --lose-bg:#4a2416; --bad:#ff8a7a; --bad-bg:#3a1d1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+  --x:#86aaff; --o:#f0a54a; --new-bg:#4a3f15; --undo-bg:#4a2416; --undo:#ff8a5c; --win-bg:#163527; --lose-bg:#4a2416; --bad:#ff8a7a; --bad-bg:#3a1d1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+pre.code{margin:0;font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--ptr)}
+.state{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.grid{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);border:2px solid var(--ink);border-radius:4px;overflow:hidden;flex:none}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;font-family:"Fira Code",ui-monospace,monospace;font-size:1.5rem;font-weight:600;border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);background:var(--panel)}
+.cell:nth-child(3n){border-right:none}
+.cell:nth-child(n+7){border-bottom:none}
+.cell.x{color:var(--x)} .cell.o{color:var(--o)}
+.cell.new{background:var(--new-bg)}
+.cell.undo{background:var(--undo-bg);color:var(--undo);text-decoration:line-through}
+.cell.winline{background:var(--win-bg)}
+.cell.loseline{background:var(--lose-bg)}
+.cell .d{position:absolute;right:3px;bottom:1px;font-size:.6rem;color:var(--muted);font-weight:400}
+.cell .rc{position:absolute;left:3px;top:1px;font-size:.55rem;color:var(--muted);font-weight:400}
+.stackbox{flex:1;min-width:190px}
+.stackbox p{font-size:.82rem;color:var(--muted);margin:0 0 4px}
+.frames{display:flex;flex-direction:column-reverse;gap:3px;font-family:"Fira Code",ui-monospace,monospace;font-size:.76rem}
+.frame{background:var(--code);border-radius:5px;padding:2px 8px}
+.frame.top{outline:2px solid var(--ptr)}
+.tally{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-family:"Fira Code",ui-monospace,monospace;font-size:.78rem}
+.tally span{background:var(--code);border-radius:6px;padding:2px 8px}
+.legend{font-size:.78rem;color:var(--muted);margin-top:6px}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.84rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.ans.no{background:var(--bad-bg);color:var(--bad)}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:14px;flex-wrap:wrap;align-items:end}
+.edit{display:grid;grid-template-columns:repeat(3,40px);gap:3px}
+.edit button{width:40px;height:40px;padding:0;font-family:"Fira Code",ui-monospace,monospace;font-weight:600;font-size:1.1rem}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try select{font:inherit;font-size:.95rem;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.btns{display:flex;flex-direction:column;gap:6px}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>canXWin: backtracking through every move</h1>
+  <p class="sub" id="sub"></p>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card">
+    <div class="state">
+      <div class="grid" id="grid"></div>
+      <div class="stackbox">
+        <p>Call stack (top = running now)</p>
+        <div class="frames" id="frames"></div>
+      </div>
+    </div>
+    <p class="legend">Small number = recursion depth that placed the piece. Pieces without a number were on the starting board.</p>
+    <div class="tally" id="tally"></div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own starting board</h2>
+    <div class="row">
+      <div class="edit" id="edit" aria-label="Tap a square to cycle empty, X, O"></div>
+      <div class="btns">
+        <label>Whose turn<select id="inT"><option value="1">X (myTurn = 1)</option><option value="0">O (myTurn = 0)</option></select></label>
+        <button id="load">Run search</button>
+        <button id="clear">Clear board</button>
+        <button id="reset">Back to the example</button>
+      </div>
+    </div>
+    <p class="msg" id="msg">Tap squares to cycle empty → X → O.</p>
+  </div>
+</main>
+
+<script>
+const CODE = [
+  'int canXWin(int** board, int myTurn) {',
+  '  if (tied(board) || XLose(board)) return 0;',
+  '  if (XWin(board)) return 1;',
+  '  for (int i = 0; i < 3; i++)',
+  '    for (int j = 0; j < 3; j++)',
+  '      if (board[i][j] == EMPTY) {',
+  '        board[i][j] = myTurn ? X : O;',
+  '        if (canXWin(board, !myTurn)) return 1;',
+  '        board[i][j] = EMPTY;',
+  '      }',
+  '  return 0;',
+  '}'
+];
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const EXAMPLE = [2,1,2, 1,2,0, 0,0,1];
+const MAXSTEPS = 700;
+const sym = v => v === 1 ? 'X' : v === 2 ? 'O' : '';
+const winLine = (b, p) => LINES.find(l => l.every(k => b[k] === p));
+const full = b => b.every(x => x);
+const rc = k => `(${Math.floor(k / 3)},${k % 3})`;
+
+let startBoard = EXAMPLE.slice(), startTurn = 1, steps = [], cur = 0, truncated = false, isExample = true;
+
+function simulate(){
+  const b = startBoard.slice(), depthOf = Array(9).fill(0);
+  const frames = [], s = [];
+  let calls = 0, undos = 0;
+  truncated = false;
+  const snap = o => { if(s.length >= MAXSTEPS){ truncated = true; throw 'cap'; }
+    s.push(Object.assign({b: b.slice(), depth: depthOf.slice(), frames: frames.map(f => ({...f})), calls, undos}, o)); };
+  function rec(turn, d){
+    calls++;
+    const fr = {d, turn, trying: null};
+    frames.push(fr);
+    const oLine = winLine(b, 2), xLine = winLine(b, 1);
+    if(oLine || (full(b) && !xLine)){
+      snap({lines:[1], cp: oLine ? 'lose' : 'tie', line: oLine, lineCls: 'loseline',
+        title: oLine ? `Depth ${d}: O has three in a row` : `Depth ${d}: board full, tied`,
+        text: (oLine ? 'XLose is true' : 'tied is true') + ', so this branch can\u2019t give X a win. Return 0 to the caller.'});
+      frames.pop(); return 0;
+    }
+    if(xLine){
+      snap({lines:[2], cp:'win', line: xLine, lineCls: 'winline',
+        title:`Depth ${d}: X has three in a row`, text:'XWin is true. Return 1: we found a sequence of moves where X wins.'});
+      frames.pop(); return 1;
+    }
+    snap({lines:[1,2,3,4], cp: d === 0 ? 'start' : undefined,
+      title:`canXWin(board, myTurn = ${turn}) at depth ${d}`,
+      text:`Game isn't over. It's ${turn ? 'X' : 'O'}'s turn, so try every empty square, in order (0,0), (0,1), … (2,2).`});
+    let skipped = [];
+    for(let k = 0; k < 9; k++){
+      if(b[k]){ skipped.push(rc(k)); continue; }
+      b[k] = turn ? 1 : 2; depthOf[k] = d + 1; fr.trying = rc(k);
+      snap({lines:[5,6,7], newCell:k,
+        title:`Depth ${d}: place ${turn ? 'X' : 'O'} at ${rc(k)}`,
+        text:(skipped.length ? `${skipped.join(', ')} ${skipped.length === 1 ? 'is' : 'are'} taken, skipped. ` : '') +
+          `${rc(k)} is EMPTY, so put ${turn ? 'X' : 'O'} there and recurse with !myTurn = ${turn ? 0 : 1}.`});
+      skipped = [];
+      const r = rec(turn ? 0 : 1, d + 1);
+      if(r){
+        snap({lines:[7], cp: d === 0 ? 'final' : undefined, line: winLine(b, 1), lineCls:'winline',
+          title:`Depth ${d}: the call returned 1, so return 1`,
+          text: d === 0 ? 'The top-level call returns 1: X can win from the starting board.'
+            : `Pass the 1 straight up. In the answer key's code, return 1 happens before the undo line, so the board keeps these pieces. That's still full credit.`,
+          ans: d === 0 ? 'canXWin returns 1' : undefined,
+          rule: d === 0 ? 'Base cases first. Then for each empty spot: place, recurse with !myTurn, return 1 if it worked, else undo. Return 0 after the loops.' : undefined});
+        frames.pop(); return 1;
+      }
+      b[k] = 0; depthOf[k] = 0; undos++;
+      snap({lines:[8], undoCell:k, undoSym: turn ? 'X' : 'O',
+        title:`Depth ${d}: undo ${rc(k)}`,
+        text:`That branch returned 0. Set ${rc(k)} back to EMPTY before trying the next square, so the next try starts from the same board.`});
+    }
+    fr.trying = null;
+    snap({lines:[10], cp: d === 0 ? 'final' : undefined,
+      title:`Depth ${d}: every square tried, none worked`,
+      text: d === 0 ? 'No sequence of moves from the starting board ends with X winning. The top-level call returns 0.' : 'Return 0 to the caller.',
+      ans: d === 0 ? 'canXWin returns 0' : undefined, no: d === 0,
+      rule: d === 0 ? 'Return 0 only after the loops finish. Returning 0 inside the loop stops after one try.' : undefined});
+    frames.pop(); return 0;
+  }
+  try { rec(startTurn, 0); } catch(e){ if(e !== 'cap') throw e; }
+  return s;
+}
+
+function render(){
+  const s = steps[cur];
+  const code = document.getElementById('code'); code.innerHTML = '';
+  CODE.forEach((t, n) => { const sp = document.createElement('span'); sp.className = 'ln' + (s.lines.includes(n) ? ' on' : ''); sp.textContent = t; code.appendChild(sp); });
+  const g = document.getElementById('grid'); g.innerHTML = '';
+  for(let k = 0; k < 9; k++){
+    const c = document.createElement('div');
+    let v = s.b[k], cls = 'cell';
+    if(s.undoCell === k){ cls += ' undo ' + (s.undoSym === 'X' ? 'x' : 'o'); }
+    else if(v) cls += v === 1 ? ' x' : ' o';
+    if(s.newCell === k) cls += ' new';
+    if(s.line && s.line.includes(k)) cls += ' ' + s.lineCls;
+    c.className = cls;
+    c.textContent = s.undoCell === k ? s.undoSym : sym(v);
+    const r = document.createElement('span'); r.className = 'rc'; r.textContent = `${Math.floor(k / 3)},${k % 3}`; c.appendChild(r);
+    if(s.depth[k] && v){ const d = document.createElement('span'); d.className = 'd'; d.textContent = s.depth[k]; c.appendChild(d); }
+    g.appendChild(c);
+  }
+  const fr = document.getElementById('frames'); fr.innerHTML = '';
+  s.frames.forEach((f, k) => {
+    const d = document.createElement('div'); d.className = 'frame' + (k === s.frames.length - 1 ? ' top' : '');
+    d.textContent = `depth ${f.d}: myTurn=${f.turn} (${f.turn ? 'X' : 'O'})${f.trying ? ' trying ' + f.trying : ''}`;
+    fr.appendChild(d);
+  });
+  const t = document.getElementById('tally'); t.innerHTML = '';
+  [`calls so far: ${s.calls}`, `undos so far: ${s.undos}`].forEach(x => { const sp = document.createElement('span'); sp.textContent = x; t.appendChild(sp); });
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans' + (s.no ? ' no' : ''); b.textContent = s.ans; a.appendChild(b); }
+  if(truncated && cur === steps.length - 1){ const b = document.createElement('span'); b.className = 'ans no'; b.textContent = `Stopped after ${MAXSTEPS} steps (search too long to show)`; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+  const marks = [['Start', 0]];
+  [['First X loses', 'lose'], ['First tie', 'tie'], ['X wins', 'win'], ['Final answer', 'final']].forEach(([l, k]) => {
+    const idx = steps.findIndex(x => x.cp === k); if(idx >= 0) marks.push([l, idx]);
+  });
+  marks.sort((p, q) => p[1] - q[1]);
+  let active = 0; marks.forEach(([, idx], m) => { if(idx <= cur) active = m; });
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  marks.forEach(([label, idx], m) => {
+    const b = document.createElement('button'); b.textContent = label;
+    if(m === active) b.className = 'cur';
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+  document.getElementById('sub').textContent = isExample
+    ? 'Summer 2024, Section D, question 1 (example board, since the exam gives none)'
+    : `Your board, ${startTurn ? 'X' : 'O'} to move`;
+}
+
+let editBoard = EXAMPLE.slice();
+function drawEditor(){
+  const e = document.getElementById('edit'); e.innerHTML = '';
+  editBoard.forEach((v, k) => {
+    const b = document.createElement('button');
+    b.textContent = sym(v) || '·';
+    b.style.color = v === 1 ? 'var(--x)' : v === 2 ? 'var(--o)' : 'var(--muted)';
+    b.setAttribute('aria-label', `row ${Math.floor(k / 3)} column ${k % 3}: ${sym(v) || 'empty'}`);
+    b.onclick = () => { editBoard[k] = (editBoard[k] + 1) % 3; drawEditor(); };
+    e.appendChild(b);
+  });
+}
+function rebuild(){ steps = simulate(); cur = 0; render(); }
+
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('select')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  startBoard = editBoard.slice(); startTurn = Number(document.getElementById('inT').value);
+  isExample = startBoard.join() === EXAMPLE.join() && startTurn === 1;
+  const empties = startBoard.filter(x => !x).length;
+  document.getElementById('msg').textContent = empties >= 7
+    ? 'Loaded. Boards with many empty squares can take hundreds of steps; use the jump buttons.'
+    : 'Loaded. Step through the search.';
+  rebuild();
+};
+document.getElementById('clear').onclick = () => { editBoard = Array(9).fill(0); drawEditor(); };
+document.getElementById('reset').onclick = () => {
+  editBoard = EXAMPLE.slice(); drawEditor(); document.getElementById('inT').value = '1';
+  startBoard = EXAMPLE.slice(); startTurn = 1; isExample = true;
+  document.getElementById('msg').textContent = 'Tap squares to cycle empty → X → O.';
+  rebuild();
+};
+drawEditor();
+rebuild();
+</script>
+</body>
+</html>

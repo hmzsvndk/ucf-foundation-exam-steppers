@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Traversal Q6 Stepper</title>
+<meta name="claude:search" content="Interactive step-through of a recursive binary tree traversal that visits right, prints, then visits left. Next and Back step through every call, NIL check, print and return, with the tree drawn as nodes, the call stack shown, and the output filling answer boxes. Also steps through the average comparisons of a linear search when half the searches miss. Enter your own tree and pick pre-order, in-order, post-order or reverse in-order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the exam's answer sheet: the hand-drawn tree, the printed output as boxes, graded in red pen
+   PICTURE the tree with the current call ringed in blue and printed nodes filled red, output boxes beneath
+   COLOUR paper white, ink black, red pen for printed values, pencil blue for the active call
+   TYPE Courier Prime for code, nodes and output + Inter for explanations
+   LAYOUT laptop: tree left, code and stack right; phone: title, tree, output, controls, code */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141518);--ink:light-dark(#111111,#ececec);--mute:light-dark(#5b5e66,#a3a7b0);--line:light-dark(#111111,#d9d9d9);--soft:light-dark(#f3f3f1,#1e2024);--red:light-dark(#c8231a,#ff6b5e);--blue:light-dark(#1d4fc4,#83a8ff);--redbg:light-dark(#fde9e7,#3a1d1b);--bluebg:light-dark(#e6eeff,#1b2440);--ok:light-dark(#17803d,#5fd08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+code,.mono{font-family:"Courier Prime",Courier,monospace}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-bottom:0}
+h1{font:700 clamp(28px,4vw,40px)/1.05 "Courier Prime",monospace;letter-spacing:-.02em;margin:0}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.own{display:flex;flex-wrap:wrap;gap:6px;align-items:end}
+.own label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:2px}
+.own input,.own select{min-height:44px;border:2px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;background:var(--bg);font-family:"Courier Prime",monospace}
+.own input{width:15em}
+.own button{min-height:44px;border:2px solid var(--line);border-radius:8px;background:var(--soft);padding:0 14px;font-weight:600;cursor:pointer}
+.err{color:var(--red);font-size:14px;width:100%;margin:0}
+</style>
+<header class="band top wrap">
+  <div>
+    <h1>Bin_Tree_Trav, Q6</h1>
+    <p class="sub">Order here: <b>right subtree → print → left subtree</b> (in-order, mirrored).</p>
+  </div>
+  <form class="own" id="ownF">
+    <label>Tree, level order, - for NIL<input id="tI" value="17 25 27 42 - 88 4 - - 56 9"></label>
+    <label>Order<select id="oS"><option value="RPL">right, print, left</option><option value="LPR">in-order</option><option value="PLR">pre-order</option><option value="LRP">post-order</option></select></label>
+    <button type="submit">Trace</button>
+    <p class="err" id="err"></p>
+  </form>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;padding-top:20px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{border:2px solid var(--line);border-radius:10px;padding:18px clamp(12px,2vw,22px)}
+.fig{position:relative;height:300px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:700 16px "Courier Prime",monospace;text-anchor:middle;dominant-baseline:central}
+.outl{font-size:13px;color:var(--mute);margin:8px 0 4px}
+.outw{overflow-x:auto}
+.out{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(40px,1fr);border:2px solid var(--line);width:max-content;min-width:100%}
+.out div{height:44px;border-left:1px solid var(--line);font:700 18px/44px "Courier Prime",monospace;text-align:center}
+.out div:first-child{border-left:0}
+.out div.new{background:var(--redbg);color:var(--red)}
+.bfig{display:none}
+.bfig.on{display:block}
+.fig.off{display:none}
+.list{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.list div{width:52px;border:2px solid var(--line);border-radius:4px;text-align:center;font:700 16px/1.2 "Courier Prime",monospace;padding:6px 0}
+.list small{display:block;font:12px Inter,sans-serif;color:var(--red)}
+.nrow{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.nrow input{flex:1;accent-color:var(--red);height:44px}
+.nrow b{font:700 18px "Courier Prime",monospace;color:var(--ink);min-width:3.5em}
+.bmath{font:16px/1.7 "Courier Prime",monospace;background:var(--soft);border-radius:8px;padding:10px 12px;margin:0;overflow-wrap:anywhere}
+.bmath b{color:var(--red)}
+.msg{background:var(--soft);border-radius:8px;padding:12px 14px;min-height:4.8em;margin-top:12px}
+.msg strong{color:var(--red)}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:14px}
+.ctl button{min-height:48px;padding:0 22px;border-radius:8px;border:2px solid var(--line);font-weight:700;cursor:pointer;background:var(--bg)}
+.ctl #next{background:var(--ink);color:var(--bg)}
+.ctl button:disabled{opacity:.35;cursor:default}
+.cnt{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.jump button{min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font:700 14px "Courier Prime",monospace}
+.jump button.on{background:var(--red);border-color:var(--red);color:#fff}
+.jl{font-size:13px;color:var(--mute);width:100%}
+</style>
+<main class="band wrap main">
+  <section class="stage" aria-label="Step-through">
+    <div class="fig" id="fig"><svg id="svg" aria-label="Binary tree"></svg></div>
+    <div class="bfig" id="bfig">
+      <div class="nrow"><label for="nS">List size</label><input type="range" id="nS" min="2" max="12" value="8"><b id="nV"></b></div>
+      <div class="list" id="list"></div>
+      <p class="bmath" id="bmath"></p>
+    </div>
+    <div id="outBox"><p class="outl">Output, left to right</p><div class="outw"><div class="out" id="out"></div></div></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="ctl"><button id="back">◀ Back</button><button id="next">Next ▶</button><span class="cnt" id="cnt"></span></div>
+    <div class="jump" id="jump"></div>
+  </section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:16px;align-self:start}
+.code{border:2px solid var(--line);border-radius:10px;padding:14px 0;font:15px/1.5 "Courier Prime",monospace;overflow-x:auto;margin:0}
+.code span{display:block;padding:0 16px;white-space:pre}
+.code span.hl{background:var(--redbg);box-shadow:inset 4px 0 var(--red)}
+h2{font:700 18px/1.2 "Courier Prime",monospace;margin:0 0 8px}
+.stk{display:flex;flex-direction:column-reverse;gap:4px}
+.stk div{border:2px solid var(--line);border-radius:6px;padding:4px 10px;font:15px "Courier Prime",monospace}
+.stk div:last-child{border-color:var(--blue);background:var(--bluebg)}
+.stk .e{border:0;background:none;color:var(--mute);font-family:Inter,sans-serif;font-size:14px;padding:0}
+</style>
+  <aside class="side">
+    <pre class="code" id="code" aria-label="Pseudocode"></pre>
+    <div><h2>Call stack</h2><div class="stk" id="stk"></div></div>
+  </aside>
+</main>
+
+<style>
+.lower{padding-top:0}
+.card{border-top:2px solid var(--line);padding-top:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 25%,transparent);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.ok{color:var(--ok);font-weight:700}
+.warn{color:var(--red);font-weight:700}
+@media(max-width:600px){.st thead{display:none}.st tr{display:grid;padding-block:8px}.st td{border:0;padding:2px 0}}
+</style>
+<section class="band wrap lower">
+  <div class="card">
+    <h2>Your answers vs key</h2>
+    <table class="st"><thead><tr><th>Part</th><th>You wrote</th><th>Check</th></tr></thead><tbody id="tb"></tbody></table>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const OPS={R:"Bin_Tree_Trav(current_ptr^.right_child)",P:"print(current_ptr^.data)",L:"Bin_Tree_Trav(current_ptr^.left_child)"};
+const KEY=[4,27,9,88,56,17,25,42];
+let root=null,order="RPL",steps=[],k=0,nodes=[],n=8;
+
+function parse(s){
+  const t=s.trim().split(/[\s,]+/).filter(Boolean);
+  if(!t.length||t[0]==="-")return null;
+  const mk=v=>({v:+v,l:null,r:null});
+  if(t.some(x=>x!=="-"&&!/^-?\d+$/.test(x)))return null;
+  const r=mk(t[0]),q=[r];let i=1;
+  while(q.length&&i<t.length){const nd=q.shift();
+    if(i<t.length){if(t[i]!=="-"){nd.l=mk(t[i]);q.push(nd.l)}i++}
+    if(i<t.length){if(t[i]!=="-"){nd.r=mk(t[i]);q.push(nd.r)}i++}}
+  return r;
+}
+function layout(r){const a=[];let x=0;
+  (function go(nd,d,p){if(!nd)return;nd.d=d;nd.p=p;go(nd.l,d+1,nd);nd.x=x++;a.push(nd);go(nd.r,d+1,nd)})(r,0,null);return a}
+
+function gen(){
+  const S=[],out=[],stk=[];
+  const ln=c=>2+order.indexOf(c);
+  const snap=o=>S.push(Object.assign({out:out.slice(),stk:stk.slice()},o));
+  function trav(nd,from){
+    if(!nd){snap({cur:null,lines:[1],msg:`Trav(NIL) ${from}: pointer is NIL, skip the body and return.`});return}
+    stk.push(nd.v);
+    snap({cur:nd,lines:[0,1],msg:`Call <b>Trav(${nd.v})</b>${from?" "+from:""}. Not NIL, so run the body.`});
+    for(const c of order){
+      if(c==="R")trav(nd.r,`(right child of ${nd.v})`);
+      else if(c==="L")trav(nd.l,`(left child of ${nd.v})`);
+      else{out.push(nd.v);snap({cur:nd,lines:[ln("P")],printed:nd.v,msg:`<strong>print ${nd.v}</strong>`+(order==="RPL"?` — its whole right side is already printed, its left side comes next.`:".")})}
+    }
+    stk.pop();
+    snap({cur:nd.p,lines:[5],msg:`Trav(${nd.v}) is done. Return to ${nd.p?"Trav("+nd.p.v+")":"the caller"}.`});
+  }
+  snap({cur:null,lines:[],msg:`Bin_Tree_Trav(head). head points to ${root.v}.`});
+  trav(root,"");
+  snap({cur:null,lines:[6],end:true,msg:`Done. Output: <strong>${out.join(", ")}</strong>`});
+  return S;
+}
+
+function bsteps(){
+  return [
+   {b:1,msg:`<b>(b)</b> Found case: the value is equally likely at any position k, and finding it at k takes k comparisons.`},
+   {b:2,msg:`Not-found case: you compare against all n elements, so n comparisons.`},
+   {b:3,msg:`Each case happens 50% of the time. Average = ½·(n+1)/2 + ½·n = <strong>(3n+1)/4</strong>, about ¾n.`}];
+}
+
+function drawTree(s){
+  const sv=$("svg"),W=sv.clientWidth||600,H=sv.clientHeight||300;
+  const depth=Math.max(...nodes.map(d=>d.d))+1,cols=nodes.length,R=Math.min(20,W/cols/2.4);
+  const X=d=>R+6+(W-2*R-12)*(cols===1?.5:d.x/(cols-1)),Y=d=>R+8+(H-2*R-16)*(depth===1?.5:d.d/(depth-1));
+  const printed=new Set(s.out===undefined?[]:[]);let ps=s.out||[];
+  let h="";
+  for(const d of nodes)for(const c of[d.l,d.r])if(c)h+=`<line x1="${X(d)}" y1="${Y(d)}" x2="${X(c)}" y2="${Y(c)}" stroke="var(--line)" stroke-width="1.5"/>`;
+  const done=new Set();ps.forEach(v=>done.add(v));
+  for(const d of nodes){const on=s.cur===d,pr=s.printed===d.v,dn=ps.includes(d.v)&&!pr&&ps.indexOf(d.v)<ps.length;
+    const fill=pr?"var(--red)":ps.includes(d.v)?"var(--redbg)":"var(--bg)";
+    h+=`<circle cx="${X(d)}" cy="${Y(d)}" r="${R}" fill="${fill}" stroke="${on?"var(--blue)":"var(--line)"}" stroke-width="${on?4:2}"/>`;
+    h+=`<text x="${X(d)}" y="${Y(d)}" fill="${pr?"#fff":ps.includes(d.v)?"var(--red)":"var(--ink)"}" style="font-size:${Math.max(12,Math.min(16,R*.8))}px">${d.v}</text>`}
+  sv.innerHTML=h;
+}
+function drawB(s){
+  $("nV").textContent="n = "+n;
+  $("list").innerHTML=Array.from({length:n},(_,x)=>`<div>#${x+1}${s.b===1?`<small>${x+1} cmp</small>`:s.b===2?`<small>✗</small>`:""}</div>`).join("");
+  const f=(n+1)/2,t=(3*n+1)/4;
+  $("bmath").innerHTML=s.b===1?`found avg = (1 + 2 + … + ${n})/${n} = (n+1)/2 = <b>${f}</b>`:
+    s.b===2?`not found = n = <b>${n}</b> comparisons`:
+    `½·${f} + ½·${n} = <b>${t}</b><br>(3n+1)/4 = ${t} · ¾n = ${3*n/4}`;
+}
+let ro=null;
+function draw(){
+  const s=steps[k],isB=!!s.b;
+  $("fig").classList.toggle("off",isB);$("bfig").classList.toggle("on",isB);$("outBox").style.display=isB?"none":"";
+  if(isB)drawB(s);else drawTree(s);
+  const out=s.out||[];
+  $("out").innerHTML=nodes.map((d,x)=>`<div class="${x===out.length-1&&s.printed!==undefined?"new":""}">${x<out.length?out[x]:""}</div>`).join("");
+  $("msg").innerHTML=s.msg;
+  const code=["Procedure Bin_Tree_Trav (current_ptr)","  if (current_ptr <> NIL) then",...[...order].map(c=>"    "+OPS[c]),"  endif","endprocedure"];
+  $("code").innerHTML=code.map((l,x)=>`<span${!isB&&s.lines.includes(x)?' class="hl"':""}>${l}</span>`).join("");
+  $("stk").innerHTML=!isB&&s.stk.length?s.stk.map(v=>`<div>Trav(${v})</div>`).join(""):`<div class="e">${isB?"Part (b) has no recursion.":"empty"}</div>`;
+  $("back").disabled=k===0;$("next").disabled=k===steps.length-1;
+  $("cnt").textContent=`step ${k+1} / ${steps.length}`;
+  for(const b of $("jump").querySelectorAll("button"))b.classList.toggle("on",+b.dataset.k===k);
+}
+
+function setup(r,o,withB){
+  root=r;order=o;nodes=layout(r);steps=gen();if(withB)steps=steps.concat(bsteps());k=0;
+  const js=[["Start",0]];steps.forEach((s,x)=>{if(s.printed!==undefined)js.push([String(s.printed),x])});
+  const e=steps.findIndex(s=>s.end);js.push(["End",e]);
+  if(withB)js.push(["(b)",e+1]);
+  $("jump").innerHTML=`<span class="jl">Jump to each print:</span>`+js.map(([l,x])=>`<button data-k="${x}">${l}</button>`).join("");
+  draw();
+}
+$("ownF").addEventListener("submit",e=>{e.preventDefault();
+  const r=parse($("tI").value);if(!r){$("err").textContent="Level order, numbers or -, root first.";return}
+  const c=layout(r).length;if(c>15){$("err").textContent="Up to 15 nodes.";return}
+  $("err").textContent="";setup(r,$("oS").value,$("tI").value.trim()==="17 25 27 42 - 88 4 - - 56 9"&&$("oS").value==="RPL")});
+$("nS").addEventListener("input",()=>{n=+$("nS").value;draw()});
+$("back").onclick=()=>{if(k>0){k--;draw()}};
+$("next").onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$("jump").addEventListener("click",e=>{const b=e.target.closest("button");if(b){k=+b.dataset.k;draw()}});
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;
+  if(e.key==="ArrowRight")$("next").click();else if(e.key==="ArrowLeft")$("back").click()});
+const sv=$("svg");if(window.ResizeObserver){ro=new ResizeObserver(()=>{if(steps.length&&!steps[k].b)drawTree(steps[k])});ro.observe(sv)}
+
+const t0=parse("17 25 27 42 - 88 4 - - 56 9");root=t0;order="RPL";nodes=layout(t0);const sim=gen().pop();
+const simOut=sim.msg.replace(/<[^>]+>/g,"").replace("Done. Output: ","");
+const okA=simOut===KEY.join(", ");
+let mc=0;for(let m=2;m<=12;m++){let f=0;for(let p=1;p<=m;p++)f+=p;f/=m;mc+=Math.abs((.5*f+.5*m)-(3*m+1)/4)<1e-12?1:0}
+$("tb").innerHTML=`<tr><td>(a)</td><td><code>4, 27, 9, 88, 56, 17, 25, 42</code></td><td><span class="${okA?"ok":"warn"}">${okA?"✓ correct":"✗"}</span> simulated: ${simOut}</td></tr>`+
+ `<tr><td>(b)</td><td><code>¾·n</code></td><td><span class="ok">✓ right idea</span>. Exact average is <b>(3n+1)/4</b> = ¾n + ¼ (checked for n = 2…12: ${mc}/11). Writing "(3n+1)/4 ≈ 3n/4" covers both.</td></tr>`;
+setup(t0,"RPL",true);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mystery() Stepper (double or half minus 1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-desk clear, one call at a time
+   IDEA: the exam's printed column, written line by line as each call runs
+   PICTURE: console output + call stack + the code line running, with the arithmetic shown
+   COLOUR and TYPE: Lab poster: oxford blue band, white panels, magenta for the new line; Red Hat
+   LAYOUT: tabs a/b + own x on top, console | stack+code below, one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e6ebf7);--mute:light-dark(#5a6684,#9aa6c4);--line:light-dark(#d3d9e6,#22305a);--band:#0b1f4b;--hot:#e0115f;--hotbg:light-dark(#fde6ef,#3a0b22);--ok:light-dark(#0b7a3e,#5fd394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header.band{background:var(--band);color:#fff;padding-bottom:18px}
+header .in,main{max-width:1000px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,40px)/1.05 "Red Hat Display",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:#c6d0ea;max-width:72ch}
+code{font-family:"Red Hat Mono",monospace}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:14px}
+.top button{background:#132a63;border-color:#3a4c80;color:#fff}
+.top button.here{background:var(--hot);border-color:var(--hot)}
+.top label{display:grid;gap:4px;font-size:13px;color:#c6d0ea}
+.top input{font:16px "Red Hat Mono",monospace;width:7em;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid #3a4c80;background:#132a63;color:#fff}
+.err{color:#ffb3cb;font-size:14px;min-height:1.2em;margin-top:6px}
+button{font:600 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.pri{background:var(--hot);border-color:var(--hot);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font:700 17px "Red Hat Display",sans-serif;margin:0 0 10px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-top:16px}
+@media(min-width:820px){.grid{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}}
+.console{font:600 22px/1.5 "Red Hat Mono",monospace;background:light-dark(#0b1f4b,#020817);color:#e6ebf7;border-radius:8px;padding:12px 16px;min-height:12em}
+.console div{display:flex;gap:12px;align-items:baseline}
+.console div small{font:400 12px "Red Hat Text",sans-serif;color:#8f9cc0}
+.console .new{color:#ff6fa1}
+.console .cursor{color:#8f9cc0;font-weight:400}
+.ok{margin-top:10px;font-size:15px;min-height:1.4em}
+.ok.y{color:var(--ok);font-weight:700}
+.msg{font-size:17px;min-height:4.6em}
+.msg b{color:var(--hot)}
+.calc{font:600 20px "Red Hat Mono",monospace;color:var(--hot);margin:6px 0 0;min-height:1.6em}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.jumps button.here{border-color:var(--hot);color:var(--hot)}
+.stack{display:flex;flex-direction:column-reverse;gap:4px;margin-bottom:14px}
+.fr{display:flex;justify-content:space-between;gap:10px;border:2px solid var(--ink);border-radius:8px;padding:5px 12px;font:14px "Red Hat Mono",monospace}
+.fr.act{border-color:var(--hot);box-shadow:0 0 0 3px var(--hotbg)}
+.fr.done{opacity:.4;border-style:dashed}
+pre{margin:0;overflow-x:auto;font:15px/1.7 "Red Hat Mono",monospace}
+pre span{display:block;padding:0 10px;border-left:4px solid transparent;white-space:pre}
+pre span.on{background:var(--hotbg);border-left-color:var(--hot)}
+.tips{margin:0;padding-left:20px;font-size:15px}
+.tips li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1>mystery(x): odd → double, even → half minus 1</h1>
+  <p>FE Q3 Recursion, 10 points (1 off per wrong line, max 5 off per part). <code>printf</code> runs <b>first</b> in every call, so each call prints its own x before deciding, including the final 0.</p>
+  <form class="top" id="f">
+    <button type="button" data-x="5">a) mystery(5)</button>
+    <button type="button" data-x="18">b) mystery(18)</button>
+    <label>your own x<input id="ix" type="number" value="7"></label>
+    <button type="submit" class="pri" style="background:var(--hot);border-color:var(--hot)">Run</button>
+  </form>
+  <div class="err" id="err"></div>
+</div></header>
+
+<main class="band" style="padding-top:16px">
+  <div class="card">
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="calc" id="calc"></div>
+    <div class="ctrl">
+      <button id="back">◀ Back</button>
+      <button class="pri" id="next">Next ▶</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Printed output (your answer)</h2>
+      <div class="console" id="out"></div>
+      <div class="ok" id="ok"></div>
+    </div>
+    <div class="card">
+      <h2>Call stack <span style="font-weight:500;color:var(--mute)">(newest on top)</span></h2>
+      <div class="stack" id="stack"></div>
+      <h2>Code</h2>
+      <pre id="code"></pre>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>What earns the points</h2>
+    <ul class="tips">
+      <li>Write the <b>first</b> x too: printf runs before any check, so line 1 is always the starting value.</li>
+      <li>Write the <b>0</b>: the last call prints 0, then hits <code>return</code>.</li>
+      <li>Nothing prints on the way back: the function is <code>void</code> and printf comes before the recursive call.</li>
+      <li>Even branch is <code>x/2 - 1</code>: halve first, then subtract (10 → 5 − 1 = 4, not 10/(2−1)).</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY={5:[5,10,4,1,2,0],18:[18,8,3,6,2,0]};
+const CODE=['void mystery(int x) {','    printf("%d\\n", x);','    if(x == 0)','        return;','    else if(x % 2 == 1)','        mystery(2 * x);','    else','        mystery(x/2 - 1);','}'];
+const MAX=30;
+const cdiv=(a,b)=>Math.trunc(a/b);
+let S=[],at=0,X0=5;
+
+function build(x0){
+  const st=[],out=[],fr=[];let x=x0,capped=false;
+  const snap=o=>st.push(Object.assign({out:out.slice(),fr:fr.map(f=>Object.assign({},f))},o));
+  snap({lines:[],msg:`main calls <b>mystery(${x0})</b>. Press Next.`,calc:'',tag:'Start'});
+  for(let c=0;;c++){
+    if(c>=MAX){capped=true;break}
+    fr.forEach(f=>{f.act=false});fr.push({lab:`mystery(${x})`,act:true});
+    out.push(x);
+    snap({lines:[1],msg:`Call ${c+1}: <b>mystery(${x})</b> starts. First line: <b>printf</b> → prints <b>${x}</b>.`,calc:'',newLine:true,tag:c===0?null:`x = ${x}`});
+    if(x===0){snap({lines:[2,3],msg:`x == 0 → <b>return</b>. This is the base case: no more calls.`,calc:'',tag:'Base case (0)'});break}
+    const m=x%2;
+    if(m===1){const n=2*x;snap({lines:[2,4,5],msg:`x ≠ 0. ${x} % 2 = 1 → <b>odd</b> → call mystery(2 * x).`,calc:`2 * ${x} = ${n}`});x=n}
+    else{const n=cdiv(x,2)-1;snap({lines:[2,4,6,7],msg:`x ≠ 0. ${x} % 2 = ${m} → ${m===0?'<b>even</b>':'<b>not 1</b> (negative odd in C)'} → call mystery(x/2 - 1).`,calc:`${x}/2 - 1 = ${cdiv(x,2)} - 1 = ${n}`});x=n}
+  }
+  fr.forEach(f=>{f.act=false;f.done=true});
+  snap({lines:capped?[]:[8],msg:capped?`Stopped after ${MAX} calls: this x never reaches 0, so the real program recurses until the stack overflows.`:`All ${out.length} calls now return one by one. <b>Nothing else is printed</b>: printf only runs at the start of each call. Final answer: ${out.join(', ')}.`,calc:'',tag:'Done'});
+  return st;
+}
+function render(){
+  const s=S[at];
+  $('msg').innerHTML=s.msg;$('calc').textContent=s.calc;
+  $('out').innerHTML=s.out.map((v,i)=>`<div class="${s.newLine&&i===s.out.length-1?'new':''}">${v}<small>call ${i+1}</small></div>`).join('')+(at<S.length-1?'<div class="cursor">_</div>':'');
+  $('stack').innerHTML=s.fr.map(f=>`<div class="fr ${f.act?'act':''} ${f.done?'done':''}"><span>${f.lab}</span><span>${f.done?'returned':f.act?'running':'waiting'}</span></div>`).join('')||'<span style="color:var(--mute);font-size:14px">empty</span>';
+  $('code').innerHTML=CODE.map((l,i)=>`<span class="${s.lines.includes(i)?'on':''}">${l.replace(/</g,'&lt;')}</span>`).join('');
+  const k=KEY[X0];
+  $('ok').className='ok'+(k&&at===S.length-1?' y':'');
+  $('ok').textContent=k&&at===S.length-1?(s.out.join()===k.join()?'✓ Matches the answer key, line for line.':'✗ Does not match the key.'):k?'':'Your own x (no answer key).';
+  $('count').textContent=`Step ${at+1} of ${S.length}`;
+  $('back').disabled=at===0;$('next').disabled=at===S.length-1;
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('here',+b.dataset.i===at));
+  document.querySelectorAll('.top button[data-x]').forEach(b=>b.classList.toggle('here',+b.dataset.x===X0));
+}
+function load(x){
+  X0=x;S=build(x);at=0;
+  $('jumps').innerHTML=S.map((s,i)=>s.tag?`<button type="button" data-i="${i}">${s.tag}</button>`:'').join('');
+  render();
+}
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){at=+b.dataset.i;render()}});
+document.querySelectorAll('.top button[data-x]').forEach(b=>b.onclick=()=>{$('err').textContent='';$('ix').value=b.dataset.x;load(+b.dataset.x)});
+$('f').addEventListener('submit',e=>{e.preventDefault();const v=Number($('ix').value);
+  if(!Number.isInteger(v)||Math.abs(v)>100000){$('err').textContent='Enter a whole number between -100000 and 100000.';return}
+  $('err').textContent='';load(v)});
+$('next').onclick=()=>{if(at<S.length-1){at++;render()}};
+$('back').onclick=()=>{if(at>0){at--;render()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+load(5);
+}
+</script>
+</body>
+</html>

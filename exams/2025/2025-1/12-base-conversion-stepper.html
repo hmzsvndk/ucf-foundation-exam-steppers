@@ -1,0 +1,191 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Base Conversion Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: controls, narration and the arithmetic for the current step on the left; the exam's division ladder and the check on the right */
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#18202d; --muted:#5b6577; --line:#d8dde6; --code:#eef1f6;
+  --accent:#2453d1; --accent-soft:#e2e9ff; --good:#1d7a3e; --good-soft:#dff3e5; --key:#c42b2b; --rem:#a96200; --rem-soft:#fff0d4;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+  --f-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --good:#5bd38a; --good-soft:#15301f; --key:#ff6e6e; --rem:#f0ad4a; --rem-soft:#3a2b12; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --good:#5bd38a; --good-soft:#15301f; --key:#ff6e6e; --rem:#f0ad4a; --rem-soft:#3a2b12; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1060px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--f-head);font-size:1.6rem;margin:0;text-wrap:balance}
+h2{font-family:var(--f-head);font-size:1.05rem;margin:0 0 8px;letter-spacing:.02em}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sub{color:var(--muted);margin:4px 0 0;max-width:72ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:880px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.btn,.cp{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 10px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.counter{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.cps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cp{font-family:var(--f-mono);font-size:.75rem;padding:4px 8px;color:var(--muted)}
+.cp.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.narr .expr{font-family:var(--f-mono);font-weight:600;font-size:1.02rem}
+.narr p{margin:8px 0 0;max-width:66ch}
+.work{font-family:var(--f-mono);font-size:.92rem;background:var(--code);border-radius:7px;padding:8px 12px;margin-top:10px;line-height:1.8;font-variant-numeric:tabular-nums;overflow-x:auto;white-space:nowrap}
+.work b{color:var(--rem)}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:5px;padding:2px 7px;margin-top:8px}
+.tag.ok{background:var(--good-soft);color:var(--good)}
+/* ladder */
+.ladder{font-family:var(--f-mono);font-size:1.15rem;color:var(--key);display:grid;grid-template-columns:auto auto auto auto;column-gap:10px;row-gap:2px;align-items:center;justify-content:start;font-variant-numeric:tabular-nums;position:relative}
+.ladder .dv{padding-right:4px;border-right:1.5px solid var(--key)}
+.ladder .q{text-align:right;min-width:4ch;padding:1px 4px;border-radius:4px}
+.ladder .r{min-width:3.6ch;padding:1px 4px;border-radius:4px}
+.ladder .h{font-size:.85rem;color:var(--muted);min-width:5ch}
+.ladder .hide{visibility:hidden}
+.ladder .now{background:var(--accent-soft)}
+.ladder .r.now{background:var(--rem-soft);color:var(--rem)}
+.ladder .r.read{background:var(--rem-soft);color:var(--rem);font-weight:700}
+.answer{margin-top:14px;font-family:var(--f-mono);font-size:1.3rem;color:var(--key)}
+.answer .box{border:2px solid var(--key);border-radius:4px;padding:1px 8px;font-weight:700}
+.answer sub{font-size:.65em}
+.hexmap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:6px}
+.hexmap span{font-family:var(--f-mono);font-size:.82rem;text-align:center;border:1px solid var(--line);border-radius:5px;padding:2px 0}
+.hexmap span.on{border-color:var(--rem);background:var(--rem-soft);color:var(--rem);font-weight:700}
+table.chk{border-collapse:collapse;font-family:var(--f-mono);font-size:.88rem;width:100%;font-variant-numeric:tabular-nums}
+table.chk th,table.chk td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right}
+table.chk th{font-family:var(--f-body);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+table.chk td:first-child,table.chk th:first-child{text-align:left}
+table.chk tr.tot td{font-weight:700;border-bottom:0}
+.tw{overflow-x:auto}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try input{font:inherit;font-family:var(--f-mono);font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-width:0}
+.hint{font-size:.8rem;color:var(--muted)}
+.err{color:var(--key);font-size:.8rem}
+.tips{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:75ch}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Spring 2025 · Section D · Q3 · ALG · 5 pts</div>
+    <h1>32456 in base 16</h1>
+    <p class="sub">Divide by 16, write the remainder, divide the quotient again, and stop at 0. The remainders read bottom to top are the hex digits.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <div class="nav">
+          <button class="btn" id="back">← Back</button>
+          <button class="btn primary" id="next">Next →</button>
+          <button class="btn" id="reset">Restart</button>
+          <span class="counter" id="counter"></span>
+        </div>
+        <div class="cps" id="cps"></div>
+      </div>
+      <div class="panel narr" id="narr" aria-live="polite"></div>
+      <div class="panel">
+        <h2>Digit values</h2>
+        <div class="hexmap" id="hexmap"></div>
+      </div>
+      <div class="panel">
+        <h2>Try your own</h2>
+        <form class="try" id="tryf">
+          <label for="num" class="hint">Number</label><input id="num" value="32456" inputmode="numeric" style="width:9em">
+          <label for="base" class="hint">to base</label><input id="base" value="16" inputmode="numeric" style="width:4em">
+          <button class="btn" type="submit">Load</button>
+          <button class="btn" type="button" id="exam">Exam</button>
+          <span class="err" id="err" style="flex-basis:100%"></span>
+        </form>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h2>Your work</h2>
+        <div class="ladder" id="ladder"></div>
+        <div class="answer" id="answer"></div>
+      </div>
+      <div class="panel">
+        <h2>Check: convert back</h2>
+        <div class="tw"><table class="chk" id="chk"></table></div>
+        <p class="hint" style="margin:8px 0 0">Multiply each digit by its place value and add. If you get the original number back, every division was right.</p>
+      </div>
+      <div class="panel">
+        <h2>What earns the points</h2>
+        <ul class="tips">
+          <li>Right process (repeated division, remainders bottom to top) or 0 pts.</li>
+          <li>−1 per arithmetic error. Check each line with quotient × 16 + remainder.</li>
+          <li>Remainders are always 0–15. Write 10–15 as A–F, and read from the <b>last</b> remainder to the first.</li>
+          <li>Box the final answer.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const DIG="0123456789ABCDEF";
+let N=32456,B=16,rows=[],steps=[],cur=0;
+
+function build(){
+  rows=[];let x=N;
+  if(x===0)rows.push({n:0,q:0,r:0});
+  while(x>0){const q=Math.floor(x/B),r=x%B;rows.push({n:x,q,r});x=q}
+  steps=[{kind:"start",cp:"Start"}];
+  rows.forEach((r,i)=>steps.push({kind:"div",i,cp:i===0?"First division":r.q===0?"Hit 0":null}));
+  steps.push({kind:"read",cp:"Read up"});steps.push({kind:"check",cp:"Check"});cur=0;
+}
+const ans=()=>rows.map(r=>DIG[r.r]).reverse().join("");
+
+function explain(s){
+  if(s.kind==="start")return`<div class="expr">${N}<sub>10</sub> → base ${B}</div><p>Each division by ${B} peels off the lowest base-${B} digit as the remainder. Keep dividing the quotient until it reaches 0.</p>`;
+  if(s.kind==="div"){const r=rows[s.i];const prod=r.q*B;
+    let t=`<div class="expr">${r.n} ÷ ${B} = ${r.q} remainder ${r.r}</div>`;
+    t+=`<div class="work">${B} × ${r.q} = ${prod}<br>${r.n} − ${prod} = <b>${r.r}</b>${r.r>9?` → <b>${DIG[r.r]}</b>`:""}</div>`;
+    t+=`<p>${r.q===0?`The quotient is 0, so stop. This last remainder is the leading (leftmost) digit.`:s.i===0?`This remainder is the rightmost digit (the 1s place). Next, divide ${r.q} by ${B}.`:`Next, divide ${r.q} by ${B}.`}${r.r>9?` ${r.r} is written as ${DIG[r.r]}.`:""}</p>`;
+    if(B===16&&r.n>=256&&r.q!==0)t+=`<p style="color:var(--muted);font-size:.88rem">Estimate first: ${B} × ${Math.round(r.q/100)*100||10} = ${(Math.round(r.q/100)*100||10)*B}, then adjust.</p>`;
+    return t}
+  if(s.kind==="read")return`<div class="expr">read the remainders bottom → top</div><p>${rows.slice().reverse().map(r=>`${r.r}${r.r>9?` (${DIG[r.r]})`:""}`).join(", ")} → <b>${ans()}</b>. The first remainder you found is the last digit.</p>`;
+  if(s.kind==="check")return`<div class="expr">${ans()}<sub>${B}</sub> = ${N}<sub>10</sub> ✓</div><p>Expanding by place value gives the original number back, so the answer is right. Box it.</p><span class="tag ok">correct</span>`;
+}
+
+function render(){
+  const s=steps[cur];
+  $("#counter").textContent=`Step ${cur} / ${steps.length-1}`;$("#back").disabled=cur===0;$("#next").disabled=cur===steps.length-1;
+  $("#narr").innerHTML=explain(s);
+  const shown=s.kind==="div"?s.i:s.kind==="start"?-1:rows.length-1;const read=s.kind==="read"||s.kind==="check";
+  let h=`<span class="dv">${B}</span><span class="q">${N}</span><span class="r"></span><span class="h"></span>`;
+  rows.forEach((r,i)=>{const vis=i<=shown;const now=s.kind==="div"&&i===s.i;
+    h+=`<span class="dv ${vis?"":"hide"}">${B}</span><span class="q ${vis?"":"hide"} ${now?"now":""}">${r.q}</span><span class="r ${vis?"":"hide"} ${now?"now":""} ${read?"read":""}">R ${r.r}</span><span class="h ${vis&&r.r>9?"":"hide"}">= ${DIG[r.r]}</span>`});
+  $("#ladder").innerHTML=h;
+  $("#answer").innerHTML=read?`${N}<sub>10</sub> = <span class="box">${ans()}<sub>${B}</sub></span> <span style="font-size:.8rem;color:var(--muted)">↑ read up</span>`:"";
+  const curR=s.kind==="div"?rows[s.i].r:null;
+  $("#hexmap").innerHTML=Array.from({length:B},(_,i)=>`<span class="${i===curR?"on":""}">${i}=${DIG[i]}</span>`).join("");
+  const digs=ans().split("");let tot=0;
+  $("#chk").innerHTML=`<tr><th>digit</th><th>value</th><th>× place</th><th>=</th></tr>`+digs.map((d,i)=>{const p=digs.length-1-i;const v=DIG.indexOf(d)*B**p;tot+=v;return`<tr><td>${d}</td><td>${DIG.indexOf(d)}</td><td>${B}<sup>${p}</sup> = ${(B**p).toLocaleString()}</td><td>${v.toLocaleString()}</td></tr>`}).join("")+`<tr class="tot"><td>total</td><td></td><td></td><td>${tot.toLocaleString()}</td></tr>`;
+  $("#chk").parentElement.style.opacity=s.kind==="check"?1:.35;
+  document.querySelectorAll(".cp").forEach(b=>b.classList.toggle("on",+b.dataset.i===cur));
+}
+function buildCps(){$("#cps").innerHTML=steps.map((s,i)=>s.cp?`<button class="cp" data-i="${i}">${s.cp}</button>`:"").join("")}
+function load(){build();buildCps();render();document.querySelector("h1").textContent=`${N} in base ${B}`}
+$("#tryf").addEventListener("submit",e=>{e.preventDefault();const n=$("#num").value.trim(),b=$("#base").value.trim();
+  if(!/^\d+$/.test(n)||+n>1e9){$("#err").textContent="Enter a whole number up to 1,000,000,000.";return}
+  if(!/^\d+$/.test(b)||+b<2||+b>16){$("#err").textContent="Base must be 2 to 16.";return}
+  $("#err").textContent="";N=+n;B=+b;load()});
+$("#exam").onclick=()=>{$("#num").value="32456";$("#base").value="16";$("#tryf").requestSubmit()};
+$("#next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("#back").onclick=()=>{if(cur>0){cur--;render()}};
+$("#reset").onclick=()=>{cur=0;render()};
+$("#cps").onclick=e=>{const b=e.target.closest(".cp");if(b){cur=+b.dataset.i;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("#next").click();if(e.key==="ArrowLeft")$("#back").click()});
+load();
+</script>
+
+</body></html>

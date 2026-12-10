@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Postfix and Stack-Queue Stepper</title>
+<meta name="claude:search" content="An interactive step-through for a Foundation Exam question on stacks and queues. Part one evaluates a postfix expression token by token, drawing the stack as the exam's boxes at points A and B. Part two runs a list of push, pop, enqueue, dequeue and print operations, drawing the stack, the queue and the printed output. Step forward and back, jump to checkpoints, check against the answer key, or enter your own expression or operations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, like a clean exam answer sheet
+   IDEA: the exam page: the input on the left, the answer boxes on the right, a pen tracing it
+   PICTURE: the stack as the exam's vertical boxes, the queue as a row with front and rear, output boxes below
+   COLOUR and TYPE: white paper, black ink, yellow marker on the live token or line, blue for pushes, red for pops; Courier Prime + IBM Plex Sans
+   LAYOUT: two parts, each with input beside state above 900px; stacked below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171b,#e9ebee);--mute:light-dark(#5d636b,#9aa1aa);--line:light-dark(#15171b,#c9ced5);--soft:light-dark(#f2f3f5,#1c1f24);--mark:light-dark(#ffe86b,#5a4b00);--blue:light-dark(#1f4fd1,#7ea2ff);--red:light-dark(#c8321f,#ff8a78);--ok:light-dark(#0f7a3e,#5fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px}
+button{font:inherit;min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top p{margin:0;color:var(--mute);max-width:70ch}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.nav a{color:var(--ink);font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:20px;text-decoration:none}
+.part{border-top:1.5px solid var(--line)}
+.sub{margin:0 0 16px;color:var(--mute);max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.lab{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.lab:first-child{margin-top:0}
+.msg{margin-top:16px;padding:14px 16px;border-left:4px solid var(--ink);background:var(--soft);border-radius:0 6px 6px 0;min-height:76px}
+.msg .t{font-size:13px;color:var(--mute);margin-bottom:2px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.ctrl .main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.ctrl .ct{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{min-height:38px;padding:0 12px;font-size:14px}
+.jumps button.here{background:var(--mark);border-color:var(--ink)}
+.key{margin-top:14px;font-size:14px;color:var(--mute)}
+.key.ok{color:var(--ok);font-weight:600}
+.key.bad{color:var(--red);font-weight:600}
+.own{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:18px}
+.own input,.own textarea{font:16px/1.4 "Courier Prime",monospace;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);flex:1 1 260px}
+.own textarea{min-height:120px;resize:vertical}
+.own .err{color:var(--red);font-size:14px;flex-basis:100%}
+.own .lab{flex-basis:100%;margin:0}
+</style>
+<div class="band top">
+  <h1>Question 2, traced step by step</h1>
+  <p>Part a evaluates the postfix expression with a stack. Parts b to d run the stack and queue operations in order, top to bottom.</p>
+  <nav class="nav"><a href="#postfix">a) Postfix</a><a href="#sq">b–d) Stack and queue</a></nav>
+</div>
+
+<style>
+.toks{display:flex;flex-wrap:wrap;gap:6px;font:700 22px/1 "Courier Prime",monospace}
+.toks span{min-width:38px;height:48px;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:4px;padding:0 6px}
+.toks span.pt{border-style:dashed;color:var(--blue);font-size:16px;min-width:30px}
+.toks span.done{color:var(--mute);border-color:var(--soft)}
+.toks span.pt.done{color:var(--blue);border-color:var(--blue)}
+.toks span.on{background:var(--mark);border-color:var(--ink);color:var(--ink)}
+.stk{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end}
+.col{width:110px;text-align:center}
+.col .bx{border:1.5px solid var(--line);border-bottom:0}
+.col .bx div{height:38px;border-bottom:1.5px solid var(--line);font:700 20px/38px "Courier Prime",monospace;transition:background .25s}
+.col .bx div.new{background:var(--mark)}
+.col .nm{font:700 15px "Courier Prime",monospace;margin-top:6px}
+.col.snap .bx{border-color:var(--blue)}.col.snap .nm{color:var(--blue)}
+.col .top{font-size:12px;color:var(--mute);height:18px}
+.pops{font:15px "Courier Prime",monospace;color:var(--red);min-height:22px;margin-top:8px}
+</style>
+<section class="band part" id="postfix">
+  <h2>a) Postfix evaluation</h2>
+  <p class="sub">Digits are pushed. An operator pops the top (right operand) then the next one (left operand), computes left op right, and pushes the result. At A and B, the stack is the answer.</p>
+  <div class="grid">
+    <div>
+      <div class="lab">Expression</div>
+      <div class="toks" id="pTok"></div>
+      <div class="lab">Answer key</div>
+      <div id="pKeyTxt" style="font:15px 'Courier Prime',monospace">A: 6 4 8 (top first) · B: 7 −3 8 · result −2</div>
+    </div>
+    <div>
+      <div class="stk" id="pStk"></div>
+      <div class="pops" id="pPop"></div>
+      <div class="msg" aria-live="polite"><div class="t" id="pWhere"></div><div id="pMsg"></div></div>
+      <div class="ctrl"><button id="pBack">← Back</button><button id="pNext" class="main">Next →</button><span class="ct" id="pCount"></span></div>
+      <div class="jumps" id="pJumps"></div>
+      <div class="key" id="pKey"></div>
+    </div>
+  </div>
+  <form class="own" id="pOwn">
+    <label class="lab" for="pInp">Try your own: single digits, + − * /, and optional A and B markers, separated by spaces</label>
+    <input id="pInp" value="8 4 3 2 * A - 6 * 4 / 7 B - +" autocomplete="off">
+    <button type="submit">Trace it</button><button type="button" id="pReset">Exam expression</button>
+    <span class="err" id="pErr"></span>
+  </form>
+</section>
+
+<style>
+.ops{margin:0;padding:10px 0;border:1.5px solid var(--line);border-radius:8px;font:16px/1.55 "Courier Prime",monospace;list-style:none}
+.ops li{padding:0 14px;border-left:4px solid transparent;white-space:pre}
+.ops li.on{background:var(--mark);border-left-color:var(--ink)}
+.ops li.done{color:var(--mute)}
+.q{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:13px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.q .cells{display:flex;border:1.5px solid var(--line);border-right:0;min-height:42px}
+.q .cells div{min-width:44px;height:40px;border-right:1.5px solid var(--line);display:grid;place-items:center;font:700 20px "Courier Prime",monospace;color:var(--ink);transition:background .25s}
+.q .cells div.new{background:var(--mark)}
+.q .cells div.nil{min-width:120px;color:var(--mute);font:400 14px "IBM Plex Sans",sans-serif}
+.out{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border:1.5px solid var(--line);max-width:520px}
+.out div{border-left:1px solid var(--line);text-align:center}
+.out div:first-child{border-left:0}
+.out b{display:block;font:700 26px/1.5 "Courier Prime",monospace;transition:background .25s}
+.out b.new{background:var(--mark)}
+.out small{display:block;font-size:12px;color:var(--mute);border-top:1px solid var(--line)}
+.sqrow{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+</style>
+<section class="band part" id="sq">
+  <h2>b–d) Stack and queue operations</h2>
+  <p class="sub">A nested call runs the inner operation first: enqueue(pop) pops the stack, then enqueues that value. The stack's top is at the top; the queue's front is on the left.</p>
+  <div class="grid">
+    <div>
+      <div class="lab">Operations</div>
+      <ol class="ops" id="sOps"></ol>
+    </div>
+    <div>
+      <div class="sqrow">
+        <div><div class="lab">Stack</div><div id="sStk"></div></div>
+        <div style="flex:1 1 220px"><div class="lab">Queue</div><div class="q" id="sQ"></div></div>
+      </div>
+      <div class="lab">Output</div>
+      <div class="out" id="sOut"></div>
+      <div class="msg" aria-live="polite"><div class="t" id="sWhere"></div><div id="sMsg"></div></div>
+      <div class="ctrl"><button id="sBack">← Back</button><button id="sNext" class="main">Next →</button><span class="ct" id="sCount"></span></div>
+      <div class="jumps" id="sJumps"></div>
+      <div class="key" id="sKey"></div>
+    </div>
+  </div>
+  <form class="own" id="sOwn">
+    <label class="lab" for="sInp">Try your own: one operation per line — push(x), enqueue(x), pop, dequeue, top, print(…); calls can nest</label>
+    <textarea id="sInp" spellcheck="false"></textarea>
+    <button type="submit">Trace it</button><button type="button" id="sReset">Exam operations</button>
+    <span class="err" id="sErr"></span>
+  </form>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* generic step controller */
+function ctl(px,render){
+  const c={S:[],at:0,go(n){c.at=Math.max(0,Math.min(c.S.length-1,n));draw()},load(S){c.S=S;c.at=0;draw()}};
+  function draw(){
+    const s=c.S[c.at];render(s,c);
+    $(px+'Count').textContent=`Step ${c.at+1} of ${c.S.length}`;
+    $(px+'Back').disabled=c.at===0;$(px+'Next').disabled=c.at===c.S.length-1;
+    $(px+'Jumps').innerHTML=c.S.map((t,ix)=>t.tag?`<button data-go="${ix}" class="${ix===c.at?'here':''}">${esc(t.tag)}</button>`:'').join('');
+  }
+  $(px+'Next').onclick=()=>c.go(c.at+1);$(px+'Back').onclick=()=>c.go(c.at-1);
+  $(px+'Jumps').onclick=e=>{const b=e.target.closest('[data-go]');if(b)c.go(+b.dataset.go)};
+  return c;
+}
+
+/* ---------- a) postfix ---------- */
+const P_EXAM='8 4 3 2 * A - 6 * 4 / 7 B - +';
+const P_KEY={A:[8,4,6],B:[8,-3,7],res:-2};
+const fmt=n=>n<0?'−'+(-n):String(n);
+function psim(toks){
+  const st=[],S=[],snaps={};let bad=null;
+  const snap=(i,msg,o={})=>S.push({i,st:st.slice(),msg,neu:o.neu,pops:o.pops,tag:o.tag,snaps:{...snaps},bad});
+  snap(-1,'The stack starts empty. Read the tokens left to right.',{tag:'Start'});
+  for(let i=0;i<toks.length;i++){
+    const t=toks[i];
+    if(t==='A'||t==='B'){snaps[t]=st.slice();snap(i,`Point ${t}: stop and copy the stack into box ${t}. From the top down it is ${st.slice().reverse().map(fmt).join(', ')||'empty'}.`,{tag:'Point '+t});continue}
+    if(/^\d$/.test(t)){st.push(+t);snap(i,`${t} is a digit: push ${t}.`,{neu:true});continue}
+    if(st.length<2){bad=`Operator ${t} needs two values but the stack has ${st.length}.`;snap(i,bad+' The expression is invalid.',{tag:'Invalid'});return S}
+    const b=st.pop(),a=st.pop();
+    if(t==='/'&&b===0){bad='Division by zero.';snap(i,bad+' The expression is invalid.',{tag:'Invalid'});return S}
+    const r=t==='+'?a+b:t==='-'?a-b:t==='*'?a*b:Math.trunc(a/b);
+    st.push(r);
+    snap(i,`${t}: pop ${fmt(b)} (right operand), then pop ${fmt(a)} (left operand). ${fmt(a)} ${t==='-'?'−':t} ${fmt(b)} = ${fmt(r)}${t==='/'&&a%b!==0?' (integer division, rounded toward zero)':''}. Push ${fmt(r)}.`,{neu:true,pops:[b,a]});
+  }
+  if(st.length!==1){bad=`The input ended with ${st.length} values on the stack instead of 1.`;snap(toks.length,bad+' The expression is invalid.',{tag:'Invalid'})}
+  else snap(toks.length,`End of input with exactly one value on the stack. The answer is ${fmt(st[0])}.`,{tag:'Final'});
+  return S;
+}
+let pToks=P_EXAM.split(' ');
+const pc=ctl('p',(s,c)=>{
+  $('pTok').innerHTML=pToks.map((t,ix)=>`<span class="${/[AB]/.test(t)?'pt ':''}${ix===s.i?'on':ix<s.i?'done':''}">${esc(t==='-'?'−':t)}</span>`).join('')+`<span class="${s.i>=pToks.length?'on':''}">=</span>`;
+  const col=(arr,nm,cls,neu)=>{const n=Math.max(5,arr.length),cells=[];for(let r=n-1;r>=0;r--)cells.push(`<div class="${neu&&r===arr.length-1?'new':''}">${r<arr.length?esc(fmt(arr[r])):''}</div>`);return`<div class="col ${cls}"><div class="top">${arr.length?'top ↓':''}</div><div class="bx">${cells.join('')}</div><div class="nm">${esc(nm)}</div></div>`};
+  let h=col(s.st,'now','',s.neu);
+  for(const k of ['A','B'])if(pToks.includes(k))h+=s.snaps[k]?col(s.snaps[k],k,'snap'):col([],k,'snap');
+  $('pStk').innerHTML=h;
+  $('pPop').textContent=s.pops?`popped: ${fmt(s.pops[0])}, then ${fmt(s.pops[1])}`:'';
+  $('pWhere').textContent=s.i<0?'Start':s.i>=pToks.length?'End':`Token ${s.i+1}: ${pToks[s.i]}`;
+  $('pMsg').textContent=s.msg;
+  const k=$('pKey'),exam=pToks.join(' ')===P_EXAM,last=c.at===c.S.length-1;
+  $('pKeyTxt').parentElement.querySelectorAll('.lab')[1].style.display=$('pKeyTxt').style.display=exam?'':'none';
+  if(s.bad){k.className='key bad';k.textContent='Answer: invalid';return}
+  if(!last){k.className='key';k.textContent='Step to Final to see the answer.';return}
+  const res=s.st[0];
+  if(exam){const ok=s.snaps.A.join()===P_KEY.A.join()&&s.snaps.B.join()===P_KEY.B.join()&&res===P_KEY.res;k.className='key'+(ok?' ok':' bad');k.textContent=ok?'✓ Matches the answer key: box A = 6, 4, 8; box B = 7, −3, 8; answer −2.':'Does not match the key.'}
+  else{k.className='key';k.textContent='Answer: '+fmt(res)}
+});
+function pLoad(str){
+  const t=str.trim().replace(/=\s*$/,'').split(/\s+/).filter(Boolean).map(x=>x==='−'?'-':x);
+  if(!t.length||t.some(x=>!/^(\d|[+\-*/]|A|B)$/.test(x))){$('pErr').textContent='Use single digits, + - * /, and A or B, separated by spaces.';return}
+  if(t.filter(x=>x==='A').length>1||t.filter(x=>x==='B').length>1){$('pErr').textContent='Use A and B at most once each.';return}
+  $('pErr').textContent='';pToks=t;pc.load(psim(t));
+}
+$('pOwn').addEventListener('submit',e=>{e.preventDefault();pLoad($('pInp').value)});
+$('pReset').onclick=()=>{$('pInp').value=P_EXAM;pLoad(P_EXAM)};
+
+/* ---------- b–d) stack and queue ---------- */
+const S_EXAM=['enqueue(4)','push(3)','enqueue(7)','push(6)','enqueue(pop)','print(dequeue)','push(dequeue)','enqueue(2)','push(5)','enqueue(pop)','print(pop)','print(dequeue)','print(pop)'];
+const S_KEY={out:[4,7,6,3],stackEmpty:true,queueEmpty:false};
+function parse(e){
+  e=e.replace(/\s+/g,'');
+  if(/^-?\d+$/.test(e))return{n:+e};
+  let m=e.match(/^(pop|dequeue|top)(\(\))?$/);if(m)return{op:m[1]};
+  m=e.match(/^(push|enqueue|print)\((.+)\)$/);if(m)return{op:m[1],arg:parse(m[2])};
+  throw new Error(e);
+}
+function ssim(lines){
+  const st=[],q=[],out=[],S=[];let err=null;
+  const snap=(li,msg,o={})=>S.push({li,st:st.slice(),q:q.slice(),out:out.slice(),msg,ns:o.ns,nq:o.nq,no:o.no,tag:o.tag,err});
+  snap(-1,'The stack and the queue both start empty.',{tag:'Start'});
+  for(let li=0;li<lines.length;li++){
+    const parts=[],fx={};
+    const ev=x=>{
+      if('n' in x)return x.n;
+      if(x.op==='pop'||x.op==='top'||x.op==='dequeue'){
+        const src=x.op==='dequeue'?q:st;
+        if(!src.length)throw new Error(`${x.op} on an empty ${x.op==='dequeue'?'queue':'stack'}`);
+        const v=x.op==='pop'?st.pop():x.op==='top'?st[st.length-1]:q.shift();
+        parts.push(x.op==='pop'?`pop removes ${v} from the top of the stack`:x.op==='top'?`top reads ${v} without removing it`:`dequeue removes ${v} from the front of the queue`);return v}
+      const v=ev(x.arg);
+      if(x.op==='push'){st.push(v);fx.ns=1;parts.push(`push ${v} onto the stack`)}
+      else if(x.op==='enqueue'){q.push(v);fx.nq=1;parts.push(`enqueue ${v} at the rear of the queue`)}
+      else{out.push(v);fx.no=1;parts.push(`print ${v} (output #${out.length})`)}
+    };
+    try{ev(lines[li].tree)}catch(e){err='Error: '+e.message+'.';snap(li,(parts.length?parts.join(', then ')+'. ':'')+err,{tag:'Error'});return S}
+    const m=parts.join(', then ');
+    snap(li,m.charAt(0).toUpperCase()+m.slice(1)+'.',{...fx,tag:fx.no?'Output '+out.length:null});
+  }
+  snap(lines.length,`All operations are done. The stack is ${st.length?'not empty: '+st.join(', '):'empty'}. The queue is ${q.length?'not empty: '+q.join(', ')+' (front first)':'empty'}.`,{tag:'End'});
+  return S;
+}
+let sLines=S_EXAM.map(t=>({t,tree:parse(t)}));
+const sc=ctl('s',(s,c)=>{
+  $('sOps').innerHTML=sLines.map((l,ix)=>`<li class="${ix===s.li?'on':ix<s.li?'done':''}">${esc(l.t)}</li>`).join('');
+  const n=Math.max(4,s.st.length),cells=[];for(let r=n-1;r>=0;r--)cells.push(`<div class="${s.ns&&r===s.st.length-1?'new':''}">${r<s.st.length?esc(s.st[r]):''}</div>`);
+  $('sStk').innerHTML=`<div class="col"><div class="top">${s.st.length?'top ↓':'empty'}</div><div class="bx">${cells.join('')}</div></div>`;
+  $('sQ').innerHTML=`<span>front</span><div class="cells">${s.q.length?s.q.map((v,ix)=>`<div class="${s.nq&&ix===s.q.length-1?'new':''}">${esc(v)}</div>`).join(''):'<div class="nil">empty</div>'}</div><span>rear</span>`;
+  const exam=sLines.map(l=>l.t).join()===S_EXAM.join(),total=Math.max(exam?4:1,c.S[c.S.length-1].out.length),ord=['first','second','third','fourth','fifth','sixth','seventh','eighth'];
+  $('sOut').style.setProperty('--n',Math.min(total,8));
+  $('sOut').innerHTML=Array.from({length:total},(_,ix)=>`<div><b class="${s.no&&ix===s.out.length-1?'new':''}">${ix<s.out.length?esc(s.out[ix]):'&nbsp;'}</b><small>${ord[ix]||'#'+(ix+1)} output</small></div>`).join('');
+  $('sWhere').textContent=s.li<0?'Start':s.li>=sLines.length?'End':`Line ${s.li+1}: ${sLines[s.li].t}`;
+  $('sMsg').textContent=s.msg;
+  const k=$('sKey'),last=c.at===c.S.length-1;
+  if(s.err){k.className='key bad';k.textContent=s.err;return}
+  if(!last){k.className='key';k.textContent='Step to End to see answers c and d.';return}
+  const sE=!s.st.length,qE=!s.q.length;
+  if(exam){const ok=s.out.join()===S_KEY.out.join()&&sE===S_KEY.stackEmpty&&qE===S_KEY.queueEmpty;k.className='key'+(ok?' ok':' bad');k.textContent=ok?'✓ Matches the answer key: b) 4 7 6 3 · c) stack empty: Yes · d) queue empty: No (2 and 5 remain).':'Does not match the key.'}
+  else{k.className='key';k.textContent=`Output: ${s.out.join(' ')||'none'} · stack empty: ${sE?'Yes':'No'} · queue empty: ${qE?'Yes':'No'}`}
+});
+function sLoad(txt){
+  const ls=txt.split('\n').map(x=>x.trim()).filter(Boolean);
+  try{if(!ls.length||ls.length>30)throw 0;sLines=ls.map(t=>({t,tree:parse(t)}))}catch(e){$('sErr').textContent=e instanceof Error?`Could not read “${e.message}”. Use push(x), enqueue(x), pop, dequeue, top, print(…).`:'Enter 1 to 30 operations, one per line.';return}
+  $('sErr').textContent='';sc.load(ssim(sLines));
+}
+$('sOwn').addEventListener('submit',e=>{e.preventDefault();sLoad($('sInp').value)});
+$('sReset').onclick=()=>{$('sInp').value=S_EXAM.join('\n');sLoad($('sInp').value)};
+$('sInp').value=S_EXAM.join('\n');
+
+/* keyboard: arrows step whichever part is nearest the top of the view */
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+  const c=$('sq').getBoundingClientRect().top<innerHeight/2?sc:pc;c.go(c.at+(e.key==='ArrowRight'?1:-1))});
+
+pc.load(psim(pToks));sc.load(ssim(sLines));
+}
+</script>
+</body>
+</html>

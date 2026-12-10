@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Timing to Big-O</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: a timing experiment: each Big-O guess predicts a time for n = 32, checked against the measured one.
+   PICTURE: prediction bars for each guess with the measured 480 ms drawn as a red line across them.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for numbers, Plex Sans for text.
+   LAYOUT: checkpoint chips, bars | proportion work, step card, try-your-own timings. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input{font:inherit;color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{min-height:40px;padding:0 12px;border:1px solid var(--line);background:var(--soft);border-radius:20px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font-style:normal;color:var(--red);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+@media(max-width:780px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:8px}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.fact{border:2px solid var(--ink);border-radius:6px;padding:6px 12px;font:15px "IBM Plex Mono",monospace}
+.fact b{color:var(--red)}
+.bars{position:relative;display:grid;gap:10px}
+.br{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;align-items:center}
+.br .nm{font:600 14px "IBM Plex Mono",monospace}
+.track{position:relative;height:34px;border:1px solid var(--line);border-radius:4px;background:var(--soft)}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--bg);border:2px solid var(--ink);border-radius:4px;transition:width .35s}
+.br.ok .fill{background:var(--hl)}
+.br.off{opacity:.25}
+.fill span{position:absolute;right:6px;top:50%;transform:translateY(-50%);font:600 13px "IBM Plex Mono",monospace;white-space:nowrap}
+.fill.short span{right:auto;left:calc(100% + 6px)}
+.act{position:absolute;top:-6px;bottom:-6px;width:0;border-left:3px solid var(--red);z-index:2}
+.act i{position:absolute;top:-18px;left:-30px;width:60px;text-align:center;font:600 12px "IBM Plex Mono",monospace;font-style:normal;color:var(--red)}
+.over{font:12px "IBM Plex Mono",monospace;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+.work{font:16px/1.9 "IBM Plex Mono",monospace;white-space:pre;overflow-x:auto}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0 0}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.try{background:var(--soft);border-top:1px solid var(--line)}
+.fl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px;font:15px "IBM Plex Mono",monospace}
+.fl input{min-height:44px;width:6.5em;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;background:var(--bg)}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:right;font:14px "IBM Plex Mono",monospace;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.best td{background:var(--hl);font-weight:600}
+.err{color:var(--red)}
+</style></head><body>
+<div class="band">
+  <h1>Q1 From timings to Big-O</h1>
+  <p class="sub">Each guess f(N) must satisfy f(8)/72 = f(32)/x. The guess whose x equals the measured 480 ms is the answer. ← → keys work too.</p>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="panel">
+      <div class="facts"><span class="fact">N: 8 → 32 <b>×4</b></span><span class="fact">time: 72 → 480 ms <b>×6.67</b></span></div>
+      <div class="gt">predicted time at N = 32 for each guess (red line = measured 480 ms)</div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="panel"><div class="gt">what to write</div><div class="work" id="work"></div></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+</div>
+<div class="try"><div class="band">
+  <h2>Try your own timings</h2>
+  <p class="sub">Enter two runs. The table predicts the second time for each Big-O and highlights the closest one.</p>
+  <div class="fl"><label>N₁ <input id="n1" type="number" value="8"></label><label>T₁ <input id="t1" type="number" value="72"></label><label>N₂ <input id="n2" type="number" value="32"></label><label>T₂ <input id="t2" type="number" value="480"></label></div>
+  <div class="scroll"><table id="tab"></table></div>
+</div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const lg=Math.log2;
+const G=[{k:"logN",nm:"O(log N)",f:n=>lg(n)},{k:"N",nm:"O(N)",f:n=>n},{k:"NlogN",nm:"O(N log N)",f:n=>n*lg(n)},{k:"N2",nm:"O(N²)",f:n=>n*n},{k:"N3",nm:"O(N³)",f:n=>n**3}];
+const pred=(g,n1,t1,n2)=>t1*g.f(n2)/g.f(n1);
+const MAX=1250;
+const S=[
+{t:"Set up the proportion",show:[],ok:null,txt:"Time is proportional to f(N), so f(8)/72 = f(32)/x. Solve for x with each guess and compare it with 480. N grew ×4 but time grew ×6.67: faster than linear.",w:"f(8) / 72 = f(32) / x\nx = 72 · f(32) / f(8)"},
+{t:"Try O(N)",show:["N"],ok:null,txt:"Linear: 4× the data → 4× the time = 288 ms. The real time, 480, is bigger, so it grows faster than N.",w:"8 / 72 = 32 / x\nx = 72 · 4 = 288  ✗ (≠ 480)",ck:1},
+{t:"Try O(N²)",show:["N","N2"],ok:null,txt:"Quadratic: 4× the data → 16× the time = 1152 ms. That's far too big. So the answer is between N and N².",w:"8·8 / 72 = 32·32 / x\n64 / 72 = 1024 / x\nx = 1152  ✗ (≠ 480)",ck:2},
+{t:"Try O(N log N)",show:["N","N2","NlogN"],ok:"NlogN",txt:"N log N sits between N and N². With log base 2, log 8 = 3 and log 32 = 5, so f grows from 24 to 160, which is ×6.67, exactly the time ratio.",w:"8 log 8 / 72 = 32 log 32 / x\n8·3 / 72 = 32·5 / x\n24 / 72 = 160 / x\nx = 480  ✓",ck:3},
+{t:"Answer",show:["logN","N","NlogN","N2","N3"],ok:"NlogN",pt:"4 pts",txt:"Only N log N predicts 480 ms. Pick log base 2 so the logs come out as whole numbers. The base doesn't change the ratio anyway.",w:"Thus the algorithm\nis O(N log N)",ck:4}];
+const CK=[["Set up",0],["O(N)?",1],["O(N²)?",2],["O(N log N)?",3],["Answer",4]];
+let cur=0;
+function render(){const s=S[cur];
+  $("chips").innerHTML=CK.map(([t,i])=>`<button class="chip${i===cur?" on":""}" data-i="${i}">${t}${S[i].pt?` <em>${S[i].pt}</em>`:""}</button>`).join("");
+  $("bars").innerHTML=G.map(g=>{const v=pred(g,8,72,32),sh=s.show.includes(g.k),w=Math.min(v,MAX)/MAX*100;
+    return`<div class="br${s.ok===g.k?" ok":""}${sh?"":" off"}"><span class="nm">${g.nm}</span><div class="track"><div class="fill${w<30?" short":""}" style="width:${sh?w:0}%">${sh?`<span>${Math.round(v)} ms</span>`:""}</div><div class="act" style="left:${480/MAX*100}%">${g.k==="logN"?"<i>480</i>":""}</div></div></div>`}).join("")
+    +(s.show.includes("N3")?`<div class="over">O(N³) predicts 4608 ms (bar clipped).</div>`:"");
+  $("work").textContent=s.w;$("st").textContent=s.t;$("txt").textContent=s.txt;
+  $("pts").textContent=s.pt||"";$("pts").style.display=s.pt?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===S.length-1;$("ctr").textContent=`step ${cur+1} of ${S.length}`}
+const go=i=>{cur=Math.max(0,Math.min(S.length-1,i));render()};
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)go(+b.dataset.i)});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+document.addEventListener("keydown",e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+function table(){const n1=+$("n1").value,t1=+$("t1").value,n2=+$("n2").value,t2=+$("t2").value;
+  if(!(n1>1&&n2>1&&t1>0&&t2>0)){$("tab").innerHTML=`<tr><td class="err">Use N above 1 and times above 0.</td></tr>`;return}
+  const rows=G.map(g=>{const p=pred(g,n1,t1,n2);return{g,p,e:Math.abs(p-t2)/t2}});const best=rows.reduce((a,b)=>b.e<a.e?b:a);
+  $("tab").innerHTML=`<tr><th>guess</th><th>f(N₁)</th><th>f(N₂)</th><th>predicted T₂</th><th>off by</th></tr>`+rows.map(r=>`<tr class="${r===best?"best":""}"><td>${r.g.nm}</td><td>${+r.g.f(n1).toFixed(2)}</td><td>${+r.g.f(n2).toFixed(2)}</td><td>${+r.p.toFixed(1)}</td><td>${(r.e*100).toFixed(1)}%</td></tr>`).join("")}
+["n1","t1","n2","t2"].forEach(i=>$(i).addEventListener("input",table));
+render();table();
+}
+</script>
+</body></html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postfix Q2 Stack Stepper</title>
+<meta name="claude:search" content="Step-through evaluator for four postfix expressions from a data structures exam. Next and Back push operands and apply operators on a stack drawn like the exam's seven answer boxes, with checkpoints A, B and C snapshotted and checked against the key, and a valid or invalid verdict. Includes a box to type your own postfix string.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the exam's answer sheet: the token line with A/B/C marks, and the tall stack of seven boxes
+   PICTURE the live stack column beside the token strip; the current token circled in red pen
+   COLOUR paper white, ink black, red pen for the current token and new top, pencil blue for popped operands
+   TYPE Courier Prime for tokens and boxes + Inter for explanations
+   LAYOUT laptop: tokens + message left, stack right; phone: title, tokens, stack, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141518);--ink:light-dark(#111111,#ececec);--mute:light-dark(#5b5e66,#a3a7b0);--line:light-dark(#111111,#d9d9d9);--soft:light-dark(#f3f3f1,#1e2024);--red:light-dark(#c8231a,#ff6b5e);--blue:light-dark(#1d4fc4,#83a8ff);--redbg:light-dark(#fde9e7,#3a1d1b);--bluebg:light-dark(#e6eeff,#1b2440);--ok:light-dark(#17803d,#5fd08a);--okbg:light-dark(#e3f5e9,#16301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-bottom:0}
+h1{font:700 clamp(28px,4vw,40px)/1.05 "Courier Prime",monospace;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px;max-width:62ch}
+.modes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;padding:0 14px;min-height:44px;cursor:pointer;font-weight:700;font-family:"Courier Prime",monospace;font-size:16px}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.own{display:flex;gap:6px;flex-wrap:wrap}
+.own input{width:15em;min-height:44px;border:2px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;background:var(--bg);font-family:"Courier Prime",monospace}
+.own button{min-height:44px;border:2px solid var(--line);border-radius:8px;background:var(--soft);padding:0 14px;font-weight:600;cursor:pointer}
+.err{color:var(--red);font-size:14px;width:100%;margin:0}
+</style>
+<header class="band top wrap">
+  <div>
+    <h1>Postfix on a stack</h1>
+    <p class="sub">Number → push. Operator → pop the top (<b>right</b>), pop the next (<b>left</b>), push <code>left op right</code>. Valid only if no operator finds fewer than 2 items and exactly 1 item is left.</p>
+  </div>
+  <div class="modes">
+    <div class="seg" role="group" aria-label="Which expression">
+      <button data-m="a" aria-pressed="true">a</button><button data-m="b" aria-pressed="false">b</button><button data-m="c" aria-pressed="false">c</button><button data-m="d" aria-pressed="false">d</button>
+    </div>
+    <form class="own" id="ownF">
+      <input id="ownI" aria-label="Your own postfix string, A B C allowed as markers" placeholder="e.g. 3 4 A + 2 *">
+      <button type="submit">Trace</button>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;padding-top:20px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{border:2px solid var(--line);border-radius:10px;padding:18px clamp(12px,2vw,22px)}
+.toks{display:flex;flex-wrap:wrap;gap:4px 2px;font:700 clamp(18px,2.6vw,24px) "Courier Prime",monospace;padding-top:20px}
+.tk{position:relative;min-width:1.5em;text-align:center;padding:2px 4px;border-radius:999px;color:var(--mute)}
+.tk.done{color:var(--ink)}
+.tk.now{color:var(--red);box-shadow:0 0 0 2.5px var(--red)}
+.tk.mk{min-width:0;padding:0 1px;color:var(--ink)}
+.tk.mk sup{position:absolute;top:-16px;left:-2px;font-size:15px}
+.tk.mk.hit sup{color:var(--red)}
+.ans{font-weight:700;color:var(--ink)}
+.msg{background:var(--soft);border-radius:8px;padding:12px 14px;min-height:5.2em;margin-top:16px}
+.msg strong{color:var(--red)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.ctl button{min-height:48px;padding:0 20px;border-radius:8px;border:2px solid var(--line);font-weight:700;cursor:pointer;background:var(--bg)}
+.ctl #next{background:var(--ink);color:var(--bg)}
+.ctl button:disabled{opacity:.35;cursor:default}
+.cnt{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jump button{min-height:40px;min-width:48px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font:700 15px "Courier Prime",monospace}
+.jump button.on{background:var(--red);border-color:var(--red);color:#fff}
+.verd{margin-top:12px;font:700 18px "Courier Prime",monospace}
+.verd .v{color:var(--ok)}.verd .x{color:var(--red)}
+</style>
+<style>
+.stk{border:2px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:8px;align-self:start}
+.col{display:flex;flex-direction:column;border:2px solid var(--line);width:min(150px,60%);font:700 20px "Courier Prime",monospace}
+.col div{height:40px;display:flex;align-items:center;padding:0 10px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;transition:background .2s}
+.col div:first-child{border-top:0}
+.col .new{background:var(--redbg);color:var(--red)}
+.col .pop{background:var(--bluebg);color:var(--blue);text-decoration:line-through}
+.lab{font:700 15px "Courier Prime",monospace;color:var(--mute)}
+.ops{font:700 18px "Courier Prime",monospace;min-height:1.6em;text-align:center}
+</style>
+<main class="band wrap main">
+  <section class="stage" aria-label="Step-through">
+    <div class="toks" id="toks"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="ctl">
+      <button id="back">◀ Back</button><button id="next">Next ▶</button>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="jump" id="jump"></div>
+    <div class="verd" id="verd"></div>
+  </section>
+  <section class="stk" aria-label="Stack">
+    <div class="ops" id="ops"></div>
+    <div class="col" id="col"></div>
+    <div class="lab">stack (top ↑)</div>
+  </section>
+</main>
+
+<style>
+.snaps{padding-top:0}
+.snaps h2{font:700 20px/1.2 "Courier Prime",monospace;margin:0 0 10px;border-top:2px solid var(--line);padding-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-end}
+.snap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.snap .col{width:110px;font-size:17px}
+.snap .col div{height:32px}
+.snap .col .empty{color:transparent}
+.ck{font-size:13px;font-weight:700}
+.ck.ok{color:var(--ok)}.ck.no{color:var(--red)}
+.tips{margin:14px 0 0;padding-left:1.2em;max-width:72ch}
+.tips li{margin-bottom:6px}
+</style>
+<section class="band wrap snaps">
+  <h2>Answer boxes at A, B, C</h2>
+  <div class="row" id="snaps"></div>
+  <ul class="tips">
+    <li><b>Order matters for − and /:</b> the first pop is the right operand. <code>7 4 −</code> is 7 − 4, not 4 − 7.</li>
+    <li><b>/ is integer division</b> that truncates, like C: <code>6 16 /</code> = 0.</li>
+    <li><b>Validity is not just counting.</b> (c) has 8 numbers and 7 operators, which looks fine, but <code>*</code> finds only one item. Check while you go.</li>
+  </ul>
+</section>
+
+<script>
+{
+const EX={
+  a:{s:"7 2 * 1 9 A + - 5 3 - B / 7 4 - C *",key:{A:[14,1,9],B:[4,2],C:[2,3]},ans:"6"},
+  b:{s:"1 9 7 8 - A * 3 * 2 B 2 3 * - C - +",key:{A:[1,9,-1],B:[1,-27,2],C:[1,-27,-4]},ans:"-22"},
+  c:{s:"9 5 + 2 + * 2 1 - + 5 6 3 - +",ans:"Invalid"},
+  d:{s:"6 4 2 6 * + / 3 1 - +",ans:"Valid"}
+};
+const $=id=>document.getElementById(id);
+const OPS={"+":(a,b)=>a+b,"-":(a,b)=>a-b,"*":(a,b)=>a*b,"/":(a,b)=>Math.trunc(a/b)};
+const SYM={"*":"×","/":"/","+":"+","-":"−"};
+let toks=[],steps=[],k=0,cur=null;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function run(list){
+  const st=[],S=[],snaps={};let bad=null;
+  S.push({ti:-1,st:[],msg:"Start: empty stack. Press Next to read the first token."});
+  for(let x=0;x<list.length;x++){
+    const t=list[x];
+    if(/^[A-Z]$/.test(t)){snaps[t]=st.slice();S.push({ti:x,st:st.slice(),mark:t,msg:`Checkpoint <strong>${t}</strong>. Copy the stack into box ${t}, bottom to top: <strong>${st.length?st.join(", "):"empty"}</strong>.`});continue}
+    if(OPS[t]){
+      if(st.length<2){bad=`${SYM[t]} needs two numbers but the stack has ${st.length}`;S.push({ti:x,st:st.slice(),bad:true,msg:`Read <strong>${SYM[t]}</strong>: pop right… the stack has only ${st.length} item${st.length===1?"":"s"}. <strong>Invalid.</strong> Stop here.`});break}
+      const r=st.pop(),l=st.pop();
+      if(t==="/"&&r===0){bad="division by zero";S.push({ti:x,st:st.concat([l,r]),bad:true,msg:`Read /: right operand is 0. Division by zero, <strong>invalid</strong>.`});break}
+      const v=OPS[t](l,r);st.push(v);
+      S.push({ti:x,st:st.slice(),popped:[l,r],op:`${l} ${SYM[t]} ${r<0?"("+r+")":r} = ${v}`,msg:`Read <strong>${SYM[t]}</strong>: pop ${r} (right), pop ${l} (left), push ${l} ${SYM[t]} ${r<0?"("+r+")":r} = <strong>${v}</strong>`+(t==="/"&&l%r!==0?" (integer division drops the fraction)":"")+"."});
+    }else{
+      st.push(Number(t));S.push({ti:x,st:st.slice(),msg:`Read <strong>${t}</strong>: a number, push it.`});
+    }
+  }
+  const valid=!bad&&st.length===1;
+  if(!bad&&st.length!==1)bad=st.length?`${st.length} items left on the stack`:"nothing left";
+  S.push(Object.assign({},S[S.length-1],{end:true,popped:null,op:null,msg:valid?`End of string. Exactly one item left: <strong>answer = ${st[0]}</strong>. Valid.`:`End: <strong>invalid</strong> (${bad}).`}));
+  return {S,snaps,valid,res:valid?st[0]:null};
+}
+
+function draw(){
+  const s=steps.S[k];
+  $("toks").innerHTML=toks.map((t,x)=>{
+    if(/^[A-Z]$/.test(t))return `<span class="tk mk${x<=s.ti?" hit":""}"><sup>${esc(t)}</sup></span>`;
+    return `<span class="tk${x===s.ti?" now":x<s.ti?" done":""}">${esc(SYM[t]||t)}</span>`}).join("")+(s.end&&steps.valid?` <span class="tk ans">= ${steps.res}</span>`:"");
+  $("msg").innerHTML=s.msg;
+  const rows=Math.max(7,s.st.length+(s.popped?0:0));
+  const items=s.st.slice();const cells=[];
+  for(let r=rows-1;r>=0;r--){
+    let c="";if(r===items.length-1&&k>0&&!s.mark&&!s.end&&!s.bad)c="new";
+    cells.push(`<div class="${c}">${r<items.length?items[r]:""}</div>`);
+  }
+  $("col").innerHTML=cells.join("");
+  $("ops").textContent=s.op||"";
+  $("back").disabled=k===0;$("next").disabled=k===steps.S.length-1;
+  $("cnt").textContent=`step ${k+1} / ${steps.S.length}`;
+  for(const b of $("jump").querySelectorAll("button"))b.classList.toggle("on",+b.dataset.k===k);
+  $("verd").innerHTML=s.end?(steps.valid?`<span class="v">Valid</span> · answer ${steps.res}`:`<span class="x">Invalid</span>`):"";
+}
+
+function snapBox(label,arr,key){
+  const rows=[];for(let r=6;r>=0;r--)rows.push(`<div class="${r<arr.length?"":"empty"}">${r<arr.length?arr[r]:"."}</div>`);
+  let ck="";if(key)ck=arr.join()===key.join()?`<span class="ck ok">✓ matches key</span>`:`<span class="ck no">✗ key: ${key.join(", ")}</span>`;
+  return `<div class="snap"><div class="col">${rows.join("")}</div><b class="lab">${esc(label)}</b>${ck}</div>`;
+}
+
+function setup(str,keyObj,label){
+  toks=str.trim().split(/\s+/);steps=run(toks);k=0;
+  const marks=toks.filter(t=>/^[A-Z]$/.test(t));
+  $("jump").innerHTML=`<button data-k="0">Start</button>`+steps.S.map((s,x)=>s.mark?`<button data-k="${x}">${s.mark}</button>`:"").join("")+`<button data-k="${steps.S.length-1}">End</button>`;
+  $("snaps").innerHTML=marks.length?marks.map(m=>snapBox(m,steps.snaps[m]||[],keyObj&&keyObj[m])).join(""):`<p class="note">${label}: no checkpoints here, only the valid/invalid verdict.</p>`;
+  draw();
+}
+
+function mode(m){
+  for(const b of document.querySelectorAll(".seg button"))b.setAttribute("aria-pressed",b.dataset.m===m);
+  $("err").textContent="";const e=EX[m];setup(e.s,e.key,"("+m+")");
+}
+document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)mode(b.dataset.m)});
+$("ownF").addEventListener("submit",e=>{
+  e.preventDefault();
+  const v=$("ownI").value.trim().replace(/[×x]/g,"*").replace(/[−–]/g,"-");
+  const t=v.split(/\s+/).filter(Boolean);
+  if(!t.length||t.length>40||t.some(x=>!/^(\d+|[+\-*/]|[ABC])$/.test(x))){$("err").textContent="Use numbers and + − * / separated by spaces; A, B, C mark checkpoints";return}
+  for(const b of document.querySelectorAll(".seg button"))b.setAttribute("aria-pressed",false);
+  $("err").textContent="";setup(t.join(" "),null,"Your string");
+});
+$("back").onclick=()=>{if(k>0){k--;draw()}};
+$("next").onclick=()=>{if(k<steps.S.length-1){k++;draw()}};
+$("jump").addEventListener("click",e=>{const b=e.target.closest("button");if(b){k=+b.dataset.k;draw()}});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")$("next").click();else if(e.key==="ArrowLeft")$("back").click();
+});
+window.__check=()=>Object.entries(EX).map(([m,e])=>{const r=run(e.s.split(" "));return m+":"+(r.valid?r.res:"Invalid")+" "+JSON.stringify(r.snaps)});
+mode("a");
+}
+</script>
+</body>
+</html>

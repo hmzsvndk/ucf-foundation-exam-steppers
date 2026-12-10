@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Stepper (insert 60, insert 25)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-prep tool, clinical and direct
+   IDEA: the exam's answer sheet for parts a and b, filled in as you step
+   PICTURE: the live AVL tree, balance factors under each node, Z/Y/X tagged at a rotation
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans + JetBrains Mono
+   LAYOUT: parts across the top, tree + rule + controls left, cases + answer sheet right */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ece8);--mut:light-dark(#6b6460,#a89d97);--line:light-dark(#d9d3cf,#3a302b);--acc:#ff4a1c;--accs:light-dark(#ffe3d9,#4a1e12);--card:light-dark(#f6f3f1,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:800 22px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0;max-width:68ch}
+.seq{display:flex;flex-wrap:wrap;gap:4px;margin-top:20px}
+.sq{min-height:44px;padding:0 12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:600 16px "JetBrains Mono",monospace;cursor:pointer}
+.sq.done{color:var(--mut);border-color:transparent}
+.sq.cur{border-color:var(--acc);background:var(--accs)}
+.sq.rb{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:3px;text-underline-offset:4px}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:22px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.fig{background:var(--card);padding:16px;min-height:300px;display:flex;align-items:center;justify-content:center}
+.fig svg{width:100%;height:auto;display:block}
+svg text{font-family:"JetBrains Mono",monospace}
+.msg{background:var(--card);border-left:4px solid var(--acc);padding:14px 16px;margin:14px 0;min-height:110px;font-size:17px}
+.msg b{font-weight:600}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{font:600 14px "JetBrains Mono",monospace;color:var(--mut);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jumps button{font-size:14px;padding:0 12px;border-width:1px}
+.jumps button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-bottom:24px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.c{font:600 15px "JetBrains Mono",monospace;white-space:nowrap}
+tr.on td{background:var(--accs)}
+.sheet .row{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.sheet .row span{font-size:14px;font-weight:600}
+.sheet .row small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.sheet .mini{min-height:80px;display:flex;align-items:center}
+.sheet .mini em{color:var(--mut);font-size:14px}
+.ok{font-size:14px;margin:10px 0 0;min-height:20px}
+.try label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.try input{width:100%;font:16px "JetBrains Mono",monospace;min-height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+.try button{margin-top:10px}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0 0}
+.note{font-size:13px;color:var(--mut);margin:4px 0 0}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <h1>AVL insert: two separate inserts into the same tree</h1>
+  <p class="sub">FE AVL Trees, 10 points: 5 per part (2 BST order, 1 balance, 2 rotating correctly). The number under each node is its balance factor (left height &minus; right height). Part b starts over from the original tree.</p>
+  <div class="seq" id="seq"></div>
+</header>
+
+<main class="band grid" style="padding-top:0">
+  <section>
+    <div class="fig" id="fig"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="ctrl">
+      <button id="first">&#8676; Start</button>
+      <button id="back">&#8592; Back</button>
+      <button id="next" class="pri">Next &#8594;</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+  <section>
+    <h2>The four cases</h2>
+    <table><thead><tr><th>Path from Z</th><th>Fix</th></tr></thead><tbody id="cases"></tbody></table>
+    <div class="sheet">
+      <h2>Answer sheet</h2>
+      <div id="sheet"></div>
+      <p class="ok" id="ok"></p>
+    </div>
+    <h2 style="margin-top:22px">Try your own</h2>
+    <form id="form" class="try">
+      <label for="start">Starting tree (inserted as a plain BST, top to bottom)</label>
+      <input id="start" value="64, 16, 86, 9, 47, 95, 32, 53">
+      <label for="inp">Values to insert, each into the original tree</label>
+      <input id="inp" value="60, 25">
+      <button class="pri" type="submit">Run</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="note">Up to 15 starting values and 4 inserts, whole numbers.</p>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const EX_START=[64,16,86,9,47,95,32,53],EX_INS=[60,25];
+const KEY=['64 47 16 9 32 53 60 86 95','64 32 16 9 25 47 53 86 95'];
+const PTS='5 pts: 2 BST order, 1 balance, 2 rotation';
+const CASES=[['LL','Left, Left','Single right rotation at Z'],['RR','Right, Right','Single left rotation at Z'],['LR','Left, Right','Left at Y, then right at Z'],['RL','Right, Left','Right at Y, then left at Z']];
+const clone=n=>n&&{v:n.v,l:clone(n.l),r:clone(n.r)};
+const h=n=>n?1+Math.max(h(n.l),h(n.r)):-1;
+const bf=n=>h(n.l)-h(n.r);
+const pre=n=>n?[n.v,...pre(n.l),...pre(n.r)]:[];
+const all=n=>n?[n,...all(n.l),...all(n.r)]:[];
+const hs=n=>n?h(n):'&minus;1, empty';
+const sg=v=>v>0?'+'+v:''+v;
+const L='abcd';
+let INS=[],S=[],CPS=[],k=0,exam=true;
+
+function build(start,ins){
+  let orig=null;
+  for(const x of start){if(!orig){orig={v:x,l:null,r:null};continue}let p=orig;for(;;){if(x===p.v)break;const s=x<p.v?'l':'r';if(!p[s]){p[s]={v:x,l:null,r:null};break}p=p[s]}}
+  const steps=[],cps=[];let root=clone(orig);
+  const snap=(qi,msg,o={})=>steps.push(Object.assign({qi,t:clone(root),msg},o));
+  const rotR=n=>{const l=n.l;n.l=l.r;l.r=n;return l};
+  const rotL=n=>{const r=n.r;n.r=r.l;r.l=n;return r};
+  const bad=all(orig).filter(n=>Math.abs(bf(n))>1).map(n=>n.v);
+  snap(-1,bad.length?`This starting tree is <b>not</b> a valid AVL tree (${bad.join(', ')} out of balance). The steps still run, but the exam would never give this.`:'This is the tree the exam gives. Every balance factor is &minus;1, 0 or +1, so it is a valid AVL tree. Press Next for part a.');
+  ins.forEach((x,qi)=>{
+    root=clone(orig);
+    const part=L[qi];
+    if(qi>0)snap(qi,`<b>Part ${part}</b>: throw away part ${L[qi-1]}'s result and start again from the <b>original</b> tree.`);
+    const path=[];let p=root,par=null;
+    while(p&&p.v!==x){path.push(p);par=p;p=x<p.v?p.l:p.r}
+    if(p){snap(qi,`<b>${x}</b> is already in the tree, so nothing changes.`);cps.push({at:steps.length-1,t:clone(root),qi});return}
+    const nd={v:x,l:null,r:null};
+    if(!par)root=nd;else if(x<par.v)par.l=nd;else par.r=nd;
+    const route=path.map(n=>`${x} ${x<n.v?'&lt;':'&gt;'} ${n.v} &rarr; ${x<n.v?'left':'right'}`).join(', ');
+    snap(qi,`<b>Part ${part}</b>: insert <b>${x}</b> like a normal BST: ${route}. It becomes a leaf. Now walk back up toward the root checking balance factors.`,{path:path.map(n=>n.v),nw:x});
+    let zi=-1;for(let i=path.length-1;i>=0;i--)if(Math.abs(bf(path[i]))>1){zi=i;break}
+    if(zi<0){snap(qi,`Every balance factor on the way up is &minus;1, 0 or +1, so <b>no rotation</b>. Draw this tree.`,{path:path.map(n=>n.v),nw:x,cp:qi+1});cps.push({at:steps.length-1,t:clone(root),qi});return}
+    const Z=path[zi],d1=x<Z.v?'L':'R',Y=d1==='L'?Z.l:Z.r,d2=x<Y.v?'L':'R',X=d2==='L'?Y.l:Y.r,cs=d1+d2;
+    const zp=zi>0?path[zi-1]:null,set=s=>{if(!zp)root=s;else if(zp.l===Z)zp.l=s;else zp.r=s};
+    const tags={[Z.v]:'Z',[Y.v]:'Y',[X.v]:'X'};
+    const below=path.slice(zi+1).reverse().map(n=>`${n.v} is ${sg(bf(n))}`).join(', ');
+    snap(qi,`Walking up: ${below?below+' (fine). ':''}<b>${Z.v}</b> has balance ${sg(bf(Z))} (left height ${hs(Z.l)}, right height ${hs(Z.r)}). That's the lowest unbalanced node, so it is <b>Z</b>. From Z, ${x} went <b>${d1==='L'?'left':'right'} (to ${Y.v}), then ${d2==='L'?'left':'right'} (to ${X.v})</b>: <b>${cs} case</b>.`,{path:path.map(n=>n.v),nw:x,tags,cs});
+    let top,how;
+    if(cs==='LL'){const m=Y.r&&Y.r.v;top=rotR(Z);how=`Single right rotation at ${Z.v}: <b>${Y.v}</b> moves up into ${Z.v}'s spot and ${Z.v} becomes its right child.${m!=null?` ${Y.v}'s old right child (<b>${m}</b>) becomes ${Z.v}'s left child.`:''}`}
+    else if(cs==='RR'){const m=Y.l&&Y.l.v;top=rotL(Z);how=`Single left rotation at ${Z.v}: <b>${Y.v}</b> moves up into ${Z.v}'s spot and ${Z.v} becomes its left child.${m!=null?` ${Y.v}'s old left child (<b>${m}</b>) becomes ${Z.v}'s right child, since it is between ${Z.v} and ${Y.v}.`:''}`}
+    else{
+      const xl=X.l&&X.l.v,xr=X.r&&X.r.v;
+      if(cs==='LR'){Z.l=rotL(Y);snap(qi,`Double rotation, part 1: rotate <b>left at ${Y.v}</b>. ${X.v} moves above ${Y.v}, so the shape is now a straight LL line.`,{tags,cs})}
+      else{Z.r=rotR(Y);snap(qi,`Double rotation, part 1: rotate <b>right at ${Y.v}</b>. ${X.v} moves above ${Y.v}, so the shape is now a straight RR line.`,{tags,cs})}
+      top=cs==='LR'?rotR(Z):rotL(Z);
+      const Lv=cs==='LR'?Y.v:Z.v,Rv=cs==='LR'?Z.v:Y.v;
+      how=`Part 2: rotate <b>${cs==='LR'?'right':'left'} at ${Z.v}</b>. <b>${X.v}</b> ends on top with ${Lv} on its left and ${Rv} on its right.${xl!=null?` X's old left child (<b>${xl}</b>) goes to ${Lv}'s right.`:''}${xr!=null?` X's old right child (<b>${xr}</b>) goes to ${Rv}'s left.`:''} Shortcut: the middle value of Z, Y, X goes on top.`;
+    }
+    set(top);
+    snap(qi,how+` Every balance factor is fine again. <b>Part ${part} answer</b>: draw this tree.`,{tags,cs,cp:qi+1});
+    cps.push({at:steps.length-1,t:clone(root),qi});
+  });
+  steps.push({qi:ins.length,t:clone(root),msg:'Both parts done. Compare your drawings with the answer sheet on the right.',end:1});
+  return [steps,cps];
+}
+
+function svg(root,o={}){
+  if(!root)return '<em>empty</em>';
+  const pos=new Map();let i=0,md=0;
+  (function walk(n,d){if(!n)return;walk(n.l,d+1);pos.set(n,{x:i++,d});md=Math.max(md,d);walk(n.r,d+1)})(root,0);
+  const gx=o.small?34:56,gy=o.small?44:74,r=o.small?14:21,pad=r+(o.small?4:18);
+  const W=i*gx+pad*2-gx+2*r,H=md*gy+pad*2+(o.small?0:18);
+  const X=n=>pad+pos.get(n).x*gx+r,Y=n=>pad+pos.get(n).d*gy;
+  let e='',nd='';
+  (function walk(n){if(!n)return;for(const c of[n.l,n.r])if(c){e+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" stroke="var(--ink)" stroke-width="${o.small?1.5:2}"/>`;walk(c)}
+    const pth=o.path&&o.path.includes(n.v),nw=o.nw===n.v,tg=o.tags&&o.tags[n.v],b=bf(n);
+    const fill=nw?'var(--acc)':tg?'var(--accs)':pth?'var(--card)':'var(--bg)';
+    nd+=`<circle cx="${X(n)}" cy="${Y(n)}" r="${r}" fill="${fill}" stroke="${tg?'var(--acc)':'var(--ink)'}" stroke-width="${tg?3:2}"/><text x="${X(n)}" y="${Y(n)+(o.small?4:6)}" text-anchor="middle" font-size="${o.small?12:17}" font-weight="600" fill="${nw?'#fff':'var(--ink)'}">${n.v}</text>`;
+    if(!o.small){nd+=`<text x="${X(n)}" y="${Y(n)+r+16}" text-anchor="middle" font-size="13" font-weight="${Math.abs(b)>1?700:400}" fill="${Math.abs(b)>1?'var(--acc)':'var(--mut)'}">${sg(b)}</text>`;
+      if(tg)nd+=`<text x="${X(n)-r-6}" y="${Y(n)-r+4}" text-anchor="end" font-size="16" font-weight="700" fill="var(--acc)">${tg}</text>`}
+  })(root);
+  return `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W*(o.small?1.1:1.25)}px" role="img" aria-label="AVL tree, preorder ${pre(root).join(' ')}">${e}${nd}</svg>`;
+}
+function render(){
+  const s=S[k];
+  const rbq=new Set(CPS.filter(c=>S[c.at].tags).map(c=>c.qi));
+  $('seq').innerHTML=`<button class="sq ${s.qi===-1?'cur':'done'}" data-i="-1">Original</button>`+INS.map((v,i)=>`<button class="sq ${i<s.qi?'done':''} ${i===s.qi?'cur':''} ${rbq.has(i)?'rb':''}" data-i="${i}">${L[i]}) insert ${v}</button>`).join('');
+  $('fig').innerHTML=svg(s.t,{path:s.path,nw:s.nw,tags:s.tags});
+  $('msg').innerHTML=s.msg;
+  $('cases').innerHTML=CASES.map(c=>`<tr class="${s.cs===c[0]?'on':''}"><td class="c">${c[0]}</td><td>${c[1]} &rarr; ${c[2]}</td></tr>`).join('');
+  $('sheet').innerHTML=CPS.map((c,j)=>`<div class="row"><span>Part ${L[c.qi]}: insert ${INS[c.qi]}${exam?`<small>${PTS}</small>`:''}</span><div class="mini">${k>=c.at?svg(c.t,{small:1}):'<em>not reached yet</em>'}</div></div>`).join('');
+  $('ok').innerHTML=exam&&k===S.length-1?(CPS.length===2&&CPS.every((c,j)=>pre(c.t).join(' ')===KEY[j])?'&#10003; Both trees match the answer key.':'&#10007; Does not match the key.'):'';
+  $('count').textContent=`step ${k+1} / ${S.length}`;
+  $('first').disabled=$('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  let cur=-1;S.forEach((x,j)=>{if((x.cp||x.end)&&j<=k)cur=j});
+  $('jumps').innerHTML=S.map((x,j)=>x.cp?`<button data-j="${j}" class="${j===cur?'on':''}">Part ${L[x.cp-1]} answer</button>`:x.end?`<button data-j="${j}" class="${j===cur?'on':''}">Done</button>`:'').join('');
+}
+function load(start,ins,isExam){INS=ins;[S,CPS]=build(start,ins);k=0;exam=isExam;render()}
+const go=d=>{k=Math.max(0,Math.min(S.length-1,k+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('first').onclick=()=>{k=0;render()};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;render()}};
+$('seq').onclick=e=>{const b=e.target.closest('.sq');if(!b)return;const i=+b.dataset.i;k=Math.max(0,S.findIndex(x=>x.qi===i));render()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){go(1);e.preventDefault()}if(e.key==='ArrowLeft'){go(-1);e.preventDefault()}});
+const nums=s=>s.split(/[\s,]+/).filter(Boolean).map(Number);
+$('form').onsubmit=e=>{e.preventDefault();
+  const a=nums($('start').value),b=nums($('inp').value);
+  if(!a.length||a.length>15||!b.length||b.length>4){$('err').textContent='Enter 1 to 15 starting values and 1 to 4 inserts.';return}
+  if([...a,...b].some(x=>!Number.isInteger(x)||Math.abs(x)>999)){$('err').textContent='Use whole numbers between -999 and 999.';return}
+  $('err').textContent='';load(a,b,a.join()===EX_START.join()&&b.join()===EX_INS.join());
+};
+load(EX_START,EX_INS,true);
+}
+</script>
+</body>
+</html>

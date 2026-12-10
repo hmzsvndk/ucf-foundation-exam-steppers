@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursion Call Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's red pen over a clean exam sheet — direct, no fluff
+   IDEA: the exam answer page, with each recursive call as an index card stacked on the desk
+   PICTURE: code with live line highlight beside a growing/shrinking stack of call cards
+   COLOUR and TYPE: paper white, ink black, grading red accent, blue for return values; Libre Franklin + JetBrains Mono
+   LAYOUT: tabs, then code | stack side by side, big step message, controls; stacks under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141619);--paper:light-dark(#fff,#1d2024);--ink:light-dark(#141414,#ecebe8);--mut:light-dark(#62656b,#9aa0a8);--line:light-dark(#d9d9d5,#33373d);--red:light-dark(#d42a1f,#ff6a5c);--redbg:light-dark(#fde9e7,#3a1c1a);--blue:light-dark(#1f5fd4,#7aa8ff);--bluebg:light-dark(#e6eefc,#18233a);--hl:light-dark(#fff4c2,#3b3417)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:22px max(4vw,14px) 48px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 4px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 16px;font-size:15px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);padding:8px 14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.stack{min-height:170px}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px}
+.lbl{font-size:13px;color:var(--mut);font-weight:600;margin:0 0 8px}
+pre{margin:0;font:14.5px/1.75 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-radius:5px;white-space:pre}
+.ln i{font-style:normal;color:var(--mut);display:inline-block;width:1.6em;user-select:none}
+.ln.on{background:var(--hl);box-shadow:inset 3px 0 0 var(--red)}
+.pt{font-weight:700}
+.grading .pt{color:var(--red);border-bottom:2px solid var(--red)}
+.grading .pt::after{content:"+1";font-size:10px;vertical-align:super;margin-left:1px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:10px;color:var(--mut)}
+.chk input{width:20px;height:20px}
+.note{margin-top:10px;font-size:14px;background:var(--redbg);border-radius:8px;padding:9px 11px}
+.note b{color:var(--red)}
+.stack{display:flex;flex-direction:column;gap:6px;min-height:260px;justify-content:flex-end}
+.fr{border:1.5px solid var(--line);border-radius:9px;padding:7px 11px;font:14px/1.45 "JetBrains Mono",monospace;background:var(--paper);transition:transform .2s}
+.fr .h{font-weight:700}
+.fr .s{color:var(--mut);font-size:13px}
+.fr.run{border-color:var(--red);box-shadow:0 3px 0 var(--red)}
+.fr.ret,.fr.base{border-color:var(--blue);background:var(--bluebg)}
+.fr.ret .s,.fr.base .s{color:var(--blue);font-weight:700}
+.floor{border-top:3px solid var(--ink);margin-top:2px;font-size:12px;color:var(--mut);padding-top:3px}
+.msg{margin-top:14px;font-size:clamp(17px,2.2vw,20px);line-height:1.45;min-height:3.2em}
+.msg code{font:inherit;font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--hl);padding:0 4px;border-radius:4px}
+.exp{font:14.5px/1.6 "JetBrains Mono",monospace;margin-top:8px;overflow-wrap:anywhere;color:var(--mut)}
+.exp b{color:var(--ink)}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.ctrl .big{background:var(--red);color:#fff;border-color:var(--red);font-weight:600;min-width:110px}
+.cnt{color:var(--mut);font-size:14px;margin-left:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.row span{font-size:14px;color:var(--mut)}
+input[type=number]{font:16px "JetBrains Mono",monospace;width:120px;min-height:44px;padding:6px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)}
+.err{color:var(--red);font-size:14px;width:100%}
+.ok{color:var(--blue);font-weight:700}
+@media(prefers-reduced-motion:reduce){.fr{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Recursion call stepper</h1>
+<p class="sub">Fall 2014 FE, Part A, Q1 — watch every call go on the stack, hit the base case, then return back down.</p>
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tab-log" aria-selected="true">(a) logTwo</button>
+  <button class="tab" role="tab" id="tab-pow" aria-selected="false">(b) powTwo</button>
+</div>
+<div class="main">
+  <div class="card">
+    <p class="lbl">Answer (what to write)</p>
+    <pre id="code"></pre>
+    <label class="chk"><input type="checkbox" id="grade" checked> Show where the 5 points are</label>
+    <div class="note" id="note"></div>
+  </div>
+  <div class="card">
+    <p class="lbl">Call stack (newest on top)</p>
+    <div class="stack" id="stack"></div>
+    <div class="floor">main()</div>
+  </div>
+</div>
+<div class="card" style="margin-top:14px">
+  <div class="msg" id="msg"></div>
+  <div class="exp" id="exp"></div>
+  <div class="ctrl">
+    <button id="back">← Back</button>
+    <button id="next" class="big">Next →</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="row" id="jumps"></div>
+  <div class="row" id="exs"></div>
+  <form class="row" id="own">
+    <span id="ownlbl"></span>
+    <input type="number" id="val" inputmode="numeric">
+    <button type="submit">Trace it</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+</div>
+<script>
+{
+const P={
+ log:{name:'logTwo',base:a=>a===1,baseVal:0,next:a=>Math.floor(a/2),comb:r=>1+r,
+  combStr:r=>`1 + ${r}`,prefix:'1 + ',baseTxt:'x == 1',argTxt:a=>`x / 2 = ${Math.floor(a/2)}`,
+  ex:[8,32],key:{8:3,32:5},
+  code:['int logTwo(int x) {','    <b class=pt>if (x == 1)</b>','        <b class=pt>return 0;</b>','    return <b class=pt>1 +</b> <b class=pt>logTwo(</b><b class=pt>x / 2</b>);','}'],
+  note:'<b>Key typo:</b> the key writes <code>log2(x/2)</code>. Write <code>logTwo(x/2)</code> — calling C\'s <code>log2()</code> isn\'t recursion and would cost you the call point.',
+  own:'Your own x (power of 2):',
+  check(v){if(!Number.isInteger(v)||v<1)return 'x must be a positive integer — x ≤ 0 never reaches x == 1 (infinite recursion).';if(v>1048576)return 'Keep it ≤ 1048576 (2^20) so the stack fits on screen.';return ''},
+  warn:v=>(v&(v-1))?` Note: ${v} isn't a power of 2, so integer division drops remainders — the result is floor(log2(${v})).`:''},
+ pow:{name:'powTwo',base:a=>a===0,baseVal:1,next:a=>a-1,comb:r=>2*r,
+  combStr:r=>`2 * ${r}`,prefix:'2 * ',baseTxt:'x == 0',argTxt:a=>`x - 1 = ${a-1}`,
+  ex:[3,5],key:{3:8,5:32},
+  code:['int powTwo(int x) {','    <b class=pt>if (x == 0)</b>','        <b class=pt>return 1;</b>','    return <b class=pt>2 *</b> <b class=pt>powTwo(</b><b class=pt>x - 1</b>);','}'],
+  note:'<b>Heads-up:</b> the question says <i>n</i>, but the printed header is <code>int powTwo(int x)</code> — so the body must use <code>x</code>. Base case is <code>x == 0</code> because 2<sup>0</sup> = 1.',
+  own:'Your own x (0–20):',
+  check(v){if(!Number.isInteger(v)||v<0)return 'x must be ≥ 0 — a negative x never reaches x == 0 (infinite recursion).';if(v>20)return 'Keep it ≤ 20 so the stack fits on screen.';return ''},
+  warn:()=>''}
+};
+let cur='log',steps=[],idx=0,marks={};
+const $=id=>document.getElementById(id);
+const call=(p,a)=>`${p.name}(${a})`;
+
+function build(p,a0){
+  const st=[],out=[];marks={start:0};
+  const snap=(line,msg)=>{
+    const top=st[st.length-1];
+    const w=st.filter(f=>f.state==='wait').length;
+    let tail=top?(top.ret!=null?top.ret:(top.state==='wait'?call(p,p.next(top.a)):call(p,top.a))):'';
+    out.push({line,msg,stack:st.map(f=>({...f})),exp:`${call(p,a0)} = ${p.prefix.repeat(w)}<b>${tail}</b>`});
+  };
+  const rec=a=>{
+    const f={a,state:'run',ret:null};st.push(f);
+    if(p.base(a)){
+      snap(2,`Call <code>${call(p,a)}</code> → new box. Line 2: is ${a} == ${p.base(0)?0:1}? <b>Yes — base case!</b>`);
+      f.state='base';f.ret=p.baseVal;marks.base=out.length;
+      snap(3,`Line 3: <code>return ${p.baseVal};</code> — no more calls. Now the boxes return one by one, top to bottom.`);
+      st.pop();return p.baseVal;
+    }
+    snap(2,`Call <code>${call(p,a)}</code> → new box. Line 2: is ${a} == ${p.base(0)?0:1}? No, skip the base case.`);
+    f.state='wait';
+    snap(4,`Line 4 needs <code>${call(p,p.next(a))}</code> first (${p.argTxt(a)}). This box pauses and waits.`);
+    const r=rec(p.next(a));
+    f.state='ret';f.ret=p.comb(r);f.got=r;
+    snap(4,`Back in <code>${call(p,a)}</code>: the call below gave ${r}, so ${p.combStr(r)} = <b>${f.ret}</b>. Return ${f.ret}.`);
+    st.pop();return f.ret;
+  };
+  const ans=rec(a0);
+  const k=p.key[a0];
+  snap(0,`Done: <code>${call(p,a0)}</code> = <b>${ans}</b>. `+(k!=null?(ans===k?'<span class=ok>✓ matches the exam ('+k+')</span>':'✗ expected '+k):(p===P.log?`Check: 2<sup>${ans}</sup> = ${2**ans}.`:`Check: 2<sup>${a0}</sup> = ${2**a0}.`))+(p.warn?p.warn(a0):''));
+  marks.end=out.length-1;
+  return out;
+}
+
+function frameHTML(p,f){
+  let s;
+  if(f.state==='run')s=`checking ${p.baseTxt}…`;
+  else if(f.state==='wait')s=`waiting: ${p.prefix}${call(p,p.next(f.a))}`;
+  else if(f.state==='base')s=`base case → returns ${f.ret}`;
+  else s=`${p.combStr(f.got)} = ${f.ret} → returns ${f.ret}`;
+  return `<div class="fr ${f.state}"><div class=h>${call(p,f.a)} <span class=s>x = ${f.a}</span></div><div class=s>${s}</div></div>`;
+}
+
+function render(){
+  const p=P[cur],s=steps[idx];
+  $('code').innerHTML=p.code.map((l,i)=>`<span class="ln${s.line===i+1?' on':''}"><i>${i+1}</i>${l}</span>`).join('');
+  $('stack').innerHTML=s.stack.length?s.stack.slice().reverse().map(f=>frameHTML(p,f)).join(''):'<div class=s style="color:var(--mut)">Stack empty — all calls returned.</div>';
+  $('msg').innerHTML=s.msg;
+  $('exp').innerHTML=s.exp;
+  $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;
+  $('cnt').textContent=`Step ${idx+1} / ${steps.length}`;
+}
+
+function load(k,a){
+  cur=k;const p=P[k];steps=build(p,a);idx=0;
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.id==='tab-'+k));
+  $('note').innerHTML=p.note;$('ownlbl').textContent=p.own;$('err').textContent='';
+  $('exs').innerHTML='<span>Exam examples:</span>'+p.ex.map(v=>`<button type=button data-ex="${v}"${v===a?' style="border-color:var(--red)"':''}>${call(p,v)}</button>`).join('');
+  $('jumps').innerHTML='<span>Jump to:</span>'+[['start','First call'],['base','Base case'],['end','Final answer']].map(([m,t])=>`<button type=button data-j="${m}">${t}</button>`).join('');
+  render();
+}
+
+$('next').onclick=()=>{if(idx<steps.length-1){idx++;render()}};
+$('back').onclick=()=>{if(idx>0){idx--;render()}};
+$('tab-log').onclick=()=>load('log',P.log.ex[0]);
+$('tab-pow').onclick=()=>load('pow',P.pow.ex[0]);
+$('exs').onclick=e=>{const b=e.target.closest('[data-ex]');if(b)load(cur,+b.dataset.ex)};
+$('jumps').onclick=e=>{const b=e.target.closest('[data-j]');if(b){idx=marks[b.dataset.j];render()}};
+$('grade').onchange=e=>$('code').classList.toggle('grading',e.target.checked);
+$('code').classList.add('grading');
+$('own').onsubmit=e=>{e.preventDefault();const v=Number($('val').value),err=P[cur].check(v);if(err){$('err').textContent=err;return}load(cur,v)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+load('log',8);
+}
+</script>
+</body>
+</html>

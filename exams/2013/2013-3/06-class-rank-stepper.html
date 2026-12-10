@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class Rank Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool, like a marked exam page
+   IDEA: two arrays drawn as exam boxes, each with a work meter, racing to answer the same query
+   PICTURE: idea #1's count array (indices 0..m) and idea #2's sorted array (indices 0..n-1), current cell lit
+   COLOUR and TYPE: aluminium, black ink, one orange pointer; Geist + Geist Mono
+   LAYOUT: both arrays stacked full width, step card + answer boxes below; one column under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#62666d,#9aa0a8);--line:light-dark(#cfd2d6,#2e3136);--or:#ff4f00;--orT:light-dark(rgba(255,79,0,.10),rgba(255,79,0,.18));--dim:light-dark(#f2f3f4,#191b1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.arr{margin-bottom:14px}.arr.off{opacity:.45}
+.ahd{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:4px}
+.ahd b{font-size:15px}.ahd span{font:13px 'Geist Mono',monospace;color:var(--mut)}.ahd span em{font-style:normal;color:var(--or);font-weight:600}
+.cells{display:flex;overflow-x:auto;padding-bottom:4px}
+.cell{flex:none;width:40px;text-align:center}
+.cell .v{height:40px;border:1.5px solid var(--ink);margin-left:-1.5px;display:flex;align-items:center;justify-content:center;font:600 15px 'Geist Mono',monospace}
+.cell:first-child .v{margin-left:0}
+.cell .i{font:12px 'Geist Mono',monospace;color:var(--mut)}
+.cell.hl .v{background:var(--or);color:#fff;border-color:var(--or)}
+.cell.rg .v{background:var(--orT)}
+.cell.out .v{color:var(--mut);background:var(--dim)}
+.cell.gs .v{border-right-width:4px}
+.cell .p{font:11px 'Geist Mono',monospace;color:var(--or);height:14px}
+.in{font:14px 'Geist Mono',monospace;color:var(--mut);margin:0 0 10px;overflow-wrap:anywhere}.in b{color:var(--or)}
+.msg{font-size:17px;font-weight:500;min-height:4.6em;margin:0}.msg b{color:var(--or)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.j{min-height:36px;font-size:13px;padding:0 10px}
+button.j.on{border-color:var(--or);color:var(--or)}
+button:disabled{opacity:.4;cursor:default}
+.c{font:14px 'Geist Mono',monospace;color:var(--mut);margin-left:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.a{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px}
+.a .t{font-size:13px;color:var(--mut)}.a p{margin:4px 0 0;font-size:15px}
+.a.now{border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+label{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+input[type=text]{font:16px 'Geist Mono',monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#sv{flex:1 1 240px}#mv,#qv{width:70px}
+.err{color:var(--or);font-size:14px;min-height:1.4em;margin:6px 0 0}
+.ok{font-size:14px;color:var(--mut);margin:4px 0 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="band">
+<h1>Class rank: counting array vs sorted array</h1>
+<p class="sub">Fall 2013 Part B, Q1. Same scores, two ideas. Watch how much work each one does to build its array, then how fast each answers "how many scored S or less?"</p>
+<div class="card"><p class="in" id="inp"></p>
+ <div class="arr" id="A1"><div class="ahd"><b>Idea #1: cnt[i] = students with i points or less</b><span id="w1"></span></div><div class="cells" id="c1"></div></div>
+ <div class="arr" id="A2"><div class="ahd"><b>Idea #2: scores in sorted order</b><span id="w2"></span></div><div class="cells" id="c2"></div></div>
+</div>
+<div class="grid">
+ <div class="card"><h2>What happens this step</h2><p class="msg" id="msg"></p>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span class="c" id="cnt"></span></div>
+  <h2 style="margin-top:14px">Jump to checkpoint</h2><div class="row" id="jumps"></div></div>
+ <div class="card"><h2>Answer boxes</h2>
+  <div class="a" id="a"><div class="t">(a) 3 pts</div><p><b>O(n + m)</b>. Loop 1: n reads, each cnt[score]++ is O(1). Loop 2: sweep the m+1 slots adding a running sum. (The key writes O(n); that is the same when m ≤ n.)</p></div>
+  <div class="a" id="b"><div class="t">(b) 3 pts</div><p><b>O(n log n)</b>. Reading is O(n), Merge Sort is O(n log n) worst case, and n + n log n = O(n log n).</p></div>
+  <div class="a" id="c"><div class="t">(c) 2 pts</div><p><b>O(1)</b>. The answer is stored at cnt[S], so just return it.</p></div>
+  <div class="a" id="d"><div class="t">(d) 2 pts</div><p><b>O(log n)</b>. Binary search for the last index holding a score ≤ S; the count is that index + 1.</p></div>
+ </div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Try your own data</h2>
+ <div class="row"><label>Scores <input type="text" id="sv" value="7 3 10 3 5 0 7 9" aria-label="Scores"></label><label>m <input type="text" id="mv" value="10" aria-label="Max score m"></label><label>S <input type="text" id="qv" value="7" aria-label="Query score S"></label><button id="load" class="pri">Load</button></div>
+ <p class="err" id="err"></p><p class="ok" id="ok"></p></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+let steps=[],cur=0,jumps=[],SCORES=[],M=10,S=7;
+function build(){
+ steps=[];jumps=[];const n=SCORES.length;let w1=0,w2=0;
+ const cnt=Array(M+1).fill(0);
+ const s1=o=>steps.push({cnt:cnt.slice(),arr:null,w1,w2,part:"a",on:1,...o});
+ s1({msg:`Idea #1: make cnt[0..${M}] (that's m + 1 = ${M+1} slots) all 0.`});
+ SCORES.forEach((v,k)=>{cnt[v]++;w1++;s1({h1:[v],read:k,msg:`Read score ${k+1} of ${n}: <b>${v}</b>. Do cnt[${v}]++ → ${cnt[v]}. O(1) each.`})});
+ jumps.push({i:steps.length-1,t:"(a) counts read: n steps"});
+ for(let i=1;i<=M;i++){cnt[i]+=cnt[i-1];w1++;s1({h1:[i],r1:[0,i-1],msg:`Sweep: cnt[${i}] += cnt[${i-1}] → <b>${cnt[i]}</b>. Now cnt[${i}] = students with ${i} points or less.`})}
+ s1({msg:`Idea #1 built with <b>${n} + ${M} = ${n+M}</b> O(1) steps: one loop over n scores, one loop over m slots. So <b>O(n + m)</b>.`,fin1:true});
+ jumps.push({i:steps.length-1,t:"(a) O(n + m)"});
+ // idea 2
+ let a=SCORES.slice();const s2=o=>steps.push({cnt:cnt.slice(),arr:a.slice(),w1,w2,part:"b",on:2,...o});
+ w2=n;s2({msg:`Idea #2: read the ${n} scores into an array, O(n). Now Merge Sort them.`});
+ let width=1,lv=0;
+ while(width<n){const b=[];for(let lo=0;lo<n;lo+=2*width){const L=a.slice(lo,Math.min(lo+width,n)),R=a.slice(Math.min(lo+width,n),Math.min(lo+2*width,n));let i=0,j=0;while(i<L.length||j<R.length)b.push(j>=R.length||(i<L.length&&L[i]<=R[j])?L[i++]:R[j++])}
+  a=b;width*=2;lv++;w2+=n;s2({grp:width,msg:`Merge level ${lv}: merge neighbouring runs into sorted runs of ${Math.min(width,n)}. Every level touches all <b>${n}</b> items, and there are about log₂ ${n} ≈ ${Math.ceil(Math.log2(n))} levels.`})}
+ s2({grp:n,fin2:true,msg:`Sorted. ${lv} levels × ${n} items + ${n} reads: <b>O(n log n)</b> dominates, so idea #2 costs O(n log n).`});
+ jumps.push({i:steps.length-1,t:"(b) sorted: O(n log n)"});
+ // query idea 1
+ const ans=SCORES.filter(v=>v<=S).length;
+ steps.push({cnt:cnt.slice(),arr:a.slice(),w1,w2,part:"c",on:1,h1:[S],msg:`(c) Query S = ${S} with idea #1: just read <b>cnt[${S}] = ${cnt[S]}</b>. One array lookup: <b>O(1)</b>.`});
+ jumps.push({i:steps.length-1,t:"(c) O(1) query"});
+ let lo=0,hi=n-1,best=-1,it=0;
+ steps.push({cnt:cnt.slice(),arr:a.slice(),w1,w2,part:"d",on:2,lo,hi,msg:`(d) Query S = ${S} with idea #2: binary search for the <b>last</b> index whose score is ≤ ${S}. lo = 0, hi = ${n-1}.`});
+ while(lo<=hi){const mid=(lo+hi)>>1;it++;const ok=a[mid]<=S;
+  steps.push({cnt:cnt.slice(),arr:a.slice(),w1,w2,part:"d",on:2,lo,hi,mid,msg:`mid = (${lo} + ${hi}) / 2 = ${mid}, a[${mid}] = ${a[mid]}. ${ok?`${a[mid]} ≤ ${S}: remember index ${mid}, search right (lo = ${mid+1}).`:`${a[mid]} > ${S}: search left (hi = ${mid-1}).`}`});
+  if(ok){best=mid;lo=mid+1}else hi=mid-1}
+ steps.push({cnt:cnt.slice(),arr:a.slice(),w1,w2,part:"d",on:2,found:best,fin:true,msg:`Last index with score ≤ ${S} is ${best}, so the count is ${best} + 1 = <b>${best+1}</b>, the same as cnt[${S}]. ${it} halvings for n = ${n}: <b>O(log n)</b>.`});
+ jumps.push({i:steps.length-1,t:"(d) O(log n) query"});
+ $("ok").textContent=`Brute-force count of scores ≤ ${S}: ${ans}. Idea #1 gives ${cnt[S]}, idea #2 gives ${best+1} ${ans===cnt[S]&&ans===best+1?"✓":"✗"}`;
+ $("jumps").innerHTML=jumps.map(j=>`<button class="j">${j.t}</button>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.onclick=()=>{cur=jumps[i].i;render()});
+ cur=0;render();
+}
+function render(){
+ const st=steps[cur],n=SCORES.length;
+ $("msg").innerHTML=st.msg;$("cnt").textContent="Step "+(cur+1)+" / "+steps.length;
+ $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+ $("inp").innerHTML=`n = ${n} scores: `+SCORES.map((v,k)=>k===st.read?`<b>${v}</b>`:v).join(" ")+` · m = ${M} · S = ${S}`;
+ const h1=new Set(st.h1||[]),r1=st.r1;
+ $("c1").innerHTML=st.cnt.map((v,i)=>`<div class="cell${h1.has(i)?" hl":r1&&i>=r1[0]&&i<=r1[1]?" rg":""}"><div class="p"></div><div class="v">${v}</div><div class="i">${i}</div></div>`).join("");
+ $("w1").innerHTML=`work so far: <em>${st.w1}</em> O(1) steps`;
+ if(st.arr){$("c2").innerHTML=st.arr.map((v,i)=>{let c="";if(st.mid===i)c=" hl";else if(st.found===i)c=" hl";else if(st.lo!==undefined&&(i<st.lo||i>st.hi))c=" out";else if(st.lo!==undefined)c=" rg";
+   if(st.grp&&(i+1)%st.grp===0&&i<n-1)c+=" gs";
+   const p=st.lo!==undefined&&!st.fin?[i===st.lo?"lo":"",i===st.mid?"mid":"",i===st.hi?"hi":""].filter(Boolean).join(" "):"";
+   return`<div class="cell${c}"><div class="p">${p}</div><div class="v">${v}</div><div class="i">${i}</div></div>`}).join("");
+  $("w2").innerHTML=`work so far: <em>${st.w2}</em> item moves`}
+ else{$("c2").innerHTML=`<div class="cell"><div class="p"></div><div class="v">·</div><div class="i"></div></div>`;$("w2").textContent="not started"}
+ $("A1").classList.toggle("off",st.on!==1);$("A2").classList.toggle("off",st.on!==2);
+ ["a","b","c","d"].forEach(id=>$(id).classList.toggle("now",st.part===id));
+ [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",jumps[i].i===cur));
+}
+function load(){
+ const t=$("sv").value.split(/[\s,]+/).filter(Boolean),m=parseInt($("mv").value,10),q=parseInt($("qv").value,10);
+ if(!(m>=1&&m<=20)){$("err").textContent="m must be 1 to 20";return}
+ if(!t.length||t.length>16||t.some(v=>!/^\d+$/.test(v)||+v>m)){$("err").textContent=`Enter 1 to 16 whole-number scores between 0 and ${m}`;return}
+ if(!(q>=0&&q<=m)){$("err").textContent=`S must be between 0 and ${m}`;return}
+ $("err").textContent="";SCORES=t.map(Number);M=m;S=q;build();
+}
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("load").onclick=load;["sv","mv","qv"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")load()}));
+load();
+}
+</script>
+</body></html>

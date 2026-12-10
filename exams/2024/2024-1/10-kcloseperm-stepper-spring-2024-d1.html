@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>kClosePerm stepper (Spring 2024 D1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,.cell,.frame,.found span,.chip,.ix{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+.arrs{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.aname{font-size:.85rem;color:var(--muted);text-align:right}
+.cells{display:flex}
+.cellwrap{display:flex;flex-direction:column;align-items:center;margin-left:-1.5px}
+.cellwrap:first-child{margin-left:0}
+.ix{font-size:.68rem;color:var(--muted);height:15px}
+.cell{width:38px;height:32px;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:.92rem}
+.cell.unf{color:var(--garb)}
+.cell.k{box-shadow:inset 0 0 0 2.5px var(--ptr)}
+.cell.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.cell.prev{background:var(--ptr-bg);color:var(--ptr);font-weight:600}
+.cell.on{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.cell.cand{box-shadow:inset 0 0 0 2.5px var(--amber)}
+.cell.skip{background:var(--no-bg);color:var(--no)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:.82rem}
+.chip{padding:2px 8px;border-radius:5px;border:1px solid var(--rule)}
+.chip.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.chip.no{background:var(--no-bg);color:var(--no);border-color:var(--no)}
+
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.cols{grid-template-columns:1fr}}
+.frames{display:flex;flex-direction:column;gap:3px}
+.frame{font-size:.78rem;padding:3px 8px;border:1px solid var(--rule);border-radius:6px;display:flex;justify-content:space-between;gap:8px}
+.frame.top{border-color:var(--ptr);background:var(--ptr-bg);color:var(--ptr)}
+.found{display:flex;flex-wrap:wrap;gap:4px}
+.found span{font-size:.75rem;padding:1px 6px;border-radius:4px;background:var(--ok-bg);color:var(--ok)}
+.found span.newest{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.empty{font-size:.82rem;color:var(--muted)}
+.res{font-size:.88rem;margin-top:8px}
+.res b{color:var(--teal)}
+
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+.codebox{background:var(--code);border:1px solid var(--rule);border-radius:10px;padding:10px 0;overflow-x:auto;margin-bottom:12px}
+.ln{display:grid;grid-template-columns:34px 1fr;font-size:.78rem;line-height:1.7}
+.ln .pt{text-align:center;color:var(--teal);font-weight:600;font-family:"JetBrains Mono",ui-monospace,monospace}
+.ln code{white-space:pre;padding-right:12px}
+.ln.ctx{background:var(--ctx)}
+.ln.on{background:var(--hl)}
+.cap{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+.own .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.own label{font-size:.9rem;display:flex;align-items:center;gap:6px}
+.own input{width:64px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9rem;padding:6px 9px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>kClosePerm, one decision at a time</h1>
+  <p class="sub">Spring 2024, Section D Q1 (10 pts). Fill slot k with every unused value whose gap to the previous value is small enough, recurse, then undo.</p>
+
+  <section class="sheet" aria-label="Arrays">
+    <div class="arrs" id="arrs"></div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="cols">
+      <div>
+        <p class="lbl">Call stack (top = running now)</p>
+        <div class="frames" id="frames"></div>
+      </div>
+      <div>
+        <p class="lbl">Permutations counted</p>
+        <div class="found" id="found"></div>
+        <div class="res" id="res"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <button id="nextFound">Next count +1</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <p class="cap">Answer key with points per line (10 total). Yellow is the line running now.</p>
+  <div class="codebox" id="code"></div>
+
+  <section class="sheet own">
+    <div class="row">
+      <label>n <input id="nIn" value="4" inputmode="numeric"></label>
+      <label>maxgap <input id="gIn" value="2" inputmode="numeric"></label>
+      <button id="load">Run</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const CODE = [
+    ['L0','', 'int kClosePerm(int* perm, int* used, int n, int maxgap, int k) {'],
+    ['L1','', '    if (n == k)'],
+    ['L2','1','        return 1;'],
+    ['L3','', '    int res = 0;'],
+    ['L4','', '    for (int i=0; i<n; i++) {'],
+    ['L5','1','        if (used[i]) continue;'],
+    ['L6','2','        if (k>0 && abs(perm[k-1]-i) > maxgap) continue;'],
+    ['L7','1','        used[i] = 1;'],
+    ['L8','1','        perm[k] = i;'],
+    ['L9','3','        res += kClosePerm(perm, used, n, maxgap, k+1);'],
+    ['L10','1','        used[i] = 0;'],
+    ['L11','', '    }'],
+    ['L12','', '    return res;'],
+    ['L13','', '}']
+  ];
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  $('code').innerHTML = CODE.map(([id,pt,txt]) =>
+    `<div class="ln" data-l="${id}"><span class="pt">${pt}</span><code>${esc(txt)}</code></div>`).join('');
+
+  let S = [], cur = 0, N = 4, G = 2, isExam = true, foundIdx = [];
+
+  function build(n, g, exam){
+    N = n; G = g; S = []; foundIdx = [];
+    const perm = Array(n).fill(0), used = Array(n).fill(0), stack = [], found = [];
+    let firstGap = -1, firstUsed = -1;
+    const snap = o => S.push(Object.assign({perm: perm.slice(), used: used.slice(), stack: stack.map(f => Object.assign({}, f)), found: found.slice(), ctx: []}, o));
+
+    function rec(k){
+      stack.push({k, i:null, res:0});
+      const f = stack[stack.length-1];
+      if (n === k){
+        found.push(perm.join(' '));
+        snap({k, line:'L2', ctx:['L1'], kind:'found',
+          msg:`<code>k = ${k} = n</code>: every slot is filled → <b>{${perm.join(', ')}}</b> is a valid permutation. Return 1.`,
+          rule:`<b>Rule:</b> base case returns 1, not 0: reaching the end means you built one good permutation.`});
+        foundIdx.push(S.length-1);
+        stack.pop();
+        return 1;
+      }
+      snap({k, line:'L3', ctx:['L1'],
+        msg:`Call with <code>k = ${k}</code>: slot ${k} is empty. <code>res = 0</code>.`,
+        rule:`<b>Rule:</b> k is the slot being filled; each call fills one slot and passes k + 1.`});
+      for (let i = 0; i < n; i++){
+        f.i = i;
+        if (used[i]){
+          snap({k, i, line:'L5', ctx:['L4'], kind:'used',
+            msg:`Try <code>i = ${i}</code>: <code>used[${i}] = 1</code>, already in the permutation → skip.`,
+            rule:`<b>Rule:</b> each value may appear once, so check used[] first.`});
+          if (firstUsed < 0) firstUsed = S.length-1;
+          continue;
+        }
+        if (k > 0 && Math.abs(perm[k-1] - i) > g){
+          snap({k, i, line:'L6', ctx:['L4'], kind:'gap',
+            msg:`Try <code>i = ${i}</code>: previous value <code>perm[${k-1}] = ${perm[k-1]}</code>, gap |${perm[k-1]} − ${i}| = ${Math.abs(perm[k-1]-i)} &gt; ${g} → skip.`,
+            rule:`<b>Rule:</b> compare with perm[k−1], the value just placed. Prune now so no bad permutation is ever finished.`});
+          if (firstGap < 0) firstGap = S.length-1;
+          continue;
+        }
+        used[i] = 1; perm[k] = i;
+        snap({k, i, line:'L8', ctx:['L4','L7'], kind:'place',
+          msg: k === 0
+            ? `Try <code>i = ${i}</code>: unused, and k = 0 so there’s no previous value to check. Mark <code>used[${i}] = 1</code>, set <code>perm[0] = ${i}</code>.`
+            : `Try <code>i = ${i}</code>: unused, gap |${perm[k-1]} − ${i}| = ${Math.abs(perm[k-1]-i)} ≤ ${g} ✓. Mark <code>used[${i}] = 1</code>, set <code>perm[${k}] = ${i}</code>.`,
+          rule: k === 0
+            ? `<b>Rule:</b> the <code>k&gt;0 &amp;&amp;</code> guard stops <code>perm[-1]</code> from being read on the first slot.`
+            : `<b>Rule:</b> choose: mark it used and write it into slot k.`});
+        f.wait = true;
+        const r = rec(k+1);
+        f.wait = false;
+        f.res += r;
+        used[i] = 0;
+        snap({k, i, line:'L10', ctx:['L4','L9'], kind:'undo',
+          msg:`Back in <code>k = ${k}</code>: that branch returned ${r}, so <code>res = ${f.res}</code>. Undo: <code>used[${i}] = 0</code>.`,
+          rule:`<b>Rule:</b> unchoose after the call so ${i} is free for other branches. Forgetting this line gives far too few permutations.`});
+      }
+      snap({k, line:'L12', kind:'ret',
+        msg:`Loop done for <code>k = ${k}</code>: return <code>res = ${f.res}</code>.`,
+        rule:`<b>Rule:</b> each call returns how many valid ways there are to finish from slot k.`});
+      stack.pop();
+      return f.res;
+    }
+
+    snap({k:null, line:'L0', kind:'start',
+      msg:`Start: <code>kClosePerm(perm, used, ${n}, ${g}, 0)</code>. Values 0 … ${n-1}, all unused.`,
+      rule:`<b>Rule:</b> choose → recurse → unchoose. That backtracking pattern earns most of the points.`});
+    const total = rec(0);
+    snap({k:null, line:'L12', kind:'fin', fin:true, total,
+      msg:`Final answer: <b>${total}</b> permutation${total === 1 ? '' : 's'} of 0 … ${n-1} with every adjacent gap ≤ ${g}.`,
+      rule:`<b>Rule:</b> the count comes from adding up the 1s returned by the base case.`});
+
+    isExam = exam;
+    // brute-force check
+    const allPerms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => allPerms([...a.slice(0,i), ...a.slice(i+1)]).map(p => [x, ...p]));
+    const brute = allPerms([...Array(n).keys()]).filter(p => p.every((x, j) => j === 0 || Math.abs(p[j-1] - x) <= g)).length;
+    $('keynote').textContent = (exam
+      ? `Loaded with the exam’s example (n = 4, maxgap = 2). Only perms with 0 and 3 next to each other are left out.`
+      : `Your run: n = ${n}, maxgap = ${g}.`) + ` Checked by listing every permutation: ${brute}${brute === total ? ' ✓' : ' ✗ mismatch'}.`;
+
+    const jumps = [['Start', 0]];
+    if (firstGap >= 0) jumps.push(['First gap skip', firstGap]);
+    if (firstUsed >= 0) jumps.push(['First used skip', firstUsed]);
+    if (foundIdx.length) jumps.push(['First count', foundIdx[0]]);
+    jumps.push(['Answer', S.length-1]);
+    jumps.sort((a,b) => a[1] - b[1]);
+    $('jumps').innerHTML = jumps.map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    const kk = s.k;
+    let pc = '', uc = '';
+    for (let j = 0; j < N; j++){
+      let c = 'cell';
+      const filled = kk !== null ? j < kk || (s.kind === 'place' && j === kk) || (s.kind === 'found') : s.fin ? false : false;
+      if (s.kind === 'place' && j === kk) c += ' new';
+      else if ((s.kind === 'gap' || s.kind === 'place') && kk > 0 && j === kk-1) c += ' prev';
+      if (kk !== null && j === kk && s.kind !== 'found') c += ' k';
+      if (!filled) c += ' unf';
+      pc += `<span class="cellwrap"><span class="ix">${j}</span><span class="${c}">${filled ? s.perm[j] : '·'}</span></span>`;
+      let u = 'cell';
+      if (s.used[j]) u += ' on';
+      if (s.i === j && s.kind === 'used') u += ' skip';
+      else if (s.i === j && s.kind !== 'undo') u += ' cand';
+      uc += `<span class="cellwrap"><span class="ix">${j}</span><span class="${u}">${s.used[j]}</span></span>`;
+    }
+    $('arrs').innerHTML = `<span class="aname">perm</span><span class="cells">${pc}</span><span class="aname">used</span><span class="cells">${uc}</span>`;
+
+    let ch = '';
+    if (kk !== null && s.kind !== 'found') ch += `<span class="chip">k = ${kk}</span>`;
+    if (s.i !== undefined && s.i !== null) ch += `<span class="chip">i = ${s.i}</span>`;
+    if (s.kind === 'used') ch += `<span class="chip no">used</span>`;
+    if (s.kind === 'gap') ch += `<span class="chip no">gap ${Math.abs(s.perm[kk-1]-s.i)} &gt; ${G}</span>`;
+    if (s.kind === 'place') ch += `<span class="chip ok">placed</span>`;
+    if (s.kind === 'found') ch += `<span class="chip ok">k = n → +1</span>`;
+    $('chips').innerHTML = ch;
+
+    $('frames').innerHTML = s.stack.length
+      ? s.stack.slice().reverse().map((f, j) => `<div class="frame${j === 0 ? ' top' : ''}"><span>k=${f.k}${f.i !== null && f.k < N ? `, i=${f.i}` : ''}</span><span>${f.k === N ? 'return 1' : `res=${f.res}`}</span></div>`).join('')
+      : `<span class="empty">${s.fin ? 'All calls returned.' : 'Not called yet.'}</span>`;
+    $('found').innerHTML = s.found.length
+      ? s.found.map((p, j) => `<span class="${s.kind === 'found' && j === s.found.length-1 ? 'newest' : ''}">${p}</span>`).join('')
+      : `<span class="empty">none yet</span>`;
+    $('res').innerHTML = `Count so far: <b>${s.found.length}</b>`;
+
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (isExam && s.fin && s.total === 12){ bd.textContent = 'Returns 12: all 24 orders minus the 12 with 0 and 3 adjacent ✓'; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+
+    document.querySelectorAll('.ln').forEach(el => {
+      el.classList.toggle('on', el.dataset.l === s.line);
+      el.classList.toggle('ctx', el.dataset.l !== s.line && s.ctx.includes(el.dataset.l));
+    });
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('nextFound').disabled = !foundIdx.some(x => x > cur);
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  $('nextFound').onclick = () => { const nx = foundIdx.find(x => x > cur); if (nx !== undefined) go(nx); };
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  function load(){
+    const n = Number($('nIn').value.trim()), g = Number($('gIn').value.trim());
+    if (!Number.isInteger(n) || n < 1 || n > 5){ $('err').textContent = 'n must be a whole number from 1 to 5 (n = 6 already means hundreds of steps).'; return; }
+    if (!Number.isInteger(g) || g < 0 || g > 9){ $('err').textContent = 'maxgap must be a whole number from 0 to 9.'; return; }
+    $('err').textContent = '';
+    build(n, g, n === 4 && g === 2);
+  }
+  $('load').onclick = load;
+  [$('nIn'), $('gIn')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
+
+  build(4, 2, true);
+})();
+</script>
+</body>
+</html>

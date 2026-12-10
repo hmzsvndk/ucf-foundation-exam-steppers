@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P1 Loop Tracer</title>
+<meta name="claude:search" content="An interactive step-through tracer for a two-pointer loop procedure from a data structures exam. Step forward and back one loop iteration at a time and watch the array boxes, the i and j pointers and the variables a, b, c and d change, with each assignment worked out in numbers. Looks like a marked exam answer sheet beside the pseudocode, with a trace table. Also lets you enter your own array and arguments.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep, precise, like a marked answer sheet
+   IDEA: the exam's own answer boxes, filled in with a red marking pen as the loop runs
+   PICTURE: the array boxes with i/j pointer tags, the a b c d boxes, the pseudocode lit by branch
+   COLOUR and TYPE: paper white, ink black, marking red for i/changes, blue for j; Source Serif titles, Plex Mono code
+   LAYOUT: board left, code right; stacks below 820px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--panel:light-dark(#f4f4f1,#1e2125);--ink:light-dark(#141414,#ececea);--mute:light-dark(#5d5d5a,#a3a3a0);--line:light-dark(#141414,#cfcfcc);--red:light-dark(#c8201a,#ff6b5e);--blue:light-dark(#1747b5,#7aa2ff);--hl:light-dark(#fff0b8,#4a3f12);--soft:light-dark(#e6e6e1,#2b2f34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px);max-width:1240px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:6px 0 0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.lbl{font-size:14px;color:var(--mute);margin:0 0 6px}
+.arr{display:grid;border:2px solid var(--line);width:max-content;max-width:100%}
+.arr .h{grid-row:2 / 4;display:flex;align-items:center;padding:0 12px;border-right:2px solid var(--line);font-family:"IBM Plex Mono",monospace;font-size:15px}
+.ptr{height:30px;display:flex;gap:3px;justify-content:center;align-items:end;padding-bottom:3px}
+.tag{font:600 13px "IBM Plex Mono",monospace;color:#fff;border-radius:4px;padding:1px 7px}
+.tag.i{background:var(--red)}.tag.j{background:var(--blue)}
+.v{font:600 clamp(20px,3.4vw,28px) "IBM Plex Mono",monospace;text-align:center;padding:4px 0;min-width:48px;border-right:1px solid var(--line);border-top:2px solid var(--line);transition:background .25s}
+.p{font:13px "IBM Plex Mono",monospace;text-align:center;border-top:1px solid var(--line);border-right:1px solid var(--line);color:var(--mute)}
+.v.ch{background:var(--hl);color:var(--red)}
+.vars{display:grid;grid-template-columns:repeat(4,auto);border:2px solid var(--line);width:max-content;max-width:100%;margin-top:18px}
+.vars div{display:flex}
+.vars .k{padding:6px 12px;border-right:1px solid var(--line);font:15px "IBM Plex Mono",monospace;display:flex;align-items:center}
+.vars .n{min-width:58px;padding:4px 10px;font:600 24px "IBM Plex Mono",monospace;text-align:center;border-right:2px solid var(--line);transition:background .25s}
+.vars div:last-child .n{border-right:0}
+.vars .n.ch{background:var(--hl);color:var(--red)}
+@media(max-width:420px){.vars{grid-template-columns:repeat(2,auto)}.vars div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>Tracing <code>P1(1, 6, 5)</code></h1>
+  <p>FE question 1 &middot; X = 8 6 2 7 4 5 &middot; one loop iteration per step</p>
+</header>
+
+<main class="band" style="padding-top:0">
+<div class="grid">
+<section>
+  <p class="lbl">Array X</p>
+  <div class="scroll"><div class="arr" id="arr"></div></div>
+  <div class="vars" id="vars"></div>
+<style>
+.step{margin-top:20px;border-left:4px solid var(--red);padding:4px 0 4px 16px}
+.step h2{font-size:22px}
+.step .cmp{margin:6px 0 8px}
+.step ol{margin:0;padding-left:0;list-style:none}
+.step li{font:15px/1.5 "IBM Plex Mono",monospace;padding:3px 0;overflow-wrap:anywhere}
+.step li small{font-family:"Source Sans 3",sans-serif;color:var(--red);font-size:14px;display:block}
+.step .exit{margin-top:8px;font-weight:600}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.ctl .main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.ctl span{color:var(--mute);font-size:15px}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.jump button{min-width:44px;padding:0 10px;font:14px "IBM Plex Mono",monospace}
+.jump button[aria-current=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.jump button.cp{border-color:var(--red)}
+</style>
+  <div class="step" id="step" aria-live="polite"></div>
+  <div class="ctl">
+    <button id="back">&larr; Back</button>
+    <button id="next" class="main">Next &rarr;</button>
+    <span id="count"></span>
+  </div>
+  <p class="lbl" style="margin-top:14px">Jump to</p>
+  <div class="jump" id="jump"></div>
+</section>
+<style>
+.code{background:var(--panel);border-radius:8px;padding:14px 0;font:14px/1.6 "IBM Plex Mono",monospace;overflow-x:auto}
+.code div{padding:0 16px;white-space:pre;border-left:4px solid transparent;color:var(--mute)}
+.code div.on{background:var(--hl);border-left-color:var(--red);color:var(--ink)}
+.code div.base{color:var(--ink)}
+.trap{margin-top:16px;font-size:15px}
+.trap li{margin:4px 0}
+</style>
+<aside>
+  <p class="lbl">Pseudocode &middot; lit lines ran this step</p>
+  <div class="code" id="code"></div>
+  <ul class="trap">
+    <li><b>c</b> and <b>d</b> add the value <em>after</em> X[i] or X[j] was changed on the line above.</li>
+    <li>Equal values: c gets +k, d gets &minus;k, and <b>both</b> pointers move.</li>
+    <li>The exit test runs only at the bottom of each pass.</li>
+  </ul>
+</aside>
+</div>
+</main>
+
+<style>
+.tbl{border-collapse:collapse;font:14px "IBM Plex Mono",monospace;margin-top:8px}
+.tbl th,.tbl td{border:1px solid var(--soft);padding:6px 10px;text-align:right;white-space:nowrap}
+.tbl th{font-family:"Source Sans 3",sans-serif;font-weight:600;background:var(--panel)}
+.tbl td:nth-child(2),.tbl td:last-child,.tbl th:last-child,.tbl th:nth-child(2){text-align:left}
+.tbl tr.cur td{background:var(--hl)}
+.tbl tr{cursor:pointer}
+</style>
+<section class="band" style="padding-top:0">
+  <h2 style="font-size:24px">Trace table</h2>
+  <p class="lbl" style="margin-top:4px">Values at the end of each pass. Tap a row to jump there.</p>
+  <div class="scroll"><table class="tbl" id="tbl"></table></div>
+</section>
+
+<style>
+.try{background:var(--panel)}
+.try form{display:grid;grid-template-columns:minmax(0,2fr) repeat(5,minmax(0,1fr)) auto;gap:10px;align-items:end;margin-top:12px}
+.try label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.try input{font-size:16px;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace;width:100%}
+.try .err{color:var(--red);margin:10px 0 0;min-height:1.5em}
+@media(max-width:820px){.try form{grid-template-columns:repeat(3,minmax(0,1fr))}.try form label:first-child{grid-column:1/-1}}
+</style>
+<section class="band try" style="max-width:none">
+ <div style="max-width:1240px;margin:0 auto">
+  <h2 style="font-size:24px">Try your own</h2>
+  <form id="f">
+    <label>Array X (comma or space separated)<input id="fx" value="8, 6, 2, 7, 4, 5"></label>
+    <label>i<input id="fi" type="number" value="1"></label>
+    <label>j<input id="fj" type="number" value="6"></label>
+    <label>k<input id="fk" type="number" value="5"></label>
+    <label>exit if i &gt;<input id="fe" type="number" value="5"></label>
+    <label>or j =<input id="ff" type="number" value="1"></label>
+    <button class="main" style="background:var(--ink);color:var(--bg);border-color:var(--ink)">Trace</button>
+  </form>
+  <p class="err" id="err"></p>
+  <button id="reset" type="button">Back to the exam question</button>
+ </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const CODE=[
+ ['procedure P1(i, j, k : integer)','base'],['   a, b, c, d : integer','base'],['',''],
+ ['   a ← 0;  b ← 0;  c ← 0;  d ← 0','init'],['',''],['   loop','base'],
+ ['      if (X[i] > X[j]) then','if'],
+ ['         a ← a + (X[i] - X[j])','gt'],['         X[i] ← X[i] - k','gt'],['         c ← c + X[i]','gt'],['         i ← i + 1','gt'],
+ ['      else if (X[j] > X[i]) then','elif'],
+ ['         b ← b + (X[j] - X[i])','lt'],['         X[j] ← X[j] + k','lt'],['         d ← d + X[j]','lt'],['         j ← j - 1','lt'],
+ ['      else','else'],
+ ['         c ← c + k','eq'],['         d ← d - k','eq'],['         i ← i + 1','eq'],['         j ← j - 1','eq'],
+ ['      endif','base'],['      exitif (i > E) OR (j = F)','exit'],['   endloop','base'],['endprocedure','base']];
+const EXAM={X:[8,6,2,7,4,5],i:1,j:6,k:5,E:5,F:1};
+let P,steps=[],cur=0,err='';
+
+function run(p){
+  const X=p.X.slice();let {i,j,k}=p,a=0,b=0,c=0,d=0;
+  const s=[{t:'Start',X:X.slice(),i,j,a,b,c,d,lines:['a, b, c, d all start at 0.'],cmp:`Called with i = ${i}, j = ${j}, k = ${k}.`,hl:['init'],chX:[],chV:[]}];
+  err='';
+  for(let it=1;it<=200;it++){
+    if(i<1||i>X.length||j<1||j>X.length){err=`Stopped: ${i<1||i>X.length?'i = '+i:'j = '+j} is outside X[1..${X.length}], so X[${i<1||i>X.length?i:j}] does not exist.`;break}
+    const xi=X[i-1],xj=X[j-1],L=[];let kind,cmp,chX=[],chV=[];
+    if(xi>xj){kind='gt';cmp=`X[${i}] = ${xi} > X[${j}] = ${xj} → first branch`;
+      L.push(`a ← ${a} + (${xi} - ${xj}) = ${a+xi-xj}`);a+=xi-xj;
+      X[i-1]=xi-k;L.push(`X[${i}] ← ${xi} - ${k} = ${X[i-1]}`);
+      L.push(`c ← ${c} + X[${i}] = ${c} + ${X[i-1]} = ${c+X[i-1]}|uses the new X[${i}]`);c+=X[i-1];
+      L.push(`i ← ${i} + 1 = ${i+1}`);chX=[i-1];chV=['a','c'];i++;
+    }else if(xj>xi){kind='lt';cmp=`X[${j}] = ${xj} > X[${i}] = ${xi} → else-if branch`;
+      L.push(`b ← ${b} + (${xj} - ${xi}) = ${b+xj-xi}`);b+=xj-xi;
+      X[j-1]=xj+k;L.push(`X[${j}] ← ${xj} + ${k} = ${X[j-1]}`);
+      L.push(`d ← ${d} + X[${j}] = ${d} + ${X[j-1]} = ${d+X[j-1]}|uses the new X[${j}]`);d+=X[j-1];
+      L.push(`j ← ${j} - 1 = ${j-1}`);chX=[j-1];chV=['b','d'];j--;
+    }else{kind='eq';cmp=`X[${i}] = ${xi} equals X[${j}] = ${xj} → else branch`;
+      L.push(`c ← ${c} + ${k} = ${c+k}`);c+=k;L.push(`d ← ${d} - ${k} = ${d-k}`);d-=k;
+      L.push(`i ← ${i} + 1 = ${i+1}`);L.push(`j ← ${j} - 1 = ${j-1}|both pointers move; the array is not changed`);i++;j--;chV=['c','d'];
+    }
+    const ex=i>p.E||j===p.F;
+    const exitT=`Exit test: i = ${i} > ${p.E}? ${i>p.E?'yes':'no'}. j = ${j} = ${p.F}? ${j===p.F?'yes':'no'}. → ${ex?'leave the loop. Done.':'loop again.'}`;
+    s.push({t:`Pass ${it}`,it,kind,X:X.slice(),i,j,a,b,c,d,lines:L,cmp,exitT,ex,chX,chV,
+      hl:kind==='gt'?['if','gt','exit']:kind==='lt'?['if','elif','lt','exit']:['if','elif','else','eq','exit']});
+    if(ex)break;
+    if(it===200)err='Stopped after 200 passes: this input never reaches the exit test.';
+  }
+  return s;
+}
+
+function render(){
+  const s=steps[cur],n=s.X.length;
+  const arr=$('arr');arr.style.gridTemplateColumns=`auto repeat(${n},minmax(44px,auto))`;
+  let h='<div></div>';
+  for(let q=1;q<=n;q++)h+=`<div class="ptr">${s.i===q?'<span class="tag i">i</span>':''}${s.j===q?'<span class="tag j">j</span>':''}</div>`;
+  h+='<div class="h">Array X</div>'+s.X.map((v,q)=>`<div class="v${s.chX.includes(q)?' ch':''}">${esc(v)}</div>`).join('');
+  h+=s.X.map((v,q)=>`<div class="p">${q+1}</div>`).join('');
+  arr.innerHTML=h;
+  $('vars').innerHTML=['a','b','c','d'].map(k=>`<div><span class="k">${k}</span><span class="n${s.chV.includes(k)?' ch':''}">${esc(s[k])}</span></div>`).join('');
+  const li=s.lines.map(l=>{const [x,note]=l.split('|');return `<li>${esc(x)}${note?`<small>${esc(note)}</small>`:''}</li>`}).join('');
+  const last=cur===steps.length-1;
+  $('step').innerHTML=`<h2>${esc(s.t)}${last&&s.ex?' · final answers':''}</h2><p class="cmp">${esc(s.cmp)}</p><ol>${li}</ol>`+
+    (s.exitT?`<p class="exit">${esc(s.exitT)}</p>`:'')+
+    (last&&err?`<p class="exit" style="color:var(--red)">${esc(err)}</p>`:'')+
+    (last&&s.ex?`<p class="exit" style="color:var(--red)">Part a: X = ${esc(s.X.join(' '))}<br>Part b: a = ${s.a}, b = ${s.b}, c = ${s.c}, d = ${s.d}</p>`:'');
+  $('code').innerHTML=CODE.map(([t,g])=>`<div class="${s.hl.includes(g)?'on':g==='base'?'base':''}">${esc(t.replace('E',P.E).replace('F',P.F))||' '}</div>`).join('');
+  $('back').disabled=cur===0;$('next').disabled=last;
+  $('count').textContent=`Step ${cur} of ${steps.length-1}`;
+  $('jump').innerHTML=steps.map((x,q)=>{const lab=q===0?'Start':q===steps.length-1&&x.ex?'End':String(q);const cp=x.kind==='eq'||(q===steps.length-1&&x.ex);
+    return `<button data-s="${q}" class="${cp?'cp':''}" aria-current="${q===cur}" title="${x.kind==='eq'?'Equal-values case':''}">${lab}${x.kind==='eq'?' =':''}</button>`}).join('');
+  [...$('tbl').rows].forEach((r,q)=>r.classList.toggle('cur',q-1===cur));
+}
+
+function table(){
+  const nm={gt:'X[i] > X[j]',lt:'X[j] > X[i]',eq:'equal'};
+  $('tbl').innerHTML='<tr><th>Pass</th><th>Case</th><th>i</th><th>j</th><th>a</th><th>b</th><th>c</th><th>d</th><th>X</th></tr>'+
+    steps.map((s,q)=>`<tr data-s="${q}"><td>${q||'-'}</td><td>${q?nm[s.kind]:'start'}</td><td>${s.i}</td><td>${s.j}</td><td>${s.a}</td><td>${s.b}</td><td>${s.c}</td><td>${s.d}</td><td>${esc(s.X.join(' '))}</td></tr>`).join('');
+}
+
+function load(p){P=p;steps=run(p);cur=0;table();render()}
+const go=q=>{cur=Math.max(0,Math.min(steps.length-1,q));render()};
+$('next').onclick=()=>go(cur+1);$('back').onclick=()=>go(cur-1);
+$('jump').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.s)};
+$('tbl').onclick=e=>{const r=e.target.closest('tr[data-s]');if(r)go(+r.dataset.s)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const X=$('fx').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  const nums=['fi','fj','fk','fe','ff'].map(id=>parseInt($(id).value,10));
+  if(!X.length||X.length>12||X.some(v=>!Number.isInteger(v))){$('err').textContent='Enter 1 to 12 whole numbers for X.';return}
+  if(nums.some(Number.isNaN)){$('err').textContent='i, j, k and the exit values must be whole numbers.';return}
+  $('err').textContent='';const [i,j,k,E,F]=nums;load({X,i,j,k,E,F});
+  document.querySelector('header p').textContent=`Your input · X = ${X.join(' ')} · P1(${i}, ${j}, ${k})`;
+  document.querySelector('header h1').innerHTML=`Tracing <code>P1(${i}, ${j}, ${k})</code>`;
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+$('reset').onclick=()=>{$('fx').value='8, 6, 2, 7, 4, 5';[['fi',1],['fj',6],['fk',5],['fe',5],['ff',1]].forEach(([id,v])=>$(id).value=v);$('err').textContent='';
+  document.querySelector('header p').textContent='FE question 1 · X = 8 6 2 7 4 5 · one loop iteration per step';
+  document.querySelector('header h1').innerHTML='Tracing <code>P1(1, 6, 5)</code>';load(EXAM)};
+load(EXAM);
+}
+</script>
+</body>
+</html>

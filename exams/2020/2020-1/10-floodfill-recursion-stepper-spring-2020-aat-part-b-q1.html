@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>floodfill Recursion Stepper (Spring 2020 AAT Part B Q1)</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#ffffff; --ink:#1d1d1b; --mute:#6b6b66; --line:#dddcd5;
+  --acc:#2f6fdb; --accbg:#e8f0fd; --ok:#1f8a4c; --okbg:#e5f5ec;
+  --bad:#c0392b; --badbg:#fbe9e7; --warn:#a86a00; --warnbg:#fff4dc;
+  --code:#f3f2ee; --hl:#fff1b8; --water:#3d8bd9; --waterbg:#cfe3f7;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#171716; --card:#21211f; --ink:#ecebe6; --mute:#9a9992; --line:#3a3a36;
+    --acc:#7aa7f5; --accbg:#1f2c45; --ok:#5cc98a; --okbg:#1a3326;
+    --bad:#ef7a6c; --badbg:#3d201c; --warn:#e6b04d; --warnbg:#3a2e12;
+    --code:#1b1b1a; --hl:#4a4119; --water:#6aaef0; --waterbg:#1d3550;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+pre.code{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+pre.code div{padding:0 10px;white-space:pre}
+pre.code div.cur{background:var(--hl)}
+pre.code .pts{color:var(--bad);font-weight:700}
+.stepinfo{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.stepn{color:var(--mute);font-size:13px}
+.title{font-weight:700;font-size:16px}
+.expl{margin:6px 0 0}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--accbg);border-radius:4px;font-size:14px}
+.rule.bad{border-color:var(--bad);background:var(--badbg)}
+.rule.ok{border-color:var(--ok);background:var(--okbg)}
+.rule.warn{border-color:var(--warn);background:var(--warnbg)}
+.score{font-weight:700}
+.score .got{color:var(--ok)}
+.viz{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:620px){.viz{grid-template-columns:auto 1fr}}
+.gridwrap{display:inline-block}
+.g{display:grid;gap:4px}
+.hdr{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);text-align:center;align-self:center}
+.cell{width:46px;height:46px;border:1.5px solid var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;font:700 16px ui-monospace,Menlo,Consolas,monospace;position:relative;transition:all .15s}
+.cell.fl{background:var(--waterbg);border-color:var(--water);color:var(--ink)}
+.cell.cur{outline:3px solid var(--acc);outline-offset:1px;z-index:2}
+.cell.nb-yes{outline:3px solid var(--ok);outline-offset:1px;z-index:2}
+.cell.nb-no{outline:3px dashed var(--bad);outline-offset:1px;z-index:2}
+.cell.stack::after{content:"";position:absolute;inset:3px;border:2px dotted var(--acc);border-radius:4px}
+.cell .arr{position:absolute;font-size:14px;color:var(--acc);font-weight:700}
+.oob{font-size:13px;color:var(--bad);margin-top:6px;min-height:20px}
+.stk h4{margin:0 0 6px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.frame{border:1px solid var(--line);border-radius:6px;padding:3px 8px;margin-bottom:4px;font:12.5px ui-monospace,Menlo,Consolas,monospace}
+.frame.top{border-color:var(--acc);background:var(--accbg)}
+.frame .d{color:var(--mute)}
+.legend{font-size:12px;color:var(--mute);margin-top:8px}
+.ans{border:2px solid var(--ok);background:var(--okbg);border-radius:8px;padding:10px;margin-top:10px;font-size:14px}
+textarea{font:13px ui-monospace,Menlo,Consolas,monospace;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%;min-height:110px}
+input[type=number]{font:inherit;font-size:14px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:60px}
+.small{font-size:13px;color:var(--mute)}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+ul.tip{margin:4px 0 0;padding-left:18px;font-size:14px}
+ul.tip li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>floodfill: water flows downhill (recursion on a grid)</h1>
+  <div class="sub">Spring 2020 Algorithms &amp; Analysis Tools Exam, Part B, Q1 (10 pts, DSN). Use Next/Back or the ← → keys.</div>
+
+  <div class="card"><div class="row" id="jumps"></div></div>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card">
+    <div class="stepinfo">
+      <span class="title" id="title"></span>
+      <span class="stepn" id="stepn"></span>
+    </div>
+    <p class="expl" id="expl"></p>
+    <div class="rule" id="rule"></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div class="row">
+        <button id="back">◀ Back</button>
+        <button id="next" class="primary">Next ▶</button>
+        <button id="skip">Next call ▶▶</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div class="score" id="score"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="viz">
+      <div>
+        <div class="gridwrap"><div class="g" id="grid"></div></div>
+        <div class="oob" id="oob"></div>
+      </div>
+      <div class="stk">
+        <h4>Call stack (top = running)</h4>
+        <div id="stack"></div>
+      </div>
+    </div>
+    <div class="legend">The numbers are elevations. Blue cells are flooded. Blue outline: the current call. Dotted: cells waiting on the call stack. Green outline: a lower neighbor (recurse). Red dashed: not lower (skip).</div>
+    <div id="final"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">What loses points</div>
+    <ul class="tip">
+      <li><b>Comparison backwards.</b> Water flows to a <b>lower</b> cell: <code>grid[nextR][nextC] &lt; grid[row][col]</code> (3 pts).</li>
+      <li><b>Swapping row and col</b> anywhere (−2 total). The prototype is <code>grid[][NUMCOLS]</code>, so the row comes first.</li>
+      <li><b>Forgetting the inbounds check</b> at the top (2 pts). The neighbor of an edge cell is outside the grid.</li>
+      <li>A <code>flooded</code> check isn't needed: elevation strictly drops on every call, so it can never loop. You won't lose points for adding one, though.</li>
+      <li>Safer habit: the answer key reads <code>grid[nextR][nextC]</code> before the next call checks bounds, so at an edge it reads outside the array. Writing <code>if (inbounds(nextR, nextC) &amp;&amp; grid[nextR][nextC] &lt; grid[row][col])</code> avoids that, and extra checks don't cost points.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="lbl" style="margin-bottom:6px">Try your own grid</div>
+    <textarea id="own">9 9 4 9 9
+9 6 7 5 9
+9 9 3 4 9
+9 9 2 1 9</textarea>
+    <div class="row" style="margin-top:6px">
+      start row <input type="number" id="sr" value="1" min="0">
+      col <input type="number" id="sc" value="2" min="0">
+      <button id="load" class="primary">Load</button>
+    </div>
+    <div class="small" style="margin-top:4px">One row per line, integers separated by spaces, up to 7×7. NUMROWS and NUMCOLS come from your grid.</div>
+  </div>
+</div>
+
+<script>
+var CODE=[
+  {t:"void floodfill(int grid[][NUMCOLS], int flooded[][NUMCOLS], int row, int col) {"},
+  {t:"    if (!inbounds(row, col)) return;", p:"// 2"},
+  {t:"    flooded[row][col] = 1;", p:"// 1"},
+  {t:"    for (int i=0; i<4; i++) {"},
+  {t:"        int nextR = row + DR[i];", p:"// 2"},
+  {t:"        int nextC = col + DC[i];", p:"// 2"},
+  {t:"        if (grid[nextR][nextC] < grid[row][col])", p:"// 3"},
+  {t:"            floodfill(grid, flooded, nextR, nextC);"},
+  {t:"    }"},
+  {t:"}"}
+];
+var DR=[-1,0,0,1], DC=[0,-1,1,0], DNAME=["N (up)","W (left)","E (right)","S (down)"], ARROW=["↑","←","→","↓"];
+var G=[[9,9,4,9,9],[9,6,7,5,9],[9,9,3,4,9],[9,9,2,1,9]], SR=1, SC=2;
+var steps=[], cur=0;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+function simulate(){
+  var R=G.length, C=G[0].length, out=[], fl=G.map(function(r){return r.map(function(){return 0;});});
+  var stack=[], pts=0, got={}, calls=0, visits={};
+  function inb(r,c){return r>=0&&r<R&&c>=0&&c<C;}
+  function snap(o){var s={fl:JSON.parse(JSON.stringify(fl)),stack:JSON.parse(JSON.stringify(stack)),pts:pts};for(var k in o)s[k]=o[k];out.push(s);}
+  function run(r,c){
+    calls++; if(calls>200) return;
+    stack.push({r:r,c:c,i:null});
+    if(!inb(r,c)){
+      snap({lines:[1],callStart:true,cur:null,title:"floodfill("+r+", "+c+"): out of bounds",
+        text:"("+r+", "+c+") is outside the grid, so return immediately.",rule:"The inbounds check is what stops recursion at the edges."});
+      stack.pop(); return;
+    }
+    var key=r+","+c; visits[key]=(visits[key]||0)+1;
+    var again=visits[key]>1;
+    fl[r][c]=1;
+    var add=""; var cp=null;
+    if(!got.top){got.top=1;pts+=3;add=" +2 pts (inbounds) +1 pt (mark flooded).";cp="first";}
+    snap({lines:[1,2],callStart:true,cur:[r,c],cp:cp||(again&&!got.again?"again":null),
+      title:"floodfill("+r+", "+c+"): elevation "+G[r][c]+(again?" (visited again)":""),
+      text:"In bounds, so mark flooded["+r+"]["+c+"] = 1."+add+(again?" This cell was already flooded through another path. Marking it again is harmless.":""),
+      rule:again?"No flooded check needed: every call goes strictly downhill, so it can't loop forever. Some cells just get visited twice.":"Mark the current cell first, then try all 4 directions.",
+      rcls:again?"warn":""});
+    if(again) got.again=1;
+    for(var i=0;i<4;i++){
+      stack[stack.length-1].i=i;
+      var nr=r+DR[i], nc=c+DC[i];
+      var add2="";
+      if(!got.next){got.next=1;pts+=4;add2=" +4 pts (nextR, nextC).";}
+      if(!inb(nr,nc)){
+        snap({lines:[4,5,6],cur:[r,c],dir:i,nb:null,oob:[nr,nc],
+          title:"("+r+", "+c+") → "+DNAME[i]+": ("+nr+", "+nc+") is off the grid",
+          text:"nextR = "+r+" + ("+DR[i]+") = "+nr+", nextC = "+c+" + ("+DC[i]+") = "+nc+". That's outside the grid."+add2,
+          rule:"The answer key reads grid["+nr+"]["+nc+"] here anyway (out of range). Adding inbounds(nextR, nextC) && to the if avoids that read. Either way, no water goes off the map.",
+          rcls:"warn"});
+        continue;
+      }
+      var lower=G[nr][nc]<G[r][c];
+      var add3="";
+      if(lower && !got.cmp){got.cmp=1;pts+=3;add3=" +3 pts (comparison).";}
+      snap({lines:lower?[4,5,6,7]:[4,5,6],cur:[r,c],dir:i,nb:[nr,nc],lower:lower,cp:(lower&&add3)?"cmp":null,
+        title:"("+r+", "+c+") → "+DNAME[i]+": "+G[nr][nc]+(lower?" < ":" ≥ ")+G[r][c]+(lower?" → recurse":" → skip"),
+        text:"nextR = "+r+" + ("+DR[i]+") = "+nr+", nextC = "+c+" + ("+DC[i]+") = "+nc+". grid["+nr+"]["+nc+"] = "+G[nr][nc]+" vs grid["+r+"]["+c+"] = "+G[r][c]+". "+(lower?"Lower, so water flows there: call floodfill("+nr+", "+nc+").":"Not lower, so water can't flow there.")+add2+add3,
+        rule:lower?"Recursive call: the current call pauses here until that one finishes.":"Strictly lower only. Equal elevation doesn't flood.",
+        rcls:lower?"ok":""});
+      if(lower) run(nr,nc);
+    }
+    stack.pop();
+    snap({lines:[9],cur:stack.length?[stack[stack.length-1].r,stack[stack.length-1].c]:null,retFrom:[r,c],
+      title:"floodfill("+r+", "+c+") returns",
+      text:"All 4 directions are checked. "+(stack.length?"Back to floodfill("+stack[stack.length-1].r+", "+stack[stack.length-1].c+"), which continues with its next direction.":"That was the first call, so we're done."),
+      rule:"A void function just returns. Its work is the flooded cells it marked."});
+  }
+  run(SR,SC);
+  var cnt=0; out[out.length-1].fl.forEach(function(r){r.forEach(function(x){cnt+=x;});});
+  snap({lines:[],cur:null,done:true,cp:"end",count:cnt,calls:calls,
+    title:"Done: "+cnt+" cells flooded",
+    text:"Every cell reachable by going strictly downhill from ("+SR+", "+SC+") is flooded. floodfill was called "+calls+" times.",
+    rule:"10 / 10: inbounds return (2), mark flooded (1), nextR (2), nextC (2), downhill comparison (3).",rcls:"ok"});
+  out[out.length-1].pts=10;
+  return out;
+}
+
+function build(){steps=simulate();cur=0;renderJumps();render();}
+function renderJumps(){
+  var J=document.getElementById("jumps"),h='<span class="lbl">Jump</span>',names={first:"First call (3)",cmp:"Neighbors + compare (7)",again:"Revisit",end:"Final"};
+  ["first","cmp","again","end"].forEach(function(c){for(var i=0;i<steps.length;i++)if(steps[i].cp===c){h+='<button data-i="'+i+'">'+names[c]+'</button>';break;}});
+  J.innerHTML=h;
+  J.querySelectorAll("button").forEach(function(b){b.onclick=function(){cur=+b.getAttribute("data-i");render();};});
+}
+function render(){
+  var s=steps[cur], R=G.length, C=G[0].length;
+  document.getElementById("code").innerHTML=CODE.map(function(l,i){
+    var t=esc(l.t); if(l.p) t+=new Array(Math.max(1,52-l.t.length)+1).join(" ")+'<span class="pts">'+l.p+'</span>';
+    return '<div'+(s.lines.indexOf(i)>=0?' class="cur"':'')+'>'+t+'</div>';}).join("");
+  document.getElementById("title").textContent=s.title;
+  document.getElementById("stepn").textContent="Step "+(cur+1)+" / "+steps.length;
+  document.getElementById("expl").textContent=s.text;
+  var r=document.getElementById("rule");r.textContent=s.rule;r.className="rule"+(s.rcls?" "+s.rcls:"");
+  document.getElementById("score").innerHTML='Points: <span class="got">'+s.pts+'</span> / 10';
+  document.getElementById("back").disabled=cur===0;
+  document.getElementById("next").disabled=cur===steps.length-1;
+  document.getElementById("skip").disabled=cur===steps.length-1;
+
+  var onStack={}; s.stack.forEach(function(f){onStack[f.r+","+f.c]=1;});
+  var GR=document.getElementById("grid"); GR.style.gridTemplateColumns="22px repeat("+C+",46px)";
+  var h='<div></div>'; for(var c=0;c<C;c++) h+='<div class="hdr">c'+c+'</div>';
+  for(var rr=0;rr<R;rr++){
+    h+='<div class="hdr">r'+rr+'</div>';
+    for(c=0;c<C;c++){
+      var cls="cell"; if(s.fl[rr][c]) cls+=" fl";
+      var isCur=s.cur&&s.cur[0]===rr&&s.cur[1]===c;
+      if(isCur) cls+=" cur"; else if(onStack[rr+","+c]) cls+=" stack";
+      if(s.nb&&s.nb[0]===rr&&s.nb[1]===c) cls+=s.lower?" nb-yes":" nb-no";
+      var ar=''; if(isCur&&s.dir!==undefined&&s.dir!==null){
+        var pos=[["top:-2px;left:50%;transform:translateX(-50%)"],["left:2px;top:50%;transform:translateY(-50%)"],["right:2px;top:50%;transform:translateY(-50%)"],["bottom:-2px;left:50%;transform:translateX(-50%)"]][s.dir];
+        ar='<span class="arr" style="'+pos+'">'+ARROW[s.dir]+'</span>';
+      }
+      h+='<div class="'+cls+'">'+G[rr][c]+ar+'</div>';
+    }
+  }
+  GR.innerHTML=h;
+  document.getElementById("oob").textContent = s.oob ? "↳ neighbor ("+s.oob[0]+", "+s.oob[1]+") is outside the "+R+"×"+C+" grid" : "";
+  var fr=s.stack.slice().reverse();
+  document.getElementById("stack").innerHTML = fr.length ? fr.map(function(f,i){
+    return '<div class="frame'+(i===0?' top':'')+'">floodfill('+f.r+', '+f.c+') <span class="d">'+(f.i===null?'':'i='+f.i+' '+ARROW[f.i])+'</span></div>';
+  }).join("") : '<div class="small">(empty)</div>';
+  document.getElementById("final").innerHTML = s.done ? '<div class="ans"><b>'+s.count+' flooded cells</b> (blue), from '+s.calls+' calls. Cells reached by two paths get flooded twice, which is harmless.</div>' : '';
+}
+document.getElementById("next").onclick=function(){if(cur<steps.length-1){cur++;render();}};
+document.getElementById("back").onclick=function(){if(cur>0){cur--;render();}};
+document.getElementById("reset").onclick=function(){cur=0;render();};
+document.getElementById("skip").onclick=function(){var k=cur+1;while(k<steps.length-1&&!steps[k].callStart&&!steps[k].done)k++;cur=Math.min(k,steps.length-1);render();};
+document.getElementById("load").onclick=function(){
+  var rows=document.getElementById("own").value.trim().split(/\n+/).map(function(l){return l.trim().split(/[\s,]+/).map(function(x){return parseInt(x,10);}).filter(function(x){return !isNaN(x);});}).filter(function(r){return r.length;}).slice(0,7);
+  if(!rows.length) return;
+  var C=Math.min(7,Math.min.apply(null,rows.map(function(r){return r.length;})));
+  rows=rows.map(function(r){return r.slice(0,C);});
+  var sr=+document.getElementById("sr").value, sc=+document.getElementById("sc").value;
+  if(!(sr>=0&&sr<rows.length&&sc>=0&&sc<C)){sr=0;sc=0;document.getElementById("sr").value=0;document.getElementById("sc").value=0;}
+  G=rows;SR=sr;SC=sc;build();
+};
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;
+  if(e.key==="ArrowRight")document.getElementById("next").click();
+  if(e.key==="ArrowLeft")document.getElementById("back").click();
+});
+build();
+</script>
+</body>
+</html>

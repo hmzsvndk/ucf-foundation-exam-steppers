@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime ratio solver (Summer 2021 AA-A2)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.score{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+.given{font-size:14px}
+.given b{font-family:Georgia,serif}
+.work{display:flex;flex-direction:column;gap:6px}
+.line{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:6px 10px;border-radius:7px;border-left:3px solid transparent}
+.line.on{background:var(--hlbg);border-left-color:var(--hl)}
+.line.hide{display:none}
+.m{font:17px Georgia,"Times New Roman",serif;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.15}
+.frac>span:first-child{border-bottom:1.5px solid var(--ink);padding:0 4px}
+.frac>span:last-child{padding:0 4px}
+.pts{font-size:11px;padding:0 7px;border-radius:9px;background:var(--code);color:var(--mute);white-space:nowrap}
+.pts.got{background:var(--okbg);color:var(--ok)}
+.ans{font-weight:700;color:var(--ok)}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input,select{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Runtime ratio: how many users fit?</h1>
+  <div class="sub">Summer 2021 · Algorithms &amp; Analysis Tools · Part A · Q2 (10 pts).</div>
+
+  <div class="panel given" id="given"></div>
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Your work on the exam <span class="score" id="score"></span></h2>
+    <div class="work" id="work"></div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Try your own</h2>
+    <div class="row">
+      <label>runtime<select id="fIn">
+        <option value="lg">O(lg n)</option><option value="n">O(n)</option><option value="nlg">O(n lg n)</option>
+        <option value="n2">O(n²)</option><option value="n3">O(n³)</option><option value="sqrt">O(√n)</option>
+      </select></label>
+      <label>known n<input id="n0In" value="10^4" style="width:90px"></label>
+      <label>known time<input id="t0In" value="10" style="width:70px"></label>
+      <label>find<select id="mIn"><option value="n">n for time…</option><option value="t">time for n…</option></select></label>
+      <label id="tgtLbl">target time<input id="tgtIn" value="20" style="width:90px"></label>
+      <label>unit<input id="uIn" value="ms" style="width:50px"></label>
+      <button id="run" class="primary">Solve</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const F = {
+  lg:   {name:'lg n',   f:n => Math.log2(n), sym:x => `lg ${x}`},
+  n:    {name:'n',      f:n => n,            sym:x => `${x}`},
+  nlg:  {name:'n lg n', f:n => n*Math.log2(n), sym:x => `${x} lg ${x}`},
+  n2:   {name:'n²',     f:n => n*n,          sym:x => `(${x})²`},
+  n3:   {name:'n³',     f:n => n*n*n,        sym:x => `(${x})³`},
+  sqrt: {name:'√n',     f:n => Math.sqrt(n), sym:x => `√${x}`},
+};
+const frac = (a,b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+const sup = (b,e) => `${b}<sup>${e}</sup>`;
+
+function parseN(s){
+  s = s.trim().replace(/\s+/g,'');
+  let m = s.match(/^(\d+(?:\.\d+)?)\^(\d+(?:\.\d+)?)$/);
+  if (m) return {v: Math.pow(+m[1], +m[2]), base:+m[1], exp:+m[2]};
+  m = s.match(/^(\d+(?:\.\d+)?)(?:e|E)(\d+)$/);
+  if (m && +m[1] === 1) return {v: Math.pow(10, +m[2]), base:10, exp:+m[2]};
+  if (/^\d+(\.\d+)?$/.test(s)) return {v:+s};
+  return null;
+}
+function fmtN(v, base){
+  for (const b of [base, 10, 2].filter(Boolean)){
+    const e = Math.log(v)/Math.log(b);
+    if (Math.abs(e - Math.round(e)) < 1e-9 && Math.round(e) >= 2) return sup(b, Math.round(e));
+  }
+  if (Number.isInteger(v) && v < 1e9) return v.toLocaleString();
+  if (v >= 1e6) return v.toExponential(3).replace(/e\+?(\d+)/, (_,e) => ` × 10<sup>${e}</sup>`);
+  return (+v.toPrecision(5)).toLocaleString();
+}
+const fmtT = t => (+t.toPrecision(5)).toString();
+
+let steps = [], cur = 0, isExam = true;
+
+function build(cfg){
+  const {fk, n0, t0, mode, tgt, unit} = cfg, fn = F[fk];
+  const N0 = fmtN(n0.v, n0.base);
+  steps = [];
+  const L = [];   // lines of work: {html, pts}
+  const add = (html, pts, cp, title, expl) => { L.push({html, pts}); steps.push({upto: L.length-1, cp, title, html:expl}); };
+
+  $('given').innerHTML = mode === 'n'
+    ? `<b>Given:</b> n = ${N0} takes ${t0} ${unit}. Runtime is O(${fn.name}). <b>Find:</b> the largest n that takes at most ${tgt} ${unit}.`
+    : `<b>Given:</b> n = ${N0} takes ${t0} ${unit}. Runtime is O(${fn.name}). <b>Find:</b> the time for n = ${fmtN(tgt.v, tgt.base)}.`;
+
+  steps.push({upto:-1, cp:'Start', title:'The plan', html:
+    `<p>Big-O hides a constant c. Write the time as c × ${fn.name}, put the known case and the unknown case in a ratio, and c cancels.</p>
+     <div class="rule">Ratio of times = ratio of f(n). That's the whole trick.</div>`});
+
+  add(`t(n) = c · ${fn.sym('n')}`, 2, 'Setup', 'Runtime = constant × function (2 pts)',
+    `<p>Let t(n) be the time for one query. O(${fn.name}) means <b>t(n) = c · ${fn.name}</b> for some constant c.</p>`);
+
+  if (mode === 'n'){
+    add(`Let n = the number of users that takes ${tgt} ${unit}`, 2, 'Variable', 'Name the unknown (2 pts)',
+      `<p>Give the answer a name so you can write an equation with it.</p>`);
+    const k = tgt / t0;
+    add(`${frac(`c · ${fn.sym('n')}`, `c · ${fn.sym(N0)}`)} = ${frac(`${tgt} ${unit}`, `${t0} ${unit}`)}`, 2, 'Equation', 'Set up the ratio (2 pts)',
+      `<p>New time over old time. The <b>c</b> cancels top and bottom, which is why you never need its value.</p>`);
+    // solve
+    let n;
+    if (fk === 'lg'){
+      const e = n0.base ? n0.exp : null;
+      n = Math.pow(n0.v, k);
+      if (n0.base){
+        add(`${frac(`lg n`, `${e} lg ${n0.base}`)} = ${fmtT(k)}`, 0, 'Solve', 'Simplify the log',
+          `<p>lg(${sup(n0.base,e)}) = ${e} lg ${n0.base} (pull the exponent out front).</p>`);
+        add(`lg n = ${fmtT(k*e)} lg ${n0.base} = lg ${sup(n0.base, fmtT(k*e))}`, 0, null, 'Multiply across',
+          `<p>Multiply both sides by ${e} lg ${n0.base}: ${fmtT(k)} × ${e} = ${fmtT(k*e)}. Then push the ${fmtT(k*e)} back into the exponent.</p>`);
+      } else {
+        add(`lg n = ${fmtT(k)} · lg ${N0} = lg (${N0})<sup>${fmtT(k)}</sup>`, 0, 'Solve', 'Multiply across',
+          `<p>Multiply both sides by lg ${N0}, then move ${fmtT(k)} into the exponent.</p>`);
+      }
+      add(`<span class="ans">n = ${fmtN(n, n0.base)}</span>`, 4, 'Answer', 'Same log on both sides → same inside (4 pts)',
+        `<p>lg n = lg X means n = X. So <b>n = ${fmtN(n, n0.base)}</b>.</p>
+         <div class="rule">Log shortcut: multiplying the time by k <b>raises n to the k-th power</b>. Here ${fmtT(k)}× the time means (${N0})<sup>${fmtT(k)}</sup>.</div>
+         <div class="trap">Don't answer 2 × 10<sup>4</sup>. That's the linear answer, and it's way too small for a log runtime.</div>`);
+    } else if (fk === 'nlg'){
+      // numeric solve
+      const target = k * fn.f(n0.v);
+      let lo = 1, hi = n0.v; while (fn.f(hi) < target) hi *= 2;
+      for (let it = 0; it < 200; it++){ const mid = (lo+hi)/2; if (fn.f(mid) < target) lo = mid; else hi = mid; }
+      n = lo;
+      add(`n lg n = ${fmtT(k)} · ${N0} lg ${N0}`, 0, 'Solve', 'Multiply across',
+        `<p>n lg n has no clean algebra inverse. Exams pick numbers that work out (often powers of 2), or you solve by trying values.</p>`);
+      add(`<span class="ans">n ≈ ${fmtN(Math.floor(n))}</span>`, 4, 'Answer', 'Solve numerically (4 pts)',
+        `<p>Trying values gives <b>n ≈ ${fmtN(Math.floor(n))}</b>.</p>`);
+    } else {
+      const p = {n:1, n2:2, n3:3, sqrt:0.5}[fk];
+      n = n0.v * Math.pow(k, 1/p);
+      const step = fk === 'n' ? `n = ${fmtT(k)} · ${N0}`
+        : fk === 'sqrt' ? `√n = ${fmtT(k)} · √${N0} → n = ${fmtT(k*k)} · ${N0}`
+        : `${fk==='n2'?'n²':'n³'} = ${fmtT(k)} · (${N0})${fk==='n2'?'²':'³'} → n = ${fk==='n2'?'√':'∛'}${fmtT(k)} · ${N0}`;
+      add(step, 0, 'Solve', 'Multiply across',
+        `<p>Multiply by the bottom, then undo the power on n.</p>`);
+      add(`<span class="ans">n ≈ ${fmtN(Number.isInteger(n) ? n : Math.floor(n), n0.base)}</span>`, 4, 'Answer', 'Answer (4 pts)',
+        `<p><b>n ≈ ${fmtN(Number.isInteger(n) ? n : Math.floor(n), n0.base)}</b>.</p>`);
+    }
+    const c = t0 / fn.f(n0.v);
+    steps.push({upto: L.length-1, cp:'Check', title:'Check by plugging back in',
+      html:`<p>c = ${t0} / (${fn.sym(N0)}) ≈ ${c.toPrecision(4)}. Then c · ${fn.sym(fmtN(Math.round(n), n0.base))} ≈ ${(c*fn.f(n)).toPrecision(4)} ${unit} ✓</p>
+        ${isExam ? `<div class="ok">✔ n = 10<sup>8</sup>, matches the answer key. 10/10.</div>` : ''}`});
+  } else {
+    const n1 = tgt;
+    add(`Let T = the time for n = ${fmtN(n1.v, n1.base)}`, 2, 'Variable', 'Name the unknown (2 pts)', `<p>Name the answer.</p>`);
+    add(`${frac('T', `${t0} ${unit}`)} = ${frac(`c · ${fn.sym(fmtN(n1.v, n1.base))}`, `c · ${fn.sym(N0)}`)}`, 2, 'Equation', 'Set up the ratio (2 pts)',
+      `<p>New time over old time = new f over old f. c cancels.</p>`);
+    const T = t0 * fn.f(n1.v) / fn.f(n0.v);
+    add(`<span class="ans">T ≈ ${fmtT(T)} ${unit}</span>`, 4, 'Answer', 'Answer (4 pts)',
+      `<p>T = ${t0} × ${(fn.f(n1.v)/fn.f(n0.v)).toPrecision(5)} ≈ <b>${fmtT(T)} ${unit}</b>.</p>`);
+  }
+  steps.L = L;
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], L = steps.L;
+  let pts = 0;
+  $('work').innerHTML = L.map((l,k) => {
+    const shown = k <= s.upto; if (shown) pts += l.pts;
+    return `<div class="line${k===s.upto?' on':''}${shown?'':' hide'}"><div class="m">${l.html}</div>${l.pts ? `<span class="pts${shown?' got':''}">${l.pts} pts</span>` : '<span></span>'}</div>`;
+  }).join('') || '<div style="color:var(--mute);font-size:14px">Press Next to start writing.</div>';
+  $('score').textContent = `${pts} / 10`;
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (['INPUT','SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+$('mIn').onchange = () => {
+  const isN = $('mIn').value === 'n';
+  $('tgtLbl').firstChild.textContent = isN ? 'target time' : 'new n';
+  $('tgtIn').value = isN ? '20' : '10^8';
+};
+$('run').onclick = () => {
+  const n0 = parseN($('n0In').value), t0 = +$('t0In').value, mode = $('mIn').value, unit = $('uIn').value.trim() || 'ms';
+  if (!n0 || n0.v < 2) { $('err').textContent = 'known n: a number like 10000, 10^4 or 2^20 (at least 2).'; return; }
+  if (!(t0 > 0)) { $('err').textContent = 'known time must be positive.'; return; }
+  let tgt;
+  if (mode === 'n'){ tgt = +$('tgtIn').value; if (!(tgt > 0)) { $('err').textContent = 'target time must be positive.'; return; } }
+  else { tgt = parseN($('tgtIn').value); if (!tgt || tgt.v < 2) { $('err').textContent = 'new n: like 10^8 or 2^30.'; return; } }
+  $('err').textContent = '';
+  const fk = $('fIn').value;
+  isExam = fk === 'lg' && n0.v === 1e4 && t0 === 10 && mode === 'n' && tgt === 20;
+  build({fk, n0, t0, mode, tgt, unit});
+};
+$('reset').onclick = () => {
+  $('fIn').value = 'lg'; $('n0In').value = '10^4'; $('t0In').value = '10'; $('mIn').value = 'n'; $('mIn').onchange(); $('uIn').value = 'ms';
+  $('err').textContent = ''; isExam = true; build(EXAM);
+};
+
+const EXAM = {fk:'lg', n0:{v:1e4, base:10, exp:4}, t0:10, mode:'n', tgt:20, unit:'ms'};
+build(EXAM);
+</script>
+</body>
+</html>

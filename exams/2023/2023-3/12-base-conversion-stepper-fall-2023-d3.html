@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Base conversion stepper (Fall 2023 D3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --ptr:#2357c6; --ptr-bg:#e3ebfb; --done:#1f7f6a; --done-bg:#dff3ee; --garb:#9aa3b2;
+  --g1:#e3ebfb; --g1b:#2357c6; --g2:#fde7d6; --g2b:#c25e12;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a;
+    --g1:#1d2a47; --g1b:#8fb0ff; --g2:#3a2716; --g2b:#f0a56a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a;
+  --g1:#1d2a47; --g1b:#8fb0ff; --g2:#3a2716; --g2b:#f0a56a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:960px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:960px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+main{max-width:960px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.pts{font-family:"Caveat",cursive;font-size:1.5rem;color:var(--red);margin-left:6px;white-space:nowrap}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.board{display:flex;flex-direction:column;gap:4px;overflow-x:auto}
+.ln{font-family:"IBM Plex Mono",monospace;font-size:.95rem;padding:3px 10px;border-radius:6px;white-space:pre;min-width:max-content}
+.ln.cur{background:var(--hl);color:var(--hl-ink)}
+.ln.ans{font-weight:600}
+.ln .u{border-bottom:2px solid var(--red);color:var(--red)}
+.ln.cur .u{color:var(--hl-ink)}
+sub{font-size:.7em}
+.bitsw{overflow-x:auto}
+.bits{display:flex;flex-direction:column;gap:6px;min-width:max-content}
+.brow{display:flex;gap:6px;align-items:stretch}
+.grp{display:flex;flex-direction:column;align-items:center;border-radius:6px;padding:3px 4px;border:1.5px solid}
+.grp.a{background:var(--g1);border-color:var(--g1b)}
+.grp.b{background:var(--g2);border-color:var(--g2b)}
+.grp.pad .b0{color:var(--garb)}
+.grp.dim{opacity:.35}
+.grp.now{box-shadow:0 0 0 3px var(--hl)}
+.b0{font-family:"IBM Plex Mono",monospace;font-size:.95rem;letter-spacing:2px}
+.dg{font-family:"IBM Plex Mono",monospace;font-size:.85rem;font-weight:600;margin-top:2px}
+.blabel{font-size:.78rem;color:var(--muted);margin-bottom:2px}
+.own{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.9rem}
+.own input{padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code);font-family:"IBM Plex Mono",monospace}
+.own .num{width:9em}.own .base{width:4em}
+.msg{color:var(--red);font-size:.85rem;min-height:1.2em;margin:6px 0 0}
+.tbl{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:4px;font-family:"IBM Plex Mono",monospace;font-size:.85rem}
+.tbl span{border:1px solid var(--rule);border-radius:4px;padding:1px 6px}
+.tbl span.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section D, Q3: base conversion</h1>
+  <p class="sub">Three tools: divide repeatedly (10 → b), expand by place value (b → 10), and regroup bits (between powers of 2).</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Work to write <span id="partName"></span></h2>
+    <div class="board" id="board"></div>
+  </section>
+  <section class="panel" id="bitPanel">
+    <h2>Bits</h2>
+    <div class="bitsw" id="bits"></div>
+  </section>
+  <section class="panel" id="hexPanel">
+    <h2>Hex digit → 4 bits</h2>
+    <div class="tbl" id="hexTbl"></div>
+  </section>
+  <section class="panel">
+    <h2>Try your own</h2>
+    <div class="own">
+      <label>number <input id="oNum" class="num" value="1234"></label>
+      <label>from base <input id="oFrom" class="base" type="number" min="2" max="16" value="10"></label>
+      <label>to base <input id="oTo" class="base" type="number" min="2" max="16" value="8"></label>
+      <button id="oGo">Step through it</button>
+      <button id="oExam">Back to the exam</button>
+    </div>
+    <p class="msg" id="msg"></p>
+  </section>
+</main>
+
+<script>
+const DIG='0123456789ABCDEF';
+const val=c=>DIG.indexOf(c.toUpperCase());
+const pow2=b=>[2,4,8,16].includes(b)?Math.log2(b):0;
+const S=(n,b)=>`${n}<sub>${b}</sub>`;
+const EXAM=[
+  {id:'a',num:'347',from:10,to:5,pts:'2 pts',key:'2342'},
+  {id:'b',num:'361',from:7,to:10,pts:'2 pts',key:'190'},
+  {id:'c',num:'3AD',from:16,to:2,pts:'3 pts',key:'001110101101'},
+  {id:'d',num:'247321',from:8,to:4,pts:'3 pts',key:'110323101'}];
+
+function toTen(num,b,part,steps,lines,final){
+  const d=[...num].map(val),L=d.length;
+  const terms=d.map((x,i)=>`${x}×${b}${L-1-i>0?'^'+(L-1-i):''}`.replace('^1','')).filter((_,i)=>true);
+  lines.push(`${S(num,b)} = ${d.map((x,i)=>`${x}×${b}<sup>${L-1-i}</sup>`).join(' + ')}`);
+  steps.push({part,lines:lines.slice(),title:`${S(num,b)} → base 10: expand by place value`,text:`The rightmost digit is worth ${b}<sup>0</sup> = 1, the next ${b}<sup>1</sup> = ${b}, and so on. Multiply each digit by its place value.`,rule:'Base b → 10: Σ digit × b<sup>position</sup>, positions counted from 0 on the right.'});
+  const vals=d.map((x,i)=>x*b**(L-1-i));
+  lines.push(`     = ${d.map((x,i)=>`${x}×${b**(L-1-i)}`).join(' + ')} = ${vals.join(' + ')}`);
+  steps.push({part,lines:lines.slice(),title:'Compute each term',text:`Powers of ${b}: ${d.map((_,i)=>b**(L-1-i)).join(', ')}.`,rule:'Write the powers out first so the multiplication is easy to check.'});
+  const tot=vals.reduce((a,c)=>a+c,0);
+  lines.push(`     = <span class="u">${tot}</span>${final?'':''}`);
+  steps.push({part,lines:lines.slice(),title:`= ${tot}`,text:`Add them up.`,rule:'Process line + answer: both are worth points.',ans:true});
+  return tot;
+}
+function fromTen(n,b,part,steps,lines){
+  if(n===0){lines.push(`0 in any base is 0`);steps.push({part,lines:lines.slice(),title:'Zero',text:'0 is 0 in every base.',rule:''});return '0'}
+  lines.push(`${b} | ${n}`);
+  steps.push({part,lines:lines.slice(),title:`${n} → base ${b}: divide by ${b} repeatedly`,text:`Each division gives a remainder; the remainders are the digits, last one first.`,rule:'10 → b: divide by b, keep remainders, read them bottom to top.'});
+  const rem=[];let q=n;
+  while(q>0){const r=q%b,nq=Math.floor(q/b);rem.push(r);
+    lines.push(`${b} | ${String(nq).padStart(String(n).length)}  R ${DIG[r]}`);
+    steps.push({part,lines:lines.slice(),title:`${q} ÷ ${b} = ${nq} R ${DIG[r]}`,text:`${q} = ${b}×${nq} + ${r}.${nq===0?' The quotient hit 0, so stop.':''}`,rule:'Keep dividing the quotient until it is 0.'});
+    q=nq}
+  const out=rem.slice().reverse().map(x=>DIG[x]).join('');
+  lines.push(`read remainders bottom → top: <span class="u">${out}</span>`);
+  steps.push({part,lines:lines.slice(),title:`Answer: ${S(out,b)}`,text:`The first remainder is the ones digit, so read from the last remainder up to the first: ${out}.`,rule:'Last remainder = leftmost digit.',ans:true});
+  return out;
+}
+function viaBits(num,from,to,part,steps,lines){
+  const k=pow2(from),m=pow2(to);const d=[...num.toUpperCase()];
+  const groups=d.map(c=>val(c).toString(2).padStart(k,'0'));
+  if(from!==2){
+    d.forEach((c,i)=>{
+      steps.push({part,lines:lines.concat([`${S(num,from)} = ${groups.slice(0,i+1).join(' ')}${i<d.length-1?' …':''}`]),bits:{src:groups,k,upto:i,now:i},hex:from===16?val(c):null,
+        title:`${c} → ${groups[i]}`,text:`${from} = 2<sup>${k}</sup>, so each base-${from} digit becomes exactly ${k} bits. ${c} = ${val(c)} = ${groups[i]}. Keep the leading zeros inside each group.`,rule:`Base 2<sup>k</sup> → 2: every digit becomes k bits.`});
+    });
+    lines.push(`${S(num,from)} = ${groups.join(' ')}<sub>2</sub>`);
+  }
+  let bits=groups.join('');
+  if(to===2){lines[lines.length-1]=lines[lines.length-1].replace(groups.join(' ')+'<sub>2</sub>','<span class="u">'+groups.join(' ')+'</span><sub>2</sub>');
+    steps.push({part,lines:lines.slice(),bits:{src:groups,k,upto:groups.length-1},title:`Answer: ${groups.join('')}`,text:`Just write the groups side by side. Leading zeros are fine.`,rule:'Hex ↔ binary is a pure lookup: 4 bits per hex digit.',ans:true});return bits}
+  const pad=(m-bits.length%m)%m;const padded='0'.repeat(pad)+bits;const tg=[];for(let i=0;i<padded.length;i+=m)tg.push(padded.slice(i,i+m));
+  lines.push(`regroup by ${m} from the right: ${tg.join(' ')}`);
+  steps.push({part,lines:lines.slice(),bits:{src:groups,k,tg,m,pad},title:`Regroup into ${m}-bit chunks from the right`,text:`${to} = 2<sup>${m}</sup>, so each base-${to} digit is ${m} bits. Start grouping at the RIGHT end; ${pad?`the leftmost chunk gets ${pad} padding zero${pad>1?'s':''}.`:'it divides evenly.'}`,rule:'Always group from the right: the ones place must line up.'});
+  const out=tg.map(g=>DIG[parseInt(g,2)]).join('').replace(/^0+(?=.)/,'');
+  lines.push(`= <span class="u">${out}</span><sub>${to}</sub>`);
+  steps.push({part,lines:lines.slice(),bits:{src:groups,k,tg,m,pad,show:true},title:`Answer: ${S(out,to)}`,text:`Read each chunk as a base-${to} digit: ${tg.map(g=>g+'→'+DIG[parseInt(g,2)]).join(', ')}. Leading zeros can be dropped.`,rule:'Between two powers of 2: go through base 2, never through base 10.',ans:true});
+  return out;
+}
+function convert(num,from,to,part){
+  const steps=[],lines=[];let out;
+  if(from===to){out=num;steps.push({part,lines:[num],title:'Same base',text:'Nothing to do.',rule:''})}
+  else if(pow2(from)&&pow2(to))out=viaBits(num,from,to,part,steps,lines);
+  else if(to===10)out=toTen(num,from,part,steps,lines);
+  else if(from===10)out=fromTen(parseInt(num,10),to,part,steps,lines);
+  else{const t=toTen(num,from,part,steps,lines);lines.push('');out=fromTen(t,to,part,steps,lines);steps.forEach(s=>s.via=true)}
+  return {steps,out};
+}
+
+const $=id=>document.getElementById(id);let steps=[],k=0,examMode=true;
+function buildExam(){
+  steps=[];examMode=true;
+  EXAM.forEach(p=>{const r=convert(p.num,p.from,p.to,p);r.steps[0].cp=p.id;r.steps.at(-1).check=r.out===p.key||r.out.replace(/^0+/,'')===p.key.replace(/^0+/,'');steps.push(...r.steps)});
+  setJumps();k=0;render();
+}
+function setJumps(){
+  const b=steps.map((s,i)=>s.cp?'<button data-i="'+i+'">('+s.cp+')</button>':'').join('');
+  $('jumps').innerHTML=b;$('jumps').querySelectorAll('button').forEach(x=>x.onclick=()=>{k=+x.dataset.i;render()});
+}
+function render(){
+  const s=steps[k],p=s.part;
+  const head=examMode?`(${p.id}) ${S(p.num,p.from)} → base ${p.to}`:`${S(p.num,p.from)} → base ${p.to}`;
+  $('explain').innerHTML='<h3>'+s.title+(examMode&&s.cp?'<span class="pts">'+p.pts+'</span>':'')+'</h3><p>'+s.text+'</p><div class="rule"><b>Rule</b>'+s.rule+'</div>'+(s.ans&&examMode?'<p style="margin:10px 0 0;font-weight:600;color:var(--done)">'+(s.check?'Matches the answer key ✓':'')+'</p>':'');
+  $('partName').innerHTML='for '+head;
+  $('board').innerHTML=s.lines.map((l,i)=>'<div class="ln'+(i===s.lines.length-1?' cur':'')+(s.ans&&i===s.lines.length-1?' ans':'')+'">'+(l||' ')+'</div>').join('');
+  const B=s.bits;$('bitPanel').style.display=B?'':'none';
+  if(B){
+    let h='<div class="bits"><div><div class="blabel">base '+p.from+' digits → '+B.k+' bits each</div><div class="brow">';
+    B.src.forEach((g,i)=>{const dim=B.upto!==undefined&&i>B.upto;h+='<div class="grp '+(i%2?'b':'a')+(dim?' dim':'')+(B.now===i?' now':'')+'"><span class="b0">'+(dim?'·'.repeat(B.k):g)+'</span><span class="dg">'+p.num.toUpperCase()[i]+'</span></div>'});
+    h+='</div></div>';
+    if(B.tg){h+='<div><div class="blabel">regrouped by '+B.m+' from the right'+(B.pad?' ('+B.pad+' padding zero'+(B.pad>1?'s':'')+')':'')+'</div><div class="brow">';
+      B.tg.forEach((g,i)=>{h+='<div class="grp '+(i%2?'b':'a')+(i===0&&B.pad?' pad':'')+'"><span class="b0">'+g+'</span><span class="dg">'+(B.show?DIG[parseInt(g,2)]:'?')+'</span></div>'});h+='</div></div>'}
+    $('bits').innerHTML=h+'</div>';
+  }
+  const hx=p.from===16||p.to===16;$('hexPanel').style.display=hx?'':'none';
+  if(hx)$('hexTbl').innerHTML=[...DIG].map((c,i)=>'<span class="'+(s.hex===i?'on':'')+'">'+c+' = '+i.toString(2).padStart(4,'0')+'</span>').join('');
+  $('count').textContent=(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  const cps=steps.map((x,i)=>x.cp?i:-1).filter(i=>i>=0);let cur=-1;cps.forEach(i=>{if(i<=k)cur=i});
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===cur));
+}
+$('oGo').onclick=()=>{
+  const num=$('oNum').value.trim().toUpperCase(),f=parseInt($('oFrom').value,10),t=parseInt($('oTo').value,10);
+  if(!(f>=2&&f<=16&&t>=2&&t<=16)){$('msg').textContent='Bases must be 2 to 16.';return}
+  if(!num||[...num].some(c=>val(c)<0||val(c)>=f)){$('msg').textContent=`Every digit must be valid in base ${f} (0–${DIG[f-1]}).`;return}
+  if(num.length>14){$('msg').textContent='Keep it to 14 digits or fewer.';return}
+  $('msg').textContent='';examMode=false;const r=convert(num,f,t,{num,from:f,to:t});r.steps[0].cp='yours';steps=r.steps;
+  $('jumps').innerHTML='';k=0;render();
+};
+$('oExam').onclick=buildExam;
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<steps.length-1){k++;render()}};
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input'))return;
+  if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('back').click();
+});
+buildExam();
+</script>
+</body>
+</html>

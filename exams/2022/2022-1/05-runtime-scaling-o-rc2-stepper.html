@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime Scaling — O(rc²) Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#d9d9d4;--acc:#2f5bd3;--accbg:#e9effc;--hl:#fff1b8;--hlb:#d9a900;--bad:#c62828;--ok:#1f8a4c;--okbg:#e7f6ee;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1d1d20;--ink:#ececef;--mute:#9a9aa2;--line:#3a3a40;--acc:#7da2ff;--accbg:#1f2a44;--hl:#4a3d0a;--hlb:#d6a800;--bad:#ff6b6b;--ok:#4cc27f;--okbg:#173225}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;font-weight:600}
+.key{border-left:3px solid var(--acc);padding-left:10px;font-size:14px}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.count{color:var(--mute);font-size:13px;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{font-size:12.5px;padding:3px 9px}
+.btns button.cur{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:10px}
+.seg button{border:none;border-radius:0;font-size:13px;padding:5px 12px}
+.seg button.cur{background:var(--acc);color:#fff}
+.exp h2{font-size:16px;margin:0 0 4px}
+.exp p{margin:0}
+.work{font:15px/2 var(--mono)}
+.wl{padding:2px 8px;border-radius:6px;border:1px solid transparent;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.wl.now{background:var(--hl);border-color:var(--hlb)}
+.wl.future{visibility:hidden}
+.wl .pt{margin-left:auto;font:600 12px system-ui,sans-serif;color:var(--acc)}
+.final{color:var(--ok);font-weight:700}
+sup{font-size:.7em}
+.given{font:14px var(--mono);display:grid;grid-template-columns:auto auto auto auto;gap:2px 16px;max-width:380px}
+.given .h{font:600 11px system-ui,sans-serif;color:var(--mute);text-transform:uppercase}
+.try .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px}
+.try input{font:13px var(--mono);width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);margin:2px 0 6px}
+.try label{font-size:12.5px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>O(rc²) runtime — step through the math</h1>
+  <div class="sub">FE Spring 2022 · Section C Q2 (ANL Algorithm Analysis, 10 pts) · checked against the answer key · ← / → keys work</div>
+
+  <div class="card key"><b>The recipe:</b> write T = M·(the big-O expression), plug in the known run to find M, then plug in the new size. Write all four parts — each one is graded.</div>
+
+  <div class="card">
+    <div class="label">Given</div>
+    <div class="given" id="given"></div>
+  </div>
+
+  <div class="card">
+    <div class="seg"><button id="mExam" class="cur">Exam method (find M)</button><button id="mRatio">Shortcut (ratio)</button></div>
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <span class="count" id="count"></span>
+      <button id="next" class="pri">Next ▶</button>
+    </div>
+    <div class="btns" id="jumps"></div>
+  </div>
+
+  <div class="card exp" id="exp"></div>
+
+  <div class="card">
+    <div class="label">Your exam work</div>
+    <div class="work" id="work"></div>
+  </div>
+
+  <div class="card try">
+    <div class="label">Try your own — T = M · r<sup>a</sup> · c<sup>b</sup></div>
+    <div class="grid">
+      <div><label>r₁</label><input id="r1" value="200"></div>
+      <div><label>c₁</label><input id="c1" value="500"></div>
+      <div><label>time₁ (sec)</label><input id="t1" value="5"></div>
+      <div><label>r₂</label><input id="r2" value="800"></div>
+      <div><label>c₂</label><input id="c2" value="300"></div>
+      <div></div>
+      <div><label>power of r (a)</label><input id="pa" value="1"></div>
+      <div><label>power of c (b)</label><input id="pb" value="2"></div>
+    </div>
+    <button id="load" class="pri">Load</button>
+    <button id="reset">Exam numbers</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const EX = {r1: 200, c1: 500, t1: 5, r2: 800, c2: 300, a: 1, b: 2};
+let P = Object.assign({}, EX), method = "exam", steps = [], cur = 0;
+
+const SUP = {"-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+const sup = n => String(n).split("").map(ch => SUP[ch] || ch).join("");
+const num = x => {
+  if (Number.isInteger(x) && Math.abs(x) < 1e15) return x.toLocaleString("en-US");
+  return +x.toPrecision(6) + "";
+};
+const sci = x => {
+  if (x === 0) return "0";
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  const m = +(x / Math.pow(10, e)).toPrecision(4);
+  if (e >= -2 && e <= 6) return num(+x.toPrecision(6));
+  return (m === 1 ? "" : m + " × ") + "10" + sup(e);
+};
+const pw = (base, p) => p === 1 ? `${base}` : p === 0 ? "" : `${base}${sup(p)}`;
+const term = (r, c) => [pw(r, P.a), pw(c, P.b)].filter(Boolean).join("·");
+
+function build(){
+  const {r1, c1, t1, r2, c2, a, b} = P;
+  const f1 = Math.pow(r1, a) * Math.pow(c1, b);
+  const f2 = Math.pow(r2, a) * Math.pow(c2, b);
+  const M = t1 / f1;
+  const T2 = M * f2;
+  const ans = T2.toFixed(1);
+  const S = [];
+  const L = [];
+  const add = (html, pt) => L.push({html, pt});
+  const snap = (title, text, tag) => S.push({title, text, tag, shown: L.length});
+  const Tf = `T(r, c) = M·${pw("r", a)}${pw("c", b) ? "·" + pw("c", b) : ""}`;
+
+  if (method === "exam"){
+    add(`${Tf}`, "");
+    snap("Model the runtime", `O(${pw("r", a)}${pw("c", b)}) means the time is some constant M times ${pw("r", a)}${pw("c", b) ? "·" + pw("c", b) : ""}. M is the "speed of the computer" — unknown for now.`, "Start");
+    add(`T(${r1}, ${c1}) = M·${term(r1, c1)} = ${t1} sec`, "2 pts");
+    snap("Plug in the known run", `Use the given run (r = ${r1}, c = ${c1}, ${t1} sec). This line is the "setting up the equation with the constant" points.`, "Set up");
+    add(`${num(f1)}·M = ${t1} sec`, "");
+    snap("Multiply it out", `${term(r1, c1)} = ${num(f1)}.`);
+    add(`M = ${t1} / ${num(f1)} = ${sci(M)} sec`, "2 pts");
+    snap("Solve for M", `Divide both sides. M = ${sci(M)} seconds per unit of work.`, "Find M");
+    add(`T(${r2}, ${c2}) = (${sci(M)})·${term(r2, c2)}`, "2 pts");
+    snap("Set up the new run", `Same formula, new size: r = ${r2}, c = ${c2}.`, "New run");
+    add(`= (${sci(M)})·(${num(f2)})`, "");
+    snap("Multiply the sizes", `${term(r2, c2)} = ${num(f2)}.`);
+    add(`= <span class="final">${ans} seconds</span>`, "4 pts");
+    snap(`Answer: ${ans} seconds`, `Exactly one digit after the decimal point, as asked.`, "Answer");
+  } else {
+    const rr = r2 / r1, cr = c2 / c1;
+    add(`T₂ / T₁ = (r₂/r₁)${a === 1 ? "" : sup(a)} · (c₂/c₁)${b === 1 ? "" : sup(b)}`, "");
+    snap("Ratio idea", `M cancels when you divide the two runs, so you never need to compute it. Good for checking your answer fast.`, "Start");
+    add(`= (${r2}/${r1})${a === 1 ? "" : sup(a)} · (${c2}/${c1})${b === 1 ? "" : sup(b)}`, "");
+    snap("Plug in", `Put the new size on top, the old one on the bottom.`);
+    add(`= ${+Math.pow(rr, a).toPrecision(6)} · ${+Math.pow(cr, b).toPrecision(6)} = ${+(Math.pow(rr, a) * Math.pow(cr, b)).toPrecision(6)}`, "");
+    snap("Simplify", `${r2}/${r1} = ${+rr.toPrecision(6)}${a !== 1 ? `, to the ${a}` : ""}; ${c2}/${c1} = ${+cr.toPrecision(6)}, ${b === 2 ? "squared" : `to the ${b}`} = ${+Math.pow(cr, b).toPrecision(6)}.`, "Ratio");
+    add(`T₂ = ${t1} · ${+(f2 / f1).toPrecision(6)} = <span class="final">${ans} seconds</span>`, "");
+    snap(`Answer: ${ans} seconds`, `Same answer. On the exam still write the M method — the rubric gives points for finding M.`, "Answer");
+  }
+  S.lines = L;
+  return S;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length - 1;
+  document.getElementById("exp").innerHTML = `<h2>${s.title}</h2><p>${s.text}</p>`;
+  document.getElementById("work").innerHTML = steps.lines.map((l, k) =>
+    `<div class="wl${k === s.shown - 1 ? " now" : k >= s.shown ? " future" : ""}"><span>${l.html}</span><span class="pt">${l.pt}</span></div>`).join("");
+  let tagIdx = 0;
+  steps.forEach((x, k) => { if (x.tag && k <= cur) tagIdx = k; });
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("cur", +b.dataset.k === tagIdx));
+}
+
+function load(){
+  steps = build(); cur = 0;
+  const {r1, c1, t1, r2, c2} = P;
+  document.getElementById("given").innerHTML =
+    `<span class="h">run</span><span class="h">r</span><span class="h">c</span><span class="h">time</span>` +
+    `<span>known</span><span>${r1}</span><span>${c1}</span><span>${t1} sec</span>` +
+    `<span>new</span><span>${r2}</span><span>${c2}</span><span>?</span>`;
+  document.getElementById("jumps").innerHTML = steps.map((s, k) => s.tag ? `<button data-k="${k}">${s.tag}</button>` : "").join("");
+  document.querySelectorAll("#jumps button").forEach(b => b.onclick = () => { cur = +b.dataset.k; render(); });
+  render();
+}
+
+const setM = m => { method = m;
+  document.getElementById("mExam").classList.toggle("cur", m === "exam");
+  document.getElementById("mRatio").classList.toggle("cur", m === "ratio"); load(); };
+document.getElementById("mExam").onclick = () => setM("exam");
+document.getElementById("mRatio").onclick = () => setM("ratio");
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+const ids = ["r1","c1","t1","r2","c2","pa","pb"];
+document.getElementById("load").onclick = () => {
+  const err = document.getElementById("err");
+  const v = ids.map(id => Number(document.getElementById(id).value));
+  if (v.some(x => !isFinite(x) || x <= 0) && !(v[5] === 0 || v[6] === 0)) return err.textContent = "Use positive numbers.";
+  if (v.slice(0, 5).some(x => !(x > 0))) return err.textContent = "Sizes and time must be positive.";
+  if (![v[5], v[6]].every(x => Number.isInteger(x) && x >= 0 && x <= 4)) return err.textContent = "Powers must be whole numbers 0–4.";
+  err.textContent = "";
+  P = {r1: v[0], c1: v[1], t1: v[2], r2: v[3], c2: v[4], a: v[5], b: v[6]};
+  load(); window.scrollTo({top:0, behavior:"smooth"});
+};
+document.getElementById("reset").onclick = () => {
+  P = Object.assign({}, EX);
+  ["r1","c1","t1","r2","c2"].forEach(k => document.getElementById(k).value = EX[k]);
+  document.getElementById("pa").value = EX.a; document.getElementById("pb").value = EX.b;
+  document.getElementById("err").textContent = ""; load();
+};
+load();
+</script>
+</body>
+</html>

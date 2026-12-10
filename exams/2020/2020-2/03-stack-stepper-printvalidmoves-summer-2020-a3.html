@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stack Stepper — printValidMoves (Summer 2020 A3)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --bad:#b91c1c; --bad-bg:#fdecec; --disk:#9db4e8; --disk-bg:#eef4ff; --soft:#f5f3ee;
+    --src:#2563eb; --dst:#7c3aed;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --bad:#f87171; --bad-bg:#3a1a1a; --disk:#4c6699; --disk-bg:#1d2738; --soft:#2a2a2d;
+      --src:#60a5fa; --dst:#a78bfa;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  pre.code{margin:0;font:13px/1.6 var(--mono);overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .slot{border-bottom:2px solid var(--bad);color:var(--bad)}
+  .slot sup{font-size:9px;color:var(--muted);margin-right:1px}
+  .slot.on{background:var(--bad-bg);font-weight:700}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .row .tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+  .row button{font-size:12px;padding:4px 9px}
+  .row button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  /* towers */
+  .towers{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .tower{flex:1 1 0;min-width:96px;max-width:160px;display:flex;flex-direction:column;align-items:center}
+  .tag2{height:18px;font:11px var(--mono);font-weight:700}
+  .tag2 .s{color:var(--src)} .tag2 .d{color:var(--dst)}
+  .pole{position:relative;width:100%;height:150px;display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;padding-bottom:2px;border-bottom:3px solid var(--muted)}
+  .pole::before{content:"";position:absolute;bottom:0;top:6px;left:50%;width:3px;margin-left:-1.5px;background:var(--line);z-index:0}
+  .disk{position:relative;z-index:1;height:22px;margin-top:2px;border-radius:5px;border:1.5px solid var(--disk);background:var(--disk-bg);font:12px var(--mono);font-weight:700;display:flex;align-items:center;justify-content:center}
+  .disk.top{border-width:2.5px}
+  .tower.src .disk.top{border-color:var(--src);box-shadow:0 0 0 2px color-mix(in srgb, var(--src) 25%, transparent)}
+  .tower.dst .disk.top{border-color:var(--dst);box-shadow:0 0 0 2px color-mix(in srgb, var(--dst) 25%, transparent)}
+  .tname{font:12px var(--mono);margin-top:4px;color:var(--muted)}
+  .tower.src .tname{color:var(--src);font-weight:700}
+  .tower.dst .tname{color:var(--dst);font-weight:700}
+  .emptylbl{position:relative;z-index:1;font:11px var(--mono);color:var(--muted);background:var(--card);padding:0 3px;margin-bottom:4px}
+
+  .grid{display:grid;gap:3px;margin-top:6px;font:12px var(--mono)}
+  .grid div{border:1px solid var(--line);border-radius:4px;text-align:center;padding:3px 0}
+  .grid .h{border:none;color:var(--muted)}
+  .grid .y{background:var(--ok-bg);color:var(--ok);font-weight:700}
+  .grid .n{color:var(--muted)}
+  .grid .c{outline:2px solid var(--accent)}
+  .grid .u{color:var(--line)}
+
+  .cond{font:13px var(--mono);background:var(--soft);border-radius:6px;padding:6px 8px;margin:6px 0;overflow-x:auto;white-space:pre-wrap}
+  .T{color:var(--ok);font-weight:700} .F{color:var(--bad);font-weight:700} .sk{color:var(--muted)}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .slotpill{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:1px 8px;margin-left:6px}
+  code{font-family:var(--mono);font-size:.92em}
+  .out{font:12.5px var(--mono);background:var(--soft);border-radius:6px;padding:6px 8px;min-height:30px;white-space:pre-wrap}
+  .out .new{color:var(--ok);font-weight:700}
+
+  table.key{width:100%;border-collapse:collapse;font-size:14px}
+  table.key td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:top}
+  table.key td:first-child{color:var(--muted);width:30px;font:12px var(--mono)}
+  table.key td:nth-child(2){font:13px var(--mono);color:var(--bad)}
+  .trap{font-size:14px;margin:6px 0}
+  details summary{cursor:pointer;font-weight:600}
+
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:230px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>printValidMoves — Towers of Hanoi with stacks (10 pts)</h1>
+  <div class="sub">Summer 2020 · Part A · Q3 · DSN (Stacks) · slots: 3 + 3 + 4 · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Code (red = the 3 slots)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"><span class="tag">Jump</span></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Towers <span style="text-transform:none;letter-spacing:0">— <b style="color:var(--src)">i = from</b>, <b style="color:var(--dst)">j = to</b></span></div>
+    <div class="towers" id="towers"></div>
+    <div class="label" style="margin-top:12px">Every (i, j) pair — ✓ printed</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <div class="label">Output so far</div>
+    <div class="out" id="out"></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>Slot answers</summary>
+      <table class="key">
+        <tr><td>3 pt</td><td>isEmpty(&amp;towers[i])</td><td>Nothing to move from tower i → skip.</td></tr>
+        <tr><td>3 pt</td><td>isEmpty(&amp;towers[j])</td><td>Any disk can go on an empty tower.</td></tr>
+        <tr><td>4 pt</td><td>peek(&amp;towers[i]) &lt; peek(&amp;towers[j])</td><td>The disk you move must be smaller than j's top disk.</td></tr>
+      </table>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Point traps</summary>
+      <div class="trap">• Comparison flipped: <code>peek(i) &gt; peek(j)</code> lets you put big disks on small ones.</div>
+      <div class="trap">• <code>&amp;&amp;</code> instead of <code>||</code>: an empty tower j would never be a valid target.</div>
+      <div class="trap">• <code>isEmpty(j)</code> must come <b>before</b> the peek. Otherwise you peek an empty stack and get a random value. <code>||</code> stops early when j is empty.</div>
+      <div class="trap">• Pass the address: <code>&amp;towers[i]</code>. The functions take <code>stack*</code>, and <code>towers[i]</code> is a <code>stack</code>.</div>
+      <div class="trap">• You don't need an <code>i != j</code> check. When i == j, the tower isn't empty and <code>x &lt; x</code> is false, so nothing prints.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own towers</div>
+    <div class="try">
+      <label>bottom → top, towers split by |<input type="text" id="inT" value="4 1 | 3 2 |"></label>
+      <button id="load">Load &amp; restart</button>
+    </div>
+    <div class="hint">Example: <code>5 2 1 | 4 3 | | </code> = 3 towers. Each tower must get smaller going up. Use radii 1..n, each once. 2–5 towers.</div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const S=(n,t)=>({s:n,t});
+const CODE=[
+ ["void printValidMoves(stack towers[], int numTowers) {"],
+ ["  for (int i=0; i<numTowers; i++) {"],
+ ["    for (int j=0; j<numTowers; j++) {"],
+ ["      if ( ",S(1,"isEmpty(&towers[i])")," ) continue;"],
+ ["      if ( ",S(2,"isEmpty(&towers[j])")," ||"],
+ ["           ",S(3,"peek(&towers[i]) < peek(&towers[j])")," )"],
+ ["        printf(\"Valid Move from tower %d to tower %d.\\n\", i, j);"],
+ ["    }"],
+ ["  }"],
+ ["}"]
+];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const B=v=>v?'<span class="T">true</span>':'<span class="F">false</span>';
+const $=id=>document.getElementById(id);
+
+let T=[[4,1],[3,2],[]], STEPS=[], step=0;
+
+function build(T){
+  const n=T.length, st=[], out=[], res={};
+  const top=k=>T[k][T[k].length-1];
+  st.push({i:null,j:null,lines:[0],slots:[],tags:["Start"],out:[],res:{},
+    title:`Call: printValidMoves(towers, ${n})`,
+    body:`<p>Try every pair: move the top disk of tower <b style="color:var(--src)">i</b> onto tower <b style="color:var(--dst)">j</b>. Print the pair if the move is legal.</p>
+          <div class="rule">Legal if: i has a disk <b>and</b> (j is empty <b>or</b> i's top &lt; j's top).</div>`});
+  const seen={};
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const s={i,j,lines:[],slots:[],cond:"",body:"",tags:[]};
+    if(!seen["i"+i]){s.tags.push(`i=${i}`);seen["i"+i]=1;}
+    let ok=false;
+    if(!T[i].length){
+      s.lines=[3];s.slots=[1];
+      s.title=`(${i}, ${j}): tower ${i} is empty`;
+      s.cond=`isEmpty(&towers[${i}]) → ${B(true)} → continue`;
+      s.body=`<div class="rule">Slot 1: nothing to move from an empty tower. <code>continue</code> skips this j and goes to the next one.</div>`;
+      if(!seen.e1){seen.e1=1; s.tags.push("empty i");}
+    } else if(!T[j].length){
+      ok=true; s.lines=[3,4,6]; s.slots=[1,2];
+      s.title=`(${i}, ${j}): move ${top(i)} onto empty tower ${j}`;
+      s.cond=`isEmpty(&towers[${i}]) → ${B(false)}\nisEmpty(&towers[${j}]) → ${B(true)}  <span class="sk">|| short-circuits: peek(&towers[${j}]) is NOT called</span>\n→ print`;
+      s.body=`<div class="rule">Slot 2: any disk can go on an empty tower. Checking this first also avoids peeking an empty stack, which would return a random value.</div>`;
+      if(!seen.e2){seen.e2=1; s.tags.push("empty j");}
+    } else {
+      const a=top(i),b=top(j); ok=a<b; s.lines=[3,4,5].concat(ok?[6]:[]); s.slots=[1,2,3];
+      s.title= i===j ? `(${i}, ${i}): same tower` : `(${i}, ${j}): ${a} onto ${b}?`;
+      s.cond=`isEmpty(&towers[${i}]) → ${B(false)}\nisEmpty(&towers[${j}]) → ${B(false)}\npeek(&towers[${i}]) < peek(&towers[${j}]) → ${a} < ${b} → ${B(ok)}${ok?"\n→ print":""}`;
+      s.body = i===j
+        ? `<div class="rule">i == j gives <code>${a} &lt; ${a}</code>, which is false, so nothing prints. That's why the code needs no <code>i != j</code> check.</div>`
+        : ok ? `<div class="rule">Slot 3: ${a} is smaller than ${b} → legal.</div>`
+             : `<div class="rule">Slot 3: ${a} is bigger than ${b} → you can't put a bigger disk on a smaller one.</div>`;
+      if(i===j&&!seen.eq){seen.eq=1; s.tags.push("i == j");}
+      if(i!==j&&!ok&&!seen.big){seen.big=1; s.tags.push("too big");}
+    }
+    res[i+","+j]=ok;
+    if(ok) out.push(`Valid Move from tower ${i} to tower ${j}.`);
+    s.out=out.slice(); s.res={...res}; s.printed=ok;
+    st.push(s);
+  }
+  st.push({i:null,j:null,lines:[9],slots:[],tags:["Done"],out:out.slice(),res:{...res},printed:false,
+    title:`Done: ${out.length} valid move${out.length===1?"":"s"}`,
+    body:`<p>The stacks are never changed. The function only <b>peeks</b>, never pops.</p>`});
+  return st;
+}
+
+function renderCode(s){
+  const hl=new Set(s.lines),on=new Set(s.slots);
+  $("code").innerHTML=CODE.map((g,k)=>`<span class="ln${hl.has(k)?" hl":""}">`+g.map(x=>typeof x==="string"?esc(x):`<span class="slot${on.has(x.s)?" on":""}"><sup>${x.s}</sup>${esc(x.t)}</span>`).join("")+`</span>`).join("");
+}
+
+function renderTowers(s){
+  const n=Math.max(1,...T.flat());
+  $("towers").innerHTML=T.map((t,k)=>{
+    const cls=(s.i===k?" src":"")+(s.j===k?" dst":"");
+    const lbl=[s.i===k?'<span class="s">i</span>':"",s.j===k?'<span class="d">j</span>':""].filter(Boolean).join(" = ");
+    const disks=t.length? t.map((r,d)=>`<div class="disk${d===t.length-1?" top":""}" style="width:${30+70*r/n}%">${r}</div>`).join("")
+                        : `<div class="emptylbl">empty</div>`;
+    return `<div class="tower${cls}"><div class="tag2">${lbl}</div><div class="pole">${disks}</div><div class="tname">towers[${k}]</div></div>`;
+  }).join("");
+  const N=T.length;
+  let g=`<div class="h"></div>`+T.map((_,j)=>`<div class="h">j=${j}</div>`).join("");
+  for(let i=0;i<N;i++){
+    g+=`<div class="h">i=${i}</div>`;
+    for(let j=0;j<N;j++){
+      const k=i+","+j, done=k in s.res, cur=s.i===i&&s.j===j;
+      g+=`<div class="${done?(s.res[k]?"y":"n"):"u"}${cur?" c":""}">${done?(s.res[k]?"✓":"·"):"·"}</div>`;
+    }
+  }
+  $("grid").style.gridTemplateColumns=`36px repeat(${N}, minmax(30px, 48px))`;
+  $("grid").innerHTML=g;
+}
+
+function render(){
+  const s=STEPS[step];
+  renderCode(s); renderTowers(s);
+  const pills=[...new Set(s.slots)].map(n=>`<span class="slotpill">slot ${n}</span>`).join("");
+  $("why").innerHTML=`<h2>${s.title}${pills}</h2>${s.cond?`<div class="cond">${s.cond}</div>`:""}${s.body}`;
+  $("out").innerHTML=s.out.length? s.out.map((l,k)=>`<div${s.printed&&k===s.out.length-1?' class="new"':""}>${esc(l)}</div>`).join("") : `<span style="color:var(--muted)">(nothing yet)</span>`;
+  $("stepno").textContent=`Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled=step===0; $("next").disabled=step===STEPS.length-1;
+  let act=0; STEPS.forEach((x,k)=>{ if(x.tags.length&&k<=step) act=k; });
+  $("jumps").querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.i===act));
+}
+
+function load(t){
+  T=t; STEPS=build(T); step=0;
+  $("jumps").innerHTML=`<span class="tag">Jump</span>`+STEPS.map((s,k)=>s.tags.map(t=>`<button data-i="${k}">${t}</button>`).join("")).join("");
+  render();
+}
+$("jumps").addEventListener("click",e=>{const k=e.target.dataset.i; if(k!==undefined){step=+k;render();}});
+$("next").onclick=()=>{if(step<STEPS.length-1){step++;render();}};
+$("back").onclick=()=>{if(step>0){step--;render();}};
+document.addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")$("next").click(); if(e.key==="ArrowLeft")$("back").click(); });
+$("load").onclick=()=>{
+  const parts=$("inT").value.split("|").map(p=>p.trim()?p.trim().split(/[\s,]+/).map(Number):[]);
+  const w=m=>{$("warn").textContent=m;};
+  if(parts.length<2||parts.length>5) return w("Use 2–5 towers (separate them with |).");
+  const all=parts.flat();
+  if(all.some(x=>!Number.isInteger(x)||x<1)) return w("Radii must be whole numbers ≥ 1.");
+  if(new Set(all).size!==all.length) return w("Each radius can appear only once.");
+  const n=all.length; if(all.some(x=>x>n)) return w(`With ${n} disks, use radii 1..${n}.`);
+  for(const [k,t] of parts.entries()) for(let d=1;d<t.length;d++) if(t[d]>=t[d-1]) return w(`towers[${k}] isn't valid: ${t[d]} sits on ${t[d-1]}. Disks must get smaller going up.`);
+  w(""); load(parts);
+};
+load(T);
+</script>
+</body>
+</html>

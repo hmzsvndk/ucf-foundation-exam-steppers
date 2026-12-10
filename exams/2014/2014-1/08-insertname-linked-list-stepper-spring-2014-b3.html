@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>insertName Linked List Stepper (Spring 2014 B3)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: memory as it really is: node boxes with addresses, malloc'd strings, pointers
+     PICTURE: the list chain + the new tmp node + the strcmp character race
+     COLOUR/TYPE: warm paper, amber = front of this call, violet = tmp, red = leaked, green = result
+     LAYOUT: one narrow column: presets, controls, memory, strcmp, stack, why, code, try, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --tmp:#7c3aed; --tmp-bg:#efe7fd; --bad:#b91c1c; --bad-bg:#fde8e8;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --tmp:#c4a5ff; --tmp-bg:#2c2144; --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --tmp:#c4a5ff; --tmp-bg:#2c2144; --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .ln{display:flex;justify-content:space-between;gap:10px;padding:0 6px;border-left:3px solid transparent;white-space:pre;min-height:1.5em;width:max-content;min-width:100%}
+  .ln .pt{color:var(--accent);font-size:11px}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  /* memory */
+  .chain{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 2px}
+  .var{font:12px var(--mono);border:1.5px solid var(--ink);border-radius:6px;padding:4px 6px;align-self:center}
+  .var b{display:block;font-size:10px;color:var(--muted);font-weight:400}
+  .arw{font:16px var(--mono);color:var(--muted);align-self:center;padding:0 2px}
+  .nd{display:flex;flex-direction:column;align-items:center}
+  .nb{display:grid;grid-template-columns:auto auto;border:1.5px solid var(--muted);border-radius:6px;overflow:hidden;font:12.5px var(--mono);background:var(--card)}
+  .nb .nm{padding:5px 7px;border-right:1px solid var(--line)}
+  .nb .nx{padding:5px 6px;color:var(--muted);font-size:11px;align-self:center}
+  .nd small{font:10px var(--mono);color:var(--muted)}
+  .nd .tag{font:600 11px var(--mono);margin-top:2px;padding:0 5px;border-radius:4px}
+  .nd.front .nb{border-color:var(--accent);background:var(--amber);color:var(--amber-ink);border-width:2.5px}
+  .nd.front .tag{color:var(--accent)}
+  .nd.tmp .nb{border-color:var(--tmp);background:var(--tmp-bg);border-width:2.5px}
+  .nd.tmp .tag{color:var(--tmp)}
+  .nd.leak .nb{border-color:var(--bad);border-style:dashed;opacity:.6}
+  .nd.leak .tag{color:var(--bad)}
+  .nd.new .nb{border-color:var(--ok);background:var(--ok-bg);border-width:2.5px}
+  .heap{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  .heap:empty{display:none}
+  .chars{display:flex;gap:2px;margin-top:4px;flex-wrap:wrap}
+  .chars i{font:12px var(--mono);font-style:normal;width:22px;text-align:center;padding:3px 0;border:1px solid var(--tmp);border-radius:3px;background:var(--card)}
+  .chars i.z{color:var(--muted);font-size:10px}
+  /* strcmp */
+  .cmp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:center;font:12px var(--mono)}
+  .cmp .cs{display:flex;gap:2px;flex-wrap:wrap}
+  .cmp .cs i{font-style:normal;width:24px;text-align:center;padding:3px 0;border:1px solid var(--line);border-radius:3px;background:var(--stack)}
+  .cmp .cs i.eq{background:var(--ok-bg);border-color:var(--ok)}
+  .cmp .cs i.df{background:var(--amber);border-color:var(--accent);color:var(--amber-ink);font-weight:700}
+  .cmpres{font:13px var(--mono);margin-top:6px}
+  .two{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  @media (min-width:640px){ .two{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)} }
+  .frames{display:flex;flex-direction:column-reverse;gap:4px}
+  .fr{font:12px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--stack);overflow-wrap:anywhere}
+  .fr.top{border-color:var(--accent);background:var(--accent-bg)}
+  .fr small{display:block;color:var(--muted);font-size:11px}
+  .empty{font-size:13px;color:var(--muted)}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .pts{display:inline-block;font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:0 8px;margin-left:6px;vertical-align:2px}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .try input{font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .try input.t{flex:1 1 220px} .try input.n{flex:0 1 140px}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>insertName — recursive sorted insert (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part B · Q3 · DSN (Linked Lists) · sample list (the exam gives none) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Key idea</div>
+    Each call looks at one node, <code>front</code>. If the new name belongs <b>before</b> it (or the list is empty), link the new node in front of it and return the new node. Otherwise let recursion fix the rest, and <b>store what it returns in <code>front->next</code></b>.
+    <div class="row" id="presets"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Memory (addresses are made up)</div>
+    <div class="chain" id="chain"></div>
+    <div class="heap" id="heap"></div>
+  </div>
+
+  <div class="two">
+    <div class="card" id="cmpcard">
+      <div class="label">strcmp(tmp->name, front->name)</div>
+      <div id="cmp"></div>
+    </div>
+    <div class="card">
+      <div class="label">Call stack (top = running)</div>
+      <div class="frames" id="frames"></div>
+    </div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <div class="label">Answer key code</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card try">
+    <label for="lst">Try your own: list (names in order, max 7) and the name to insert</label>
+    <div class="in"><input id="lst" class="t" value="Adam Chen Maya Zoe" autocomplete="off" spellcheck="false"></div>
+    <div class="in" style="margin-top:6px"><label for="nn" style="margin:0">insert</label><input id="nn" class="n" value="Hugo" autocomplete="off" spellcheck="false"><button id="go" class="primary">Run</button></div>
+    <div class="warn" id="warn"></div>
+    <div class="note">Names: letters/digits, up to 10 chars. strcmp compares ASCII codes, so 'Z' (90) &lt; 'a' (97). Try "adam".</div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">node* insertName(node* front, char* newname) {
+    node* tmp = malloc(sizeof(node));                          // 1
+    tmp->name = (char*)malloc(sizeof(char)*(1+strlen(newname))); // 1
+    strcpy(tmp->name, newname);                                // 1
+
+    if (front == NULL || strcmp(tmp->name, front->name) <= 0) { // 2
+        tmp->next = front;                                     // 2
+        return tmp;
+    }
+    front->next = insertName(front->next, newname);            // 2
+    return front;                                              // 1
+}</pre>
+    <ul class="traps">
+      <li><b>+1 for '\0'</b>: <code>strlen</code> doesn't count the terminator, so allocate <code>strlen + 1</code> chars.</li>
+      <li>Allocate the string with malloc, then <b>strcpy</b> into it. <code>tmp->name = newname</code> only copies the pointer, not the characters.</li>
+      <li>Check <code>front == NULL</code> <b>first</b>. <code>||</code> stops early, so you never read <code>front->name</code> through NULL.</li>
+      <li><code>front->next = insertName(...)</code>, not just <code>insertName(...)</code>. If you throw the return value away, the new node never gets linked in.</li>
+      <li>The key's version calls malloc in <b>every</b> call, so each call that doesn't insert leaks a node (the page shows them). It still gets full credit. A cleaner version compares <code>newname</code> first and only calls malloc inside the if.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const CODE=[
+ ["node* insertName(node* front, char* newname) {",""],
+ ["    node* tmp = malloc(sizeof(node));","1 pt"],
+ ["    tmp->name = (char *)malloc(sizeof(char)*(1+strlen(newname)));","1 pt"],
+ ["    strcpy(tmp->name, newname);","1 pt"],
+ ["",""],
+ ["    if (front == NULL || strcmp(tmp->name, front->name) <= 0) {","2 pts"],
+ ["        tmp->next = front;","2 pts"],
+ ["        return tmp;",""],
+ ["    }",""],
+ ["",""],
+ ["    front->next = insertName(front->next, newname);","2 pts"],
+ ["    return front;","1 pt"],
+ ["}",""]];
+const PRESETS=[
+ ["Middle: Hugo","Adam Chen Maya Zoe","Hugo"],
+ ["Front: Abe","Adam Chen Maya Zoe","Abe"],
+ ["End: Zoey","Adam Chen Maya Zoe","Zoey"],
+ ["Tie: Chen","Adam Chen Maya","Chen"],
+ ["Empty list","","Hugo"],
+ ["Case trap: adam","Adam Chen Zoe","adam"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const hex=a=>a===null?"NULL":"0x"+a.toString(16).toUpperCase();
+let steps=[], k=0;
+
+function strcmpInfo(a,b){let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;const ca=i<a.length?a.charCodeAt(i):0,cb=i<b.length?b.charCodeAt(i):0;return {i,ca,cb,d:ca-cb};}
+
+function trace(names,nn){
+  const mem={}; let head=null, addr=0x100;
+  names.forEach(n=>{mem[addr]={name:n,next:null};addr+=0x20;});
+  const keys=Object.keys(mem).map(Number); keys.forEach((a,i)=>{mem[a].next=i+1<keys.length?keys[i+1]:null;}); head=keys.length?keys[0]:null;
+  let taddr=0x500; const S=[], frames=[], leaked=[];
+  let firstAlloc=true;
+  const snap=o=>S.push(Object.assign({mem:JSON.parse(JSON.stringify(mem)),head,frames:frames.map(f=>({...f})),leaked:[...leaked]},o));
+  snap({lines:[],t:`Start: list = insertName(list, "${nn}")`,rule:`list → ${head===null?"NULL":names.join(" → ")+" → NULL"}`,
+    why:"main calls insertName on the front of the list and must save the return value back into list, since the front can change.",jump:"Start"});
+  function rec(front,depth){
+    const f={front,tmp:null,depth}; frames.push(f);
+    const fn=front===null?"NULL":`${hex(front)} (${mem[front].name})`;
+    snap({lines:[0],front,t:`Call ${depth}: front = ${fn}`,rule:`insertName(${hex(front)}, "${nn}")`,
+      why:front===null?"We walked off the end of the list.":`This call only cares about node "${mem[front].name}" and the list after it.`});
+    const t=taddr; taddr+=0x40; f.tmp=t; mem[t]={name:null,next:"?",tmp:true,len:nn.length+1};
+    snap({lines:[1],front,tmp:t,pts:firstAlloc?"1 pt":"",t:`malloc a node → tmp = ${hex(t)}`,rule:"sizeof(node) bytes: room for name pointer + next pointer",
+      why:"A new node in heap memory. Its fields are garbage for now.",jump:firstAlloc?"malloc":null});
+    mem[t].name="";
+    snap({lines:[2],front,tmp:t,pts:firstAlloc?"1 pt":"",t:`malloc ${nn.length+1} chars for the name`,rule:`1 + strlen("${nn}") = 1 + ${nn.length} = ${nn.length+1}`,
+      why:`${nn.length} letters plus 1 for '\\0'. Without the +1, strcpy writes past the end of the block.`,chars:"empty"});
+    mem[t].name=nn;
+    snap({lines:[3],front,tmp:t,pts:firstAlloc?"1 pt":"",t:`strcpy: copy "${nn}" in`,rule:`tmp->name = "${nn}\\0"`,
+      why:"Copies each character and the terminator into the new block. Now tmp->name owns its own copy of the string.",chars:"full"});
+    firstAlloc=false;
+    if(front===null){
+      mem[t].next=null;
+      snap({lines:[5,6,7],front,tmp:t,pts:"2 + 2 pts",t:"front == NULL → link and return tmp",rule:"tmp->next = NULL;  return tmp;",
+        why:"Empty spot: the new node becomes this whole (sub)list. || stops after the first test, so front->name is never read through NULL.",jump:"Insert here"});
+      frames.pop(); return t;
+    }
+    const c=strcmpInfo(nn,mem[front].name);
+    if(c.d<=0){
+      snap({lines:[5],front,tmp:t,cmp:{a:nn,b:mem[front].name,...c},t:`strcmp("${nn}", "${mem[front].name}") ${c.d<0?"< 0":"= 0"}`,
+        rule:c.d<0?`'${nn[c.i]}' (${c.ca}) < ${c.cb?`'${mem[front].name[c.i]}' (${c.cb})`:"'\\0' (0)"}  → goes BEFORE`:"equal strings → <= 0 → goes before",
+        why:`"${nn}" belongs in front of "${mem[front].name}".`});
+      mem[t].next=front;
+      snap({lines:[6,7],front,tmp:t,pts:"2 pts",t:`tmp->next = ${hex(front)}; return tmp`,rule:`${nn} → ${mem[front].name}`,
+        why:`The new node points at "${mem[front].name}". Return the new node, because it's now the front of this sublist.`,jump:"Insert here"});
+      frames.pop(); return t;
+    }
+    snap({lines:[5],front,tmp:t,cmp:{a:nn,b:mem[front].name,...c},t:`strcmp("${nn}", "${mem[front].name}") > 0`,
+      rule:`${c.ca?`'${nn[c.i]}' (${c.ca})`:"'\\0' (0)"} > ${c.cb?`'${mem[front].name[c.i]}' (${c.cb})`:"'\\0' (0)"}  → goes AFTER`,
+      why:c.cb===0?`"${mem[front].name}" ran out of letters first. A shorter prefix comes first, so "${nn}" goes after it.`:`At the first different letter, "${nn}" has the bigger code, so it belongs later in the list.`});
+    mem[t].leak=true; leaked.push(t);
+    snap({lines:[10],front,tmp:t,t:`Recurse on front->next = ${hex(mem[front].next)}`,rule:`front->next = insertName(${hex(mem[front].next)}, "${nn}")`,
+      why:`The tmp from this call (${hex(t)}) is never used or freed. That's the leak in the key's version. This call now waits for the answer from the rest of the list.`,jump:depth===1?"Recurse":null});
+    const r=rec(mem[front].next,depth+1);
+    const old=mem[front].next; mem[front].next=r;
+    snap({lines:[10,11],front,ret:r,pts:"2 + 1 pts",t:`front->next = ${hex(r)}; return front`,rule:`${mem[front].name}.next: ${hex(old)} → ${hex(r)}${old===r?"  (same)":""}`,
+      why:old===r?`The rest of the list kept the same first node, so this assignment changes nothing, but it's needed for the case where it does.`:`This is the line that links the new node in: "${mem[front].name}" now points at the new node.`,jump:old!==r?"Relink":null});
+    frames.pop(); return front;
+  }
+  const res=rec(head,1);
+  head=res;
+  const chain=[]; for(let p=head;p!==null;p=mem[p].next) chain.push(mem[p].name);
+  snap({lines:[],final:true,t:`Done: list = ${hex(res)}`,rule:chain.join(" → ")+" → NULL",
+    why:`main stores the returned pointer as the new front.${leaked.length?` ${leaked.length} leaked node${leaked.length>1?"s remain":" remains"} in the heap (key's version).`:""}`,jump:"Result"});
+  return S;
+}
+
+function nodeBox(s,a,extra){
+  const m=s.mem[a]; let cls="nd", tag="";
+  if(m.leak){cls+=" leak";tag="leaked";}
+  else if(m.tmp&&a===s.tmp){cls+=" tmp";tag="tmp";}
+  else if(m.tmp&&s.final){cls+=" new";tag="new";}
+  else if(m.tmp){cls+=" tmp";tag="new";}
+  if(a===s.front){cls=cls.replace(" tmp","")+" front";tag="front";}
+  let nm=m.name===null?"?":(m.name===""?"…":esc(m.name));
+  let chars="";
+  if(m.tmp&&a===s.tmp&&s.chars){
+    const cs=s.chars==="empty"?Array(m.len).fill(""):[...m.name,"\\0"];
+    chars=`<div class="chars">${cs.map(c=>`<i class="${c==="\\0"?"z":""}">${esc(c)}</i>`).join("")}</div>`;
+  }
+  return `<div class="${cls}"><small>${hex(a)}</small><div class="nb"><span class="nm">${nm}</span><span class="nx">${m.next==="?"?"?":hex(m.next)}</span></div>${tag?`<span class="tag">${tag}</span>`:""}${chars}${extra||""}</div>`;
+}
+function render(){
+  const s=steps[k];
+  // chain from head
+  let h=`<div class="var"><b>list</b>${hex(s.head)}</div><span class="arw">→</span>`, seen=new Set();
+  for(let p=s.head;p!==null&&!seen.has(p);p=s.mem[p].next){seen.add(p);h+=nodeBox(s,p)+`<span class="arw">→</span>`;}
+  h+=`<span class="arw" style="font-size:12px">NULL</span>`;
+  $("chain").innerHTML=h;
+  // heap nodes not reachable
+  const others=Object.keys(s.mem).map(Number).filter(a=>!seen.has(a)&&s.mem[a].tmp);
+  $("heap").innerHTML=others.map(a=>{const m=s.mem[a];const tgt=typeof m.next==="number"?` <span class="arw" style="font-size:12px">→ ${esc(s.mem[m.next].name)}</span>`:"";return `<div style="display:flex;align-items:center">${nodeBox(s,a)}${tgt}</div>`;}).join("");
+  // strcmp
+  if(s.cmp){
+    const {a,b,i}=s.cmp, L=Math.max(a.length,b.length)+1;
+    const row=str=>Array.from({length:Math.min(L,str.length+1)},(_,j)=>{const c=j<str.length?str[j]:"\\0";return `<i class="${j<i?"eq":j===i?"df":""}">${esc(c)}</i>`;}).join("");
+    $("cmp").innerHTML=`<div class="cmp"><span>tmp</span><div class="cs">${row(a)}</div><span>front</span><div class="cs">${row(b)}</div></div><div class="cmpres">${s.cmp.ca} − ${s.cmp.cb} = ${s.cmp.d} → ${s.cmp.d<0?"negative":s.cmp.d===0?"0":"positive"}</div>`;
+  }else $("cmp").innerHTML=`<div class="empty">No comparison on this step.</div>`;
+  const fr=s.frames;
+  $("frames").innerHTML=fr.length?fr.map((f,i)=>`<div class="fr${i===fr.length-1?" top":""}">insertName(${hex(f.front)}${f.front!==null&&s.mem[f.front]?" "+esc(s.mem[f.front].name):""})<small>tmp = ${f.tmp===null?"–":hex(f.tmp)}</small></div>`).join(""):`<div class="empty">${s.final?"All calls finished.":"main is about to call."}</div>`;
+  $("why").innerHTML=`<h2>${esc(s.t)}${s.pts?`<span class="pts">${s.pts}</span>`:""}</h2><div class="rule">${esc(s.rule)}</div><p>${esc(s.why)}</p>`;
+  const L=new Set(s.lines);
+  $("code").innerHTML=CODE.map((c,i)=>`<div class="ln${L.has(i)?" hl":""}"><span>${esc(c[0])}</span><span class="pt">${c[1]?"// "+c[1]:""}</span></div>`).join("");
+  $("stepno").textContent=`Step ${k+1} / ${steps.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===steps.length-1;
+  const ji=steps.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);
+  [...$("jumps").children].forEach((b,j)=>b.classList.toggle("on",ji[j]===k));
+}
+function load(lst,nn){
+  const names=lst.trim()?lst.trim().split(/[\s,]+/):[];
+  const okName=x=>/^[A-Za-z0-9]{1,10}$/.test(x);
+  if(names.length>7) return $("warn").textContent="Max 7 names in the list.";
+  if(!names.every(okName)||!okName(nn)) return $("warn").textContent="Names: letters or digits only, 1 to 10 characters.";
+  const sorted=names.every((x,i)=>i===0||strcmpInfo(names[i-1],x).d<=0);
+  $("warn").textContent=sorted?"":"Heads up: that list isn't in strcmp order, so the insert spot may look odd.";
+  $("lst").value=lst; $("nn").value=nn;
+  steps=trace(names,nn); k=0;
+  [...$("presets").children].forEach((b,i)=>b.classList.toggle("on",PRESETS[i][1]===lst&&PRESETS[i][2]===nn));
+  $("jumps").innerHTML=steps.filter(s=>s.jump).map(s=>`<button>${esc(s.jump)}</button>`).join("");
+  render();
+}
+$("presets").innerHTML=PRESETS.map(p=>`<button>${p[0]}</button>`).join("");
+$("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=PRESETS[[...$("presets").children].indexOf(b)];load(p[1],p[2]);});
+$("go").addEventListener("click",()=>load($("lst").value,$("nn").value.trim()));
+for(const id of ["lst","nn"]) $(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click();});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ji=steps.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);k=ji[[...$("jumps").children].indexOf(b)];render();});
+$("next").addEventListener("click",()=>{if(k<steps.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<steps.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+load(PRESETS[0][1],PRESETS[0][2]);
+}
+</script>
+</body>
+</html>

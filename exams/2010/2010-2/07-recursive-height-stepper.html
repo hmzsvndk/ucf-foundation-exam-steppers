@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive Height Stepper</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-practice tool, exact, calm
+   IDEA: an engineering datasheet: the tree with NULL stubs, heights written in as calls return
+   PICTURE: tree (SVG) with current call cobalt, NULL stubs as small dashed boxes showing −1, returned heights in green above nodes
+   COLOUR and TYPE: cobalt strip, white, pale cobalt zones; Space Grotesk + Inter + mono code
+   LAYOUT: strip, tree | code + rule, call stack, controls, try-your-own; stacks under 760px */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mute:light-dark(#5b6378,#9aa3bb);
+--zone:light-dark(#eef2ff,#131a30);--line:light-dark(#cfd8f5,#26304f);--cob:#1240e0;--cobt:light-dark(#1240e0,#7d9bff);
+--card:light-dark(#fff,#0f1426);--hl:light-dark(#fff3c4,#3a3212);--mv:light-dark(#1240e0,#7d9bff);--mvbg:light-dark(#dfe7ff,#1b2a5c);
+--pa:light-dark(#c2410c,#fb923c);--ok:light-dark(#0a7a3d,#4fd58a);--okbg:light-dark(#e2f6ea,#123323)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.strip{background:var(--cob);color:#fff;padding:18px max(5vw,16px)}
+.strip h1{font:600 clamp(24px,3.4vw,34px)/1.05 'Space Grotesk',sans-serif;margin:0;text-wrap:balance}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font:600 15px 'Space Grotesk',sans-serif;margin:0 0 10px;color:var(--cobt)}
+svg.tree{width:100%;height:auto;display:block}
+svg .e{stroke:var(--ink);stroke-width:1.6}svg .e.nl{stroke:var(--line);stroke-dasharray:3 3}svg .e.path{stroke:var(--pa);stroke-width:3.5}
+svg circle{fill:var(--card);stroke:var(--ink);stroke-width:2}
+svg .n.path circle{stroke:var(--pa);stroke-width:3}
+svg .n.done circle{fill:var(--okbg);stroke:var(--ok)}
+svg .n.cur circle{fill:var(--mvbg);stroke:var(--mv);stroke-width:4}
+svg rect{fill:none;stroke:var(--line);stroke-dasharray:3 2}
+svg .nul.seen rect{stroke:var(--ok);fill:var(--okbg);stroke-dasharray:none}
+svg .nul.cur rect{stroke:var(--mv);fill:var(--mvbg);stroke-width:3;stroke-dasharray:none}
+svg text{font:700 15px 'JetBrains Mono',monospace;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+svg .nul text{font-size:10px;font-weight:500;fill:var(--mute)}
+svg .nul.seen text,svg .nul.cur text{fill:var(--ink);font-weight:700}
+svg text.h{font:700 12px Inter,sans-serif;fill:var(--ok)}
+.legend{font-size:13px;color:var(--mute);margin-top:6px}
+pre.code{margin:0;font:13.5px/1.6 'JetBrains Mono',monospace;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 0;overflow-x:auto}
+pre.code span{display:block;padding:0 12px;white-space:pre}
+pre.code span.on{background:var(--hl);box-shadow:inset 4px 0 0 var(--cob)}
+pre.code em{font-style:normal;color:var(--ok)}
+.msg{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:120px}
+.msg .st{font:600 13px 'Space Grotesk',sans-serif;color:var(--cobt);margin-bottom:4px}
+.msg code{font-family:'JetBrains Mono',monospace;font-size:14px}
+.ok{color:var(--ok);font-weight:600}
+.stack{display:flex;flex-direction:column-reverse;gap:4px;margin-top:10px}
+.fr{font:13px 'JetBrains Mono',monospace;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:5px;padding:5px 8px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.fr.act{border-left-color:var(--cob);background:var(--hl)}
+.fr .q{color:var(--mute)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--cob);color:#fff;border-color:var(--cob)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cobt);outline-offset:2px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap}.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.cnt{color:var(--mute);font-size:14px;margin-left:auto}
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.try label{font-size:14px;flex-basis:100%}
+.try input{font:16px 'JetBrains Mono',monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1 1 220px}
+.err{color:#d1263b;font-size:14px;flex-basis:100%}
+.hint{font-size:13px;color:var(--mute);flex-basis:100%;margin:0}
+.notes{margin-top:22px}.notes ul{margin:0;padding-left:18px}.notes li{margin:3px 0}
+</style>
+</head>
+<body>
+<header class="strip">
+<h1>Recursive height: NULL is −1, a leaf is 0</h1>
+<p>Each step is one moment of the recursion: a call starts, a NULL returns −1, or a node returns 1 + the bigger side.</p>
+</header>
+<main class="wrap">
+<div class="grid">
+  <section class="panel"><h2>Tree</h2><svg class="tree" id="tree" role="img" aria-label="Binary tree"></svg>
+    <div class="legend"><span style="color:var(--mv)">●</span> current call &nbsp;<span style="color:var(--pa)">●</span> calls waiting on the stack &nbsp;<span style="color:var(--ok)">●</span> returned (h = its height). Dashed boxes are the NULL children.</div>
+    <h2 style="margin-top:14px">Call stack (newest on top)</h2><div class="stack" id="stack"></div></section>
+  <section class="panel"><h2>Code: current line</h2><pre class="code" id="code"></pre><div class="msg" id="msg" aria-live="polite"></div></section>
+</div>
+<div class="ctl">
+  <button id="back" type="button">← Back</button>
+  <button id="next" type="button" class="pri">Next →</button>
+  <div class="jumps" id="jumps"></div>
+  <span class="cnt" id="cnt"></span>
+</div>
+<form class="try" id="try">
+  <label for="inp">Try your own tree: values inserted into a BST in this order</label>
+  <input id="inp" autocomplete="off" spellcheck="false">
+  <button type="submit">Run</button>
+  <button type="button" id="rst">Sample tree</button>
+  <p class="hint">Up to 12 distinct whole numbers. Try 1 2 3 4 for a skewed tree, or a single value for height 0.</p>
+  <span class="err" id="err"></span>
+</form>
+<section class="panel notes"><h2>Where the 10 points are</h2>
+<ul>
+<li><code>if (ptr == NULL)</code> (1) <code>return -1;</code> (1): the base case. −1 is what makes a single node come out as 0.</li>
+<li><code>leftheight = height(ptr-&gt;left);</code> (2) and <code>rightheight = height(ptr-&gt;right);</code> (2): one recursive call per side.</li>
+<li>Compare (2), then <code>return bigger + 1</code> (1 + 1). The +1 counts the edge from this node down to that child.</li>
+<li>Short version that also earns full marks: <code>return 1 + max(height(ptr-&gt;left), height(ptr-&gt;right));</code>, but write the max out with an if/else or a ternary, since C has no built-in max.</li>
+</ul></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const EX=[8,3,10,1,6,14,4];
+const CODE=["int height(struct treeNode *ptr) {","    int leftheight, rightheight;","    if (ptr == NULL)          <em>// 1 pt</em>","        return -1;            <em>// 1 pt</em>","    else {","        leftheight = height(ptr->left);    <em>// 2 pts</em>","        rightheight = height(ptr->right);  <em>// 2 pts</em>","        if (leftheight > rightheight)      <em>// 2 pts</em>","            return leftheight + 1;         <em>// 1 pt</em>","        else","            return rightheight + 1;        <em>// 1 pt</em>","    }","}"];
+let root=null,S=[],i=0,nodes=[],nulls=[];
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function build(v){root=null;for(const x of v){const nd={v:x,l:null,r:null};if(!root){root=nd;continue}
+  let c=root;while(true){if(x<c.v){if(!c.l){c.l=nd;break}c=c.l}else{if(!c.r){c.r=nd;break}c=c.r}}}
+  nodes=[];nulls=[];let k=0;
+  const lay=(n,d,par,side)=>{if(!n){nulls.push({par,side,d,x:k++,id:'N'+nulls.length});return nulls[nulls.length-1]}
+    const L=lay(n.l,d+1,n,'left');n.x=k++;n.d=d;nodes.push(n);const R=lay(n.r,d+1,n,'right');n.nl=n.l?null:L;n.nr=n.r?null:R;return n};
+  lay(root,0,null,null);k=k}
+
+function trace(){
+  const st=[],stack=[],res=new Map(),seen=new Set();
+  const snap=(o)=>st.push(Object.assign({stack:stack.map(f=>({...f})),res:new Map(res),seen:new Set(seen)},o));
+  const h=(n,nullObj,from)=>{
+    if(!n){seen.add(nullObj);
+      snap({cur:nullObj,isNull:true,lines:[2,3],t:`height(NULL) → −1`,h:`${from?`This is the ${nullObj.side} child of ${from.v}: `:''}<code>ptr == NULL</code>, so return <b>−1</b> (base case).`});return -1}
+    stack.push({v:n.v,L:'?',R:'?'});
+    snap({cur:n,lines:[0,2,4,5],t:`Call height(${n.v})`,h:`Not NULL, so take the else branch.<br>First compute <code>leftheight = height(${n.l?n.l.v:'NULL'})</code>. This call waits until that returns.`});
+    const L=h(n.l,n.nl,n);stack[stack.length-1].L=L;
+    snap({cur:n,lines:[5,6],t:`Back in height(${n.v}): leftheight = ${L}`,h:`The left call returned <b>${L}</b>. Store it.<br>Now compute <code>rightheight = height(${n.r?n.r.v:'NULL'})</code>.`});
+    const R=h(n.r,n.nr,n);stack[stack.length-1].R=R;
+    const ret=Math.max(L,R)+1;res.set(n,ret);
+    snap({cur:n,done:true,lines:L>R?[6,7,8]:[6,7,9,10],t:`height(${n.v}) returns ${ret}`,
+      h:`rightheight = <b>${R}</b>. Compare: <code>${L} &gt; ${R}</code> is ${L>R?'true':'false'} → return ${L>R?'leftheight':'rightheight'} + 1 = ${Math.max(L,R)} + 1 = <b>${ret}</b>.`+
+      (L===-1&&R===-1?'<br>Both children NULL → a leaf gets −1 + 1 = <b>0</b>, exactly as the question defines.':'')});
+    stack.pop();return ret};
+  if(!root){snap({cur:null,lines:[2,3],t:'Empty tree',h:'ptr is NULL → −1.'});return st}
+  const ans=h(root,null,null);const L=st[st.length-1];L.final=true;
+  L.h+=`<br><br><b>Height of the tree = ${ans}</b>. Check: the longest root-to-leaf path has ${ans} edge${ans===1?'':'s'}. <span class="ok">✓</span>`;
+  return st}
+
+function draw(){
+  const s=S[i];const all=nodes.length+nulls.length,W=480,step=W/all,X=o=>(o.x+.5)*step,D=Math.max(0,...nulls.map(n=>n.d)),Y=o=>34+o.d*62;
+  const r=Math.min(16,step*.9),onStack=new Set(s.stack.map(f=>f.v));
+  $('tree').setAttribute('viewBox',`0 0 ${W} ${Y({d:D})+26}`);
+  let e='',g='';
+  for(const n of nodes){for(const c of [n.l||n.nl,n.r||n.nr]){if(!c)continue;const isN=!c.v&&c.v!==0;
+    e+=`<line class="e ${isN?'nl':''} ${!isN&&onStack.has(c.v)&&onStack.has(n.v)?'path':''}" x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}"/>`}}
+  for(const n of nulls){if(!n.par)continue;const cl=['nul',s.seen.has(n)?'seen':'',s.cur===n?'cur':''].join(' ');
+    g+=`<g class="${cl}"><rect x="${X(n)-Math.min(15,step*.48)}" y="${Y(n)-10}" width="${Math.min(30,step*.96)}" height="20" rx="3"/><text x="${X(n)}" y="${Y(n)}">${s.seen.has(n)?'−1':'NULL'}</text></g>`}
+  for(const n of nodes){const done=s.res.has(n);const cl=['n',onStack.has(n.v)?'path':'',done?'done':'',s.cur===n?'cur':''].join(' ');
+    g+=`<g class="${cl}"><circle cx="${X(n)}" cy="${Y(n)}" r="${r}"/><text x="${X(n)}" y="${Y(n)}" style="font-size:${Math.min(15,r*.95)}px">${esc(n.v)}</text>${done?`<text class="h" x="${X(n)}" y="${Y(n)-r-8}">h=${s.res.get(n)}</text>`:''}</g>`}
+  $('tree').innerHTML=e+g;
+  $('stack').innerHTML=s.stack.length?s.stack.map((f,k)=>`<div class="fr ${k===s.stack.length-1?'act':''}"><span>height(${esc(f.v)})</span><span class="${f.L==='?'?'q':''}">left = ${f.L}</span><span class="${f.R==='?'?'q':''}">right = ${f.R}</span></div>`).join(''):'<div class="fr">(empty: all calls returned)</div>';
+  $('code').innerHTML=CODE.map((l,j)=>`<span class="${s.lines.includes(j)?'on':''}">${l.replace(/&/g,'&amp;').replace(/->/g,'-&gt;')}</span>`).join('');
+  $('msg').innerHTML=`<div class="st">${esc(s.t)}</div>${s.h}`;
+  $('cnt').textContent=`Step ${i+1} of ${S.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===S.length-1}
+
+function load(v){build(v);S=trace();i=0;
+  const J=[['Start',0]],fn=S.findIndex(s=>s.isNull),fl=S.findIndex(s=>s.done),rl=S.findIndex(s=>s.cur===root&&s.t.includes('leftheight ='));
+  if(fn>=0)J.push(['First NULL',fn]);if(fl>=0)J.push(['First leaf = 0',fl]);if(rl>0)J.push(['Root\'s left done',rl]);J.push(['Final answer',S.length-1]);
+  $('jumps').innerHTML=J.map(([l,x])=>`<button type="button" data-x="${x}">${l}</button>`).join('');draw()}
+
+$('next').onclick=()=>{if(i<S.length-1){i++;draw()}};
+$('back').onclick=()=>{if(i>0){i--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.x;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('try').addEventListener('submit',e=>{e.preventDefault();const er=$('err');
+  const v=$('inp').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!v.length||v.length>12||!v.every(Number.isInteger)){er.textContent='Enter 1 to 12 whole numbers.';return}
+  if(new Set(v).size!==v.length){er.textContent='Values must be distinct.';return}
+  er.textContent='';load(v)});
+$('rst').onclick=()=>{$('inp').value=EX.join(' ');$('err').textContent='';load(EX)};
+$('inp').value=EX.join(' ');load(EX);
+}
+</script>
+</body>
+</html>

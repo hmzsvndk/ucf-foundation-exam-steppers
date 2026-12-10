@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insertion Sort Stepper (Spring 2011 B5)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-sheet clarity, one comparison at a time.
+   IDEA: the array as a row of exam boxes; the sorted part grows from the left while the new card slides left by swaps.
+   PICTURE: array boxes with sorted zone shaded, j-1 / j pair outlined, the exam's trace printed line by line beside the code.
+   COLOUR and TYPE: white sheet / near-black night, cobalt = pair being compared, green = sorted zone, amber = item being inserted; Inter Tight + JetBrains Mono.
+   LAYOUT: array on top, code left and trace right, explain + controls, try-your-own and grading below. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121418);--ink:light-dark(#16181d,#eceef2);--mut:light-dark(#5d6370,#9aa1ad);
+--card:light-dark(#f4f5f7,#1c1f25);--line:light-dark(#dfe2e7,#2c3038);
+--now:light-dark(#2f5bff,#7d9bff);--nowbg:light-dark(#e6ecff,#1f2a4d);
+--amb:light-dark(#fff1c2,#3d3214);--ambb:light-dark(#a07a00,#e8c547);
+--yes:light-dark(#1d8a4c,#5fd394);--yesbg:light-dark(#e3f4ea,#173324);--no:light-dark(#d23b2a,#ff7d6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0;max-width:66ch}
+.arrwrap{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.arr{display:flex;gap:6px;width:max-content;margin:0 auto}
+.cellcol{display:flex;flex-direction:column;align-items:center;gap:4px}
+.cell{width:52px;height:52px;border:2px solid var(--ink);border-radius:8px;display:grid;place-items:center;font:600 22px "JetBrains Mono",monospace;background:var(--bg)}
+.cell.sorted{background:var(--yesbg);border-color:var(--yes)}
+.cell.ins{background:var(--amb);border-color:var(--ambb)}
+.cell.cmp{outline:3px solid var(--now);outline-offset:2px}
+.cell.swp{background:var(--nowbg);border-color:var(--now)}
+.idx{font:12px "JetBrains Mono",monospace;color:var(--mut)}
+.mk{height:18px;font:600 13px "JetBrains Mono",monospace;color:var(--now)}
+.cmpline{text-align:center;margin-top:8px;font:16px "JetBrains Mono",monospace;min-height:1.6em}
+.cmpline b.t{color:var(--yes)}.cmpline b.f{color:var(--no)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;border:2px solid}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:14px;font-weight:600;color:var(--mut);margin:0 0 8px}
+pre.code{margin:0;font:13.5px/1.7 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-radius:6px;white-space:pre}
+.ln.on{background:var(--nowbg);outline:2px solid var(--now)}
+.ln .n{color:var(--mut);display:inline-block;width:1.8em}
+.pts{float:right;color:var(--mut);font-size:12px;margin-left:10px}
+.vars{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.var{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:3px 10px;font:14px "JetBrains Mono",monospace}
+.trace{font:15px/1.8 "JetBrains Mono",monospace}
+.tl{display:flex;gap:10px;align-items:baseline;white-space:nowrap}
+.tl.b{font-weight:700}
+.tl small{font-family:"Inter Tight",sans-serif;color:var(--mut);font-weight:400;font-size:13px}
+.tl.new{background:var(--nowbg);border-radius:6px;padding:0 6px;margin:0 -6px}
+.tl .ok{color:var(--yes);font-size:13px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px "Inter Tight",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--now);color:#fff;border-color:var(--now)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.cnt{color:var(--mut);font-size:14px;margin-left:auto;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.jumps button{font-size:14px;min-height:38px;padding:0 12px}
+.explain{margin-top:12px;border-left:4px solid var(--now);background:var(--card);border-radius:0 10px 10px 0;padding:12px 16px;font-size:17px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;margin-right:6px;color:#fff;background:var(--now)}
+.tag.t{background:var(--yes)}.tag.f{background:var(--no)}
+.key{margin-top:8px;font-weight:600}
+.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.notes p{margin:0 0 6px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{font-size:14px;color:var(--mut);display:grid;gap:4px;flex:1 1 200px}
+input{font:16px "JetBrains Mono",monospace;width:100%;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.err{color:var(--no);font-size:14px;min-height:1.4em;margin-top:6px}
+@media(max-width:860px){.grid2,.notes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cnt{margin-left:0;width:100%}.cell{width:42px;height:44px;font-size:18px}pre.code{font-size:12.5px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Insertion sort: take the next item and swap it left until it fits</h1>
+  <p class="sub">Spring 2011, Part B Q5. The outer loop picks the next item (index x+1). The inner loop swaps it left while its left neighbour is bigger, and <b>breaks</b> as soon as it isn't. The left part is always sorted.</p>
+
+  <div class="arrwrap">
+    <div class="arr" id="arr"></div>
+    <div class="cmpline" id="cmpline"></div>
+    <div class="legend">
+      <span><i style="background:var(--yesbg);border-color:var(--yes)"></i>sorted so far</span>
+      <span><i style="background:var(--amb);border-color:var(--ambb)"></i>item being inserted</span>
+      <span><i style="border-color:var(--now)"></i>array[j−1] vs array[j]</span>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel"><h2>Code</h2><pre class="code" id="code"></pre><div class="vars" id="vars"></div></div>
+    <div class="panel"><h2>Trace: array after each swap (bold = end of an iteration)</h2><div class="trace" id="trace"></div></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="back">◀ Back</button>
+    <button id="next" class="pri">Next ▶</button>
+    <button id="reset">Restart</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain"></div>
+</div>
+
+<div class="band">
+  <div class="notes">
+    <div class="panel">
+      <h2>Try your own array</h2>
+      <form class="try" id="form">
+        <label>Numbers (2 to 10 of them)<input id="inA" autocomplete="off"></label>
+        <button class="pri" type="submit">Run</button>
+        <button type="button" id="exam">Exam: 3 2 8 6 4</button>
+      </form>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="panel">
+      <h2>Where the 10 points are</h2>
+      <p>2: outer loop <code>x = 0; x &lt; length-1</code>. Then j = x+1 is at most length−1, so it stays in bounds.</p>
+      <p>2: inner loop <code>j = x+1; j &gt; 0; j--</code>. Since j &gt; 0, j−1 is never −1.</p>
+      <p>2: <code>if (array[j-1] &gt; array[j])</code> · 2: <code>swap(&amp;array[j-1], &amp;array[j])</code> · 2: <code>else break;</code></p>
+      <p style="color:var(--mut)">Out-of-bounds costs 2 pts each time: <code>x &lt; length</code> makes j = length, and <code>j &gt;= 0</code> reads array[−1]. Without the <code>break</code>, the result is still sorted but it isn't insertion sort, and it does extra comparisons. A while loop is fine.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const EXAM=[3,2,8,6,4];
+const KEY=["3 2 8 6 4 (original array)","2 3 8 6 4 (end of iteration 1)","2 3 8 6 4 (end of iteration 2)","2 3 6 8 4 (end of iteration 3)","2 3 6 4 8","2 3 4 6 8 (end of iteration 4)"];
+const CODE=[
+ ["void insertion_sort(int array[], int length) {",""],
+ ["    int x, j;",""],
+ ["    for (x = 0; x < length-1; x++) {","2"],
+ ["        for (j = x+1; j > 0; j--) {","2"],
+ ["            if (array[j-1] > array[j])","2"],
+ ["                swap(&array[j-1], &array[j]);","2"],
+ ["            else",""],
+ ["                break;","2"],
+ ["        }",""],
+ ["    }",""],
+ ["}",""],
+ ["",""],
+ ["void swap(int* ptrA, int* ptrB) {",""],
+ ["    int temp = *ptrA;",""],
+ ["    *ptrA = *ptrB;",""],
+ ["    *ptrB = temp;",""],
+ ["}",""]
+];
+let A=[...EXAM],steps=[],i=0;
+
+function build(){
+  const a=[...A],n=a.length,S=[],T=[{v:a.join(" "),note:"original array",b:true}];
+  const snap=o=>S.push(Object.assign({a:[...a],trace:T.map(t=>({...t}))},o));
+  snap({line:0,x:null,j:null,sorted:0,ins:null,tag:"Start",msg:`Start: ${a.join(" ")}. One item on its own (index 0) counts as sorted.`});
+  for(let x=0;x<n-1;x++){
+    let ins=x+1,swapped=false;
+    snap({line:2,x,j:null,sorted:x+1,ins,tag:`Iteration ${x+1}`,iterStart:true,msg:`x = ${x}. Indexes 0..${x} are sorted. Now insert array[${x+1}] = <b>${a[x+1]}</b> into them.`});
+    let j;
+    for(j=x+1;j>0;j--){
+      const L=a[j-1],R=a[j],gt=L>R;
+      snap({line:4,x,j,sorted:x+1,ins:j,cmp:[j-1,j],gt,tag:gt?"true":"false",cls:gt?"t":"f",msg:`j = ${j}: is array[${j-1}] (${L}) > array[${j}] (${R})? <b>${gt?"Yes":"No"}</b>.`});
+      if(gt){
+        [a[j-1],a[j]]=[a[j],a[j-1]];swapped=true;
+        T.push({v:a.join(" "),note:"",b:false,fresh:true});
+        snap({line:5,x,j,sorted:x+1,ins:j-1,swp:[j-1,j],tag:"Swap",msg:`Swap them: ${R} moves left to index ${j-1}. The array is now ${a.join(" ")} (a new trace line).`});
+        T.at(-1).fresh=false;
+      }else{
+        snap({line:7,x,j,sorted:x+1,ins:j,tag:"Break",msg:`${L} ≤ ${R}, so ${R} is already in its place. <b>break</b> out of the inner loop: everything further left is even smaller.`});
+        break;
+      }
+    }
+    if(j===0) snap({line:3,x,j:0,sorted:x+1,ins:0,tag:"j = 0",msg:`j-- made j = 0, so j > 0 is false. ${a[0]} reached the front: nothing is left to compare with.`});
+    if(swapped){T.at(-1).note=`end of iteration ${x+1}`;T.at(-1).b=true}
+    else T.push({v:a.join(" "),note:`end of iteration ${x+1}`,b:true});
+    snap({line:8,x,j:null,sorted:x+2,ins:null,tag:`End ${x+1}`,iterEnd:x+1,msg:`End of iteration ${x+1}: indexes 0..${x+1} are sorted: ${a.slice(0,x+2).join(" ")}. ${swapped?"The last swap line is now the bold line.":"No swaps happened, so the bold line repeats the same array."}`});
+  }
+  snap({line:9,x:null,j:null,sorted:n,ins:null,tag:"Done",final:true,msg:`x reached length−1 = ${n-1}, so the outer loop ends. The array is sorted: <b>${a.join(" ")}</b>.`});
+  return S;
+}
+function render(){
+  const s=steps[i];
+  $("arr").innerHTML=s.a.map((v,k)=>{
+    const c=["cell"];
+    if(k<s.sorted&&k!==s.ins)c.push("sorted");
+    if(k===s.ins)c.push("ins");
+    if(s.cmp&&s.cmp.includes(k))c.push("cmp");
+    if(s.swp&&s.swp.includes(k))c.push("swp");
+    const m=s.j!=null&&s.j>0?(k===s.j?"j":k===s.j-1?"j−1":""):"";
+    return `<div class="cellcol"><div class="mk">${m}</div><div class="${c.join(" ")}">${v}</div><div class="idx">[${k}]</div></div>`;
+  }).join("");
+  $("cmpline").innerHTML=s.cmp?`array[${s.cmp[0]}] > array[${s.cmp[1]}] → ${s.a[s.cmp[0]]} > ${s.a[s.cmp[1]]} → <b class="${s.gt?"t":"f"}">${s.gt}</b>`:"";
+  $("code").innerHTML=CODE.map((c,k)=>`<span class="ln${k===s.line?" on":""}"><span class="n">${c[0]===""?"":k+1}</span>${c[0].replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}${c[1]?`<span class="pts">${c[1]} pts</span>`:""}</span>`).join("");
+  $("vars").innerHTML=`<span class="var">x = ${s.x??"–"}</span><span class="var">j = ${s.j??"–"}</span><span class="var">length = ${s.a.length}</span>`;
+  const isEx=A.join(" ")===EXAM.join(" ");
+  $("trace").innerHTML=s.trace.map((t,k)=>{
+    const line=t.v+(t.note?` (${t.note})`:"");
+    const ok=isEx&&KEY[k]===line;
+    return `<div class="tl${t.b?" b":""}${t.fresh?" new":""}"><span>${t.v}</span><small>${t.note}</small>${ok?'<span class="ok">✓</span>':""}</div>`;
+  }).join("");
+  let key="";
+  if(s.final){
+    const lines=s.trace.map(t=>t.v+(t.note?` (${t.note})`:""));
+    if(isEx){const ok=lines.join("|")===KEY.join("|");key=`<div class="key" style="color:${ok?"var(--yes)":"var(--no)"}">${ok?"✓ All 6 trace lines match the exam's trace.":"✗ Trace differs from the exam."}</div>`}
+    else{const ok=s.a.join(" ")===[...A].sort((p,q)=>p-q).join(" ");key=`<div class="key" style="color:${ok?"var(--yes)":"var(--no)"}">${ok?"✓ Sorted correctly.":"✗ Not sorted."}</div>`}
+  }
+  $("explain").innerHTML=`<span class="tag ${s.cls||""}">${s.tag}</span>${s.msg}${key}`;
+  $("cnt").textContent=`Step ${i+1} of ${steps.length}`;
+  $("back").disabled=i==0;$("next").disabled=i==steps.length-1;
+}
+function load(){
+  steps=build();$("inA").value=A.join(" ");
+  const J=[["Start",0]];
+  steps.forEach((s,k)=>{if(s.iterEnd)J.push([`End of iteration ${s.iterEnd}`,k])});
+  J.push(["Done",steps.length-1]);
+  $("jumps").innerHTML=J.map(j=>`<button data-j="${j[1]}">${j[0]}</button>`).join("");
+  go(0);
+}
+const go=k=>{i=Math.max(0,Math.min(steps.length-1,k));render()};
+$("next").onclick=()=>go(i+1);
+$("back").onclick=()=>go(i-1);
+$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.j)};
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight")go(i+1);if(e.key=="ArrowLeft")go(i-1)});
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const t=$("inA").value.trim().split(/[\s,]+/).filter(Boolean);
+  if(t.length<2||t.length>10||t.some(x=>!/^-?\d{1,3}$/.test(x))){$("err").textContent="Enter 2 to 10 whole numbers (up to 3 digits), like 5 1 4 2.";return}
+  $("err").textContent="";A=t.map(Number);load();
+};
+$("exam").onclick=()=>{A=[...EXAM];$("err").textContent="";load()};
+load();
+}
+</script>
+</body>
+</html>

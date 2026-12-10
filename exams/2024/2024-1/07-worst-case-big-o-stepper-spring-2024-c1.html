@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Worst-case Big-O stepper (Spring 2024 C1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,svg text,.bx,.ans,.mono,.calc td{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.qhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px}
+.qtext{font-weight:600;margin:0}
+.ans{font-size:1.05rem;color:var(--teal);font-weight:600;white-space:nowrap}
+.ans.hide{color:var(--garb)}
+.vis{overflow-x:auto;min-height:60px}
+svg{display:block;margin:0 auto;max-width:100%;height:auto}
+
+/* visual pieces */
+.row{display:flex;align-items:center;flex-wrap:nowrap;gap:0;margin:4px 0}
+.bx{min-width:34px;height:30px;padding:0 5px;border:1.5px solid var(--ink);margin-left:-1.5px;display:grid;place-items:center;font-size:.85rem;background:var(--sheet)}
+.bx:first-child{margin-left:0}
+.bx.cur{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.bx.hit{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.bx.gone{background:var(--no-bg);color:var(--no);text-decoration:line-through}
+.bx.dim{color:var(--garb)}
+.lab{font-size:.8rem;color:var(--muted);margin-right:8px;min-width:58px}
+.gap{width:14px}
+.arr{font-size:.8rem;color:var(--muted);margin:0 4px}
+.tagrow{display:flex;font-size:.72rem;font-family:"JetBrains Mono",ui-monospace,monospace;color:var(--ptr);height:16px}
+.tagrow span{min-width:34px;text-align:center;margin-left:-1.5px}
+.mono{font-size:.88rem}
+.bar{height:22px;border-radius:4px;display:flex;align-items:center;padding:0 8px;font-size:.78rem;margin:4px 0;color:var(--ink)}
+.bar.a{background:var(--teal-bg)} .bar.b{background:var(--ptr-bg)} .bar.c{background:var(--hl)}
+.edge{stroke:var(--ink);stroke-width:1.5}
+.edge.hot{stroke:var(--amber);stroke-width:3}
+.nd circle{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5}
+.nd.cur circle{fill:var(--amber)}
+.nd.new circle{fill:var(--teal-bg);stroke:var(--teal);stroke-dasharray:3 3}
+.nd text{fill:var(--ink);font-size:11px;text-anchor:middle;dominant-baseline:central}
+
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.trap{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--no);background:var(--no-bg);border-radius:0 6px 6px 0;font-size:.92rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem;font-family:"JetBrains Mono",ui-monospace,monospace}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+.own p{margin:0 0 8px;font-size:.92rem}
+.inputs{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:8px}
+.inputs label{font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:5px}
+.inputs input{width:72px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88rem;padding:5px 8px;border:1px solid var(--rule);border-radius:7px;background:var(--code);color:var(--ink)}
+.calcwrap{overflow-x:auto}
+.calc{border-collapse:collapse;font-size:.82rem;width:100%}
+.calc th{font-weight:600;text-align:left;padding:5px 6px;border-bottom:1.5px solid var(--ink);font-family:"Literata",Georgia,serif;font-size:.8rem}
+.calc td{padding:4px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.calc td.grow{color:var(--teal);font-weight:600}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Worst-case Big-O, one question at a time</h1>
+  <p class="sub">Spring 2024, Section C Q1 (10 pts, 1 each, all or nothing). For each one: picture the worst case, count the work, drop constants.</p>
+
+  <section class="sheet" aria-label="Question">
+    <div class="qhead"><p class="qtext" id="qtext"></p><span class="ans" id="ans"></span></div>
+    <div class="vis" id="vis"></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <p class="trap" id="trap"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet own">
+    <p>Try your own sizes: the table counts the worst-case work, then doubles the main variable so you can see how each Big-O grows.</p>
+    <div class="inputs">
+      <label>n <input id="in-n" value="16" inputmode="numeric"></label>
+      <label>b <input id="in-b" value="2" inputmode="numeric"></label>
+      <label>k <input id="in-k" value="3" inputmode="numeric"></label>
+      <label>p <input id="in-p" value="5" inputmode="numeric"></label>
+      <label>c <input id="in-c" value="3" inputmode="numeric"></label>
+      <label>d <input id="in-d" value="5" inputmode="numeric"></label>
+      <button id="calc">Count</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <div class="calcwrap" id="calcOut"></div>
+  </section>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const box = (v, c='') => `<span class="bx ${c}">${v}</span>`;
+  const row = (lab, items) => `<div class="row">${lab ? `<span class="lab">${lab}</span>` : ''}${items.join('')}</div>`;
+
+  function treeSVG(nodes, edges, hot, W, H){
+    let g = '';
+    edges.forEach(([a,b]) => { const A = nodes[a], B = nodes[b]; const h = hot.includes(a) && hot.includes(b);
+      g += `<line class="edge${h ? ' hot' : ''}${B.cls === 'new' ? '" style="stroke-dasharray:3 3' : ''}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`; });
+    Object.entries(nodes).forEach(([k,n]) => { g += `<g class="nd ${n.cls || ''}"><circle cx="${n.x}" cy="${n.y}" r="13"/><text x="${n.x}" y="${n.y}">${n.v}</text></g>`; });
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}">${g}</svg>`;
+  }
+
+  // ---- visuals ----
+  const V = {
+    a1: () => { const nodes = {}, edges = [];
+      for (let i = 1; i <= 5; i++){ nodes[i] = {v:i*10, x:20 + (i-1)*44, y:18 + (i-1)*30, cls:''}; if (i > 1) edges.push([i-1, i]); }
+      nodes[6] = {v:60, x:20 + 5*44, y:18 + 5*30, cls:'new'}; edges.push([5,6]);
+      return treeSVG(nodes, edges, [], 260, 190); },
+    a2: () => { const nodes = {}, edges = [];
+      for (let i = 1; i <= 5; i++){ nodes[i] = {v:i*10, x:20 + (i-1)*44, y:18 + (i-1)*30, cls:'cur'}; if (i > 1) edges.push([i-1, i]); }
+      nodes[6] = {v:60, x:20 + 5*44, y:18 + 5*30, cls:'new'}; edges.push([5,6]);
+      return treeSVG(nodes, edges, [1,2,3,4,5,6], 260, 190); },
+    b1: () => { const P = [[150,18],[80,62],[220,62],[45,106],[115,106],[185,106],[255,106],[30,150]];
+      const vals = [40,20,60,10,30,50,70,5]; const nodes = {}; P.forEach(([x,y],i) => nodes[i] = {v:vals[i], x, y, cls: [0,1,3].includes(i) ? 'cur' : i === 7 ? 'new' : ''});
+      return treeSVG(nodes, [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6],[3,7]], [0,1,3,7], 300, 170); },
+    c1: () => { const nums = ['100','101','110','111'];
+      return row('b=2, k=3', nums.map(s => box(s, 'hit'))) + row('not counted', ['000','001','010','011'].map(s => box(s, 'dim'))); },
+    c2: () => `<div class="mono">first digit: b − 1 choices (no leading 0)<br>each other digit: b choices<br>numbers = (b−1)·b<sup>k−1</sup><br>digits printed = k·(b−1)·b<sup>k−1</sup> ≤ k·b<sup>k</sup></div>`,
+    d1: () => `<div class="bar a" style="width:100%">n/2 leaves: sift 0 levels</div><div class="bar b" style="width:50%">n/4: sift ≤ 1</div><div class="bar c" style="width:25%">n/8: sift ≤ 2</div><div class="bar a" style="width:12.5%;min-width:70px">… root: lg n</div>`,
+    e1: () => `<div class="tagrow"><span>head</span></div>` + row('', [box(4,'cur'), '<span class="arr">→</span>', box(9,'cur'), '<span class="arr">→</span>', box(7,'gone'), '<span class="arr">→</span>', box(2), '<span class="arr">→</span>', box('…','dim')]) +
+      `<div class="mono" style="margin-top:6px">second-&gt;next = third-&gt;next; free(third);</div>`,
+    f1: () => `<div class="tagrow"><span style="margin-left:66px">i</span></div>` + row('list A', [1,4,5,8,9].map((v,k) => box(v, k === 0 ? 'cur' : ''))) +
+      row('list B', [2,4,8,10,12].map((v,k) => box(v, k === 0 ? 'cur' : ''))) + `<div class="tagrow"><span style="margin-left:66px">j</span></div>`,
+    f2: () => row('list A', [1,4,5,8,9].map(v => box(v, v === 4 || v === 8 ? 'hit' : 'dim'))) + row('list B', [2,4,8,10,12].map(v => box(v, v === 4 || v === 8 ? 'hit' : 'dim'))) +
+      `<div class="mono" style="margin-top:6px">smaller value → move that pointer<br>equal → count it, move both<br>common: 4, 8 → answer 2</div>`,
+    g1: () => `<div style="display:flex;flex-direction:column;width:70px">${['top','','','',''].map((t,i) => box(i < 3 ? 'pop' : '·', i < 3 ? 'cur' : 'dim')).join('')}</div><div class="mono" style="margin-top:6px">p = 3 pops from n = 5 items: 3 × O(1)</div>`,
+    h1: () => `<div class="bar a" style="width:40%">build heap: O(n)</div><div class="bar b" style="width:100%">n × delete-min, each O(lg n): O(n lg n)</div>`,
+    i1: () => `<div class="mono">13 ÷ 2 = 6 r <b>1</b><br>&nbsp;6 ÷ 2 = 3 r <b>0</b><br>&nbsp;3 ÷ 2 = 1 r <b>1</b><br>&nbsp;1 ÷ 2 = 0 r <b>1</b><br>read up: 1101 (4 steps = ⌊lg 13⌋ + 1)</div>`,
+    j1: () => `<div class="mono">&nbsp;&nbsp;carry 1 1<br>&nbsp;&nbsp;&nbsp;&nbsp;4 7 8 9 &nbsp;(d = 4)<br>+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;5 6 4 &nbsp;(c = 3)<br>&nbsp;&nbsp;─────────<br>&nbsp;&nbsp;&nbsp;&nbsp;5 3 5 3<br>one pass over max(c, d) = 4 columns</div>`
+  };
+
+  const Q = [
+    {id:'a', q:'(a) Insert 1 item into a BST with n items', ans:'O(n)', steps:[
+      {vis:'a1', msg:'Worst case: items were inserted in sorted order, so the “tree” is one long chain of n nodes.', rule:'<b>Rule:</b> a plain BST has no balancing, so its height can be n.'},
+      {vis:'a2', msg:'Inserting 60 compares against every node on the chain before attaching: n comparisons → <b>O(n)</b>.', rule:'<b>Rule:</b> BST operations cost O(height); worst height = n.', trap:'O(lg n) is the average or balanced case. The question asks for worst case.'}]},
+    {id:'b', q:'(b) Insert 1 item into an AVL tree with n items', ans:'O(lg n)', steps:[
+      {vis:'b1', msg:'An AVL tree’s height is always O(lg n). Insert walks down one path, then back up fixing at most one node with O(1) rotations → <b>O(lg n)</b>.', rule:'<b>Rule:</b> AVL = self-balancing, so the worst case equals the balanced case.'}]},
+    {id:'c', q:'(c) Print every base-b number with exactly k digits', ans:'O(k·bᵏ)', steps:[
+      {vis:'c1', msg:'With b = 2, k = 3: the 3-digit numbers are 100, 101, 110, 111. Numbers starting with 0 don’t have exactly 3 digits.', rule:'<b>Rule:</b> count how many items, then multiply by the cost per item.'},
+      {vis:'c2', msg:'There are (b−1)·b<sup>k−1</sup> such numbers, each printed with k digits. Dropping the constant (b−1)/b gives <b>O(k·b<sup>k</sup>)</b>.', rule:'<b>Rule:</b> keep every variable the question gives you (here both k and b).', trap:'O(bᵏ) alone forgets the k digits per number; O(k) forgets how many numbers there are.'}]},
+    {id:'d', q:'(d) Build a heap from n unsorted values, most efficient way', ans:'O(n)', steps:[
+      {vis:'d1', msg:'Bottom-up heapify: half the nodes are leaves and don’t move, a quarter move at most 1 level, an eighth at most 2… The sum n/4·1 + n/8·2 + … stays below n → <b>O(n)</b>.', rule:'<b>Rule:</b> “most efficient” build heap = heapify from the last parent down to the root.', trap:'Inserting n items one at a time is O(n lg n). That’s not the most efficient method.'}]},
+    {id:'e', q:'(e) Delete the 3rd item of a linked list, return the front', ans:'O(1)', steps:[
+      {vis:'e1', msg:'Always 2 hops from head to reach the 2nd node, relink past the 3rd, free it, return head. The work doesn’t depend on the list length → <b>O(1)</b>.', rule:'<b>Rule:</b> a fixed position near the front costs constant time.', trap:'O(n) would be for deleting the last item or searching for a value.'}]},
+    {id:'f', q:'(f) Count integers in both of two sorted lists', ans:'O(n)', steps:[
+      {vis:'f1', msg:'Most efficient: two pointers i and j, one per list, both starting at the front.', rule:'<b>Rule:</b> sorted input is a hint to use a linear merge-style walk.'},
+      {vis:'f2', msg:'Each comparison moves at least one pointer forward, so there are at most 2n steps → <b>O(n)</b>.', rule:'<b>Rule:</b> each step makes progress on n total items → linear.', trap:'Nested loops give O(n²); binary-searching each item gives O(n lg n). Neither is the most efficient.'}]},
+    {id:'g', q:'(g) p pops on a stack that starts with n items (p < n)', ans:'O(p)', steps:[
+      {vis:'g1', msg:'Each pop just removes the top: O(1). p pops → <b>O(p)</b>. n never enters the count.', rule:'<b>Rule:</b> use the variable that actually drives the loop.', trap:'O(n) is wrong: you only pop p of the n items.'}]},
+    {id:'h', q:'(h) Sort n unsorted items with heap sort', ans:'O(n lg n)', steps:[
+      {vis:'h1', msg:'Build the heap in O(n), then remove the min n times at O(lg n) each. O(n) + O(n lg n) → <b>O(n lg n)</b>.', rule:'<b>Rule:</b> heap sort is O(n lg n) in every case, worst included.'}]},
+    {id:'i', q:'(i) Convert a positive integer n from decimal to binary', ans:'O(lg n)', steps:[
+      {vis:'i1', msg:'Repeated division by 2 makes one bit per step. The number n has ⌊lg n⌋ + 1 bits → <b>O(lg n)</b>.', rule:'<b>Rule:</b> the number of digits of n in base b is about log<sub>b</sub> n.', trap:'n here is the value, not a count of items. Halving each step means a log, not O(n).'}]},
+    {id:'j', q:'(j) Add a c-digit integer to a d-digit integer, digit by digit', ans:'O(max(c,d))', steps:[
+      {vis:'j1', msg:'One pass right to left with a carry, one column per digit of the longer number → <b>O(max(c, d))</b>, which is the same as O(c + d).', rule:'<b>Rule:</b> two independent sizes stay in the answer; max(c, d) and c + d are equivalent.', trap:'O(c·d) is multiplication, not addition.'}]}
+  ];
+
+  const S = [];
+  S.push({start:true});
+  Q.forEach(q => q.steps.forEach((st, k) => S.push(Object.assign({q, last: k === q.steps.length - 1, first: k === 0}, st))));
+  S.push({end:true});
+  let cur = 0;
+
+  $('jumps').innerHTML = S.map((s,k) => s.q && s.first ? `<button data-k="${k}">(${s.q.id})</button>` : s.end ? `<button data-k="${k}">All</button>` : '').join('');
+  $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+
+  function render(){
+    const s = S[cur];
+    const trap = $('trap'), bd = $('badge');
+    if (s.start){
+      $('qtext').textContent = 'How to answer every part';
+      $('ans').textContent = '';
+      $('vis').innerHTML = `<div class="mono">1. picture the WORST input<br>2. count the steps in terms of the given variables<br>3. drop constants and lower terms</div>`;
+      $('what').innerHTML = 'Ten parts, 1 point each, all or nothing. Write the answer in the variables the question uses (n, k, b, p, c, d).';
+      $('rule').innerHTML = '<b>Rule:</b> if the question says “most efficient,” use the best known algorithm, not the obvious one.';
+      trap.style.display = 'none'; bd.classList.remove('on');
+    } else if (s.end){
+      $('qtext').textContent = 'All ten answers';
+      $('ans').textContent = '';
+      $('vis').innerHTML = `<div class="calcwrap"><table class="calc"><tr><th>part</th><th>answer</th></tr>${Q.map(q => `<tr><td>(${q.id})</td><td class="grow">${q.ans}</td></tr>`).join('')}</table></div>`;
+      $('what').innerHTML = 'Each answer was checked against the answer key and matches.';
+      $('rule').innerHTML = '<b>Rule:</b> worst case, given variables, constants dropped.';
+      trap.style.display = 'none';
+      bd.textContent = 'All 10 match the key ✓ (10/10)'; bd.classList.add('on');
+    } else {
+      $('qtext').textContent = s.q.q;
+      $('ans').textContent = s.last ? s.q.ans : '?';
+      $('ans').classList.toggle('hide', !s.last);
+      $('vis').innerHTML = V[s.vis]();
+      $('what').innerHTML = s.msg;
+      $('rule').innerHTML = s.rule;
+      if (s.trap){ trap.innerHTML = `<b>Trap:</b> ${s.trap}`; trap.style.display = ''; } else trap.style.display = 'none';
+      if (s.last){ bd.textContent = `(${s.q.id}) ${s.q.ans} matches the key ✓`; bd.classList.add('on'); } else bd.classList.remove('on');
+    }
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    const firstOf = S.findIndex(x => x.q && s.q && x.q.id === s.q.id);
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === (s.q ? firstOf : cur)));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  // ---- try your own ----
+  const lg = x => Math.log2(x);
+  const heapifyWork = n => { let t = 0; for (let i = 1; i <= n; i++){ let h = 0, c = i; while (2*c <= n){ c *= 2; h++; } t += h; } return t; };
+  const fmt = x => x >= 1e6 ? x.toExponential(2) : Number.isInteger(x) ? String(x) : x.toFixed(1);
+  function calc(){
+    const get = id => Number($(id).value.trim());
+    const n = get('in-n'), b = get('in-b'), k = get('in-k'), p = get('in-p'), c = get('in-c'), d = get('in-d');
+    const err = $('err');
+    const bad = [['n',n,4,100000],['b',b,2,16],['k',k,1,12],['p',p,1,100000],['c',c,1,100000],['d',d,1,100000]].find(([nm,v,lo,hi]) => !Number.isInteger(v) || v < lo || v > hi);
+    if (bad){ err.textContent = `${bad[0]} must be a whole number from ${bad[2]} to ${bad[3]}.`; return; }
+    if (p >= n){ err.textContent = 'The question says p < n, so pick p smaller than n.'; return; }
+    err.textContent = '';
+    const rows = [
+      ['(a)', 'n', `${n}`, n, 2*n],
+      ['(b)', 'n', `${n}`, Math.ceil(lg(n+1)), Math.ceil(lg(2*n+1))],
+      ['(c)', 'k', `b=${b}, k`, k*(b-1)*Math.pow(b,k-1), (k+1)*(b-1)*Math.pow(b,k)],
+      ['(d)', 'n', `${n}`, heapifyWork(n), heapifyWork(2*n)],
+      ['(e)', 'n', `${n}`, 3, 3],
+      ['(f)', 'n', `${n}`, 2*n-1, 4*n-1],
+      ['(g)', 'p', `${p}`, p, 2*p],
+      ['(h)', 'n', `${n}`, n + n*lg(n), 2*n + 2*n*lg(2*n)],
+      ['(i)', 'n', `${n}`, Math.floor(lg(n))+1, Math.floor(lg(2*n))+1],
+      ['(j)', 'c, d', `${c}, ${d}`, Math.max(c,d), Math.max(2*c,2*d)]
+    ];
+    const ans = Object.fromEntries(Q.map(q => [`(${q.id})`, q.ans]));
+    $('calcOut').innerHTML = `<table class="calc"><tr><th>part</th><th>Big-O</th><th>work now</th><th>${'double main var'}</th><th>change</th></tr>` +
+      rows.map(([id, v, , now, dbl]) => {
+        const ch = id === '(c)' ? `k+1: ×${fmt(dbl/now)}` : (dbl - now === 0 ? 'same' : (Math.abs(dbl/now - 2) < .01 ? '×2' : (dbl/now < 1.6 ? `+${fmt(dbl-now)}` : `×${fmt(dbl/now)}`)));
+        return `<tr><td>${id}</td><td>${ans[id]}</td><td>${fmt(now)}</td><td>${fmt(dbl)}</td><td class="grow">${ch}</td></tr>`;
+      }).join('') + `</table><p class="mono" style="font-size:.78rem;color:var(--muted);margin:6px 0 0">Doubled: n for a, b, d, e, f, h, i; p for g; both c and d for j; for c, k goes up by 1.</p>`;
+  }
+  $('calc').onclick = calc;
+  document.querySelectorAll('.inputs input').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') calc(); }));
+
+  calc();
+  go(0);
+})();
+</script>
+</body>
+</html>

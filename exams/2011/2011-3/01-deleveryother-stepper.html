@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>delEveryOther Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: a survey map of the linked list — nodes are landmarks, next pointers are routes
+   PICTURE: the live list (boxes [data|next], arrows, head/temp pointers) at the top
+   COLOUR and TYPE: land #fbfbf2, sea panels, contour-brown for warnings, magenta routes; Overpass + Overpass Mono
+   LAYOUT: list on top, controls under it, then code | call stack side by side, stacked on phones */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#6b7c84,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.map{background:var(--sea);border-radius:14px;padding:12px;margin-top:16px}
+.scroll{overflow-x:auto}
+svg text{font-family:Overpass,sans-serif}
+.nbox{fill:var(--node);stroke:var(--ink);stroke-width:1.6}
+.nval{fill:var(--ink);font:600 17px 'Overpass Mono',monospace}
+.route{stroke:var(--mag);stroke-width:2.2;fill:none}
+.freed .nbox{stroke-dasharray:4 4;opacity:.45}.freed .nval{opacity:.35}
+.xmark{stroke:var(--mag);stroke-width:2.4}
+.lost .nbox{stroke:var(--brown);stroke-width:2.4;stroke-dasharray:6 3}
+.ptr{fill:var(--ink);font-weight:600;font-size:14px}.ptr.t{fill:var(--brown)}
+.tag{font-size:13px;fill:var(--mute)}.tag.l{fill:var(--brown);font-weight:600}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.jumps button{font-size:14px;min-height:40px;border-color:var(--line)}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:19px;margin:0 0 8px}
+.code{background:var(--node);border:1px solid var(--line);border-radius:10px;padding:8px 0;font:14px/1.5 'Overpass Mono',monospace;overflow-x:auto}
+.cl{display:grid;grid-template-columns:max-content 1fr;gap:12px;padding:2px 12px;white-space:pre}
+.cl .p{color:var(--mute);text-align:right}
+.cl.on{background:color-mix(in srgb,var(--mag) 16%,transparent);box-shadow:inset 4px 0 var(--mag)}
+.cl.fix .c{color:var(--brown);font-weight:600}
+.frames{display:flex;flex-direction:column-reverse;gap:6px}
+.fr{border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--node);font:14px/1.45 'Overpass Mono',monospace}
+.fr.top{border-color:var(--mag)}
+.fr b{font-family:Overpass,sans-serif}
+.fr .st{color:var(--mute);font-family:Overpass,sans-serif;font-size:13px}
+.empty{color:var(--mute);font-size:14px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}
+label{font-size:14px;font-weight:600;display:grid;gap:4px}
+input,select{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink)}
+input{width:min(240px,100%)}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
+td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ok{color:light-dark(#1d7a3a,#6fd48f);font-weight:600}.bad{color:var(--brown);font-weight:600}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+@media (prefers-reduced-motion:no-preference){.explain{transition:background .2s}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Recursion: delete every other node</h1>
+  <p class="sub">Fall 2011, Part A Q1 (10 pts). Each call deletes the 2nd node of its sub-list, then recurses on what's left. Step through it below.</p>
+
+  <div class="map"><div class="scroll"><svg id="pic" height="180" role="img" aria-label="Linked list diagram"></svg></div></div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+
+  <div class="grid">
+    <div>
+      <h2>Code (points per line)</h2>
+      <div class="code" id="code"></div>
+      <p class="note">The exam's struct says <code>left/right</code>, but the code uses <code>head-&gt;next</code>. Treat it as a typo: the struct needs <code>struct node *next;</code>.</p>
+    </div>
+    <div>
+      <h2>Call stack</h2>
+      <div class="frames" id="frames"></div>
+    </div>
+  </div>
+
+  <h2 style="margin-top:24px">Try your own list</h2>
+  <div class="try">
+    <label>Values (space-separated, up to 10)<input id="vals" value="1 2 3 4 5" inputmode="numeric"></label>
+    <label>Base case returns<select id="mode"><option value="fix">head (correct)</option><option value="key">NULL (answer key)</option></select></label>
+    <button id="load" class="pri">Load</button>
+  </div>
+  <div class="jumps" id="presets"></div>
+  <table id="check"></table>
+</div>
+
+<script>
+{
+/*LOGIC*/
+function build(vals, keyMode){
+  const n=vals.length, next=vals.map((_,i)=>i+1<n?i+1:null), freed=vals.map(()=>false);
+  const stack=[], steps=[], marks={};
+  const nm=i=>i==null?'NULL':String(vals[i]);
+  const snap=(line,text,mark)=>{steps.push({line,text,next:next.slice(),freed:freed.slice(),stack:stack.map(f=>({...f})),front:n?0:null});if(mark&&!(mark in marks))marks[mark]=steps.length-1;};
+  function run(h){
+    const f={head:h,temp:null,ret:undefined,d:stack.length+1};stack.push(f);const d=f.d;
+    if(h==null||next[h]==null){
+      snap(1,`Call #${d} starts with head = ${nm(h)}. Base case: ${h==null?'head is NULL (empty list)':'head->next is NULL (only one node left)'} → nothing to delete, stop recursing.`,'base');
+      f.ret=keyMode?null:h;
+      snap(2,keyMode
+        ?(h==null?'Answer key returns NULL. head is NULL anyway, so this is harmless.':`Answer key returns NULL, but head points to a real node (${nm(h)})! The caller will set its next to NULL and lose node ${nm(h)}.`)
+        :`Return head (${nm(h)}). A 0- or 1-node list stays unchanged and you return its front.`);
+      stack.pop();return f.ret;
+    }
+    snap(1,`Call #${d} starts with head = ${nm(h)}. Base case check: head and head->next (${nm(next[h])}) both exist → there's a node to delete.`);
+    const t=next[h];f.temp=t;
+    snap(3,`temp = head->next → temp points at ${nm(t)}, the 2nd node of this sub-list. That's the one to delete.`);
+    next[h]=next[t];
+    snap(4,`Bypass: head->next = temp->next → ${nm(h)} now skips ${nm(t)} and points to ${nm(next[h])}. Do this BEFORE free, or you lose temp->next.`);
+    freed[t]=true;
+    snap(5,`free(temp) → node ${nm(t)} is released. temp is now dangling; don't use it again.`,'free');
+    snap(6,`Recurse on the rest: delEveryOther(${nm(next[h])}). Call #${d} pauses on this line and waits for the answer.`);
+    const r=run(next[h]);
+    next[h]=r;
+    snap(6,`Back in call #${d}: the recursive call returned ${nm(r)}, so head->next = ${nm(r)}.`,'unwind');
+    f.ret=h;
+    snap(7,`Return head (${nm(h)}) to whoever called call #${d}.`);
+    stack.pop();return h;
+  }
+  const res=run(n?0:null);
+  const out=[];for(let p=res;p!=null;p=next[p])out.push(vals[p]);
+  const exp=vals.filter((_,i)=>i%2==0);
+  const reach=new Set();for(let p=res;p!=null;p=next[p])reach.add(p);
+  const lostIdx=vals.map((_,i)=>!freed[i]&&!reach.has(i));
+  const ok=out.join(' ')===exp.join(' ');
+  steps.push({line:-1,text:`Done. The function returns ${nm(res)}. Final list: ${out.length?out.join(' → '):'empty'}. ${ok?'✓ Matches: 2nd, 4th, 6th… nodes deleted.':'✗ Wrong: expected '+(exp.join(' → ')||'empty')+'.'}`,next:next.slice(),freed:freed.slice(),stack:[],front:res,final:true,lostIdx});
+  marks.end=steps.length-1;
+  return {steps,marks,out,exp,ok,res,lostIdx};
+}
+/*ENDLOGIC*/
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let vals=[1,2,3,4,5],keyMode=false,R,i=0;
+const CODE=[
+ ['','struct node* delEveryOther(struct node *head) {'],
+ ['1','  if (head == NULL || head->next == NULL)'],
+ ['','    return head;'],
+ ['1','  struct node *temp = head->next;'],
+ ['2','  head->next = temp->next;'],
+ ['1','  free(temp);'],
+ ['4','  head->next = delEveryOther(head->next);'],
+ ['1','  return head;'],
+ ['','}']];
+const NW=72,GAP=40,X0=64,Y=66;
+const nx=k=>X0+k*(NW+GAP);
+
+function drawList(s){
+  const n=vals.length,svg=$('pic'),W=Math.max(nx(n)+70,320);
+  svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} 180`);
+  let g=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>`;
+  const top=s.stack[s.stack.length-1];
+  const lost=s.final?s.lostIdx:vals.map(()=>false);
+  // list pointer
+  g+=`<text class="ptr" x="4" y="${Y+23}">list</text>`;
+  if(s.front==null) g+=`<text class="ptr" x="40" y="${Y+23}" fill="var(--mag)">= NULL</text>`;
+  else g+=`<path class="route" d="M34 ${Y+18}L${nx(s.front)-3} ${Y+18}" marker-end="url(#ah)"/>`;
+  vals.forEach((v,k)=>{
+    const x=nx(k),cls=s.freed[k]?'freed':lost[k]?'lost':'';
+    g+=`<g class="${cls}"><rect class="nbox" x="${x}" y="${Y}" width="${NW}" height="36" rx="4"/><line x1="${x+42}" y1="${Y}" x2="${x+42}" y2="${Y+36}" stroke="var(--ink)" stroke-width="1.2" opacity=".6"/><text class="nval" x="${x+21}" y="${Y+24}" text-anchor="middle">${esc(v)}</text>`;
+    if(!s.freed[k]&&s.next[k]==null) g+=`<line x1="${x+46}" y1="${Y+32}" x2="${x+68}" y2="${Y+4}" stroke="var(--ink)" stroke-width="1.4"/>`;
+    g+=`</g>`;
+    if(s.freed[k]) g+=`<path class="xmark" d="M${x+6} ${Y-4}L${x+NW-6} ${Y+40}M${x+NW-6} ${Y-4}L${x+6} ${Y+40}"/><text class="tag" x="${x+NW/2}" y="${Y+104}" text-anchor="middle">freed</text>`;
+    if(lost[k]) g+=`<text class="tag l" x="${x+NW/2}" y="${Y+104}" text-anchor="middle">lost (leak)</text>`;
+    const t=s.next[k];
+    if(!s.freed[k]&&t!=null){
+      const sx=x+57,tx=nx(t);
+      if(t===k+1) g+=`<path class="route" d="M${sx} ${Y+18}L${tx-3} ${Y+18}" marker-end="url(#ah)"/>`;
+      else{const h=Math.min(56,26+10*(t-k));g+=`<path class="route" d="M${sx} ${Y}C${sx} ${Y-h} ${tx+24} ${Y-h} ${tx+24} ${Y-3}" marker-end="url(#ah)"/>`;}
+    }
+  });
+  if(top){
+    if(top.head!=null) g+=ptr(top.head,'head',false);
+    if(top.temp!=null) g+=ptr(top.temp,s.freed[top.temp]?'temp (dangling)':'temp',true);
+  }
+  if(!vals.length) g+=`<text class="tag" x="120" y="${Y+23}">empty list</text>`;
+  svg.innerHTML=g;
+}
+function ptr(k,label,isT){const x=nx(k)+NW/2;return `<path d="M${x} ${Y+74}L${x} ${Y+42}" stroke="${isT?'var(--brown)':'var(--ink)'}" stroke-width="1.8" marker-end="url(#ah)"/><text class="ptr${isT?' t':''}" x="${x}" y="${Y+90}" text-anchor="middle">${label}</text>`;}
+
+function render(){
+  const s=R.steps[i];
+  drawList(s);
+  $('explain').textContent=s.text;
+  $('count').textContent=`Step ${i+1} / ${R.steps.length}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===R.steps.length-1;
+  $('code').innerHTML=CODE.map((c,k)=>{const txt=k===2&&keyMode?'    return NULL;   // answer key':c[1];return `<div class="cl${k===s.line?' on':''}${k===2?' fix':''}"><span class="c">${esc(txt)}</span><span class="p">${c[0]?c[0]+' pt':''}</span></div>`}).join('');
+  $('frames').innerHTML=s.stack.length?s.stack.map((f,k)=>{const isTop=k===s.stack.length-1;const nm=x=>x==null?'NULL':esc(vals[x]);
+    return `<div class="fr${isTop?' top':''}"><b>Call #${f.d}</b> head = ${nm(f.head)}${f.temp!=null?' · temp = '+nm(f.temp):''}<div class="st">${f.ret!==undefined?'returning '+nm(f.ret):isTop?'running':'waiting at line "head->next = delEveryOther(...)"'}</div></div>`}).join(''):`<p class="empty">${s.final?'All calls have returned.':'No calls yet.'}</p>`;
+  const M=R.marks;
+  const J=[['Start',0],['1st delete',M.free],['Base case',M.base],['Unwinding',M.unwind],['Final list',M.end]];
+  $('jumps').innerHTML=J.map(([l,v])=>`<button data-j="${v??''}" ${v==null?'disabled':''}>${l}</button>`).join('');
+}
+function check(){
+  const a=build(vals,false),b=build(vals,true),f=x=>x.length?x.join(' → '):'empty';
+  const lostOf=r=>vals.filter((_,k)=>r.lostIdx[k]);
+  $('check').innerHTML=`<tr><th>Version</th><th>Result</th></tr>`+
+   `<tr><td>Expected (keep 1st, 3rd, 5th…)</td><td>${esc(f(a.exp))}</td></tr>`+
+   `<tr><td>Base case <code>return head;</code></td><td>${esc(f(a.out))} <span class="${a.ok?'ok':'bad'}">${a.ok?'✓':'✗'}</span></td></tr>`+
+   `<tr><td>Answer key <code>return NULL;</code></td><td>${esc(f(b.out))} <span class="${b.ok?'ok':'bad'}">${b.ok?'✓':'✗'}${lostOf(b).length?' node '+esc(lostOf(b).join(', '))+' lost':''}</span></td></tr>`;
+}
+function load(){
+  const v=$('vals').value.trim().split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isFinite).slice(0,10);
+  vals=v;keyMode=$('mode').value==='key';R=build(vals,keyMode);i=0;render();check();
+}
+$('nextb').onclick=()=>{if(i<R.steps.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.j!==''){i=+b.dataset.j;render();}};
+$('load').onclick=load;
+$('mode').onchange=load;
+$('vals').onkeydown=e=>{if(e.key==='Enter')load();};
+const P=[['Empty',''],['1 node','7'],['1 2 3 4 5','1 2 3 4 5'],['1 2 3 4 5 6','1 2 3 4 5 6'],['3 nodes','10 20 30']];
+$('presets').innerHTML=P.map(([l,v])=>`<button data-v="${v}">${l}</button>`).join('');
+$('presets').onclick=e=>{const b=e.target.closest('button');if(b){$('vals').value=b.dataset.v;load();}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+load();
+}
+</script>
+</body>
+</html>

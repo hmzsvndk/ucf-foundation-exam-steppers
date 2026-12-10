@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trie Node Count Stepper (Fall 2020 B3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: word list with per-word counts, explanation, trie drawing, level tally; step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --new:#2a7a3b; --newbg:#dff2e5; --path:#e6edf7; --bad:#c0352b; --end:#b07800;
+  --hl:#fff1bd; --cellbg:#ffffff; --codebg:#f8f9fb;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --new:#72cf86; --newbg:#183526; --path:#1f2c40; --bad:#ff7b6f; --end:#f0c04f;
+    --hl:#3b3416; --cellbg:#1d2631; --codebg:#131a22;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --new:#72cf86; --newbg:#183526; --path:#1f2c40; --bad:#ff7b6f; --end:#f0c04f;
+  --hl:#3b3416; --cellbg:#1d2631; --codebg:#131a22;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+
+.words{display:flex;flex-wrap:wrap;gap:6px}
+.words button{font:inherit;font-family:var(--mono);font-size:13px;padding:3px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.words button.cur{border-color:var(--accent);color:var(--accent);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.words button.todo{color:var(--muted)}
+.words .n{font-family:var(--body);font-size:11px;font-weight:700;padding:0 6px;border-radius:999px;background:var(--newbg);color:var(--new)}
+.words .n.zero{background:var(--codebg);color:var(--muted)}
+.words button.total{font-family:var(--body)}
+.sum{font-family:var(--mono);font-size:13px;margin:8px 0 0;color:var(--muted);overflow-wrap:anywhere}
+.sum b{color:var(--ink)}
+
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.spell{display:flex;gap:2px;margin-top:8px}
+.spell span{font-family:var(--mono);font-size:15px;width:26px;height:28px;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:4px;color:var(--muted)}
+.spell span.done{color:var(--ink);border-color:var(--ink)}
+.spell span.now{background:var(--hl);color:var(--ink);border-color:var(--accent);font-weight:700}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.good{border-color:var(--new);color:var(--new)}
+.pill.reuse{border-color:var(--accent);color:var(--accent)}
+.pill.total{border-color:var(--ink);color:var(--ink)}
+
+.treebox{overflow-x:auto}
+.treebox svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1.5px solid var(--muted)}
+
+table.lv{border-collapse:collapse;font-family:var(--mono);font-size:13px;margin-top:4px}
+table.lv th,table.lv td{border:1px solid var(--line);padding:2px 10px;text-align:center;font-variant-numeric:tabular-nums}
+table.lv th{font-family:var(--body);font-size:12px;font-weight:600;color:var(--muted);background:var(--codebg)}
+table.lv td.tot{font-weight:700}
+
+.try form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try label{font-size:13px;color:var(--muted);flex-basis:100%}
+.try input{flex:1 1 240px;font:inherit;font-family:var(--mono);font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;min-height:1em}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0}
+
+.answer ul{margin:6px 0 0;padding-left:20px}
+.answer li{margin:3px 0}
+.answer pre{margin:8px 0 0;background:var(--codebg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>How many trie nodes? Insert one letter at a time</h1>
+    <p class="sub">Fall 2020 Part B Q3 · Tries (5 pts, graded on the number only). Use Next/Back or the arrow keys. Click a word to jump to it.</p>
+  </div>
+
+  <div class="card">
+    <p class="rowlabel">Words, in order (green = new nodes that word made)</p>
+    <div class="words" id="words"></div>
+    <p class="sum" id="sum"></p>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="card">
+    <p class="rowlabel">The trie so far</p>
+    <div class="treebox" id="tree"></div>
+    <div class="legend">
+      <span><i style="background:var(--newbg);border-color:var(--new)"></i>just created</span>
+      <span><i style="background:var(--path);border-color:var(--accent)"></i>path of the current word</span>
+      <span><i style="border:3px double var(--end)"></i>a word ends here</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="rowlabel">Nodes per level (matches the key's 1 + 4 + 5 + 7 + 4)</p>
+    <div id="levels"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own words</h2>
+    <form id="tryForm">
+      <label for="wordsInput">Lowercase words separated by spaces, 1 to 14 words, up to 8 letters each</label>
+      <input id="wordsInput" value="tea ten to in inn tent" autocomplete="off" spellcheck="false">
+      <button class="btn" type="submit">Build</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="note">The answer key's word list: cat part do art cart car dog dart ark park</p>
+  </div>
+
+  <div class="card answer">
+    <h2>Answer: 21 nodes</h2>
+    <ul>
+      <li>The root counts. An empty trie is NULL, so the first insert creates the root.</li>
+      <li>Each word adds one node per letter that isn't already on its path.</li>
+      <li>A word that is a prefix of an earlier word (car inside cart) adds 0 nodes. It only sets the end-of-word flag.</li>
+    </ul>
+<pre>root                        1
+cat   c a t                 3
+part  p a r t               4
+do    d o                   2
+art   a r t                 3
+cart  (c a) r t             2
+car   (c a r)               0
+dog   (d o) g               1
+dart  (d) a r t             3
+ark   (a r) k               1
+park  (p a r) k             1
+                        = 21</pre>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var EXAM = ["cat","part","do","art","cart","car","dog","dart","ark","park"];
+  var words = EXAM.slice();
+  var nodes = [], steps = [], cur = 0, wordStart = [], wordNew = [];
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function build(){
+    nodes = []; steps = []; wordStart = []; wordNew = [];
+    var count = 0;
+    steps.push({w:-1, c:-1, node:null, path:[], fresh:null, count:0,
+      title:"Start: the trie is NULL, 0 nodes",
+      text:"The question says an empty trie is a NULL pointer with zero nodes. So the root itself is created by the first insert, and it counts.",
+      pills:[]});
+    words.forEach(function(w, wi){
+      var made = 0;
+      wordStart.push(steps.length);
+      if (!nodes.length){
+        nodes.push({id:0, p:null, ch:"", depth:0, born:steps.length, endAt:null, kids:{}, by:w});
+        count++; made++;
+        steps.push({w:wi, c:-1, node:0, path:[0], fresh:0, count:count,
+          title:"Insert \"" + w + "\": create the root first",
+          text:"The trie is NULL, so insert makes the root node. The root holds no letter; its children are the first letters.",
+          pills:[["good","+1 root"], ["total","total " + count]]});
+      } else {
+        steps.push({w:wi, c:-1, node:0, path:[0], fresh:null, count:count,
+          title:"Insert \"" + w + "\": start at the root",
+          text:"Every word starts at the root and follows one child per letter, creating a child only if it's missing.",
+          pills:[["total","total " + count]]});
+      }
+      var at = 0, path = [0], prefix = "";
+      for (var ci = 0; ci < w.length; ci++){
+        var ch = w[ci];
+        var last = ci === w.length - 1;
+        var where = prefix ? "\"" + prefix + "\"" : "the root";
+        prefix += ch;
+        if (nodes[at].kids[ch] === undefined){
+          var id = nodes.length;
+          nodes.push({id:id, p:at, ch:ch, depth:nodes[at].depth + 1, born:steps.length, endAt:null, kids:{}, by:w});
+          nodes[at].kids[ch] = id;
+          at = id; path.push(id); count++; made++;
+          if (last) nodes[at].endAt = steps.length;
+          steps.push({w:wi, c:ci, node:at, path:path.slice(), fresh:at, count:count,
+            title:"'" + ch + "': missing under " + where + ", create it",
+            text:"There is no '" + ch + "' child yet, so make a new node." + (last ? " That's the last letter of \"" + w + "\": mark it as the end of a word. \"" + w + "\" made " + made + " new node" + (made === 1 ? "" : "s") + "." : ""),
+            pills:[["good","+1 node"], ["total","total " + count]]});
+        } else {
+          at = nodes[at].kids[ch]; path.push(at);
+          if (last && nodes[at].endAt === null) nodes[at].endAt = steps.length;
+          var txt = "'" + ch + "' already exists (made by \"" + nodes[at].by + "\"), so just follow it. No new node.";
+          if (last){
+            txt += made === 0
+              ? " \"" + w + "\" is already a prefix of \"" + nodes[at].by + "\", so the whole word adds 0 nodes. Only the end-of-word flag on this node changes."
+              : " That's the last letter: mark it as the end of a word. \"" + w + "\" made " + made + " new node" + (made === 1 ? "" : "s") + ".";
+          }
+          steps.push({w:wi, c:ci, node:at, path:path.slice(), fresh:null, count:count,
+            title:"'" + ch + "': already there under " + where + ", reuse it",
+            text:txt, pills:[["reuse","+0, reused"], ["total","total " + count]]});
+        }
+      }
+      wordNew.push(made);
+    });
+    steps.push({w:words.length, c:-1, node:null, path:[], fresh:null, count:count, final:true,
+      title:"Done: " + count + " nodes in total",
+      text:"Root plus one node for every distinct prefix: " + (count - 1) + " distinct prefixes + 1 root = " + count + ".",
+      pills:[["total", count + " nodes"]]});
+  }
+
+  function layout(stepIdx){
+    var alive = nodes.filter(function(n){ return n.born <= stepIdx; });
+    if (!alive.length) return null;
+    var byId = {}; alive.forEach(function(n){ byId[n.id] = n; });
+    var pos = {}, leaf = 0, maxD = 0;
+    (function place(n){
+      maxD = Math.max(maxD, n.depth);
+      var kids = Object.keys(n.kids).sort().map(function(k){ return byId[n.kids[k]]; }).filter(Boolean);
+      if (!kids.length){ pos[n.id] = {x: leaf++, y:n.depth}; return; }
+      kids.forEach(place);
+      pos[n.id] = {x:(pos[kids[0].id].x + pos[kids[kids.length-1].id].x) / 2, y:n.depth};
+    })(byId[0]);
+    return {alive:alive, pos:pos, leaves:Math.max(leaf, 1), maxD:maxD};
+  }
+
+  function renderTree(st){
+    var L = layout(cur);
+    if (!L){ $("tree").innerHTML = '<p style="color:var(--muted);margin:0;font-family:var(--mono)">root = NULL &nbsp;(0 nodes)</p>'; return; }
+    var gap = 40, W = Math.max(260, L.leaves * gap + 30), H = 40 + L.maxD * 58 + 30;
+    var X = function(p){ return 15 + gap/2 + p.x * gap + (W - 30 - L.leaves * gap)/2; };
+    var Y = function(p){ return 24 + p.y * 58; };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Trie">';
+    L.alive.forEach(function(n){
+      if (n.p === null) return;
+      var a = L.pos[n.id], b = L.pos[n.p];
+      var on = st.path.indexOf(n.id) >= 0;
+      s += '<line x1="' + X(a) + '" y1="' + Y(a) + '" x2="' + X(b) + '" y2="' + Y(b) + '" stroke="' + (on ? 'var(--accent)' : 'var(--line)') + '" stroke-width="' + (on ? 2.5 : 1.5) + '"/>';
+    });
+    L.alive.forEach(function(n){
+      var p = L.pos[n.id], x = X(p), y = Y(p);
+      var fill = "var(--surface)", stroke = "var(--muted)", sw = 1.5;
+      if (st.path.indexOf(n.id) >= 0){ fill = "var(--path)"; stroke = "var(--accent)"; sw = 2; }
+      if (st.fresh === n.id){ fill = "var(--newbg)"; stroke = "var(--new)"; sw = 3; }
+      if (st.node === n.id && st.fresh !== n.id) sw = 3;
+      var isEnd = n.endAt !== null && n.endAt <= cur;
+      if (isEnd) s += '<circle cx="' + x + '" cy="' + y + '" r="19" fill="none" stroke="var(--end)" stroke-width="2"/>';
+      s += '<circle cx="' + x + '" cy="' + y + '" r="15" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+      s += '<text x="' + x + '" y="' + (y + 5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="' + (n.id === 0 ? 10 : 14) + '" font-weight="600" fill="var(--ink)">' + (n.id === 0 ? 'root' : n.ch) + '</text>';
+    });
+    s += '</svg>';
+    $("tree").innerHTML = s;
+  }
+
+  function renderWords(st){
+    var h = words.map(function(w, wi){
+      var cls = wi === st.w ? "cur" : (wi > st.w ? "todo" : "");
+      var done = wi < st.w || (wi === st.w && st.c === w.length - 1);
+      var badge = done ? '<span class="n' + (wordNew[wi] === 0 ? ' zero' : '') + '">+' + wordNew[wi] + '</span>' : '';
+      return '<button type="button" data-w="' + wi + '" class="' + cls + '">' + esc(w) + badge + '</button>';
+    }).join("");
+    h += '<button type="button" class="total' + (st.final ? ' cur' : '') + '" data-w="end">Total</button>';
+    $("words").innerHTML = h;
+    var parts = [], last = st.final ? words.length - 1 : st.w;
+    for (var i = 0; i <= last && i < words.length; i++){
+      var done = i < st.w || st.final || (i === st.w && st.c === words[i].length - 1);
+      if (done) parts.push((i === 0 ? '1 + ' : '') + wordNew[i] + (i === 0 ? '' : ''));
+    }
+    // first word's count includes the root; show root separately
+    var terms = [];
+    for (var k = 0; k < words.length; k++){
+      var dn = k < st.w || st.final || (k === st.w && st.c === words[k].length - 1);
+      if (!dn) break;
+      terms.push(k === 0 ? (wordNew[0] - 1) : wordNew[k]);
+    }
+    $("sum").innerHTML = terms.length ? 'root 1 + ' + terms.join(' + ') + ' = <b>' + (1 + terms.reduce(function(a, b){ return a + b; }, 0)) + '</b>' : 'Running total: <b>' + st.count + '</b>';
+  }
+
+  function renderExplain(st){
+    var spell = "";
+    if (st.w >= 0 && st.w < words.length){
+      var w = words[st.w];
+      spell = '<div class="spell">' + w.split("").map(function(ch, i){
+        return '<span class="' + (i === st.c ? 'now' : (i < st.c ? 'done' : '')) + '">' + esc(ch) + '</span>';
+      }).join("") + '</div>';
+    }
+    var pills = st.pills.map(function(p){ return '<span class="pill ' + p[0] + '">' + esc(p[1]) + '</span>'; }).join("");
+    $("explain").innerHTML = '<h2>' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p>' + spell + (pills ? '<div class="pills">' + pills + '</div>' : '');
+  }
+
+  function renderLevels(){
+    var alive = nodes.filter(function(n){ return n.born <= cur; });
+    var maxD = 0; alive.forEach(function(n){ maxD = Math.max(maxD, n.depth); });
+    var cnt = []; for (var d = 0; d <= maxD; d++) cnt.push(0);
+    alive.forEach(function(n){ cnt[n.depth]++; });
+    if (!alive.length){ $("levels").innerHTML = '<p class="note" style="margin:0">No nodes yet.</p>'; return; }
+    var h = '<table class="lv"><tr><th>Level</th>' + cnt.map(function(_, i){ return '<th>' + (i === 0 ? 'root' : i) + '</th>'; }).join("") + '<th>Total</th></tr>';
+    h += '<tr><td>Nodes</td>' + cnt.map(function(c){ return '<td>' + c + '</td>'; }).join("") + '<td class="tot">' + alive.length + '</td></tr></table>';
+    $("levels").innerHTML = h;
+  }
+
+  function render(){
+    var st = steps[cur];
+    renderWords(st); renderExplain(st); renderTree(st); renderLevels();
+    $("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    $("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+  }
+
+  $("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  $("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  $("words").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-w]"); if (!b) return;
+    var w = b.getAttribute("data-w");
+    cur = w === "end" ? steps.length - 1 : wordStart[+w];
+    render();
+  });
+  $("tryForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var list = $("wordsInput").value.trim().split(/[\s,]+/).filter(Boolean);
+    if (list.length < 1 || list.length > 14){ $("err").textContent = "Enter between 1 and 14 words."; return; }
+    for (var i = 0; i < list.length; i++){
+      if (!/^[a-z]+$/.test(list[i])){ $("err").textContent = "\"" + list[i] + "\" has something other than lowercase letters."; return; }
+      if (list[i].length > 8){ $("err").textContent = "\"" + list[i] + "\" is longer than 8 letters."; return; }
+    }
+    $("err").textContent = "";
+    words = list; build(); cur = 0; render();
+  });
+
+  build(); render();
+})();
+</script>
+</body>
+</html>

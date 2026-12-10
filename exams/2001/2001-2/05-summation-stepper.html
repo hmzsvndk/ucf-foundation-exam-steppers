@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summation Stepper</title>
+<meta name="claude:search" content="An interactive step-through for exam summation questions: finding the closed form or exact value of sums of linear terms like 2i plus 6. Each step shows the terms as a staircase of bars, splitting into the i part and the constant part, counting terms, and the first-plus-last average shortcut. You can change k and enter your own sum limits and coefficients.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, direct, no filler
+   IDEA: a sum is a staircase of bars — split it, count it, average it
+   PICTURE: one bar per term, the i-part in sky, the constant in orange, an average line for the shortcut
+   COLOUR and TYPE: sky #4fb3e8, orange #ff7a1a, ink #10223a; Outfit + Inter, mono for algebra
+   LAYOUT: one narrow column: sum heading, staircase, algebra lines, controls, rule, try your own */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--soft:light-dark(#5a6b80,#9fb3c8);--line:light-dark(#d5e1ec,#22364f);--card:light-dark(#f3f8fc,#112238);--sky:#4fb3e8;--skyb:light-dark(#dff1fb,#123a55);--org:#ff7a1a;--orgb:light-dark(#fff0e4,#4a2a12);--ok:light-dark(#127a46,#5fd49a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,14px)}
+.mono,code{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.main{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+h1{font-size:clamp(28px,5vw,40px)}
+.head p{margin:8px 0 0;color:var(--soft)}
+</style>
+<header class="head">
+  <h1>Question 5, step by step</h1>
+  <p id="sub">Closed forms and exact values of sums. Use Next / Back or the ← → keys.</p>
+</header>
+
+<style>
+.stage{margin-top:18px;padding:18px 16px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.part{font:700 15px Outfit,sans-serif;color:var(--soft)}
+.sig{display:inline-flex;align-items:center;gap:4px;font:600 22px "JetBrains Mono",monospace}
+.sig .s{display:inline-flex;flex-direction:column;align-items:center;line-height:1}
+.sig .s small{font-size:12px;color:var(--soft)}.sig .s b{font:400 36px "Times New Roman",serif;line-height:.9}
+.kbox{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
+.kbox input{width:110px}
+.chart{position:relative;height:170px;margin-top:14px;display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid var(--ink)}
+.b{flex:1 1 0;display:flex;flex-direction:column-reverse;position:relative}
+.b i{display:block}.b .c{background:var(--org)}.b .v{background:var(--sky)}.b .all{background:var(--sky)}
+.b .neg{border:1.5px dashed var(--org);border-bottom:0}
+.b.hl .all,.b.hl .v{background:var(--ink)}
+.avg{position:absolute;left:0;right:0;border-top:2.5px dashed var(--org)}
+.avg span{position:absolute;right:0;top:-24px;font:600 13px "JetBrains Mono",monospace;background:var(--card);padding:0 4px;color:var(--org)}
+.axis{display:flex;justify-content:space-between;font:12px "JetBrains Mono",monospace;color:var(--soft);margin-top:4px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:6px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--k)}
+.f{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font:600 clamp(14px,3.4vw,17px)/1.6 "JetBrains Mono",monospace;overflow-x:auto;white-space:pre-wrap}
+.msg{margin:10px 0 0}
+.check{margin-top:12px;padding:10px 14px;border-radius:10px;border:2px solid var(--ok);color:var(--ok);font-weight:600;text-align:center}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .count{margin-left:auto;color:var(--soft);font-size:14px;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{min-height:38px;padding:0 12px;font-size:14px}
+.jumps button.on{border-color:var(--sky);background:var(--skyb)}
+</style>
+<section class="stage" aria-live="polite">
+  <div class="top"><span class="part" id="part"></span><span class="sig" id="sig"></span>
+    <label class="kbox" id="kbox" hidden>k = <b id="kval">3</b><input type="range" id="k" min="2" max="8" value="3" aria-label="k for the picture"></label></div>
+  <div class="chart" id="chart"></div>
+  <div class="axis" id="axis"></div>
+  <div class="legend" id="legend"></div>
+  <div class="f" id="f"></div>
+  <p class="msg" id="msg"></p>
+  <div class="check" id="check" hidden></div>
+</section>
+<div class="ctl"><button id="back">← Back</button><button id="next" class="main">Next →</button><button id="reset">Restart</button><span class="count" id="count"></span></div>
+<div class="jumps" id="jumps"></div>
+
+<style>
+.rule{margin-top:22px;padding:16px 18px;border-left:5px solid var(--sky);background:var(--card);border-radius:0 12px 12px 0}
+.rule h2{font-size:20px;margin-bottom:6px}.rule ul{margin:0;padding-left:20px}.rule li{margin:4px 0}
+</style>
+<section class="rule">
+  <h2>The rule that gets the points</h2>
+  <ul>
+    <li><b>Count terms first:</b> i = lo … hi has <b>hi − lo + 1</b> terms. 0…69 is 70, 30…60 is 31.</li>
+    <li><b>Split:</b> Σ(a·i + b) = a·Σi + b·(number of terms). The constant is multiplied by the count, not added once.</li>
+    <li><b>Σi from 1 to N</b> = N(N+1)/2. Starting above 1: Σ<sub>1..hi</sub> − Σ<sub>1..lo−1</sub>.</li>
+    <li><b>Shortcut for numbers:</b> (first term + last term) ÷ 2 × number of terms.</li>
+    <li><b>Check a closed form</b> by plugging in a small k and adding the terms by hand.</li>
+  </ul>
+</section>
+
+<style>
+.try{margin-top:22px;padding:16px 18px;border-radius:12px;border:1.5px dashed var(--line)}
+.try h2{font-size:20px;margin-bottom:6px}.try p{margin:0 0 10px;color:var(--soft);font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fields label{font-size:13px;color:var(--soft);display:grid;gap:3px}
+.fields input{min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.err{color:var(--org);font-size:14px;margin-top:6px;min-height:1.2em}
+@media(max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="try">
+  <h2>Try your own sum</h2>
+  <p>Σ from i = lo to hi of (a·i + b), with whole numbers (up to 200 terms).</p>
+  <form id="form">
+    <div class="fields">
+      <label>lo<input id="iLo" inputmode="numeric" value="30"></label>
+      <label>hi<input id="iHi" inputmode="numeric" value="60"></label>
+      <label>a<input id="iA" inputmode="numeric" value="5"></label>
+      <label>b<input id="iB" inputmode="numeric" value="-4"></label>
+    </div>
+    <div class="btns"><button class="main" type="submit">Trace it</button><button type="button" id="exam">Back to exam</button></div>
+  </form>
+  <div class="err" id="err"></div>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const m=n=>n<0?"−"+(-n):String(n);
+const term=(a,b)=>`${a===1?"":a===-1?"−":m(a)}i ${b<0?"−":"+"} ${Math.abs(b)}`;
+const T=n=>n*(n+1)/2;
+let K=3,custom=null,S=[],cur=0;
+
+function numeric(part,lo,hi,a,b,key){
+  const N=hi-lo+1,si=lo<=1?T(hi)-(lo<=0?0:0):T(hi)-T(lo-1),first=a*lo+b,last=a*hi+b,tot=a*si+b*N,sig={lo:String(lo),hi:String(hi),t:term(a,b)},pic={lo,hi,a,b};
+  const S=[];
+  S.push({part,sig,pic:{...pic,mode:"count"},f:`i = ${lo} … ${hi}\nnumber of terms = ${hi} − ${lo} + 1 = ${N}`,msg:`Count the terms first. There are ${N} bars, one per value of i.`,cp:part.length>1?"Yours":part});
+  S.push({part,sig,pic:{...pic,mode:"split"},f:`Σ(${term(a,b)}) = ${m(a)}·Σi ${b<0?"−":"+"} ${Math.abs(b)}·${N}`,msg:`Split each bar: the ${m(a)}i part (sky) and the constant ${m(b)} (orange). The constant appears once per term, so it is multiplied by ${N}.`});
+  const siLine=lo<=1?`Σi (i = ${lo}…${hi}) = ${hi}·${hi+1}/2 = ${T(hi)}${lo===0?"   (i = 0 adds nothing)":""}`:`Σi (i = ${lo}…${hi}) = Σ1…${hi} − Σ1…${lo-1}\n   = ${T(hi)} − ${T(lo-1)} = ${si}`;
+  S.push({part,sig,pic:{...pic,mode:"split"},f:siLine,msg:lo<=1?"Use N(N+1)/2 with N = the top limit.":`The sum doesn't start at 1, so subtract the part from 1 to ${lo-1}.`});
+  S.push({part,sig,pic:{...pic,mode:"split"},f:`${m(a)}·${si} ${b<0?"−":"+"} ${Math.abs(b)}·${N}\n= ${m(a*si)} ${b<0?"−":"+"} ${Math.abs(b*N)}\n= ${m(tot)}`,msg:`Answer: ${m(tot)}.`});
+  S.push({part,sig,pic:{...pic,mode:"avg"},f:`shortcut: first = ${m(first)}, last = ${m(last)}\n(${m(first)} + ${m(last)}) / 2 × ${N} = ${m((first+last)/2)} × ${N} = ${m(tot)}`,msg:"Check with the average line: the staircase is a straight ramp, so its average is halfway between the first and last bar.",end:key!=null?(tot===key?`Matches your answer: ${m(key)} ✓`:`Correct value is ${m(tot)}`):`Σ = ${m(tot)}`});
+  return S;
+}
+function partA(){
+  const k=K,N=3*k-3,sig={lo:"1",hi:"3k−3",t:"2i + 6"},pic={lo:1,hi:N,a:2,b:6,sym:true};
+  const val=[...Array(N)].reduce((s,_,x)=>s+2*(x+1)+6,0),f=9*k*k+3*k-12;
+  return [
+    {part:"a",sig,pic:{...pic,mode:"count"},f:"i = 1 … 3k−3\nnumber of terms N = 3k − 3",msg:`The top limit is an expression. Call it N = 3k − 3. The picture uses k = ${k} (N = ${N}); slide k to change it.`,cp:"a"},
+    {part:"a",sig,pic:{...pic,mode:"split"},f:"Σ(2i + 6) = 2·Σi + 6·N",msg:"Split each bar into its 2i part and its constant 6."},
+    {part:"a",sig,pic:{...pic,mode:"split"},f:"2·N(N+1)/2 + 6N = N(N+1) + 6N = N(N + 7)",msg:"Use Σi = N(N+1)/2. The 2 cancels the /2."},
+    {part:"a",sig,pic:{...pic,mode:"split"},f:"N(N + 7) = (3k − 3)(3k − 3 + 7)\n         = (3k − 3)(3k + 4)\n         = 9k² + 12k − 9k − 12\n         = 9k² + 3k − 12",msg:"Substitute N = 3k − 3 and expand."},
+    {part:"a",sig,pic:{...pic,mode:"avg"},f:`check k = ${k}: terms 8 … ${2*N+6}, sum = ${val}\nformula: 9·${k*k} + 3·${k} − 12 = ${f}`,msg:"Always check a closed form with a small k by adding the actual terms.",end:val===f?"Matches your answer: 9k² + 3k − 12 ✓":"Mismatch"}
+  ];
+}
+function build(){
+  if(custom){const c=custom;S=numeric("Your sum",c.lo,c.hi,c.a,c.b,null);}
+  else S=[...partA(),...numeric("b",0,69,4,2,9800),...numeric("c",30,60,5,-4,6851)];
+  $("jumps").innerHTML=S.map((s,x)=>s.cp?`<button data-s="${x}">${esc(s.cp)}</button>`:"").join("")+(custom?"":`<button data-s="${S.length-1}">Final</button>`);
+}
+function render(){
+  const s=S[cur],p=s.pic;
+  $("part").textContent=s.part.length===1?`Part ${s.part})`:s.part;
+  $("sig").innerHTML=`<span class="s"><small>${esc(s.sig.hi)}</small><b>Σ</b><small>i=${esc(s.sig.lo)}</small></span>(${esc(s.sig.t)})`;
+  $("kbox").hidden=!p.sym;
+  const vals=[];for(let i=p.lo;i<=p.hi;i++)vals.push({i,ai:p.a*i,b:p.b,t:p.a*i+p.b});
+  const top=Math.max(1,...vals.map(v=>Math.max(v.t,v.ai,0)+(p.b>0?0:0)));
+  const H=160,sc=x=>Math.max(0,x)/top*H;
+  $("chart").style.gap=vals.length>40?"1px":"3px";
+  $("chart").innerHTML=vals.map(v=>{
+    let inner;
+    if(p.mode==="split"){inner=p.b>=0?`<i class="c" style="height:${sc(v.b)}px"></i><i class="v" style="height:${sc(v.ai)}px"></i>`:`<i class="all" style="height:${sc(v.t)}px"></i><i class="neg" style="height:${sc(-v.b)}px"></i>`;}
+    else inner=`<i class="all" style="height:${sc(v.t)}px"></i>`;
+    return `<div class="b${p.mode==="count"&&(v.i===p.lo||v.i===p.hi)?" hl":""}">${inner}</div>`;}).join("")+
+    (p.mode==="avg"?`<div class="avg" style="bottom:${sc((vals[0].t+vals.at(-1).t)/2)}px"><span>avg ${m((vals[0].t+vals.at(-1).t)/2)}</span></div>`:"");
+  $("axis").innerHTML=`<span>i = ${p.lo} (${m(vals[0].t)})</span><span>${vals.length} terms</span><span>i = ${p.hi} (${m(vals.at(-1).t)})</span>`;
+  $("legend").innerHTML=p.mode==="split"?`<span style="--k:var(--sky)">${m(p.a)}i part</span><span style="--k:var(--org)">constant ${m(p.b)}${p.b<0?" (dashed: taken away)":""}</span>`:"";
+  $("f").textContent=s.f;$("msg").textContent=s.msg;
+  const ck=$("check");ck.hidden=!s.end;if(s.end)ck.textContent=s.end;
+  $("count").textContent=`Step ${cur+1} of ${S.length}`;
+  $("back").disabled=cur===0;$("next").disabled=cur===S.length-1;
+  let last=0;S.forEach((t,x)=>{if(t.cp&&x<=cur)last=x;});
+  for(const b of $("jumps").children)b.classList.toggle("on",+b.dataset.s===(+b.dataset.s===S.length-1&&cur===S.length-1?cur:last));
+}
+const go=x=>{cur=Math.max(0,Math.min(S.length-1,x));render();};
+$("next").onclick=()=>go(cur+1);$("back").onclick=()=>go(cur-1);$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.s);};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1);});
+$("k").oninput=e=>{K=+e.target.value;$("kval").textContent=K;const c=cur;build();cur=c;render();};
+$("form").onsubmit=e=>{e.preventDefault();
+  const v=["iLo","iHi","iA","iB"].map(id=>Number($(id).value));
+  if(v.some(x=>!Number.isInteger(x))){$("err").textContent="Use whole numbers.";return;}
+  const[lo,hi,a,b]=v;
+  if(lo<0||hi<lo||hi-lo+1>200){$("err").textContent="Need 0 ≤ lo ≤ hi and at most 200 terms.";return;}
+  if(a<0){$("err").textContent="Use a ≥ 0 so the bars stay readable.";return;}
+  $("err").textContent="";custom={lo,hi,a,b};build();cur=0;render();
+  $("sub").textContent="Your sum. Press “Back to exam” to return.";};
+$("exam").onclick=()=>{custom=null;$("err").textContent="";build();cur=0;render();$("sub").textContent="Closed forms and exact values of sums. Use Next / Back or the ← → keys.";};
+build();render();
+}
+</script>
+</body>
+</html>

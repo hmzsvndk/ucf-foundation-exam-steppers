@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Binary conversion stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,.tbl,.bx,.pv,.ans,.own input,.tot{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.q{margin:0 0 8px}
+.ans{display:inline-flex;align-items:center;min-height:40px;padding:4px 12px;border:1.5px solid var(--ink);font-weight:600;color:var(--garb);overflow-wrap:anywhere}
+.ans.got{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.res{display:flex;flex-wrap:wrap;align-items:flex-end;row-gap:6px}
+.bc{display:flex;flex-direction:column;align-items:center}
+.bx{min-width:30px;height:32px;border:1.5px solid var(--ink);margin-right:-1.5px;display:grid;place-items:center;font-size:.9rem;font-weight:600}
+.bx.e{color:transparent}
+.bx.new{background:var(--amber);color:var(--amber-ink)}
+.bx.one{background:var(--teal-bg);color:var(--teal)}
+.bx.dim{color:var(--garb);border-color:var(--rule)}
+.pv{font-size:.62rem;color:var(--muted);height:14px;margin-top:2px}
+.dot{font-size:1.4rem;font-weight:600;padding:0 6px;align-self:center;margin-bottom:14px}
+.dir{font-size:.8rem;color:var(--mark);font-weight:600;margin-top:6px}
+.tot{font-size:.9rem;margin-top:8px}
+.tbl{font-size:.82rem;width:100%;border-collapse:collapse}
+.tbl td{padding:2px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.tbl td.r{text-align:right}
+.tbl tr.on td{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.tbl tr.hide{display:none}
+.tbl td.bit{font-weight:600;color:var(--mark)}
+.tbl tr.on td.bit{color:var(--amber-ink)}
+.scroll{overflow-x:auto}
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.rules{list-style:none;margin:0;padding:0;font-size:.92rem}
+.rules li{padding:5px 10px;border-radius:6px}
+.rules li.on{background:var(--hl)}
+.own .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.own label{font-size:.85rem;display:flex;flex-direction:column;gap:2px}
+.own input{font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink);width:100%}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Binary ↔ decimal, one bit at a time</h1>
+  <p class="sub">Q4 (5 pts: 2 for part a, 3 for part b). Show all work; the table below is the work you write.</p>
+
+  <section class="sheet">
+    <p class="q" id="q"></p>
+    <span class="ans" id="ans">answer: ?</span>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl" id="reslbl">Result</p>
+    <div class="res" id="res"></div>
+    <div class="dir" id="dir"></div>
+    <div class="tot" id="tot"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl" id="tbllbl">Work</p>
+    <div class="scroll"><table class="tbl" id="tbl"></table></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The rules (yellow = used now)</p>
+    <ul class="rules" id="rules">
+      <li data-r="pos"><b>Binary → decimal</b>: each bit × its place value (rightmost = 2⁰ = 1, then 2, 4, 8 …), then add.</li>
+      <li data-r="div"><b>Decimal integer → binary</b>: keep dividing by 2, write each remainder. Read them <b>bottom to top</b> (first remainder = rightmost bit).</li>
+      <li data-r="mul"><b>Decimal fraction → binary</b>: keep multiplying by 2; the part before the point (the carry) is the next bit. Read <b>top to bottom</b> (first carry = first bit after the point).</li>
+      <li data-r="stop"><b>Stop</b> when the fraction hits 0. If it never does (like .87), stop after a few bits and write “…”.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <p class="lbl">Try your own numbers</p>
+    <div class="grid">
+      <label>(a) binary number<input id="inA" value="11101110" autocomplete="off"></label>
+      <label>(b) decimal number<input id="inB" value="136.87" autocomplete="off" inputmode="decimal"></label>
+      <label>(b) fraction bits to find<input id="inK" type="number" value="11" inputmode="numeric"></label>
+    </div>
+    <div style="margin-top:8px"><button id="load">Load</button></div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const SUP = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+  const sup = n => String(n).split('').map(c => SUP[c]).join('');
+  const KEY = {a:238, bi:'10001000', bf:'11011110101'};
+  let S = [], cur = 0, isExam = true, keyOK = true;
+
+  function build(bin, dec, K){
+    S = []; const jumps = [];
+    // ---------- (a)
+    const bits = bin.split('').map(Number), n = bits.length;
+    let tot = 0; const terms = [];
+    jumps.push(['(a)', 0]);
+    S.push({part:'a', k:-1, tot:0, terms:[], r:'pos', msg:`Write the place value over every bit: the rightmost bit is 2⁰, the leftmost here is 2${sup(n - 1)} = ${2 ** (n - 1)}.`,
+      rule:'Count the positions from the RIGHT, starting at 0.'});
+    bits.forEach((b, i) => {
+      const p = n - 1 - i, v = b * 2 ** p;
+      if (b) { tot += v; terms.push([p, 2 ** p]); }
+      S.push({part:'a', k:i, tot, terms:terms.slice(), r:'pos',
+        msg: b ? `Bit ${i + 1} is 1 → (1×2${sup(p)}) = ${2 ** p}. Running total ${tot}.` : `Bit ${i + 1} is 0 → adds nothing (the key just leaves 0 terms out).`,
+        rule: b ? 'A 1 bit contributes its full place value.' : 'Zeros only hold a place.'});
+    });
+    const A = tot;
+    S.push({part:'a', k:n, tot, terms, r:'pos', fin:true, msg:`${terms.map(t => t[1]).join(' + ')} = <b>${A}</b>.`,
+      rule:'Write the sum of powers AND the numbers, as in the key, for full credit.'});
+
+    // ---------- (b) integer part: exact arithmetic with a denominator of 10^d
+    const [ip, fp = ''] = dec.split('.');
+    const I = Number(ip), d = fp.length, den = 10 ** d;
+    let num = d ? Number(fp) : 0;
+    const divRows = []; let q = I;
+    if (q === 0) divRows.push([0, 0, 0]);
+    while (q > 0){ divRows.push([q, Math.floor(q / 2), q % 2]); q = Math.floor(q / 2); }
+    const intBits = divRows.map(r => r[2]).reverse().join('');
+    const bStart = S.length;
+    jumps.push(['(b) integer', bStart]);
+    S.push({part:'b', ph:'i', k:-1, r:'div', msg:`Split ${dec} into the integer part ${I} and the fraction .${fp || '0'}. They are converted in different ways.`,
+      rule:'Integer part: divide by 2. Fraction part: multiply by 2.'});
+    divRows.forEach((r, i) => S.push({part:'b', ph:'i', k:i, r:'div',
+      msg:`${r[0]} / 2 = ${r[1]} remainder <b>${r[2]}</b>${i === 0 ? ' (this is the LSB, the rightmost bit)' : i === divRows.length - 1 ? ' (this is the MSB, the leftmost bit)' : ''}.`,
+      rule: i === 0 ? 'The first remainder fills the RIGHTMOST box. Watch the boxes fill from right to left.' : r[1] === 0 ? 'Quotient hit 0: stop dividing.' : 'Keep dividing the quotient.'}));
+    S.push({part:'b', ph:'i', k:divRows.length, r:'div', cp:true, msg:`Read the remainders bottom to top: <b>${intBits}</b>.`,
+      rule:`Check: ${intBits.split('').map((c, i) => c === '1' ? 2 ** (intBits.length - 1 - i) : 0).filter(Boolean).join(' + ')} = ${I}.`});
+    jumps.push(['Integer done', S.length - 1]);
+
+    // ---------- (b) fraction part
+    const fmt = x => '.' + String(x).padStart(d, '0');
+    const mulRows = [];
+    for (let i = 0; i < K && num > 0; i++){
+      const p = num * 2, c = p >= den ? 1 : 0, rest = p - c * den;
+      mulRows.push([num, p, c, rest]); num = rest;
+    }
+    const fracBits = mulRows.map(r => r[2]).join('');
+    const ends = num === 0;
+    jumps.push(['(b) fraction', S.length]);
+    mulRows.forEach((r, i) => S.push({part:'b', ph:'f', k:i, r: r[3] === 0 ? 'stop' : 'mul',
+      msg:`${fmt(r[0])} × 2 = ${Math.floor(r[1] / den)}${fmt(r[1] % den)} → carry <b>${r[2]}</b>, keep ${fmt(r[3])}.${i === 0 ? ' (first bit after the point)' : ''}`,
+      rule: r[3] === 0 ? 'The fraction became 0: the binary fraction ends exactly here.' : i === 0 ? 'The carry is the next bit; continue with ONLY the fraction part.' : 'Bits fill left to right after the point.'}));
+    const shown = intBits + '.' + (fracBits || '0') + (ends ? '' : '…');
+    S.push({part:'b', ph:'f', k:mulRows.length, r: ends ? 'stop' : 'stop', fin:true,
+      msg:`Read the carries top to bottom and join: <b>${shown}</b>`,
+      rule: ends ? 'This fraction ends exactly.' : `.${fp} never ends in binary (100 = 2²×5², and the 5s never go away), so write the bits you found and “…”. The key’s box shows the first 6: ${intBits}.${fracBits.slice(0, 6)}.`});
+    jumps.push(['Final', S.length - 1]);
+
+    const ctx = {bits, A, divRows, intBits, mulRows, fracBits, ends, shown, bin, dec, I, fp, d, den};
+    S.forEach(s => s.ctx = ctx);
+    isExam = bin === '11101110' && dec === '136.87';
+    keyOK = A === KEY.a && intBits === KEY.bi && fracBits.startsWith(KEY.bf.slice(0, Math.min(fracBits.length, 11)));
+    $('keynote').textContent = isExam
+      ? (keyOK ? 'Loaded with the exam’s numbers. 238, 10001000 and the fraction bits 11011110101… were checked against the answer key and match.' : 'Warning: something does not match the answer key.')
+      : 'Your own numbers.';
+    $('jumps').innerHTML = jumps.map(([t, k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur], c = s.ctx;
+    if (s.part === 'a'){
+      $('q').innerHTML = `(a) What is the decimal equivalent of the binary number <code>${c.bin}</code>?`;
+      const n = c.bits.length;
+      $('reslbl').textContent = 'The bits, with their place values';
+      $('res').innerHTML = c.bits.map((b, i) => {
+        const cls = s.k === i ? 'new' : s.k > i && b ? 'one' : s.k > i ? 'dim' : '';
+        return `<span class="bc"><span class="bx ${cls}">${b}</span><span class="pv">2${sup(n - 1 - i)}=${2 ** (n - 1 - i)}</span></span>`;
+      }).join('');
+      $('dir').textContent = '';
+      $('tot').textContent = s.terms.length ? `${s.terms.map(t => `(1×2${sup(t[0])})`).join(' + ')} = ${s.terms.map(t => t[1]).join(' + ')} = ${s.tot}` : 'total = 0';
+      $('tbllbl').textContent = 'Work';
+      $('tbl').innerHTML = c.bits.map((b, i) => {
+        const p = n - 1 - i;
+        return `<tr class="${i > s.k ? 'hide' : i === s.k ? 'on' : ''}"><td>bit ${b}</td><td>× 2${sup(p)}</td><td class="r">= ${b * 2 ** p}</td></tr>`;
+      }).join('');
+      $('ans').textContent = s.fin ? `answer: ${c.A}` : 'answer: ?';
+    } else {
+      $('q').innerHTML = `(b) What is the binary equivalent of the decimal number <code>${c.dec}</code>?`;
+      const L = c.intBits.length, gotI = s.ph === 'i' ? Math.max(0, Math.min(s.k + 1, L)) : L;
+      const gotF = s.ph === 'f' ? s.k + 1 : 0;
+      let h = '';
+      for (let i = 0; i < L; i++){
+        const fromRight = L - 1 - i, have = fromRight < gotI;
+        const isNew = s.ph === 'i' && fromRight === s.k;
+        h += `<span class="bc"><span class="bx ${have ? (isNew ? 'new' : '') : 'e'}">${have ? c.intBits[i] : '.'}</span><span class="pv">${2 ** fromRight}</span></span>`;
+      }
+      h += '<span class="dot">.</span>';
+      c.mulRows.forEach((r, i) => {
+        const have = i < gotF;
+        h += `<span class="bc"><span class="bx ${have ? (i === s.k ? 'new' : '') : 'e'}">${have ? r[2] : '.'}</span><span class="pv">1/${2 ** (i + 1)}</span></span>`;
+      });
+      $('reslbl').textContent = 'The answer boxes';
+      $('res').innerHTML = h;
+      $('dir').textContent = s.ph === 'i' ? '← remainders fill from the RIGHT (LSB first)' : 'carries fill from the point → to the right';
+      $('tot').textContent = '';
+      if (s.ph === 'i'){
+        $('tbllbl').textContent = 'Integer part: divide by 2';
+        $('tbl').innerHTML = c.divRows.map((r, i) => `<tr class="${i > s.k ? 'hide' : i === s.k ? 'on' : ''}"><td>${r[0]} / 2</td><td>= ${r[1]}</td><td>remainder</td><td class="bit">${r[2]}</td></tr>`).join('');
+      } else {
+        const fmt = x => '.' + String(x).padStart(c.d, '0');
+        $('tbllbl').textContent = 'Fraction part: multiply by 2';
+        $('tbl').innerHTML = c.mulRows.map((r, i) => `<tr class="${i > s.k ? 'hide' : i === s.k ? 'on' : ''}"><td>${fmt(r[0])} × 2</td><td>= ${Math.floor(r[1] / c.den)}${fmt(r[1] % c.den)}</td><td>carry</td><td class="bit">${r[2]}</td></tr>`).join('');
+      }
+      $('ans').textContent = s.fin ? `answer: ${c.shown}` : s.cp || s.ph === 'f' ? `answer: ${c.intBits}.?` : 'answer: ?';
+    }
+    $('ans').classList.toggle('got', !!s.fin);
+    document.querySelectorAll('#rules li').forEach(li => li.classList.toggle('on', li.dataset.r === s.r));
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (isExam && keyOK && s.fin){ bd.textContent = s.part === 'a' ? '(a) 238 matches the answer key ✓' : '(b) 10001000.11011110… matches the answer key (the key’s box shows it cut to 10001000.110111) ✓'; bd.classList.add('on'); }
+    else if (isExam && keyOK && s.cp){ bd.textContent = 'Integer part 10001000 matches the answer key ✓'; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+    $('count').textContent = `Step ${cur + 1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length - 1;
+    $('jumps').querySelectorAll('button').forEach(b => b.classList.toggle('here', +b.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length - 1, k)); render(); }
+  $('back').onclick = () => go(cur - 1);
+  $('next').onclick = () => go(cur + 1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur + 1);
+    if (e.key === 'ArrowLeft') go(cur - 1);
+  });
+
+  function load(){
+    const a = $('inA').value.trim(), b = $('inB').value.trim(), K = Number($('inK').value);
+    if (!/^[01]{1,16}$/.test(a)){ $('err').textContent = '(a) needs 1 to 16 binary digits (0s and 1s only).'; return; }
+    if (!/^\d{1,5}(\.\d{1,4})?$/.test(b) || Number(b.split('.')[0]) > 65535){ $('err').textContent = '(b) needs a decimal like 136.87: integer part up to 65535, up to 4 decimal places.'; return; }
+    if (!Number.isInteger(K) || K < 1 || K > 16){ $('err').textContent = 'Fraction bits: pick 1 to 16.'; return; }
+    $('err').textContent = '';
+    build(a, b, K);
+  }
+  $('load').onclick = load;
+  document.querySelectorAll('.own input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
+
+  build('11101110', '136.87', 11);
+}
+</script>
+</body>
+</html>

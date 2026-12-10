@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive Count Stepper</title>
+<meta name="claude:search" content="An interactive step-through for a recursive procedure that counts how often a character appears in the first m slots of an array. Step through each call as the call stack grows down to the base case and unwinds, with the array position, the comparison and the running sum shown at every step. A switch compares passing the sum by reference against by value, and you can enter your own array, character and m.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, direct, no filler
+   IDEA: the exam's array boxes plus a pile of call frames, like stacking index cards
+   PICTURE: array with m pointer walking left; call stack growing to the base case and unwinding
+   COLOUR and TYPE: sky #4fb3e8 for the active call, orange #ff7a1a for m, green for matches; Outfit + Inter
+   LAYOUT: one narrow column: stage, controls, code + frames, rule, try your own */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--soft:light-dark(#5a6b80,#9fb3c8);--line:light-dark(#d5e1ec,#22364f);--card:light-dark(#f3f8fc,#112238);--sky:#4fb3e8;--skyb:light-dark(#dff1fb,#123a55);--org:#ff7a1a;--orgb:light-dark(#fff0e4,#4a2a12);--ok:light-dark(#127a46,#5fd49a);--okb:light-dark(#e2f6ea,#143a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,14px)}
+.mono,code{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.main{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+h1{font-size:clamp(28px,5vw,40px)}
+.head p{margin:8px 0 0;color:var(--soft)}
+.mode{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.mode span{font-size:14px;color:var(--soft);margin-right:4px}
+.mode button{min-height:38px;font-size:14px}
+.mode button[aria-pressed=true]{border-color:var(--sky);background:var(--skyb)}
+</style>
+<header class="head">
+  <h1>prob4, call by call</h1>
+  <p id="sub"></p>
+  <div class="mode"><span>s is passed by</span><button id="mRef" aria-pressed="true">reference (correct)</button><button id="mVal" aria-pressed="false">value (C trap)</button></div>
+</header>
+
+<style>
+.stage{margin-top:16px;padding:20px 14px 18px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+.row{display:grid;gap:6px;max-width:560px;margin:0 auto}
+.cell{aspect-ratio:1/1;max-height:62px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:8px;background:var(--bg);font:700 clamp(17px,4vw,24px) "JetBrains Mono",monospace;transition:background .25s}
+.cell.out{opacity:.35}
+.cell.seen{opacity:.55}
+.cell.hit{background:var(--okb);border-color:var(--ok);color:var(--ok);opacity:1}
+.cell.cur{border-color:var(--org);border-width:3px;opacity:1;transform:translateY(-3px)}
+.pos{text-align:center;font-size:13px;color:var(--soft)}
+.ptr{height:28px;text-align:center}.ptr span{font:700 13px "JetBrains Mono",monospace;padding:3px 8px;border-radius:6px;background:var(--org);color:#10223a}
+.scount{display:flex;justify-content:center;gap:18px;margin-top:10px;flex-wrap:wrap}
+.scount div{text-align:center}.scount small{display:block;font-size:13px;color:var(--soft)}
+.scount b{font:700 30px Outfit,sans-serif}
+.msg{margin:12px auto 0;max-width:580px;text-align:center;font-size:17px;font-weight:500;min-height:3.2em}
+.check{margin:10px auto 0;max-width:580px;padding:10px 14px;border-radius:10px;border:2px solid var(--ok);color:var(--ok);font-weight:600;text-align:center}
+.check.bad{border-color:var(--org);color:var(--org)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .count{margin-left:auto;color:var(--soft);font-size:14px;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{min-height:38px;padding:0 12px;font-size:14px}
+.jumps button.on{border-color:var(--sky);background:var(--skyb)}
+</style>
+<section class="stage" aria-live="polite">
+  <div class="row" id="ptrRow"></div>
+  <div class="row" id="cells"></div>
+  <div class="row" id="posRow"></div>
+  <div class="scount" id="scount"></div>
+  <p class="msg" id="msg"></p>
+  <div class="check" id="check" hidden></div>
+</section>
+<div class="ctl"><button id="back">← Back</button><button id="next" class="main">Next →</button><button id="reset">Restart</button><span class="count" id="count"></span></div>
+<div class="jumps" id="jumps"></div>
+
+<style>
+.pair{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:20px}
+.code{margin:0;padding:12px 0;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font:13.5px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+.code div{padding:0 12px;white-space:pre}
+.code div.on{background:var(--skyb);box-shadow:inset 4px 0 0 var(--sky);font-weight:600}
+.frames h2{font-size:16px;margin-bottom:6px}
+.fr{display:flex;flex-direction:column-reverse;gap:4px}
+.fr div{padding:6px 10px;border-radius:8px;border:1.5px solid var(--line);font:13px "JetBrains Mono",monospace;background:var(--bg)}
+.fr div.top{border-color:var(--sky);background:var(--skyb);font-weight:600}
+.fr div.gone{opacity:.35;text-decoration:line-through}
+.frames p{margin:6px 0 0;font-size:13px;color:var(--soft)}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="pair">
+  <div class="code" id="code"></div>
+  <div class="frames"><h2>Call stack</h2><div class="fr" id="frames"></div><p>Newest call on top.</p></div>
+</section>
+
+<style>
+.rule{margin-top:22px;padding:16px 18px;border-left:5px solid var(--sky);background:var(--card);border-radius:0 12px 12px 0}
+.rule h2{font-size:20px;margin-bottom:6px}.rule ul{margin:0;padding-left:20px}.rule li{margin:4px 0}
+pre.ans{margin:10px 0 0;padding:12px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font:13.5px/1.55 "JetBrains Mono",monospace;overflow-x:auto}
+</style>
+<section class="rule">
+  <h2>What the grader looks for</h2>
+  <ul>
+    <li><b>Base case:</b> <code>if m &gt; 0</code>. When m reaches 0, do nothing and return.</li>
+    <li><b>Check one slot:</b> compare <code>X[m]</code> with c and add 1 to s on a match.</li>
+    <li><b>Shrink the problem:</b> call <code>prob4(c, m-1, s)</code>, outside the inner if, so it runs every time.</li>
+    <li><b>s must keep its value:</b> in C, an <code>int s</code> by value is lost. Write <code>int *s</code> (or say s is passed by reference) to make your meaning clear:</li>
+  </ul>
+<pre class="ans">void prob4(char c, int m, int *s)
+{
+  if (m > 0)
+  {
+    if (X[m] == c)
+      (*s)++;
+    prob4(c, m - 1, s);
+  }
+}</pre>
+</section>
+
+<style>
+.try{margin-top:22px;padding:16px 18px;border-radius:12px;border:1.5px dashed var(--line)}
+.try h2{font-size:20px;margin-bottom:6px}.try p{margin:0 0 10px;color:var(--soft);font-size:15px}
+.fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.fields label{font-size:13px;color:var(--soft);display:grid;gap:3px}
+.fields input{min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px;font-family:"JetBrains Mono",monospace}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.err{color:var(--org);font-size:14px;margin-top:6px;min-height:1.2em}
+@media(max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.fields label:first-child{grid-column:1/-1}}
+</style>
+<section class="try">
+  <h2>Try your own</h2>
+  <p>The exam gives no data, so the default is a sample: X = c a b a b a a b, c = a, m = 6.</p>
+  <form id="form">
+    <div class="fields">
+      <label>X[1..n] (letters or digits)<input id="iX" value="cababaab"></label>
+      <label>c<input id="iC" value="a" maxlength="1"></label>
+      <label>m<input id="iM" inputmode="numeric" value="6"></label>
+    </div>
+    <div class="btns"><button class="main" type="submit">Trace it</button><button type="button" id="sample">Back to sample</button></div>
+  </form>
+  <div class="err" id="err"></div>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[ch]);
+const CODE=["procedure prob4(char c; int m, int s)","{","  if m > 0","  { if X[m] == c","       s = s + 1;","     prob4(c, m-1, s);","  } //endif","}//end procedure prob4"];
+const SAMPLE={X:"cababaab",c:"a",m:6};
+let byRef=true,cfg={...SAMPLE},S=[],cur=0;
+
+function trace(X,c,m,ref){
+  const out=[],fr=[];let caller=0;
+  const snap=(line,msg,o={})=>out.push({line,msg,fr:fr.map(f=>({...f})),m:o.m??null,hit:o.hit||[],seen:o.seen??null,caller,cp:o.cp||null,end:!!o.end});
+  const hits=[];
+  snap(-1,`Main program: s ← 0, then call prob4('${c}', ${m}, s).`,{cp:"Start"});
+  let s=0;
+  for(let k=m;k>=0;k--){
+    fr.push({m:k,s:ref?null:s,st:"live"});
+    if(k===0){
+      snap(2,`Call prob4('${c}', 0, s): m > 0 is false → base case, do nothing and return.`,{m:null,seen:1,hit:hits.slice(),cp:"Base case"});
+      break;
+    }
+    snap(2,`Call prob4('${c}', ${k}, s): m > 0 is true → go inside.`,{m:k,seen:k+1,hit:hits.slice()});
+    const yes=X[k-1]===c;
+    if(yes){s++;hits.push(k);if(ref)caller=s;fr[fr.length-1].s=ref?null:s;}
+    snap(yes?4:3,`X[${k}] = '${X[k-1]}' ${yes?"==":"≠"} '${c}' → ${yes?`s = s + 1 = ${ref?caller:s}${ref?"":" (only this call's copy)"}`:"skip, s unchanged"}. Then call prob4('${c}', ${k-1}, s).`,{m:k,seen:k,hit:hits.slice()});
+  }
+  for(let x=fr.length-1;x>=0;x--){
+    fr[x].st="gone";
+    const k=fr[x].m;
+    if(k===0)continue;
+    snap(7,`prob4 with m = ${k} reaches its end and returns. No work happens on the way back.`,{seen:1,hit:hits.slice()});
+  }
+  const real=[...X.slice(0,m)].filter(ch=>ch===c).length;
+  snap(-1,ref?`Back in main: s = ${caller}. '${c}' appears ${real} time${real===1?"":"s"} in X[1..${m}].`:`Back in main: s is still 0. Every call changed only its own copy, so the count of ${real} was lost.`,{seen:1,hit:hits.slice(),cp:"Final",end:true});
+  out.real=real;return out;
+}
+
+function load(){
+  S=trace(cfg.X,cfg.c,cfg.m,byRef);cur=0;
+  const n=cfg.X.length,cols=`repeat(${n},minmax(0,1fr))`;
+  for(const id of["ptrRow","cells","posRow"])$(id).style.gridTemplateColumns=cols;
+  $("posRow").innerHTML=[...cfg.X].map((_,x)=>`<div class="pos">${x+1}</div>`).join("");
+  $("code").innerHTML=CODE.map((l,x)=>`<div data-l="${x}">${esc(l)}</div>`).join("");
+  $("jumps").innerHTML=S.map((s,x)=>s.cp?`<button data-s="${x}">${esc(s.cp)}</button>`:"").join("");
+  const same=cfg.X===SAMPLE.X&&cfg.c===SAMPLE.c&&cfg.m===SAMPLE.m;
+  $("sub").innerHTML=`${same?"Sample data":"Your data"}: X = <span class="mono">${esc([...cfg.X].join(" "))}</span>, c = <span class="mono">${esc(cfg.c)}</span>, m = ${cfg.m}. Use Next / Back or the ← → keys.`;
+  render();
+}
+function render(){
+  const s=S[cur],n=cfg.X.length;
+  $("ptrRow").innerHTML=[...cfg.X].map((_,x)=>`<div class="ptr">${s.m===x+1?"<span>m</span>":""}</div>`).join("");
+  $("cells").innerHTML=[...cfg.X].map((ch,x)=>{const p=x+1,c=["cell"];
+    if(p>cfg.m)c.push("out");else if(s.seen!=null&&p>=s.seen&&p!==s.m)c.push("seen");
+    if(s.hit.includes(p))c.push("hit");if(s.m===p)c.push("cur");
+    return `<div class="${c.join(" ")}">${esc(ch)}</div>`;}).join("");
+  const top=s.fr.filter(f=>f.st==="live").at(-1);
+  $("scount").innerHTML=byRef?`<div><small>s (one shared variable)</small><b>${s.caller}</b></div>`:`<div><small>main's s</small><b>0</b></div><div><small>top call's own copy</small><b>${top?top.s:"–"}</b></div>`;
+  $("msg").textContent=s.msg;
+  for(const d of $("code").children)d.classList.toggle("on",+d.dataset.l===s.line);
+  const live=s.fr.filter(f=>f.st==="live");
+  $("frames").innerHTML=`<div>main: s = ${byRef?s.caller:0}</div>`+s.fr.map(f=>`<div class="${f.st==="gone"?"gone":f===live.at(-1)?"top":""}">prob4('${esc(cfg.c)}', ${f.m}, s${byRef?"":" = "+f.s})</div>`).join("");
+  $("count").textContent=`Step ${cur+1} of ${S.length}`;
+  $("back").disabled=cur===0;$("next").disabled=cur===S.length-1;
+  let last=0;S.forEach((t,x)=>{if(t.cp&&x<=cur)last=x;});
+  for(const b of $("jumps").children)b.classList.toggle("on",+b.dataset.s===last);
+  const ck=$("check");ck.hidden=!s.end;
+  if(s.end){ck.classList.toggle("bad",!byRef);ck.textContent=byRef?`Result s = ${s.caller}, matches a direct count of ${S.real} ✓`:`Result s = 0, but the right count is ${S.real}. Use int *s or say “by reference”.`;}
+}
+const go=x=>{cur=Math.max(0,Math.min(S.length-1,x));render();};
+$("next").onclick=()=>go(cur+1);$("back").onclick=()=>go(cur-1);$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.s);};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1);});
+const setMode=r=>{byRef=r;$("mRef").setAttribute("aria-pressed",r);$("mVal").setAttribute("aria-pressed",!r);load();};
+$("mRef").onclick=()=>setMode(true);$("mVal").onclick=()=>setMode(false);
+$("form").onsubmit=e=>{e.preventDefault();
+  const X=$("iX").value.replace(/[\s,]+/g,""),c=$("iC").value,m=Number($("iM").value);
+  if(!/^[A-Za-z0-9]{1,12}$/.test(X)){$("err").textContent="X: 1 to 12 letters or digits.";return;}
+  if(c.length!==1){$("err").textContent="c: exactly one character.";return;}
+  if(!Number.isInteger(m)||m<0||m>X.length){$("err").textContent=`m: a whole number from 0 to ${X.length}.`;return;}
+  $("err").textContent="";cfg={X,c,m};load();};
+$("sample").onclick=()=>{cfg={...SAMPLE};$("iX").value=SAMPLE.X;$("iC").value=SAMPLE.c;$("iM").value=SAMPLE.m;$("err").textContent="";load();};
+load();
+}
+</script>
+</body>
+</html>

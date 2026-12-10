@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mystery() tree stepper (Fall 2024 B1)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8; --swap:#b06a00; --swap-bg:#fcebd2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --swap:#f0b45c; --swap-bg:#3a2a12; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --swap:#f0b45c; --swap-bg:#3a2a12; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+pre.code{margin:0;font:12.5px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent;}
+.ln.on{background:var(--hl);border-left-color:var(--ink);}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.pic{overflow-x:auto;}
+.pic svg{display:block;margin:0 auto;max-width:100%;height:auto;}
+.nodeg{transition:transform .45s ease;}
+@media (prefers-reduced-motion: reduce){ .nodeg{transition:none;} }
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted);margin-top:6px;}
+.sw{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-1px;margin-right:4px;}
+.stack{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.8rem;display:grid;gap:3px;margin-top:10px;}
+.frame{border:1px solid var(--line);border-radius:6px;padding:3px 8px;display:flex;gap:8px;}
+.frame.top{border-color:var(--ink);background:var(--hl);}
+.frame .val{margin-left:auto;color:var(--muted);}
+.total{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.85rem;margin-top:8px;}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.88rem;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+input[type=text]{width:100%;font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;}
+.load{margin-top:8px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>mystery(): swap children of even nodes</h1>
+  <p class="sub">Fall 2024, Section B Q1 (10 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row">
+    <span class="lbl">NULL calls:</span>
+    <button class="chip" id="nullBtn" aria-pressed="false">Show each mystery(NULL)</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Tree</h2>
+    <div class="pic" id="pic"></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--hl)"></span>current call</span>
+      <span><span class="sw" style="background:var(--swap-bg);border-color:var(--swap)"></span>children swapped</span>
+      <span><span class="sw" style="background:var(--ok-bg);border-color:var(--ok)"></span>returned</span>
+    </div>
+    <div class="stack" id="stack"></div>
+    <div class="total" id="total"></div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Code</h2>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own tree</h2>
+    <p class="hint">Level order, left to right, with null for a missing child. Up to 15 nodes.</p>
+    <input type="text" id="input" spellcheck="false" aria-label="Your tree in level order">
+    <button class="load" id="loadBtn">Load my tree</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const EXAM = "13, 4, 25, 3, 8, 20, 30, 2, null, 5, null, 15";
+  // Answer key (exam's redrawn tree): node -> [left, right]
+  const KEY = {13:[4,25], 4:[8,3], 8:[null,5], 3:[2,null], 25:[20,30], 20:[null,15], 30:[null,null], 5:[null,null], 2:[null,null], 15:[null,null]};
+  const KEY_RET = 50;
+  const CODE = [
+    ["sig", "int mystery(struct treenode* root) {"],
+    ["base","  if (root == NULL)"],
+    ["base","      return 0;"],
+    ["if",  "  if (root->data % 2 == 0) {"],
+    ["swap","      struct treenode* temp = root->left;"],
+    ["swap","      root->left = root->right;"],
+    ["swap","      root->right = temp;"],
+    ["if",  "  }"],
+    ["ret", "  return 5 + mystery(root->left)"],
+    ["ret", "           + mystery(root->right);"],
+    ["sig", "}"]
+  ];
+  let input = EXAM, showNull = false, steps = [], cur = 0, isExam = true;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function parse(text){
+    const toks = text.split(",").map(t => t.trim()).filter(t => t.length);
+    if (!toks.length) return {err:"Enter at least one value."};
+    for (const t of toks) if (!/^(null|-?\d{1,4})$/i.test(t)) return {err:`“${t}” isn’t a whole number or null.`};
+    if (/^null$/i.test(toks[0])) return {err:"The root can’t be null."};
+    const nodes = [];
+    const mk = v => { nodes.push({data:v, left:-1, right:-1}); return nodes.length - 1; };
+    const root = mk(Number(toks[0]));
+    const queue = [root]; let k = 1;
+    while (queue.length && k < toks.length) {
+      const p = queue.shift();
+      for (const side of ["left","right"]) {
+        if (k >= toks.length) break;
+        const t = toks[k++];
+        if (!/^null$/i.test(t)) { const id = mk(Number(t)); nodes[p][side] = id; queue.push(id); }
+      }
+    }
+    if (k < toks.length) return {err:"Some values have no parent. Check the nulls."};
+    if (nodes.length > 15) return {err:"Use 15 nodes or fewer."};
+    return {nodes, root};
+  }
+
+  function build(){
+    const p = parse(input);
+    const nodes = p.nodes.map(n => ({...n})), root = p.root;
+    const out = [], stack = [], done = {}, swapped = {};
+    let firstNull = true, firstCall = true;
+    const snap = () => ({nodes:nodes.map(n => ({...n})), stack:stack.map(f => ({...f})), done:{...done}, swapped:{...swapped}});
+    function push(o){ out.push({...o, s:snap()}); }
+
+    push({code:"sig", cur:-1, title:"Start: the tree on the exam", what:"mystery is called on the root. It visits every node once.",
+      rule:"Each node adds 5 to the answer, and every even node swaps its own two children. Nothing else moves."});
+
+    function go(id, label){
+      if (id === -1) {
+        if (showNull) {
+          push({code:"base", cur:-1, title:`mystery(NULL) → 0`, what:`${label} is NULL, so this call returns 0 right away.`,
+            rule:"Base case. Empty trees add nothing."});
+        }
+        return 0;
+      }
+      const n = nodes[id];
+      stack.push({id, val:null});
+      const even = n.data % 2 === 0;
+      if (even) {
+        const t = n.left; n.left = n.right; n.right = t; swapped[id] = true;
+        const L = n.left === -1 ? "NULL" : nodes[n.left].data, R = n.right === -1 ? "NULL" : nodes[n.right].data;
+        push({code:"swap", cur:id, swap:true, title:`mystery(${n.data}): ${n.data} % 2 == 0 → swap`,
+          what: n.left === -1 && n.right === -1 ? `${n.data} is even but has no children, so swapping two NULLs changes nothing.`
+            : `${n.data} is even. Its children trade places: left is now ${L}, right is now ${R}. Their own children stay attached to them.`,
+          rule: firstCall ? "Pre-order: the swap happens BEFORE the recursive calls, so mystery(root->left) goes into the old right subtree."
+            : "Only this node’s two child pointers change. The subtrees move as whole blocks; nothing inside them is mirrored."});
+      } else {
+        push({code:"if", cur:id, title:`mystery(${n.data}): ${n.data} is odd → no swap`,
+          what:`Leave ${n.data}’s children where they are and go left first.`,
+          rule: firstCall ? "Check the base case, then this node, then left subtree, then right subtree." : "Odd nodes keep their children in place."});
+      }
+      firstCall = false;
+      const a = go(n.left, `${n.data}’s left`);
+      stack[stack.length - 1].val = `5 + ${a} + …`;
+      const b = go(n.right, `${n.data}’s right`);
+      const v = 5 + a + b;
+      stack.pop(); done[id] = v;
+      push({code:"ret", cur:id, title:`mystery(${n.data}) returns 5 + ${a} + ${b} = ${v}`,
+        what: a === 0 && b === 0 ? `${n.data} is a leaf (after any swap), so it returns 5.` : `${n.data} adds its own 5 to what its two subtrees returned.`,
+        rule:"Return value = 5 × (number of nodes in this subtree). The data values never get added."});
+      return v;
+    }
+    const total = go(root, "root");
+    const count = nodes.length;
+    let check = null;
+    if (isExam) {
+      const ok = nodes.every(n => { const k = KEY[n.data]; const L = n.left === -1 ? null : nodes[n.left].data, R = n.right === -1 ? null : nodes[n.right].data; return k && k[0] === L && k[1] === R; }) && total === KEY_RET;
+      check = {ok, text: ok ? `✓ Tree and return value match the answer key (${KEY_RET}).` : "✗ Doesn’t match the answer key."};
+    }
+    push({code:"sig", cur:-1, final:true, check, title:`Final: return value = ${total}`,
+      what:`${count} nodes × 5 = ${total}. The tree above is what you redraw.`,
+      rule:"2 pts all or nothing for the value. For the drawing, check each even node’s children swapped sides and nothing else changed."});
+    return out;
+  }
+
+  function layout(s, root){
+    const pos = {}; let x = 0, maxD = 0;
+    (function walk(id, d){ if (id === -1) return; walk(s.nodes[id].left, d+1); pos[id] = {x:x++, d}; maxD = Math.max(maxD, d); walk(s.nodes[id].right, d+1); })(root, 0);
+    return {pos, w:x, h:maxD + 1};
+  }
+
+  function render(){
+    const st = steps[cur], s = st.s;
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    $("rule").textContent = st.rule;
+
+    const {pos, w, h} = layout(s, 0);
+    const gx = 46, gy = 62, R = 17, W = Math.max(w*gx + 20, 200), H = h*gy + 10;
+    const P = id => ({x: 10 + gx/2 + pos[id].x*gx, y: 28 + pos[id].d*gy});
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Binary tree">`;
+    s.nodes.forEach((n, id) => {
+      [["left",n.left],["right",n.right]].forEach(([side, c]) => {
+        if (c === -1) return;
+        const a = P(id), b = P(c);
+        svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke:var(${s.swapped[id] ? "--swap" : "--ink"});stroke-width:${s.swapped[id] ? 2 : 1.3}"/>`;
+      });
+    });
+    s.nodes.forEach((n, id) => {
+      const p = P(id);
+      let fill = "--panel", stroke = "--ink";
+      if (s.done[id] !== undefined) { fill = "--ok-bg"; stroke = "--ok"; }
+      if (s.swapped[id] && s.done[id] === undefined) { fill = "--swap-bg"; stroke = "--swap"; }
+      if (st.cur === id) { fill = "--hl"; stroke = "--ink"; }
+      svg += `<g class="nodeg" style="transform:translate(${p.x}px,${p.y}px)">`;
+      svg += `<circle r="${R}" style="fill:var(${fill});stroke:var(${stroke});stroke-width:${st.cur === id ? 2.4 : 1.5}"/>`;
+      svg += `<text y="5" text-anchor="middle" style="fill:var(--ink);font:600 13px 'IBM Plex Mono',monospace">${esc(n.data)}</text>`;
+      if (s.done[id] !== undefined) svg += `<text x="${R+2}" y="-${R-2}" style="fill:var(--ok);font:600 10px 'IBM Plex Mono',monospace">${s.done[id]}</text>`;
+      svg += `</g>`;
+    });
+    $("pic").innerHTML = svg + `</svg>`;
+
+    $("stack").innerHTML = s.stack.length
+      ? `<div style="color:var(--muted);font-family:'IBM Plex Sans',sans-serif">Call stack (bottom = first call)</div>` +
+        s.stack.map((f, j) => `<div class="frame${j === s.stack.length - 1 ? " top" : ""}"><span>mystery(${esc(s.nodes[f.id].data)})</span><span class="val">${f.val ? esc(f.val) : "running"}</span></div>`).join("")
+      : "";
+    const nDone = Object.keys(s.done).length;
+    $("total").textContent = st.final ? `return value = ${s.nodes.length} × 5 = ${s.nodes.length*5}` : `${nDone} of ${s.nodes.length} calls finished`;
+    const c = $("check");
+    if (st.check) { c.className = "check " + (st.check.ok ? "ok" : "bad"); c.textContent = st.check.text; }
+    else { c.className = ""; c.textContent = ""; }
+
+    $("code").innerHTML = CODE.map(([k, t]) => `<span class="ln${k === st.code && k !== "sig" ? " on" : ""}">${esc(t)}</span>`).join("");
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    add("Start", 0);
+    steps.forEach((st, k) => { if (st.swap) add(`Swap at ${st.s.nodes[st.cur].data}`, k); });
+    add("Final tree + value", steps.length - 1);
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    $("nullBtn").setAttribute("aria-pressed", showNull ? "true" : "false");
+    buildJumps(); render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  $("nullBtn").addEventListener("click", () => { showNull = !showNull; rebuild(false); });
+
+  $("input").value = EXAM;
+  $("loadBtn").addEventListener("click", () => {
+    const v = $("input").value, p = parse(v);
+    $("err").textContent = p.err || "";
+    if (p.err) return;
+    input = v; isExam = v.replace(/\s/g, "").toLowerCase() === EXAM.replace(/\s/g, "");
+    rebuild(false);
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

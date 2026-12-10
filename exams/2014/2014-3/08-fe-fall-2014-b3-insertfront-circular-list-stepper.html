@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Fall 2014 B3 – insertFront Circular List Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --bad:#c2410c; --bad-soft:#fdeee5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; }
+  }
+  :root[data-theme=dark]{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;min-height:38px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=text]{font-family:var(--mono);font-size:16px;flex:1;min-width:150px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  input.sm{flex:0 0 80px;min-width:0}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  label{font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .explain{font-size:15px;min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .warn{background:var(--bad-soft);border-color:var(--bad)}
+  .note{font-size:12px;color:var(--mute);margin-top:6px}
+  .jump button{font-size:12.5px;padding:4px 8px;min-height:32px}
+  .verify{font-size:13px;margin-top:6px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  ul.tips code{font-size:12.5px}
+  pre.code{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;overflow-x:auto}
+  .cl{display:flex;justify-content:space-between;padding:0 6px;border-radius:5px;white-space:pre;min-height:1.7em}
+  .cl .pts{color:var(--bad);font-size:11.5px;padding-left:10px}
+  .cl.on{background:var(--accent-soft);outline:1px solid var(--accent)}
+  .cl.bad{background:var(--bad-soft);outline:1px solid var(--bad);text-decoration:line-through}
+  .cl.skip{opacity:.4}
+  .listwrap{overflow-x:auto;padding:4px 0 2px}
+  svg{display:block}
+  .nbox{fill:var(--card);stroke:var(--ink);stroke-width:1.4}
+  .nbox.tail{stroke:var(--good);stroke-width:2.5}
+  .nbox.cur{stroke:var(--accent);stroke-width:3}
+  .nbox.new{fill:var(--bad-soft);stroke:var(--bad);stroke-width:2.5}
+  .dtxt{font-family:var(--mono);font-size:15px;font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .ftxt{font-family:var(--mono);font-size:10px;fill:var(--mute);text-anchor:middle}
+  .link{stroke:var(--ink);stroke-width:1.4;fill:none}
+  .link.back{stroke:var(--good);stroke-width:2}
+  .link.new{stroke:var(--bad);stroke-width:2.2}
+  .link.changed{stroke:var(--bad);stroke-width:2.6;stroke-dasharray:6 3}
+  .ptrlab{font-family:var(--mono);font-size:12px;font-weight:700;text-anchor:middle}
+  .nulltxt{font-family:var(--mono);font-size:12px;fill:var(--mute);dominant-baseline:central}
+  .vars{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:14px;margin-top:6px}
+  .var{border:1px solid var(--line);border-radius:7px;padding:4px 10px}
+  .walk{font-family:var(--mono);font-size:13px;margin-top:8px;word-break:break-word}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fall 2014 · Part B Q3 — <code>insertFront</code> (circular linked list)</h1>
+  <div class="sub">Put a new node at the front of a <b>circular</b> list and return it. The last node's <code>next</code> has to be changed to point at the new node, and the empty list needs its own case.</div>
+
+  <div class="card">
+    <div class="lbl">Input</div>
+    <div class="row">
+      list <input id="inList" type="text" value="3 8 5" spellcheck="false">
+      value <input id="inVal" class="sm" type="text" value="1">
+      <button id="load" class="primary">Load</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="reset">Example</button>
+      <button id="one">1-node list</button>
+      <button id="empty">Empty list</button>
+    </div>
+    <label style="margin-top:8px"><input type="checkbox" id="bug"> Common mistake: forget <code>iter->next = tmp;</code></label>
+    <div class="note">The exam doesn't give a list, so 3 → 8 → 5 (circular) with value 1 is loaded. Up to 7 integers.</div>
+    <div id="verify" class="verify"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="step">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Memory (green arrow = the link that closes the circle)</div>
+    <div class="listwrap" id="list"></div>
+    <div class="vars" id="vars"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code (current line highlighted)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the 10 points</summary>
+      <ul class="tips">
+        <li><b>2 pts:</b> <code>malloc</code>, set <code>data</code>, set <code>next = front</code>.</li>
+        <li><b>2 pts:</b> the empty case. When <code>front == NULL</code>, a 1-node circular list points to <b>itself</b>: <code>tmp->next = tmp</code>. It must not be NULL.</li>
+        <li><b>4 pts:</b> walk to the last node. That's <code>iter = front</code> (1), <code>while (iter->next != front)</code> (2) and <code>iter = iter->next</code> (1). The last node is the one whose next is <b>front</b>, because no next is ever NULL in a circular list.</li>
+        <li><b>1 pt:</b> <code>iter->next = tmp</code>. Without it the circle skips the new node (tick the box above to watch it break).</li>
+        <li><b>1 pt:</b> <code>return tmp</code>, the new front.</li>
+        <li>Checking <code>iter->next != NULL</code> instead would loop forever, because in a circular list next is never NULL.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const CODE = [
+  ["node* insertFront(node* front, int value) {", ""],
+  ["    node* tmp = malloc(sizeof(node));", "// 2 pts total"],
+  ["    tmp->data = value;", ""],
+  ["    tmp->next = front;", ""],
+  ["", ""],
+  ["    if (front == NULL) {", "// 2 pts for this case"],
+  ["        tmp->next = tmp;", ""],
+  ["        return tmp;", ""],
+  ["    }", ""],
+  ["    node* iter = front;", "// 1 pt"],
+  ["    while (iter->next != front)", "// 2 pts"],
+  ["        iter = iter->next;", "// 1 pt"],
+  ["", ""],
+  ["    iter->next = tmp;", "// 1 pt"],
+  ["", ""],
+  ["    return tmp;", "// 1 pt"],
+  ["}", ""]
+];
+let vals = [], VAL = 1, steps = [], cur = 0, jumps = [], BUG = false;
+
+function build() {
+  steps = [];
+  const n = vals.length;
+  const st = { newNode: false, newData: null, newNext: null, tailNext: "front", tmp: false, iter: null, ret: false };
+  const S = o => steps.push(Object.assign({}, st, o));
+  S({ line: 0, msg: n ? `Start: a circular list ${vals.join(" → ")} → back to ${vals[0]}. The last node (${vals[n - 1]}) points back to <b>front</b>, not NULL.` : `Start: <b>front is NULL</b>, the list is empty.` });
+  st.newNode = true; st.tmp = true;
+  S({ line: 1, msg: `<b>malloc</b> a new node, with tmp pointing to it. Its fields are garbage for now.` });
+  st.newData = VAL;
+  S({ line: 2, msg: `<b>tmp->data = value</b> → the new node stores <b>${VAL}</b>.` });
+  st.newNext = n ? "front" : "NULL";
+  S({ line: 3, msg: n ? `<b>tmp->next = front</b> → the new node points to the old front (${vals[0]}). The new node isn't in the circle yet, because nothing points to it.` : `<b>tmp->next = front</b> → that's NULL, since the list is empty.` });
+  if (!n) {
+    S({ line: 5, msg: `front == NULL is <b>true</b> → this is the empty-list case.`, mark: "empty" });
+    st.newNext = "self";
+    S({ line: 6, msg: `<b>tmp->next = tmp</b>: a 1-node circular list points to <b>itself</b>. Leaving it NULL would make it a regular list, not a circular one.` });
+    st.ret = true;
+    S({ line: 7, fin: true, msg: `<b>return tmp</b>. The result is ${VAL} → back to ${VAL}.` });
+  } else {
+    S({ line: 5, msg: `front == NULL is <b>false</b>, so skip the empty case.` });
+    st.iter = 0;
+    S({ line: 9, msg: `<b>iter = front</b> → iter starts at ${vals[0]}. Goal: stop at the <b>last</b> node.`, mark: "walk" });
+    for (let i = 0; i < n; i++) {
+      st.iter = i;
+      const last = i === n - 1;
+      S({ line: 10, msg: last ? `iter->next is <b>front</b> (${vals[i]} points back to ${vals[0]}) → the condition is false, stop. iter is on the <b>last node</b>.` : `iter->next is ${vals[i + 1]}, not front → keep going.`, mark: last ? "last" : null });
+      if (last) break;
+      st.iter = i + 1;
+      S({ line: 11, msg: `<b>iter = iter->next</b> → iter moves to ${vals[i + 1]}.` });
+    }
+    if (BUG) {
+      S({ line: 13, skipped: true, warn: true, msg: `<b>Skipped iter->next = tmp.</b> The last node (${vals[n - 1]}) still points to ${vals[0]}, so nothing points to the new node. It's outside the circle.`, mark: "fix" });
+    } else {
+      st.tailNext = "new";
+      S({ line: 13, changed: true, msg: `<b>iter->next = tmp</b>: the last node (${vals[n - 1]}) now points to the <b>new</b> node. The circle is closed again with ${VAL} in it.`, mark: "fix" });
+    }
+    st.ret = true;
+    S({ line: 15, fin: !BUG, warn: BUG, msg: BUG ? `<b>return tmp</b>, but starting at ${VAL} you never get back to ${VAL}. It's not a valid circular list.` : `<b>return tmp</b>. New front: ${[VAL, ...vals].join(" → ")} → back to ${VAL}.` });
+  }
+  jumps = [["malloc", 1], ["link to front", 3]];
+  const f = m => steps.findIndex(s => s.mark === m);
+  if (f("empty") >= 0) jumps.push(["empty case", f("empty")]);
+  if (f("walk") >= 0) jumps.push(["walk to last", f("walk")], ["at last node", f("last")], ["fix last->next", f("fix")]);
+  jumps.push(["return", steps.length - 1]);
+}
+
+function drawList(s) {
+  const n = vals.length;
+  const BW = 64, BH = 34, GAP = 34, X0 = 16, Y = 58;
+  const off = s.newNode ? BW + GAP : 0;
+  const W = Math.max(X0 + off + Math.max(n, 1) * (BW + GAP) + 50, 260), H = Y + BH + 48;
+  let g = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>` +
+    `<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>`;
+  const bx = i => i === -1 ? X0 : X0 + off + i * (BW + GAP);
+  const box = (x, val, cls, nextTxt) =>
+    `<rect class="nbox ${cls}" x="${x}" y="${Y}" width="${BW}" height="${BH}" rx="4"/>` +
+    `<line x1="${x + BW * 0.62}" y1="${Y}" x2="${x + BW * 0.62}" y2="${Y + BH}" style="stroke:var(--mute)"/>` +
+    `<text class="dtxt" x="${x + BW * 0.31}" y="${Y + BH / 2}">${val}</text>` +
+    (nextTxt ? `<text class="dtxt" x="${x + BW * 0.81}" y="${Y + BH / 2}" style="font-size:12px;fill:var(--mute)">${nextTxt}</text>` : "") +
+    `<text class="ftxt" x="${x + BW * 0.31}" y="${Y - 5}">data</text><text class="ftxt" x="${x + BW * 0.81}" y="${Y - 5}">next</text>`;
+  // back link: from node i's next field, down and around, into node j (from below)
+  const backLink = (fromX, toX, cls, depth) => {
+    const sx = fromX + BW * 0.81, sy = Y + BH / 2, ex = toX + BW * 0.3, by = Y + BH + depth;
+    return `<path class="link ${cls}" d="M${sx},${sy} H${fromX + BW + 10} V${by} H${ex} V${Y + BH + 2}" marker-end="url(#ah)"/>`;
+  };
+  for (let i = 0; i < n; i++) {
+    const x = bx(i);
+    let cls = "";
+    if (s.iter === i) cls = "cur";
+    g += box(x, vals[i], cls, "");
+    if (i + 1 < n) g += `<line class="link" x1="${x + BW * 0.81}" y1="${Y + BH / 2}" x2="${bx(i + 1) - 2}" y2="${Y + BH / 2}" marker-end="url(#ah)"/>`;
+  }
+  if (n) {
+    const lastX = bx(n - 1);
+    if (s.tailNext === "new") g += backLink(lastX, bx(-1), "changed", 30);
+    else g += backLink(lastX, bx(0), "back", 22);
+  } else if (!s.newNode || s.newNext !== "self") {
+    g += `<text class="nulltxt" x="${X0 + off}" y="${Y + BH / 2}">NULL</text>`;
+  }
+  if (s.newNode) {
+    const x = bx(-1);
+    const nt = s.newNext === null ? "?" : s.newNext === "NULL" ? "NULL" : "";
+    g += box(x, s.newData === null ? "?" : s.newData, "new", nt === "NULL" ? "∅" : nt);
+    if (s.newNext === "front") g += `<line class="link new" x1="${x + BW * 0.81}" y1="${Y + BH / 2}" x2="${bx(0) - 3}" y2="${Y + BH / 2}" marker-end="url(#ah)"/>`;
+    if (s.newNext === "self") g += backLink(x, x, "changed", 26);
+  }
+  // pointers from the top, stacked when they share a node
+  const ptrs = [];
+  const frontX = n ? bx(0) + BW * 0.3 : (s.newNode ? null : X0 + off + 16);
+  if (n) ptrs.push(["front", frontX, "var(--mute)"]);
+  else if (!s.ret) ptrs.push(["front = NULL", X0 + off + 50, "var(--mute)", true]);
+  if (s.tmp) ptrs.push([s.ret ? "return tmp" : "tmp", bx(-1) + BW * 0.5, "var(--bad)"]);
+  if (s.iter !== null) ptrs.push(["iter", bx(s.iter) + BW * 0.62, "var(--accent)"]);
+  const used = {};
+  ptrs.forEach(([lab, x, col, noArrow]) => {
+    const k = Math.round(x / 40); const lvl = used[k] = (used[k] || 0) + 1;
+    const ty = 12 + (lvl - 1) * 0, dx = (lvl - 1) * 26;
+    g += `<text class="ptrlab" x="${x + dx}" y="${ty}" style="fill:${col}">${lab}</text>`;
+    if (!noArrow) g += `<line x1="${x + dx}" y1="${ty + 4}" x2="${x + dx * 0.3}" y2="${Y - 16}" style="stroke:${col};stroke-width:2.2" marker-end="url(#ah)"/>`;
+  });
+  g += `</svg>`;
+  $("list").innerHTML = g;
+}
+
+// follow next pointers from a start, to show what the list really is
+function walk(s) {
+  const n = vals.length;
+  if (!s.ret) return "";
+  const nodes = [{ v: VAL, next: null }, ...vals.map(v => ({ v, next: null }))];
+  nodes[0].next = s.newNext === "self" ? nodes[0] : (n ? nodes[1] : null);
+  for (let i = 1; i <= n; i++) nodes[i].next = i < n ? nodes[i + 1] : (s.tailNext === "new" ? nodes[0] : nodes[1]);
+  let p = nodes[0], out = [], back = false;
+  for (let k = 0; k < n + 3 && p; k++) { out.push(p.v); p = p.next; if (p === nodes[0]) { back = true; out.push(p.v); break; } }
+  return back ? `<span class="ok">Walk from tmp: ${out.join(" → ")} ✓ back to the start: circular</span>`
+              : `<span class="err">Walk from tmp: ${out.join(" → ")} → … never returns to ${VAL} ✗</span>`;
+}
+
+function render() {
+  const s = steps[cur];
+  $("counter").textContent = `step ${cur + 1} / ${steps.length}`;
+  $("slider").max = steps.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === steps.length - 1;
+  $("explain").innerHTML = s.msg;
+  $("explain").classList.toggle("final", !!s.fin);
+  $("explain").classList.toggle("warn", !!s.warn);
+  $("code").innerHTML = CODE.map(([c, p], i) => {
+    const cls = i === s.line ? (s.skipped ? " bad" : " on") : "";
+    return `<div class="cl${cls}"><span>${c.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span><span class="pts">${p}</span></div>`;
+  }).join("");
+  drawList(s);
+  const iterTxt = s.iter === null ? "—" : `node(${vals[s.iter]})`;
+  $("vars").innerHTML = `<span class="var">front = <b>${vals.length ? `node(${vals[0]})` : "NULL"}</b></span><span class="var">tmp = <b>${s.tmp ? `new node(${s.newData ?? "?"})` : "—"}</b></span><span class="var">iter = <b>${iterTxt}</b></span>` +
+    (s.ret ? `<div class="walk" style="width:100%">${walk(s)}</div>` : "");
+}
+
+function load() {
+  const v = $("verify");
+  const t = $("inList").value.trim();
+  const nums = t ? t.replace(/->|→/g, " ").split(/[\s,]+/).filter(Boolean).map(Number) : [];
+  const val = Number($("inVal").value.trim());
+  if (nums.some(x => !Number.isInteger(x) || Math.abs(x) > 999) || nums.length > 7 || !Number.isInteger(val) || Math.abs(val) > 999) {
+    v.innerHTML = `<span class="err">Up to 7 integers in the list and an integer value (−999 to 999).</span>`; return;
+  }
+  vals = nums; VAL = val; BUG = $("bug").checked;
+  build();
+  const end = steps[steps.length - 1];
+  const want = [VAL, ...vals];
+  // independent check: build the real circular list with objects, insert with the key's code, walk it
+  let front = null;
+  if (vals.length) { const ns = vals.map(x => ({ data: x, next: null })); ns.forEach((nd, i) => nd.next = ns[(i + 1) % ns.length]); front = ns[0]; }
+  const tmp = { data: VAL, next: front };
+  let res;
+  if (front === null) { tmp.next = tmp; res = tmp; }
+  else { let it = front; while (it.next !== front) it = it.next; if (!BUG) it.next = tmp; res = tmp; }
+  const got = []; let p = res, ok = false;
+  for (let k = 0; k <= want.length; k++) { got.push(p.data); p = p.next; if (p === res) { ok = got.length === want.length; break; } }
+  v.innerHTML = ok && got.join() === want.join()
+    ? `<span class="ok">✓ Running the key's code on real nodes gives ${want.join(" → ")} → back to ${VAL}, a correct circular list</span>`
+    : `<span class="err">✗ With the mistake, the real nodes give ${got.join(" → ")} → … and never return to ${VAL}</span>`;
+  cur = 0;
+  $("jumps").innerHTML = jumps.map(([lab, i]) => `<button data-i="${i}">${lab}</button>`).join("");
+  render();
+}
+
+$("jumps").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { cur = +b.dataset.i; render(); } };
+$("load").onclick = load;
+$("inList").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+$("inVal").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+$("bug").onchange = load;
+$("reset").onclick = () => { $("inList").value = "3 8 5"; $("inVal").value = "1"; $("bug").checked = false; load(); };
+$("one").onclick = () => { $("inList").value = "7"; load(); };
+$("empty").onclick = () => { $("inList").value = ""; load(); };
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < steps.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+load();
+}
+</script>
+</body>
+</html>

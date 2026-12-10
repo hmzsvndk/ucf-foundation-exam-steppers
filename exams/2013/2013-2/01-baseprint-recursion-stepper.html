@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>basePrint Recursion Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tutor's marked-up exam sheet — calm, exact, one red pen.
+   IDEA: the exam's answer page, with the call stack drawn as stacked frames beside the code.
+   PICTURE: live code + call stack + output answer boxes, stepping one line at a time.
+   COLOUR and TYPE: paper white, blue-black ink, red-pen accent; Public Sans + JetBrains Mono.
+   LAYOUT: controls on top, code|stack side by side (stacked on phones), output boxes, part (b) below. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14161c);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b2233,#e6e8ee);--mute:light-dark(#69707f,#9aa1b0);--line:light-dark(#dfe3ea,#2d323d);--pen:light-dark(#c8322a,#ff6b5e);--penbg:light-dark(#fdecea,#3a1f1e);--blue:light-dark(#2457b8,#7ea6ff);--bluebg:light-dark(#eaf0fc,#1d2740);--ok:light-dark(#1d7a46,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1100px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h1 code{font-family:"JetBrains Mono",monospace;color:var(--pen)}
+.sub{color:var(--mute);margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px}
+input{font:16px "JetBrains Mono",monospace;width:120px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input#b{width:70px}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.err{color:var(--pen);font-size:14px;min-height:20px;margin:4px 0}
+.jumps button{font-size:14px}
+.jumps button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+pre{margin:0;font:14px/1.75 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-left:4px solid transparent;border-radius:4px;white-space:pre}
+.ln.hot{background:var(--penbg);border-left-color:var(--pen)}
+.ln .c{color:var(--mute)}
+.msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:76px}
+.msg b{color:var(--blue)}
+.stack{display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto}
+.fr{border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;font:13.5px/1.45 "JetBrains Mono",monospace;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+.fr .t{font-weight:700}
+.fr .s{font-size:12.5px;color:var(--mute);grid-column:1/-1}
+.fr.active{border-color:var(--pen);background:var(--penbg)}
+.fr.active .t{color:var(--pen)}
+.fr.waiting{opacity:.8}
+.fr .d{color:var(--mute)}
+.fr .d.done{color:var(--ok);font-weight:700}
+.empty{color:var(--mute);font-style:italic;font-size:14px}
+.stacknote{font-size:13px;color:var(--mute);margin-top:6px}
+.out{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.box{width:40px;height:48px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font:700 22px "JetBrains Mono",monospace}
+.box.fill{border-color:var(--ink)}
+.box.new{border-color:var(--pen);color:var(--pen);animation:pop .3s}
+@keyframes pop{from{transform:scale(.6)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.box.new{animation:none}}
+.check{margin-top:10px;font-size:15px}
+.check .ok{color:var(--ok);font-weight:700}
+.nav{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.nav input[type=range]{flex:1;min-width:140px;width:auto;padding:0;border:0;accent-color:var(--pen);background:none}
+.count{font:14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.keys{font-size:13px;color:var(--mute);margin-top:6px}
+.partb{margin-top:16px}
+.partb p{margin:6px 0;max-width:70ch}
+.stat{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.stat span{font:14px "JetBrains Mono",monospace;padding:6px 10px;border-radius:6px;background:var(--bluebg);white-space:nowrap}
+.pts{font-size:14px;color:var(--mute)}
+.pts b{color:var(--pen)}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Summer 2013 · 1(a)(b): <code>basePrint(n, b)</code></h1>
+<p class="sub">Step through the recursion one line at a time. Watch which frames are waiting, and why the digits come out in the right order.</p>
+
+<div class="row">
+<label for="n">n</label><input id="n" type="number" min="1" max="1000000000" value="13">
+<label for="b">b</label><input id="b" type="number" min="2" max="9" value="2">
+<button id="go" class="main">Run</button>
+<span class="row" id="presets"></span>
+</div>
+<div class="err" id="err"></div>
+
+<div class="row jumps" id="jumps"></div>
+
+<div class="grid">
+<div class="card">
+<h2>Code (answer key version)</h2>
+<pre id="code"></pre>
+<div class="msg" id="msg"></div>
+</div>
+<div class="card">
+<h2>Call stack (top = running now)</h2>
+<div class="stack" id="stack"></div>
+<div class="stacknote">Red = running. Grey = paused at <code>basePrint(n / b, b)</code>, its printf still to come.</div>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h2>Output (what printf has printed so far)</h2>
+<div class="out" id="out"></div>
+<div class="check" id="check"></div>
+<div class="nav">
+<button id="back">‹ Back</button>
+<button id="next" class="main">Next ›</button>
+<input type="range" id="slider" min="0" value="0" aria-label="Step">
+<span class="count" id="count"></span>
+</div>
+<div class="keys">Arrow keys ← → also step.</div>
+</div>
+
+<div class="card partb">
+<h2>Part (b): runtime</h2>
+<div class="stat" id="stat"></div>
+<p><b>Answer: O(log n)</b>. Each call divides n by b, so the number of calls equals the number of base-b digits of n, which is about log<sub>b</sub>(n), plus one call for the base case. Each call does O(1) work.</p>
+<p>The key also accepts <b>O(1)</b>: n is an unsigned int (at most 32 bits), so even in base 2 there are at most 32 digits, a constant.</p>
+<p class="pts">Points: (a) <b>2</b> base case · <b>3</b> recursive call · <b>2</b> printf after the call. (b) <b>1</b> answer · <b>2</b> justification. Another valid base case: <code>if (n &lt; b) { printf("%d", n); return; }</code></p>
+</div>
+</div>
+
+<script>
+{
+const CODE=[
+ 'void basePrint(unsigned int n, int b) {',
+ '    if (n <= 0)            <span class="c">// base case</span>',
+ '        return;',
+ '    basePrint(n / b, b);   <span class="c">// recurse first</span>',
+ '    printf("%d", n % b);   <span class="c">// then print</span>',
+ '}'
+];
+const PRESETS=[[13,2],[100,7],[255,8],[45,3]];
+const $=id=>document.getElementById(id);
+let steps=[],i=0,N=13,B=2;
+
+function build(n,b){
+  const st=[],stack=[],out=[];let first=true;
+  const snap=(line,msg,tag)=>st.push({line,msg,tag,stack:stack.map(f=>({...f})),out:[...out]});
+  function rec(n){
+    const f={n,state:'active',printed:false};
+    if(stack.length)stack[stack.length-1].state='waiting';
+    stack.push(f);
+    snap(1,`Call <b>basePrint(${n}, ${b})</b>. A new frame goes on top of the stack.`,st.length===0?'start':null);
+    if(n<=0){
+      snap(2,`n = 0, so <b>n &lt;= 0 is true</b>. This is the base case.`,'base');
+      snap(3,`<b>return</b> without printing anything. Pop this frame and go back to the caller.`);
+      stack.pop();return;
+    }
+    snap(2,`n = ${n} &gt; 0, so this is <b>not</b> the base case. Keep going.`);
+    f.state='waiting';
+    snap(4,`Recurse <b>before</b> printing: n / b = ${n} / ${b} = <b>${Math.floor(n/b)}</b> (integer division). This frame pauses here, and its printf has to wait.`);
+    rec(Math.floor(n/b));
+    f.state='active';
+    out.push(n%b);f.printed=true;
+    snap(5,`Back in basePrint(${n}). Print n % b = ${n} % ${b} = <b>${n%b}</b>.`+(first?' This is the first digit printed: the most significant one, because the deepest call prints first.':''),first?'first':null);
+    first=false;
+    snap(6,`basePrint(${n}) is finished. Pop its frame.`);
+    stack.pop();
+    if(stack.length)stack[stack.length-1].state='active';
+  }
+  rec(n);
+  snap(0,`<b>Done.</b> Printed <b>${out.join('')}</b>, which is ${n} in base ${b}.`,'done');
+  return st;
+}
+
+function render(){
+  const s=steps[i];
+  $('code').innerHTML=CODE.map((l,k)=>`<span class="ln${s.line===k+1?' hot':''}">${l}</span>`).join('');
+  $('msg').innerHTML=s.msg;
+  const fr=[...s.stack].reverse();
+  $('stack').innerHTML=fr.length?fr.map(f=>{
+    const base=f.n===0;
+    const sub=base?'base case: returns, prints nothing':(f.state==='waiting'?`paused, waiting for basePrint(${Math.floor(f.n/B)})`:'running');
+    const d=base?'':`<span class="d${f.printed?' done':''}">${f.printed?'printed ':'will print '}${f.n%B}</span>`;
+    return `<div class="fr ${f.state}"><span class="t">basePrint(${f.n}, ${B})</span>${d}<span class="s">${sub}</span></div>`;
+  }).join(''):'<div class="empty">Stack is empty.</div>';
+  const exp=N.toString(B);
+  const prev=i>0?steps[i-1].out.length:0;
+  $('out').innerHTML=Array.from({length:exp.length},(_,k)=>{
+    const v=s.out[k];const cls=v===undefined?'box':(k===s.out.length-1&&s.out.length>prev?'box fill new':'box fill');
+    return `<div class="${cls}">${v===undefined?'':v}</div>`;
+  }).join('');
+  $('check').innerHTML=s.tag==='done'
+    ?`Check: ${N} in base ${B} = <b>${exp}</b> <span class="ok">✓ matches</span>`
+    :`Expected final answer: ${exp.length} digit${exp.length>1?'s':''}`;
+  $('back').disabled=i===0;$('next').disabled=i===steps.length-1;
+  $('slider').max=steps.length-1;$('slider').value=i;
+  $('count').textContent=`step ${i+1} / ${steps.length}`;
+  const cur=[...steps.slice(0,i+1)].reverse().find(x=>x.tag)?.tag;
+  document.querySelectorAll('#jumps button').forEach(bt=>bt.classList.toggle('on',bt.dataset.t===cur));
+}
+
+function load(n,b){
+  N=n;B=b;steps=build(n,b);i=0;
+  const calls=n.toString(b).length+1;
+  $('stat').innerHTML=`<span>digits = ${n.toString(b).length}</span><span>calls = digits + 1 = ${calls}</span><span>log<sub>${b}</sub>(${n}) ≈ ${(Math.log(n)/Math.log(b)).toFixed(2)}</span>`;
+  render();
+}
+
+function run(){
+  const n=Number($('n').value),b=Number($('b').value);
+  if(!Number.isInteger(n)||n<1||n>1000000000){$('err').textContent='n must be a positive whole number up to 1,000,000,000.';return}
+  if(!Number.isInteger(b)||b<2||b>9){$('err').textContent='b must be between 2 and 9 (the exam says 1 < b < 10).';return}
+  $('err').textContent='';load(n,b);
+}
+
+$('presets').innerHTML=PRESETS.map(([n,b])=>`<button data-n="${n}" data-b="${b}">${n}, base ${b}</button>`).join('');
+$('presets').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;$('n').value=t.dataset.n;$('b').value=t.dataset.b;run()});
+$('jumps').innerHTML=[['start','First call'],['base','Base case hit'],['first','First digit printed'],['done','Done']].map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('');
+$('jumps').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const k=steps.findIndex(s=>s.tag===t.dataset.t);if(k>=0){i=k;render()}});
+$('go').addEventListener('click',run);
+['n','b'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')run()}));
+$('next').addEventListener('click',()=>{if(i<steps.length-1){i++;render()}});
+$('back').addEventListener('click',()=>{if(i>0){i--;render()}});
+$('slider').addEventListener('input',e=>{i=Number(e.target.value);render()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&i<steps.length-1){i++;render()}if(e.key==='ArrowLeft'&&i>0){i--;render()}});
+load(13,2);
+}
+</script>
+</body>
+</html>

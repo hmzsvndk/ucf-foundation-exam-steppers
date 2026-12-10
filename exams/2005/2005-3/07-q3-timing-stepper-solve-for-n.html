@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Q3 Timing Stepper: solve for N</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: a timing experiment: same algorithm, two runs; work f(N) per millisecond stays the same.
+   PICTURE: two time bars (old run, new run) labelled with their work f(N); the unknown fills in, then gets "undone" back to N.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for numbers, Plex Sans for text.
+   LAYOUT: part tabs + checkpoint chips, bars | what to write, step card, try-your-own solver. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22);--ok:light-dark(#1d7a4f,#62d39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input,select{font:inherit;color:inherit}
+.tabs,.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tab{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:none;border-radius:6px;cursor:pointer;font-weight:600}
+.tab.on{background:var(--ink);color:var(--bg)}
+.chip{min-height:38px;padding:0 12px;border:1px solid var(--line);background:var(--soft);border-radius:20px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font-style:normal;color:var(--red);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+@media(max-width:780px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:8px}
+.q{margin:0 0 12px;font-size:15px}
+.runs{display:grid;gap:14px}
+.run{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;align-items:center}
+.run .nm{font:600 14px "IBM Plex Mono",monospace}
+.track{position:relative;height:46px}
+.fill{position:absolute;left:0;top:0;bottom:0;border:2px solid var(--ink);border-radius:4px;background:var(--bg);transition:width .35s;display:flex;align-items:center;padding:0 8px;gap:10px;font:600 13px "IBM Plex Mono",monospace;white-space:nowrap;overflow:visible}
+.fill.unk{border-style:dashed}
+.fill.ok{background:var(--hl)}
+.fill .t{color:var(--mut);font-weight:400}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+.rate{margin-top:12px;font:14px "IBM Plex Mono",monospace}
+.rate b{color:var(--red)}
+.undo{margin-top:14px;border:2px solid var(--red);border-radius:8px;padding:10px 12px;font:600 17px "IBM Plex Mono",monospace;display:none}
+.undo small{display:block;font:400 13px "IBM Plex Sans",sans-serif;color:var(--red)}
+.undo.on{display:block}
+.work{font:16px/1.9 "IBM Plex Mono",monospace;white-space:pre;overflow-x:auto}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0 0}
+.trap{margin-top:10px;padding:8px 12px;border-left:4px solid var(--red);background:var(--soft);font-size:15px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.try{background:var(--soft);border-top:1px solid var(--line)}
+.fl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px;font:15px "IBM Plex Mono",monospace}
+.fl input,.fl select{min-height:44px;width:6.5em;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.fl select{width:auto}
+.out{font:15px/1.9 "IBM Plex Mono",monospace;white-space:pre-wrap}
+.out b{color:var(--red)}
+.err{color:var(--red)}
+</style></head><body>
+<div class="band">
+  <h1>Q3 Timing: find the data size</h1>
+  <p class="sub">Same algorithm, so f(N)/T is the same for both runs. Solve for f(N), then <b>undo f</b> to get N. ← → keys work too.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="panel">
+      <p class="q" id="q"></p>
+      <div class="gt">bar length = time · label = work f(N)</div>
+      <div class="runs" id="runs"></div>
+      <div class="rate" id="rate"></div>
+      <div class="undo" id="undo"></div>
+    </div>
+    <div class="panel"><div class="gt">what to write</div><div class="work" id="work"></div></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="trap" id="trap"></div>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+</div>
+<div class="try"><div class="band">
+  <h2>Try your own</h2>
+  <p class="sub">Pick the Big-O and the numbers; the solver shows the same lines you'd write, including the undo step.</p>
+  <div class="fl">
+    <label>Big-O <select id="fo"><option value="N">O(N)</option><option value="N2" selected>O(N²)</option><option value="N3">O(N³)</option><option value="logN">O(log₂N)</option><option value="NlogN">O(N log₂N)</option><option value="2N">O(2ᴺ)</option></select></label>
+    <label>N_old <input id="no" type="number" value="8"></label><label>T_old <input id="to" type="number" value="20"></label><label>T_new <input id="tn" type="number" value="125"></label>
+  </div>
+  <div class="out" id="out"></div>
+</div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const P={
+a:{q:"O(n²) algorithm: 20 ms on size 8. What size takes 125 ms?",fn:"N²",o:{n:8,f:64,t:20},nw:{n:20,f:400,t:125},inv:"N = √400 = 20",invWhy:"The equation gave N², not N. Take the square root."},
+b:{q:"O(log₂n) algorithm: 32 s on size 16. What size took 48 s?",fn:"log₂N",o:{n:16,f:4,t:32},nw:{n:64,f:6,t:48},inv:"N = 2⁶ = 64",invWhy:"The equation gave log₂N, not N. Raise 2 to that power."}};
+const S=[
+{p:"a",t:"Set up the proportion",lvl:0,txt:"Same algorithm, so work ÷ time is the same in both runs. For O(N²) the work is N².",w:"N²old / Told = N²new / Tnew",pt:"2–3 pts",ck:"Set up"},
+{p:"a",t:"Plug in the numbers",lvl:1,txt:"Old run: N = 8, so N² = 64, in 20 ms. That's 64 / 20 = 3.2 units of work per ms.",w:"8² / 20 = N² / 125\n64 / 20 = N² / 125",ck:"Plug in"},
+{p:"a",t:"Solve for N²",lvl:2,txt:"Cross-multiply: N² = 64 × 125 / 20 = 8000 / 20 = 400. The new run does 400 units of work in 125 ms: still 3.2 per ms.",w:"N² = 64 × 125 / 20\n   = 8000 / 20 = 400",ck:"Solve"},
+{p:"a",t:"Undo the square",lvl:3,txt:"400 is N², not N. Take the square root: N = 20. Check: 20² = 400, and 400 / 125 = 3.2 = 64 / 20 ✓",w:"N² = 400\nso N = 20",pt:"6 pts",x:"Stopping at 400 is the common mistake: it costs 3–4 of the 6 points.",ck:"Answer"},
+{p:"b",t:"Set up the proportion",lvl:0,txt:"Same idea, but now the work is log₂N. The key writes N on top but means log₂N.",w:"log₂Nold / Told = log₂Nnew / Tnew",pt:"2–3 pts",ck:"Set up"},
+{p:"b",t:"Plug in: your run is the known one",lvl:1,txt:"Your run is the one you know everything about: N = 16 in 32 s. log₂16 = 4 because 2⁴ = 16. Her run: 48 s, size unknown.",w:"log₂16 / 32 = log₂N / 48\n4 / 32 = log₂N / 48",x:"Don't mix up the runs: 16 goes with 32 s, and the unknown goes with 48 s.",ck:"Plug in"},
+{p:"b",t:"Solve for log₂N",lvl:2,txt:"log₂N = 4 × 48 / 32 = 192 / 32 = 6.",w:"log₂N = 4 × 48 / 32\n      = 6",ck:"Solve"},
+{p:"b",t:"Undo the log",lvl:3,txt:"6 is log₂N, not N. Undo the log: N = 2⁶ = 64. Check: log₂64 = 6, and 6 / 48 = 0.125 = 4 / 32 ✓",w:"log₂N = 6\nso N = 2⁶ = 64",pt:"6 pts",x:"Answering 6 is the common mistake: it costs 3–4 of the 6 points. Sanity check: more time with a log algorithm means a much bigger N.",ck:"Answer"}];
+let cur=0;
+function render(){const s=S[cur],p=P[s.p],ps=S.map((x,i)=>[x,i]).filter(([x])=>x.p===s.p);
+  $("tabs").innerHTML=["a","b"].map(q=>`<button class="tab${q===s.p?" on":""}" data-p="${q}">Part ${q} · 6 pts</button>`).join("");
+  $("chips").innerHTML=ps.map(([x,i])=>`<button class="chip${i===cur?" on":""}" data-i="${i}">${x.ck}${x.pt?` <em>${x.pt}</em>`:""}</button>`).join("");
+  $("q").textContent=p.q;
+  const mx=Math.max(p.o.t,p.nw.t),W=t=>Math.max(18,t/mx*100);
+  const oldL=s.lvl>=1?`N = ${p.o.n} · ${p.fn} = ${p.o.f}`:`N = ${p.o.n}`;
+  const newL=s.lvl>=3?`N = ${p.nw.n} · ${p.fn} = ${p.nw.f}`:s.lvl>=2?`${p.fn} = ${p.nw.f}`:`${p.fn} = ?`;
+  $("runs").innerHTML=`<div class="run"><span class="nm">${s.p==="a"?"old run":"your run"}</span><div class="track"><div class="fill" style="width:${W(p.o.t)}%">${oldL} <span class="t">${p.o.t} ${s.p==="a"?"ms":"s"}</span></div></div></div>`
+    +`<div class="run"><span class="nm">${s.p==="a"?"new run":"her run"}</span><div class="track"><div class="fill${s.lvl<2?" unk":""}${s.lvl>=3?" ok":""}" style="width:${W(p.nw.t)}%">${newL} <span class="t">${p.nw.t} ${s.p==="a"?"ms":"s"}</span></div></div></div>`;
+  const r=+(p.o.f/p.o.t).toFixed(4);
+  $("rate").innerHTML=s.lvl>=1?`work per ${s.p==="a"?"ms":"s"}: ${p.o.f}/${p.o.t} = <b>${r}</b>`+(s.lvl>=2?` · ${p.nw.f}/${p.nw.t} = <b>${+(p.nw.f/p.nw.t).toFixed(4)}</b> ✓ same`:""):"";
+  const u=$("undo");u.className="undo"+(s.lvl>=3?" on":"");u.innerHTML=`${p.inv}<small>${p.invWhy}</small>`;
+  $("work").textContent=s.w;$("st").textContent=s.t;$("txt").textContent=s.txt;
+  $("pts").textContent=s.pt||"";$("pts").style.display=s.pt?"":"none";
+  $("trap").textContent=s.x?"Trap: "+s.x:"";$("trap").style.display=s.x?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===S.length-1;
+  $("ctr").textContent=`step ${ps.findIndex(([,i])=>i===cur)+1} of ${ps.length} · part ${s.p}`}
+const go=i=>{cur=Math.max(0,Math.min(S.length-1,i));render()};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b)go(S.findIndex(x=>x.p===b.dataset.p))});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)go(+b.dataset.i)});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+render();
+
+const lg=Math.log2,fx=x=>+x.toFixed(4);
+const F={N:{nm:"N",f:n=>n,inv:v=>({n:v,s:`N = ${fx(v)}`})},
+ N2:{nm:"N²",f:n=>n*n,inv:v=>({n:Math.sqrt(v),s:`N = √${fx(v)} = ${fx(Math.sqrt(v))}`})},
+ N3:{nm:"N³",f:n=>n**3,inv:v=>({n:Math.cbrt(v),s:`N = ∛${fx(v)} = ${fx(Math.cbrt(v))}`})},
+ logN:{nm:"log₂N",f:n=>lg(n),inv:v=>({n:2**v,s:`N = 2^${fx(v)} = ${fx(2**v)}`})},
+ NlogN:{nm:"N log₂N",f:n=>n*lg(n),inv:v=>{let lo=1,hi=2;while(hi*lg(hi)<v)hi*=2;for(let k=0;k<80;k++){const m=(lo+hi)/2;if(m*lg(m)<v)lo=m;else hi=m}return{n:lo,s:`N log₂N = ${fx(v)} → try N = ${fx(lo)} (guess powers of 2 on the exam)`}}},
+ "2N":{nm:"2ᴺ",f:n=>2**n,inv:v=>({n:lg(v),s:`N = log₂${fx(v)} = ${fx(lg(v))}`})}};
+function solve(){const g=F[$("fo").value],no=+$("no").value,to=+$("to").value,tn=+$("tn").value;
+  if(!(no>1&&to>0&&tn>0)||g.f(no)>1e15){$("out").innerHTML=`<span class="err">Use N_old above 1 (not huge) and times above 0.</span>`;return}
+  const fo=g.f(no),fn=fo*tn/to,r=g.inv(fn);
+  $("out").innerHTML=`${g.nm}old / Told = ${g.nm}new / Tnew\n${fx(fo)} / ${to} = ${g.nm} / ${tn}\n${g.nm} = ${fx(fo)} × ${tn} / ${to} = ${fx(fn)}\n<b>${r.s}</b>`}
+["fo","no","to","tn"].forEach(i=>$(i).addEventListener("input",solve));
+solve();
+}
+</script>
+</body></html>

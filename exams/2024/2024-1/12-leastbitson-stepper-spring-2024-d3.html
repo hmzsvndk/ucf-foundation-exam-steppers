@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>leastBitsOn stepper (Spring 2024 D3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,.b,.ix,.rn,.var b{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+.bitswrap{overflow-x:auto}
+.bg{display:grid;gap:4px 0;align-items:center}
+.rn{font-size:.75rem;color:var(--muted);padding-right:8px;text-align:right;white-space:nowrap}
+.ix{font-size:.66rem;color:var(--muted);text-align:center}
+.b{width:32px;height:30px;border:1.5px solid var(--ink);margin-left:-1.5px;display:grid;place-items:center;font-size:.92rem}
+.b.first{margin-left:0}
+.b.one{font-weight:600}
+.b.zero{color:var(--garb)}
+.b.cur{background:var(--amber);color:var(--amber-ink)}
+.b.run{background:var(--ptr-bg);color:var(--ptr)}
+.b.best{background:var(--teal-bg);color:var(--teal)}
+.b.mask{border-style:dashed}
+.b.m1{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.b.res1{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.vars{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:.9rem}
+.var{padding:3px 10px;border:1px solid var(--rule);border-radius:6px}
+.var.chg{border-color:var(--amber);background:var(--hl)}
+.var b{font-weight:600}
+
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.trap{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--no);background:var(--no-bg);border-radius:0 6px 6px 0;font-size:.92rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+.codebox{background:var(--code);border:1px solid var(--rule);border-radius:10px;padding:10px 0;overflow-x:auto;margin-bottom:12px}
+.ln{display:grid;grid-template-columns:40px 1fr;font-size:.8rem;line-height:1.7}
+.ln .pt{text-align:center;color:var(--teal);font-weight:600;font-family:"JetBrains Mono",ui-monospace,monospace}
+.ln code{white-space:pre;padding-right:12px}
+.ln.ctx{background:var(--ctx)}
+.ln.on{background:var(--hl)}
+.cap{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+.own label{display:flex;align-items:center;gap:8px;font-size:.92rem;flex-wrap:wrap}
+.own input{width:140px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9rem;padding:6px 9px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>leastBitsOn, one bit at a time</h1>
+  <p class="sub">Spring 2024, Section D Q3 (10 pts). Count the on-bits and the longest run of 1s; adding a power of 2 at the bottom of that run turns the whole run into a single 1.</p>
+
+  <section class="sheet" aria-label="Bits">
+    <p class="lbl" id="xlbl"></p>
+    <div class="bitswrap"><div class="bg" id="bits"></div></div>
+    <div class="vars" id="vars"></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <p class="trap" id="trap"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <p class="cap">Answer key with points as the key marks them. Yellow is the line running now.</p>
+  <div class="codebox" id="code"></div>
+
+  <section class="sheet own">
+    <label for="xIn">Try your own positive integer (1 to 1,000,000,000):
+      <input id="xIn" value="76" inputmode="numeric">
+      <button id="load">Run</button>
+    </label>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const CODE = [
+    ['L0','', 'int leastBitsOn(int x) {'],
+    ['L1','', '    int numOn = 0;'],
+    ['L2','', '    int cur = 0;'],
+    ['L3','', '    int longest = 0;'],
+    ['L4','', '    for (int i = 0; i < 8 * sizeof(int); i++) {'],
+    ['L5','3', '        if ((x & (1<<i)) != 0) {'],
+    ['L6','1', '            cur++;'],
+    ['L7','1', '            numOn++;'],
+    ['L8','', '        }'],
+    ['L9','', '        else {'],
+    ['L10','1','            cur = 0;'],
+    ['L11','', '        }'],
+    ['L12','2','        if (longest < cur) {'],
+    ['L13','', '            longest = cur;'],
+    ['L14','', '        }'],
+    ['L15','', '    }'],
+    ['L16','2+1','    return numOn + 1 - longest;'],
+    ['L17','', '}']
+  ];
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  $('code').innerHTML = CODE.map(([id,pt,txt]) =>
+    `<div class="ln" data-l="${id}"><span class="pt">${pt}</span><code>${esc(txt)}</code></div>`).join('');
+
+  const pop = v => { let c = 0; while (v){ c += v & 1; v = Math.floor(v / 2); } return c; };
+  const bin = v => v.toString(2);
+  let S = [], cur = 0, X = 76, W = 8, isExam = true;
+
+  function build(x, exam){
+    X = x; S = [];
+    const hb = Math.floor(Math.log2(x));
+    W = Math.max(8, hb + 2);
+    let numOn = 0, c = 0, longest = 0, runStart = -1, bestStart = -1;
+    const snap = o => S.push(Object.assign({numOn, c, longest, bestStart, runStart}, o));
+    snap({i:null, line:'L3', ctx:['L1','L2'], j:'Start',
+      msg:`x = ${x} = <code>${bin(x)}</code> in binary. Start with numOn = 0, cur = 0, longest = 0.`,
+      rule:`<b>Rule:</b> cur = length of the run of 1s ending at the current bit; longest = biggest run seen so far.`});
+    let firstRun = -1, longestStep = -1;
+    for (let i = 0; i < W; i++){
+      const on = (x >> i) & 1;
+      const prev = {numOn, c, longest};
+      if (on){ c++; numOn++; if (c === 1) runStart = i; } else { c = 0; runStart = -1; }
+      const grew = longest < c;
+      if (grew){ longest = c; bestStart = runStart; }
+      const chg = [];
+      if (numOn !== prev.numOn) chg.push('numOn'); if (c !== prev.c) chg.push('cur'); if (grew) chg.push('longest');
+      snap({i, on, chg, line: grew ? 'L13' : on ? 'L7' : 'L10', ctx: on ? ['L4','L5','L6','L7','L12'] : ['L4','L9','L10','L12'],
+        msg: (on
+          ? `<code>i = ${i}</code>: <code>x &amp; (1&lt;&lt;${i})</code> = ${1 << i} ≠ 0 → bit ${i} is on. cur = ${c}, numOn = ${numOn}.`
+          : `<code>i = ${i}</code>: <code>x &amp; (1&lt;&lt;${i})</code> = 0 → bit ${i} is off. Run broken: cur = 0.`)
+          + (grew ? ` cur ${c} &gt; longest ${prev.longest} → longest = ${c}.` : ''),
+        rule: on
+          ? `<b>Rule:</b> <code>x &amp; (1&lt;&lt;i)</code> keeps only bit i; nonzero means the bit is on. Compare with <code>!= 0</code>, not <code>== 1</code>.`
+          : `<b>Rule:</b> a 0 bit ends the current run, so reset cur to 0.`,
+        trap: on && i > 0 && !exam ? null : (on && i === 2 && exam ? '<code>(x &amp; (1&lt;&lt;2)) == 1</code> would be false here: the AND gives 4, not 1.' : null)});
+      if (on && firstRun < 0) firstRun = S.length-1;
+      if (grew) longestStep = S.length-1;
+    }
+    snap({i:'rest', line:'L4', ctx:[],
+      msg:`Bits ${W} to 31 are all 0, so cur stays 0 and nothing else changes. The loop runs 32 times (8 * sizeof(int)), which is O(b).`,
+      rule:`<b>Rule:</b> one pass over the b bits; no nested loops, so O(b) as required.`});
+    const ans = numOn + 1 - longest;
+    snap({i:null, line:'L16', fin:'ret', j:'Return',
+      msg:`<code>return numOn + 1 − longest = ${numOn} + 1 − ${longest} = <b>${ans}</b></code>.`,
+      rule:`<b>Rule:</b> the longest run of ${longest} one${longest === 1 ? '' : 's'} disappears and is replaced by a single 1.`});
+    const added = Math.pow(2, bestStart), res = x + added;
+    snap({i:null, line:'L16', fin:'why', added, res, j:'Why it works',
+      msg:`The longest run starts at bit ${bestStart}. Add 2<sup>${bestStart}</sup> = ${added}: the carry ripples through the ${longest} ones and lands in the 0 just above them. ${x} + ${added} = ${res} = <code>${bin(res)}</code>, which has <b>${pop(res)}</b> on-bit${pop(res) === 1 ? '' : 's'}.`,
+      rule:`<b>Rule:</b> adding 2<sup>k</sup> at the bottom of a run of L ones removes L bits and adds 1. Adding at a 0 bit only adds one more bit, so the longest run is always the best choice.`});
+
+    // brute force: try every power of 2 that doesn't overflow a 31-bit positive int
+    let best = Infinity;
+    for (let k = 0; k <= 30; k++){ const v = x + Math.pow(2, k); if (v < 2147483648) best = Math.min(best, pop(v)); }
+    isExam = exam;
+    $('keynote').textContent = (exam ? 'Loaded with the exam’s example, 76. Answer key: 2 (76 + 4 = 80 = 1010000).' : `Your number: ${x}.`)
+      + ` Checked by trying every power of 2: best is ${best}${best === ans ? ' ✓' : ' ✗ mismatch'}.`;
+
+    const jumps = [['Start', 0]];
+    if (firstRun >= 0) jumps.push(['First 1 bit', firstRun]);
+    if (longestStep >= 0) jumps.push(['Longest run found', longestStep]);
+    S.forEach((s, k) => { if (s.j && k > 0) jumps.push([s.j, k]); });
+    $('jumps').innerHTML = jumps.map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    $('xlbl').textContent = `x = ${X} (bit ${W-1} on the left, bit 0 on the right)`;
+    const cols = `auto repeat(${W}, 32px)`;
+    let h = `<span></span>`;
+    for (let i = W-1; i >= 0; i--) h += `<span class="ix">${i}</span>`;
+    const row = (name, val, clsFn) => {
+      let r = `<span class="rn">${name}</span>`;
+      for (let i = W-1, f = true; i >= 0; i--, f = false){
+        const bit = Math.floor(val / Math.pow(2, i)) % 2;
+        r += `<span class="b ${f ? 'first ' : ''}${clsFn(i, bit)}">${bit}</span>`;
+      }
+      return r;
+    };
+    h += row('x', X, (i, bit) => {
+      let c = bit ? 'one' : 'zero';
+      if (s.fin === 'why' && i >= s.bestStart && i < s.bestStart + s.longest) c += ' best';
+      else if (typeof s.i === 'number' && i === s.i) c += ' cur';
+      else if (typeof s.i === 'number' && s.runStart >= 0 && i >= s.runStart && i < s.i && bit) c += ' run';
+      return c;
+    });
+    if (typeof s.i === 'number'){
+      h += row(`1&lt;&lt;${s.i}`, Math.pow(2, s.i), (i, bit) => 'mask ' + (bit ? 'm1' : 'zero'));
+      h += row('x &amp; mask', s.on ? Math.pow(2, s.i) : 0, (i, bit) => bit ? 'm1' : 'zero');
+    }
+    if (s.fin === 'why'){
+      h += row(`+ ${s.added}`, s.added, (i, bit) => bit ? 'm1' : 'zero');
+      h += row(`= ${s.res}`, s.res, (i, bit) => bit ? 'res1' : 'zero');
+    }
+    const g = $('bits'); g.style.gridTemplateColumns = cols; g.innerHTML = h;
+
+    const chg = s.chg || [];
+    $('vars').innerHTML = [['numOn', s.numOn], ['cur', s.c], ['longest', s.longest]]
+      .map(([k, v]) => `<span class="var${chg.includes(k) ? ' chg' : ''}">${k} = <b>${v}</b></span>`).join('')
+      + (typeof s.i === 'number' ? `<span class="var">i = <b>${s.i}</b></span>` : '');
+
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const tr = $('trap');
+    if (s.trap){ tr.innerHTML = `<b>Trap:</b> ${s.trap}`; tr.style.display = ''; } else tr.style.display = 'none';
+    const bd = $('badge');
+    if (isExam && s.fin){ bd.textContent = 'Returns 2, matches the example: 76 + 4 = 80 = 2⁴ + 2⁶ ✓'; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+
+    document.querySelectorAll('.ln').forEach(el => {
+      el.classList.toggle('on', el.dataset.l === s.line);
+      el.classList.toggle('ctx', el.dataset.l !== s.line && (s.ctx || []).includes(el.dataset.l));
+    });
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+  function load(){
+    const x = Number($('xIn').value.trim().replace(/,/g,''));
+    if (!Number.isInteger(x) || x < 1 || x > 1e9){ $('err').textContent = 'Enter a whole number from 1 to 1,000,000,000.'; return; }
+    $('err').textContent = '';
+    build(x, x === 76);
+  }
+  $('load').onclick = load;
+  $('xIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+
+  build(76, true);
+})();
+</script>
+</body>
+</html>

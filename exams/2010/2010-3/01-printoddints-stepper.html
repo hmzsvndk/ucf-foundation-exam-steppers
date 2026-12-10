@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>printOddInts Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper clear, nothing extra
+   IDEA: the C call stack on a sheet of exam paper
+   PICTURE: stacked call frames (running / paused / returned) beside the code, output tape below
+   COLOUR and TYPE: white paper, ink, cobalt for the running frame, coral for printed output; Plex Sans + Plex Mono
+   LAYOUT: controls on top, code | stack in two columns, stacks under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111318);--ink:light-dark(#15171c,#e9ebf0);--mute:light-dark(#5d6470,#9aa1ad);--line:light-dark(#dfe2e8,#2b2f38);--card:light-dark(#f6f7f9,#191c22);--run:light-dark(#2c5be0,#6e93ff);--runbg:light-dark(#eaf0ff,#1a2546);--out:light-dark(#d9472f,#ff7a63);--outbg:light-dark(#fff0ec,#3a1d17);--ok:light-dark(#11795a,#4fd1a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--run);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--run);color:#fff;border-color:var(--run);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+input{width:84px;cursor:text}
+.lab{color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;margin-top:6px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg)}
+.ph{font-size:14px;color:var(--mute);margin:0 0 8px;font-weight:500}
+pre{margin:0;font:14.5px/1.75 "IBM Plex Mono",ui-monospace,monospace;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:8px;padding:0 8px;border-radius:6px;white-space:pre}
+.ln.hl{background:var(--runbg);box-shadow:inset 3px 0 0 var(--run)}
+.pts{font-family:"IBM Plex Sans",sans-serif;font-size:13px;color:var(--mute);white-space:nowrap}
+.why{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--card);font-size:17px;min-height:96px}
+.why b{color:var(--run)}
+.stack{display:flex;flex-direction:column;gap:6px}
+.fr{border:2px solid var(--line);border-radius:10px;padding:7px 12px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;transition:background .25s}
+.fr .nm{font:600 15px "IBM Plex Mono",monospace;white-space:nowrap}
+.fr .st{font-size:13.5px;color:var(--mute);text-align:right}
+.fr.run{border-color:var(--run);background:var(--runbg)}
+.fr.run .st{color:var(--run);font-weight:500}
+.fr.wait{border-style:dashed}
+.fr.done{opacity:.45}
+.fr.done .nm{text-decoration:line-through}
+.tape{display:flex;flex-wrap:wrap;gap:6px;min-height:46px;align-items:center}
+.cell{min-width:42px;height:42px;display:grid;place-items:center;border:2px solid var(--out);border-radius:8px;font:600 18px "IBM Plex Mono",monospace;color:var(--out);background:var(--outbg)}
+.cell.new{animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.cell.new{animation:none}.fr{transition:none}}
+.empty{color:var(--mute);font-size:14px}
+.key{margin-top:10px;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.badge{font-weight:600;padding:2px 10px;border-radius:99px;font-size:14px}
+.badge.ok{color:var(--ok);border:1.5px solid var(--ok)}
+.badge.bad{color:var(--out);border:1.5px solid var(--out)}
+.count{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.tip{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;font-size:15.5px;max-width:72ch}
+.tip p{margin:0 0 6px}
+kbd{font:13px "IBM Plex Mono",monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>printOddInts(n): watch the call stack</h1>
+  <p class="sub">Calls go <b>down</b> to n = 1 first, and nothing prints on the way down. The prints happen on the way <b>back up</b>, which is why the output comes out ascending: 1 3 5 7 9.</p>
+
+  <div class="bar">
+    <button id="mAfter" class="on">Exam answer (print after call)</button>
+    <button id="mBefore">What if print comes first?</button>
+  </div>
+  <div class="bar">
+    <span class="lab">n =</span><input id="nIn" type="number" min="1" max="15" value="5" inputmode="numeric">
+    <button id="run">Run</button>
+    <span class="lab">Jump:</span>
+    <button data-j="start">Start</button><button data-j="base">Base case</button><button data-j="first">First print</button><button data-j="done">Done</button>
+  </div>
+  <div class="bar">
+    <button id="back">← Back</button><button id="next" class="pri">Next →</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="panel"><p class="ph">Code (current line highlighted)</p><pre id="code"></pre></div>
+      <div class="why" id="why"></div>
+    </div>
+    <div>
+      <div class="panel"><p class="ph">Call stack (top = first call)</p><div class="stack" id="stack"></div></div>
+      <div class="panel" style="margin-top:12px"><p class="ph">Screen output</p><div class="tape" id="tape"></div>
+        <div class="key" id="key"></div></div>
+    </div>
+  </div>
+
+  <div class="tip">
+    <p><b>To get the points:</b> base case <code>if (n == 1) printf("1 ");</code> (3), recursive call <code>printOddInts(n-1)</code> with the smaller parameter (4), then <code>printf("%d ", 2*n-1)</code> <i>after</i> the call (3).</p>
+    <p><b>The rule to remember:</b> print <i>after</i> the call gives ascending order, print <i>before</i> it gives descending. The n-th odd number is <code>2*n-1</code>.</p>
+    <p class="lab">Keys: <kbd>←</kbd> <kbd>→</kbd> step.</p>
+  </div>
+</div>
+
+<script>
+{
+const CODE={
+ after:[['sig','void printOddInts(int n)',''],['','{',''],['if','    if (n == 1)','base: 3 pts'],['base','        printf("1 ");',''],['','    else {',''],['call','        printOddInts(n-1);','call: 4 pts'],['print','        printf("%d ", 2*n-1);','print: 3 pts'],['','    }',''],['end','}','']],
+ before:[['sig','void printOddInts(int n)',''],['','{',''],['if','    if (n == 1)',''],['base','        printf("1 ");',''],['','    else {',''],['print','        printf("%d ", 2*n-1);','moved up'],['call','        printOddInts(n-1);',''],['','    }',''],['end','}','']]
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mode='after',N=5,steps=[],i=0,prevOut=0;
+
+function build(){
+  steps=[];const fr=[],out=[];
+  const snap=(line,text,tag)=>steps.push({line,text,tag,fr:fr.map(f=>({...f})),out:[...out]});
+  if(mode==='after'){
+    for(let k=N;k>=1;k--){
+      fr.forEach(f=>{if(f.st==='run')f.st='wait'});
+      fr.push({n:k,st:'run',note:'running'});
+      const f=fr[fr.length-1];
+      if(k>1){
+        snap('if',`Enter <b>printOddInts(${k})</b>. Is n == 1? No, ${k} ≠ 1, so take the <b>else</b> branch.`,k===N?'start':null);
+        f.note=`calling printOddInts(${k-1})`;
+        snap('call',`Recursive call <b>printOddInts(${k-1})</b>. This frame <b>pauses</b> on this line. Its printf (${2*k-1}) has <b>not</b> run yet.`);
+        f.note=`paused · will print ${2*k-1}`;
+      }else{
+        snap('if',`Enter <b>printOddInts(1)</b>. n == 1? <b>Yes, base case.</b> The calls stop going deeper here.`,N===1?'start':'base');
+        out.push(1);f.note='printed 1';
+        snap('base',`Base case prints <b>"1 "</b>. This is the <b>first</b> thing on screen, and every frame above is still paused.`,N===1?'first':'first');
+        f.st='done';f.note='returned';
+      }
+    }
+    for(let k=2;k<=N;k++){
+      const f=fr[N-k];f.st='run';f.note=`printed ${2*k-1}`;out.push(2*k-1);
+      snap('print',`printOddInts(${k-1}) returned, so <b>printOddInts(${k})</b> resumes on the next line and prints 2·${k}−1 = <b>${2*k-1}</b>.`);
+      f.st='done';f.note='returned';
+    }
+    snap('end',`All frames returned. Output <b>${out.join(' ')}</b> is ascending because each print runs <b>after</b> its call comes back.`,'done');
+  }else{
+    for(let k=N;k>=1;k--){
+      fr.forEach(f=>{if(f.st==='run')f.st='wait'});
+      fr.push({n:k,st:'run',note:'running'});
+      const f=fr[fr.length-1];
+      if(k>1){
+        snap('if',`Enter <b>printOddInts(${k})</b>. n == 1? No, take the else branch.`,k===N?'start':null);
+        out.push(2*k-1);f.note=`printed ${2*k-1}`;
+        snap('print',`Print <b>first</b>: 2·${k}−1 = <b>${2*k-1}</b>, before going deeper.`,k===N?'first':null);
+        f.note=`calling printOddInts(${k-1})`;
+        snap('call',`Now call <b>printOddInts(${k-1})</b>. There is nothing left to do after it returns.`);
+        f.note='paused · nothing left to do';
+      }else{
+        snap('if',`Enter <b>printOddInts(1)</b>. Base case.`,'base');
+        out.push(1);f.note='printed 1';
+        snap('base',`Base case prints <b>1</b>, which is the <b>last</b> number this time.`,N===1?'first':null);
+      }
+    }
+    fr.forEach(f=>{f.st='done';f.note='returned'});
+    snap('end',`Every frame just returns. Output <b>${out.join(' ')}</b> is <b>descending</b>, so this version is <b>wrong</b> for the question.`,'done');
+  }
+  i=0;prevOut=0;render();
+}
+
+function render(){
+  const s=steps[i],code=CODE[mode];
+  document.getElementById('code').innerHTML=code.map(([id,t,p])=>`<div class="ln${id&&id===s.line?' hl':''}"><span>${esc(t)}</span>${p?`<span class="pts">${esc(p)}</span>`:''}</div>`).join('');
+  document.getElementById('why').innerHTML=s.text;
+  document.getElementById('stack').innerHTML=s.fr.length?s.fr.map(f=>`<div class="fr ${f.st}"><span class="nm">printOddInts(${f.n})</span><span class="st">${esc(f.note)}</span></div>`).join(''):'<span class="empty">empty</span>';
+  document.getElementById('tape').innerHTML=s.out.length?s.out.map((v,k)=>`<div class="cell${k>=prevOut&&k===s.out.length-1?' new':''}">${v}</div>`).join(''):'<span class="empty">nothing printed yet</span>';
+  prevOut=s.out.length;
+  const exp=Array.from({length:N},(_,k)=>2*k+1);
+  let key=`<span>Answer key: <b>${exp.join(' ')}</b></span>`;
+  if(i===steps.length-1){const ok=s.out.join()===exp.join();key+=`<span class="badge ${ok?'ok':'bad'}">${ok?'✓ matches answer key':'✗ reversed, does not match'}</span>`}
+  document.getElementById('key').innerHTML=key;
+  document.getElementById('count').textContent=`Step ${i+1} of ${steps.length}`;
+  document.getElementById('back').disabled=i===0;
+  document.getElementById('next').disabled=i===steps.length-1;
+}
+const go=k=>{i=Math.max(0,Math.min(steps.length-1,k));render()};
+document.getElementById('next').onclick=()=>go(i+1);
+document.getElementById('back').onclick=()=>{prevOut=99;go(i-1)};
+document.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const k=steps.findIndex(s=>s.tag===b.dataset.j);prevOut=0;go(k<0?0:k)});
+document.getElementById('run').onclick=()=>{let v=parseInt(document.getElementById('nIn').value,10);if(!(v>=1))v=1;if(v>15)v=15;document.getElementById('nIn').value=v;N=v;build()};
+document.getElementById('nIn').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('run').click()});
+const setMode=m=>{mode=m;document.getElementById('mAfter').classList.toggle('on',m==='after');document.getElementById('mBefore').classList.toggle('on',m==='before');build()};
+document.getElementById('mAfter').onclick=()=>setMode('after');
+document.getElementById('mBefore').onclick=()=>setMode('before');
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(i+1);if(e.key==='ArrowLeft'){prevOut=99;go(i-1)}});
+build();
+}
+</script>
+</body>
+</html>

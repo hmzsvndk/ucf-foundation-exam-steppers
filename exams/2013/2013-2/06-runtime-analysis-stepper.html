@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Runtime Analysis Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tutor's marked-up exam sheet — calm, exact, one red pen.
+   IDEA: the exam page, with the hidden work counted out loud: list walks for (a), binary-search probes for (b).
+   PICTURE: (a) the linked list growing + a triangle of work bars; (b) the sorted array with low/mid/high markers.
+   COLOUR and TYPE: paper white, blue-black ink, red-pen accent; Public Sans + JetBrains Mono.
+   LAYOUT: part tabs, inputs, checkpoints, picture card + explanation, work counter, sticky stepper, rules. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14161c);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b2233,#e6e8ee);--mute:light-dark(#69707f,#9aa1b0);--line:light-dark(#dfe3ea,#2d323d);--pen:light-dark(#c8322a,#ff6b5e);--penbg:light-dark(#fdecea,#3a1f1e);--blue:light-dark(#2457b8,#7ea6ff);--bluebg:light-dark(#eaf0fc,#1d2740);--ok:light-dark(#1d7a46,#5fd08f);--okbg:light-dark(#e7f5ec,#17301f);--org:light-dark(#9a5b00,#f0b45a);--orgbg:light-dark(#fdf1df,#36290f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:960px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px}
+input{font:16px "JetBrains Mono",monospace;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input.wide{flex:1;min-width:200px}
+input#n{width:80px}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+.chk input{width:20px;height:20px;min-height:0}
+.err{color:var(--pen);font-size:14px;min-height:20px;margin:4px 0}
+.jumps button{font-size:14px}
+.jumps button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:80px}
+.msg b{color:var(--blue)}
+.msg .p{color:var(--pen);font-weight:700}
+.msg .g{color:var(--ok);font-weight:700}
+.ll{display:flex;flex-wrap:wrap;gap:4px 2px;align-items:center;min-height:52px}
+.nd{min-width:40px;height:40px;padding:0 6px;border:2px solid var(--ink);border-radius:6px;display:grid;place-items:center;font:700 15px "JetBrains Mono",monospace}
+.nd.walk{border-color:var(--blue);background:var(--bluebg);color:var(--blue)}
+.nd.new{border-color:var(--pen);background:var(--penbg);color:var(--pen)}
+.arr{color:var(--mute);font-weight:700;padding:0 2px}
+.null{font:13px "JetBrains Mono",monospace;color:var(--mute)}
+.bars{margin-top:12px;display:grid;gap:3px}
+.bar{display:grid;grid-template-columns:62px minmax(0,1fr) 34px;gap:8px;align-items:center;font:12.5px "JetBrains Mono",monospace;color:var(--mute)}
+.bar i{display:block;height:14px;border-radius:3px;background:var(--blue)}
+.bar.cur i{background:var(--pen)}
+.bar.cur{color:var(--pen);font-weight:700}
+.bar b{text-align:right}
+.ar{display:grid;gap:0;border:2px solid var(--ink);border-radius:4px;overflow:hidden}
+.ac{height:48px;display:grid;place-items:center;font:700 16px "JetBrains Mono",monospace;border-left:1.5px solid var(--ink)}
+.ac:first-child{border-left:0}
+.ac.out{opacity:.25}
+.ac.mid{background:var(--orgbg);box-shadow:inset 0 0 0 3px var(--org);color:var(--org)}
+.ac.found{background:var(--okbg);box-shadow:inset 0 0 0 3px var(--ok);color:var(--ok)}
+.ac.miss{background:var(--penbg);box-shadow:inset 0 0 0 3px var(--pen);color:var(--pen)}
+.mk{display:grid;font:700 12px "JetBrains Mono",monospace;text-align:center;margin-top:4px;color:var(--mute);min-height:18px}
+.mk .lo{color:var(--blue)}.mk .hi{color:var(--pen)}.mk .md{color:var(--org)}
+.vals{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.vals .lab{font-size:13px;color:var(--mute);margin-right:4px}
+.vb{min-width:40px;height:36px;padding:0 6px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font:700 14px "JetBrains Mono",monospace}
+.vb.cur{border-color:var(--pen);color:var(--pen)}
+.vb.yes{border-color:var(--ok);color:var(--ok)}
+.vb.no{color:var(--mute)}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.stats span{font:14px "JetBrains Mono",monospace;padding:6px 10px;border-radius:6px;background:var(--bluebg);white-space:nowrap}
+.stats span.warn{background:var(--penbg);color:var(--pen)}
+.sticky{position:sticky;bottom:0;background:var(--bg);padding:8px 0 10px;z-index:2}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav input[type=range]{flex:1;min-width:140px;padding:0;border:0;accent-color:var(--pen);background:none}
+.count{font:14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.rule p{margin:6px 0;max-width:74ch}
+.pts{font-size:14px;color:var(--mute)}
+.pts b{color:var(--pen)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Summer 2013 Part B · 1: algorithm analysis</h1>
+<p class="sub">(a) A loop of n calls is O(n²) only if each call isn't O(1). (b) n binary searches of O(log n) each gives O(n log n).</p>
+
+<div class="tabs">
+<button id="tabA" class="on">Part (a) makeList</button>
+<button id="tabB">Part (b) f(array, vals)</button>
+</div>
+
+<div id="inA" class="row">
+<label for="n">n</label><input id="n" type="number" min="1" max="14" value="6">
+<button id="goA" class="main">Run</button>
+</div>
+<div id="inB" hidden>
+<div class="row"><label for="arr">array (sorted)</label><input id="arr" class="wide" value="2, 5, 8, 12, 16, 23, 38, 56"></div>
+<div class="row" style="margin-top:8px"><label for="vals">vals</label><input id="vals" class="wide" value="16, 4, 56, 2, 23, 9, 38, 5"><button id="goB" class="main">Run</button></div>
+<label class="chk"><input type="checkbox" id="fix"> Use <code>low &lt;= high</code> (fixed loop)</label>
+</div>
+<div class="err" id="err"></div>
+<div class="row jumps" id="jumps"></div>
+
+<div class="card">
+<div id="pic"></div>
+<div class="msg" id="msg"></div>
+<div class="stats" id="stats"></div>
+</div>
+
+<div class="sticky">
+<div class="nav">
+<button id="back">‹ Back</button>
+<button id="next" class="main">Next ›</button>
+<input type="range" id="slider" min="0" value="0" aria-label="Step">
+<span class="count" id="count"></span>
+</div>
+</div>
+
+<div class="card rule">
+<h2>What to write</h2>
+<p><b>(a)</b> The loop alone is n calls. To get O(n²), f must cost about the <b>current length of the list</b> (or i), for example walking to the tail to append. Then the total is 1 + 2 + … + n = n(n+1)/2 = <b>O(n²)</b>. <span class="pts"><b>3</b> for saying f isn't O(1) · <b>1</b> for a likely runtime (linear).</span></p>
+<p><b>(b)</b> The outer loop runs n times, and each inner while loop is a binary search: O(log n). So the total is <b>O(n log n)</b>. f counts <b>how many values in vals also appear in array</b>. <span class="pts"><b>3</b> runtime · <b>1</b> reason · <b>2</b> what it computes.</span></p>
+<p><b>Heads-up on (b):</b> the code uses <code>while (low &lt; high)</code>. When the range shrinks to one element (low == high), the loop stops <b>without checking it</b>, so some matches get missed. The intended answer, and what the key grades, is still "counts the values of vals that are in array". Run the default example and watch 16, 56 and 2: f returns 3 instead of 6.</p>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let mode='a',steps=[],idx=0,S={};
+
+function buildA(n){
+  const st=[];let list=[],total=0;
+  st.push({list:[],msg:`ans = NULL. The loop will call f(ans, i) for i = 1 to ${n}. Assume f <b>appends i to the end</b> of the list, so it has to walk the whole list first.`,work:[],tag:'start'});
+  for(let i=1;i<=n;i++){
+    const walk=list.length;total+=walk+1;
+    const work=[...(st[st.length-1].work),walk+1];
+    list=[...list,i];
+    st.push({list,walk,cur:i,work,total,msg:`f(ans, ${i}): walk past <b>${walk}</b> node${walk===1?'':'s'} to reach the end, then attach ${i}. Cost ≈ <span class="p">${walk+1}</span>. Running total: ${total}.`,tag:i===1?'first':(i===n?'last':null)});
+  }
+  st.push({list,work:st[st.length-1].work,total,msg:`Total work = 1 + 2 + … + ${n} = ${n}·${n+1}/2 = <b>${n*(n+1)/2}</b>. The costs form a triangle, which is about n²/2, so <b>O(n²)</b>.`,tag:'done',fin:true});
+  return st;
+}
+
+function buildB(a,v,fixed){
+  const st=[],n=a.length;let count=0,cmp=0;const res=[];
+  st.push({i:-1,count,cmp,res:[],msg:`count = 0. For each vals[i], binary-search the sorted array. Loop condition: <code>${fixed?'low &lt;= high':'low &lt; high'}</code>.`,tag:'start'});
+  for(let i=0;i<v.length;i++){
+    const x=v[i];let lo=0,hi=n-1,first=true,found=false;
+    st.push({i,lo,hi,count,cmp,res:[...res],msg:`i = ${i}: look for <b>${x}</b>. low = 0, high = ${n-1}.`,tag:'v'+i});
+    while(fixed?lo<=hi:lo<hi){
+      const m=Math.floor((lo+hi)/2);cmp++;
+      if(a[m]<x){st.push({i,lo,hi,m,count,cmp,res:[...res],msg:`mid = (${lo}+${hi})/2 = ${m}. array[${m}] = ${a[m]} &lt; ${x}, so <b>low = ${m+1}</b>.`});lo=m+1}
+      else if(a[m]>x){st.push({i,lo,hi,m,count,cmp,res:[...res],msg:`mid = (${lo}+${hi})/2 = ${m}. array[${m}] = ${a[m]} &gt; ${x}, so <b>high = ${m-1}</b>.`});hi=m-1}
+      else{count++;found=true;res.push(true);st.push({i,lo,hi,m,found:m,count,cmp,res:[...res],msg:`mid = ${m}. array[${m}] = ${x}: <span class="g">found! count++ → ${count}</span>, break.`});break}
+    }
+    if(!found){
+      res.push(false);
+      const missed=!fixed&&lo===hi&&a[lo]===x;
+      st.push({i,lo,hi,miss:missed?lo:undefined,count,cmp,res:[...res],warn:missed,msg:missed
+        ?`low = high = ${lo}, so <code>low &lt; high</code> is false and the loop stops. But array[${lo}] = ${x}! <span class="p">The match is missed</span> because the last element is never checked.`
+        :`Loop ends (low = ${lo}, high = ${hi}). ${x} is not in the array; count stays ${count}.`});
+    }
+  }
+  const truth=v.filter(x=>a.includes(x)).length;
+  st.push({i:v.length,count,cmp,res:[...res],fin:true,truth,msg:`Done: f returns <b>${count}</b>. Values of vals that really are in array: <b>${truth}</b>.${count===truth?' <span class="g">Same.</span>':` <span class="p">Off by ${truth-count} because of the low &lt; high bug.</span> Tick "low &lt;= high" to see it fixed.`}`,tag:'done'});
+  return st;
+}
+
+function render(){
+  const s=steps[idx];
+  if(mode==='a'){
+    const n=S.n;
+    $('pic').innerHTML=`<div class="ll">ans → ${s.list.length?s.list.map((v,j)=>`<span class="nd${v===s.cur?' new':(j<s.walk?' walk':'')}">${v}</span><span class="arr">→</span>`).join(''):''}<span class="null">NULL</span></div>
+    <div class="bars">${Array.from({length:n},(_,j)=>{const w=s.work[j];return `<div class="bar${j===s.work.length-1&&!s.fin?' cur':''}"><span>f(…, ${j+1})</span><i style="width:${w?w/n*100:0}%"></i><b>${w||''}</b></div>`}).join('')}</div>`;
+    $('stats').innerHTML=`<span>calls = ${s.work.length}</span><span>total work = ${s.total||0}</span><span>n(n+1)/2 = ${n*(n+1)/2}</span>`;
+  }else{
+    const a=S.a,v=S.v,n=a.length;
+    const cols=`repeat(${n},minmax(0,1fr))`;
+    const inR=j=>s.lo!==undefined&&j>=s.lo&&j<=s.hi;
+    $('pic').innerHTML=`<div class="ar" style="grid-template-columns:${cols}">${a.map((x,j)=>{let c='ac';if(s.i>=0&&s.i<v.length&&s.lo!==undefined&&!inR(j)&&s.found!==j)c+=' out';if(j===s.m)c+=' mid';if(j===s.found)c+=' found';if(j===s.miss)c+=' miss';return `<div class="${c}">${x}</div>`}).join('')}</div>
+    <div class="mk" style="grid-template-columns:${cols}">${a.map((_,j)=>{const t=[];if(s.lo===j)t.push('<span class="lo">lo</span>');if(s.m===j)t.push('<span class="md">mid</span>');if(s.hi===j)t.push('<span class="hi">hi</span>');return `<span>${t.join(' ')||j}</span>`}).join('')}</div>
+    <div class="vals"><span class="lab">vals:</span>${v.map((x,j)=>{let c='vb';if(j===s.i&&!s.fin)c+=' cur';else if(j<s.res.length)c+=s.res[j]?' yes':' no';return `<span class="${c}">${x}</span>`}).join('')}</div>`;
+    $('stats').innerHTML=`<span>count = ${s.count}</span><span>comparisons = ${s.cmp}</span><span>n·log₂n ≈ ${(n*Math.log2(n)).toFixed(1)}</span>${s.fin&&s.truth!==s.count?`<span class="warn">true matches = ${s.truth}</span>`:''}`;
+  }
+  $('msg').innerHTML=s.msg;
+  $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;
+  $('slider').max=steps.length-1;$('slider').value=idx;
+  $('count').textContent=`step ${idx+1} / ${steps.length}`;
+  const cur=[...steps.slice(0,idx+1)].reverse().find(x=>x.tag)?.tag;
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on',b.dataset.t===cur));
+}
+
+const nums=s=>s.split(/[\s,]+/).filter(Boolean).map(Number);
+function run(){
+  let J;
+  if(mode==='a'){
+    const n=Number($('n').value);
+    if(!Number.isInteger(n)||n<1||n>14){$('err').textContent='n must be 1 to 14.';return}
+    S={n};steps=buildA(n);J=[['start','Start'],['first','First call'],['last','Last call'],['done','Total']];
+  }else{
+    const a=nums($('arr').value),v=nums($('vals').value);
+    if(!a.length||a.some(x=>!Number.isInteger(x)||Math.abs(x)>9999)||v.some(x=>!Number.isInteger(x)||Math.abs(x)>9999)){$('err').textContent='Use whole numbers up to 4 digits.';return}
+    for(let j=1;j<a.length;j++)if(a[j]<a[j-1]){$('err').textContent='array must be sorted ascending.';return}
+    if(a.length>12||v.length>12){$('err').textContent='Use at most 12 values in each list.';return}
+    S={a,v};steps=buildB(a,v,$('fix').checked);J=[['start','Start'],...v.map((x,j)=>['v'+j,'vals['+j+'] = '+x]),['done','Done']];
+  }
+  $('err').textContent='';idx=0;
+  $('jumps').innerHTML=J.map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('');
+  render();
+}
+function setMode(m){mode=m;$('tabA').classList.toggle('on',m==='a');$('tabB').classList.toggle('on',m==='b');$('inA').hidden=m!=='a';$('inB').hidden=m!=='b';run()}
+$('tabA').addEventListener('click',()=>setMode('a'));
+$('tabB').addEventListener('click',()=>setMode('b'));
+$('goA').addEventListener('click',run);$('goB').addEventListener('click',run);$('fix').addEventListener('change',run);
+['n','arr','vals'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')run()}));
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=steps.findIndex(s=>s.tag===b.dataset.t);if(k>=0){idx=k;render()}});
+$('next').addEventListener('click',()=>{if(idx<steps.length-1){idx++;render()}});
+$('back').addEventListener('click',()=>{if(idx>0){idx--;render()}});
+$('slider').addEventListener('input',e=>{idx=Number(e.target.value);render()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&idx<steps.length-1){idx++;render()}if(e.key==='ArrowLeft'&&idx>0){idx--;render()}});
+run();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Min-Heap Stepper (Spring 2014 A4)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: the answer key's three heap drawings, one swap at a time
+     PICTURE: heap tree + the same heap as an array, highlights in sync
+     COLOUR/TYPE: warm paper, amber = moving key, blue = being compared, green = settled
+     LAYOUT: one narrow column: controls, tree, array, why, try box, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --bad:#b91c1c; --bad-bg:#fde8e8;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; --bad-bg:#3b1a1a; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  svg{display:block;width:100%;height:auto;max-height:340px}
+  .edge{stroke:var(--muted);stroke-width:1.5}
+  .edge.hot{stroke:var(--accent);stroke-width:3}
+  .nd circle{fill:var(--card);stroke:var(--muted);stroke-width:1.5}
+  .nd text{font:13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .nd.cur circle{fill:var(--amber);stroke:var(--accent);stroke-width:3}
+  .nd.cur text{fill:var(--amber-ink);font-weight:700}
+  .nd.cmp circle{fill:var(--stk-bg);stroke:var(--stk);stroke-width:2.5}
+  .nd.win circle{fill:var(--stk-bg);stroke:var(--stk);stroke-width:4}
+  .nd.win text{font-weight:700}
+  .nd.done circle{fill:var(--ok-bg);stroke:var(--ok);stroke-width:2}
+  .nd.empty circle{fill:none;stroke:var(--bad);stroke-dasharray:4 3;stroke-width:2}
+  .idx{font:10px var(--mono);fill:var(--muted);text-anchor:middle}
+  .out{font:bold 12px var(--mono);fill:var(--bad)}
+  .arr{display:flex;flex-wrap:wrap;gap:3px;margin-top:10px}
+  .cell{display:flex;flex-direction:column;align-items:center}
+  .cell b{font:13px var(--mono);font-weight:400;min-width:34px;text-align:center;padding:5px 3px;border:1.5px solid var(--line);border-radius:6px;background:var(--stack)}
+  .cell small{font:10px var(--mono);color:var(--muted)}
+  .cell.cur b{background:var(--amber);border-color:var(--accent);color:var(--amber-ink);font-weight:700}
+  .cell.cmp b,.cell.win b{background:var(--stk-bg);border-color:var(--stk)}
+  .cell.win b{font-weight:700;border-width:2.5px}
+  .cell.done b{background:var(--ok-bg);border-color:var(--ok)}
+  .cell.empty b{border-style:dashed;border-color:var(--bad);color:var(--bad)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .part{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);margin-bottom:4px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .pts{display:inline-block;font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:0 8px;margin-left:6px;vertical-align:2px}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0}
+  td{border-bottom:1px solid var(--line);padding:5px 4px;vertical-align:top}
+  td:nth-child(2){font:600 13px var(--mono);color:var(--ok);white-space:nowrap;text-align:right}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .try input{flex:1 1 220px;font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .try input.x{flex:0 1 90px}
+  .note{font-size:12px;color:var(--muted);margin-top:4px}
+  .warn{color:var(--bad);font-size:13px;min-height:1em}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Min-heap: delete 15, run times, worst-case insert (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part A · Q4 · ALG (Heaps) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <svg id="tree" role="img" aria-label="Heap as a tree"></svg>
+    <div class="arr" id="arr"></div>
+    <div class="legend"><span><span class="dot" style="background:var(--amber);border-color:var(--accent)"></span>key that moves</span><span><span class="dot" style="background:var(--stk-bg);border-color:var(--stk)"></span>compared (thick = winner)</span><span><span class="dot" style="background:var(--ok-bg);border-color:var(--ok)"></span>heap OK</span></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card try">
+    <label for="hp">Try your own min-heap (array order, root first, max 15)</label>
+    <div class="in"><input id="hp" value="15 20 17 31 40 18 33 44 32" autocomplete="off" spellcheck="false"></div>
+    <div class="in">
+      <button id="gdel" class="primary">Delete min</button>
+      <input id="xv" class="x" value="5" aria-label="Value to insert" inputmode="numeric">
+      <button id="gins" class="primary">Insert this</button>
+      <button id="gexam">Back to the exam</button>
+    </div>
+    <div class="warn" id="warn"></div>
+    <div class="note">Children of index i are 2i+1 and 2i+2; parent is (i−1)/2.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">(a)  32 to root      swap 32↔17        swap 32↔18
+        32               17                17
+       /  \             /  \              /  \
+     20    17         20    32          20    18
+    / \   / \        / \   / \         / \   / \
+   31 40 18 33      31 40 18 33       31 40 32 33
+   /                /                 /
+  44               44                44
+   1 pt             1 pt              1 pt
+
+(b) insert best  O(1)    insert worst  O(log n)
+    delete best  O(1)    delete worst  O(log n)
+    find min     O(1)
+
+(c) Inserting a key smaller than the current min:
+    it percolates up all the way to the root.</pre>
+    <ul class="traps">
+      <li>When deleting, move the <b>last</b> node (bottom row, rightmost: 32) to the root. Don't pull up a child.</li>
+      <li>Percolate down by swapping with the <b>smaller</b> child (17, then 18). If you swap with 20, then 20 ends up above 17 and it's no longer a heap.</li>
+      <li>Draw every step. Each drawing is worth 1 pt.</li>
+      <li>Find-min is O(1) because the min is always at index 0.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const EXAM=[15,20,17,31,40,18,33,44,32];
+
+function delSteps(h,part,ckp){
+  const S=[], a=[...h];
+  const snap=o=>S.push(Object.assign({arr:[...a],part},o));
+  snap({t:`Delete the min (${a[0]})`,rule:"min is always the root, index 0",
+    why:`Take ${a[0]} off the top. That leaves a hole at the root which has to be filled.`,jump:ckp?"Start":null,st:{0:"cur"}});
+  const out=a[0]; a[0]=null;
+  snap({t:`${out} removed — hole at the root`,rule:"fill the hole with the LAST node",
+    why:`The heap must stay a complete tree, so the slot that disappears is the last one (index ${a.length-1}, value ${a[a.length-1]}). That value goes to the root.`,st:{0:"empty",[a.length-1]:"cur"},out});
+  const last=a.pop();
+  if(!a.length){snap({t:"Heap is now empty",rule:"nothing left",why:"It was the only node.",st:{},out});return S;}
+  a[0]=last;
+  snap({t:`Last node ${last} moves to the root`,rule:"arr[0] = arr[n-1];  n--",pts:ckp?"1 pt":"",
+    why:`${last} is at the root now. It's probably too big for that spot, so percolate it down.`,jump:ckp?"Last → root":null,st:{0:"cur"},out});
+  let i=0, sw=0;
+  for(;;){
+    const l=2*i+1, r=2*i+2, n=a.length;
+    if(l>=n){snap({t:`${a[i]} has no children → stop`,rule:"reached the bottom",why:"Nothing left to compare. The heap property holds again.",st:Object.fromEntries(a.map((_,j)=>[j,"done"])),out,jump:ckp?"Final heap":null,final:true});break;}
+    let m=l; if(r<n&&a[r]<a[l]) m=r;
+    const kids=r<n?`${a[l]} and ${a[r]}`:`${a[l]} (only child)`;
+    const st={[i]:"cur",[l]:"cmp"}; if(r<n) st[r]="cmp"; st[m]="win";
+    if(a[m]<a[i]){
+      snap({t:`Compare ${a[i]} with its children ${kids}`,rule:`smaller child = min(${r<n?a[l]+", "+a[r]:a[l]}) = ${a[m]}  <  ${a[i]}  → swap`,
+        why:`Always pick the SMALLER child. It moves up and becomes the parent of the other child, so it has to be the smaller one.`,st,out});
+      [a[i],a[m]]=[a[m],a[i]]; sw++;
+      snap({t:`Swap: ${a[i]} up, ${a[m]} down`,rule:`swap(arr[${i}], arr[${m}])`,pts:ckp?"1 pt":"",
+        why:`${a[i]} is now at index ${i}. ${a[m]} continues from index ${m}.`,st:{[i]:"done",[m]:"cur"},out,jump:ckp?`Swap ${sw}`:null});
+      i=m;
+    }else{
+      snap({t:`${a[i]} ≤ smaller child ${a[m]} → stop`,rule:`${a[i]} ≤ ${a[m]}  → in place`,why:"The key is no bigger than both children, so the heap property holds again.",st:Object.fromEntries(a.map((_,j)=>[j,"done"])),out,jump:ckp?"Final heap":null,final:true});
+      break;
+    }
+  }
+  return S;
+}
+
+function insSteps(h,x,part,ckp,label){
+  const S=[], a=[...h, x];
+  const snap=o=>S.push(Object.assign({arr:[...a],part},o));
+  let i=a.length-1;
+  snap({t:`Insert ${x}: put it in the next open slot`,rule:`arr[${i}] = ${x}   (keeps the tree complete)`,
+    why:`New keys always go in at the end of the array: the bottom row, leftmost free spot. Then percolate up.`,st:{[i]:"cur"},jump:label});
+  let sw=0;
+  while(i>0){
+    const p=(i-1)>>1;
+    if(a[i]<a[p]){
+      snap({t:`Compare ${a[i]} with parent ${a[p]}`,rule:`${a[i]} < ${a[p]}  → swap`,why:"The child is smaller than its parent, so they swap.",st:{[i]:"cur",[p]:"win"}});
+      [a[i],a[p]]=[a[p],a[i]]; sw++; i=p;
+      if(i===0){snap({t:`${x} reached the root`,rule:`${sw} swaps = height of the heap`,pts:part==="c"?"2 pts":"",
+        why:`It moved up one level per swap, all the way to the top. That's ⌊log₂ n⌋ swaps: the worst case, Θ(log n). This happens whenever the new key is smaller than the current min.`,st:Object.fromEntries(a.map((_,j)=>[j,"done"])),final:true,jump:ckp?"Reached root":null});}
+    }else{
+      snap({t:`${a[i]} ≥ parent ${a[p]} → stop`,rule:`${sw} swap${sw===1?"":"s"}`,
+        why:sw?"It stopped partway up.":"No swaps at all: the best case, O(1). It happens when the new key is ≥ its parent.",st:Object.fromEntries(a.map((_,j)=>[j,"done"])),final:true});
+      break;
+    }
+  }
+  if(a.length===1) snap({t:"It's the only node",rule:"0 swaps",why:"The heap was empty.",st:{0:"done"},final:true});
+  return S;
+}
+
+function examSteps(){
+  const A=delSteps(EXAM,"a",true);
+  const after=A[A.length-1].arr;
+  const B={arr:after,part:"b",jump:"(b) run times",t:"Run times (array heap)",rule:"height of a heap with n nodes = ⌊log₂ n⌋",st:{0:"done"},
+    table:[["Insertion, best","O(1)","key ≥ its parent: 0 swaps"],["Insertion, worst","O(log n)","climbs all the way to the root"],["Deletion, best","O(1)","last key already fits at the root"],["Deletion, worst","O(log n)","sinks all the way to the bottom"],["Find min (both)","O(1)","it's arr[0]"]],
+    why:"Each swap moves one level, and there are only about log₂ n levels. 1 pt each."};
+  const C=insSteps(after,5,"c",true,"(c) worst insert");
+  return [...A,B,...C];
+}
+
+let ST=[], k=0, examMode=true;
+function draw(s){
+  const svg=$("tree"), a=s.arr;
+  const n=Math.max(...ST.map(x=>x.arr.length));
+  // in-order x positions over complete tree slots
+  const xs={}; let c=0; const go=i=>{if(i>=n)return;go(2*i+1);xs[i]=c++;go(2*i+2);}; go(0);
+  const gx=44, gy=56, top=26, depth=Math.floor(Math.log2(Math.max(1,n)));
+  const W=Math.max(300,(n+1)*gx), H=top+depth*gy+38, off=(W-(n-1)*gx)/2;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const X=i=>off+xs[i]*gx, Y=i=>top+Math.floor(Math.log2(i+1))*gy;
+  let h="";
+  for(let i=1;i<a.length;i++){const p=(i-1)>>1;const hot=s.st[i]&&s.st[p]&&s.st[i]!=="done"&&s.st[p]!=="done";h+=`<line class="edge${hot?" hot":""}" x1="${X(p)}" y1="${Y(p)}" x2="${X(i)}" y2="${Y(i)}"/>`;}
+  for(let i=0;i<a.length;i++){
+    const st=s.st[i]||"";
+    h+=`<g class="nd ${st}"><circle cx="${X(i)}" cy="${Y(i)}" r="17"/><text x="${X(i)}" y="${Y(i)}">${a[i]===null?"":a[i]}</text></g><text class="idx" x="${X(i)}" y="${Y(i)+29}">${i}</text>`;
+  }
+  if(s.out!==undefined) h+=`<text class="out" x="6" y="16">removed: ${s.out}</text>`;
+  svg.innerHTML=h;
+  $("arr").innerHTML=a.map((v,i)=>`<div class="cell ${s.st[i]||""}"><b>${v===null?"–":v}</b><small>${i}</small></div>`).join("");
+}
+function render(){
+  const s=ST[k];
+  draw(s);
+  let w=`<div class="part">${s.part==="x"?"Your heap":"Part ("+s.part+")"}</div><h2>${esc(s.t)}${s.pts?`<span class="pts">${s.pts}</span>`:""}</h2><div class="rule">${esc(s.rule)}</div>`;
+  if(s.table) w+=`<table>${s.table.map(r=>`<tr><td>${r[0]}<br><span style="font-size:12px;color:var(--muted)">${r[2]}</span></td><td>${r[1]}</td></tr>`).join("")}</table>`;
+  w+=`<p>${esc(s.why)}</p>`;
+  $("why").innerHTML=w;
+  $("stepno").textContent=`Step ${k+1} / ${ST.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===ST.length-1;
+  const ji=ST.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);
+  [...$("jumps").children].forEach((b,j)=>b.classList.toggle("on",ji[j]===k));
+}
+function setSteps(S){
+  ST=S; k=0;
+  $("jumps").innerHTML=ST.filter(s=>s.jump).map(s=>`<button>${esc(s.jump)}</button>`).join("");
+  render();
+}
+function readHeap(){
+  const t=$("hp").value.trim(), v=t?t.split(/[\s,]+/).map(Number):[];
+  if(v.some(x=>!Number.isInteger(x))) return "Use whole numbers separated by spaces.";
+  if(v.length>15) return "Max 15 values.";
+  for(let i=1;i<v.length;i++){const p=(i-1)>>1;if(v[i]<v[p])return `Not a min-heap: ${v[i]} (index ${i}) is smaller than its parent ${v[p]} (index ${p}).`;}
+  return v;
+}
+$("gdel").addEventListener("click",()=>{const v=readHeap();if(typeof v==="string"){$("warn").textContent=v;return;}if(!v.length){$("warn").textContent="The heap is empty.";return;}$("warn").textContent="";setSteps(delSteps(v,"x",false));});
+$("gins").addEventListener("click",()=>{const v=readHeap();if(typeof v==="string"){$("warn").textContent=v;return;}const x=Number($("xv").value);if(!Number.isInteger(x)){$("warn").textContent="Value to insert must be a whole number.";return;}if(v.length>=15){$("warn").textContent="Max 15 values.";return;}$("warn").textContent="";setSteps(insSteps(v,x,"x",false,null));});
+$("gexam").addEventListener("click",()=>{$("hp").value=EXAM.join(" ");$("warn").textContent="";setSteps(examSteps());});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ji=ST.map((x,i)=>x.jump?i:-1).filter(i=>i>=0);k=ji[[...$("jumps").children].indexOf(b)];render();});
+$("next").addEventListener("click",()=>{if(k<ST.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<ST.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+setSteps(examSteps());
+}
+</script>
+</body>
+</html>

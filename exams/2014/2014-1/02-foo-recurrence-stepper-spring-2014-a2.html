@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>foo Recurrence Stepper (Spring 2014 A2)</title>
+<style>
+  /* VOICE: calm exam-prep tool, same family as Hamza's other FE steppers
+     IDEA: the answer key's substitution, line by line, next to the real calls
+     PICTURE: a level ladder: level k holds 2^k calls of foo(n-2k)
+     COLOUR/TYPE: warm paper, orange accent, green results; system UI + mono math
+     LAYOUT: one narrow column: controls, ladder + work, why, exam answer */
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --stk:#2b4c9b; --stk-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --bad:#b91c1c;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --stk:#8fb0ff; --stk-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+      --bad:#f87171; color-scheme:dark;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 12px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  pre.code{margin:0;font:12.5px/1.6 var(--mono);overflow-x:auto}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-bg)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .row button{font-size:12.5px;padding:4px 10px;min-height:34px}
+  .two{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  @media (min-width:640px){ .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
+  /* ladder */
+  .lv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;padding:5px 6px;border-radius:6px;border-left:3px solid transparent}
+  .lv.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .lv.dim{opacity:.35}
+  .lv .nm{font:12px var(--mono)}
+  .lv .nm small{display:block;color:var(--muted);font-size:11px}
+  .sq{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+  .sq i{width:11px;height:11px;border-radius:3px;background:var(--stk-bg);border:1.5px solid var(--stk)}
+  .lv.base .sq i{background:var(--ok-bg);border-color:var(--ok)}
+  .lv.hl .sq i{background:var(--amber);border-color:var(--accent)}
+  .sq b{font:11px var(--mono);color:var(--muted);margin-left:4px;font-weight:400}
+  /* derivation */
+  .eq{font:13.5px/1.7 var(--mono);padding:2px 6px;border-left:3px solid transparent;border-radius:0 4px 4px 0;display:flex;justify-content:space-between;gap:8px}
+  .eq.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .eq.fut{visibility:hidden}
+  .eq .pt{color:var(--accent);font-size:11px;white-space:nowrap}
+  sup{font-size:.72em}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font:13px var(--mono);margin:6px 0;overflow-x:auto}
+  .num{font:13px var(--mono);background:var(--stack);border-radius:6px;padding:6px 8px;margin:6px 0;overflow-x:auto}
+  .big{font:700 22px var(--mono);color:var(--ok)}
+  .try label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .try .in{display:flex;gap:8px;flex-wrap:wrap}
+  .try input{flex:1 1 140px;font:16px var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  .check{font:13px var(--mono);margin-top:8px;padding:6px 8px;border-radius:6px;background:var(--ok-bg);color:var(--ok)}
+  ul.traps{margin:6px 0 0;padding-left:18px} ul.traps li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>foo(n) — recurrence + iterative substitution (10 pts)</h1>
+  <div class="sub">Spring 2014 · Part A · Q2 · ANL (Recurrence Relations) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">The function</div>
+<pre class="code">int foo(int n) {
+    if (n == 0 || n == 1)
+        return 18;
+    else
+        return foo(n-2) + foo(n-2);   // TWO calls, each on n-2
+}</pre>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">← Back</button>
+      <button id="next" class="primary">Next →</button>
+      <button id="reset">Restart</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="label" id="ladlabel">Calls per level</div>
+      <div id="ladder"></div>
+      <div class="note">Each square is one call. Blue = foo(n−2k), green = base case.</div>
+    </div>
+    <div class="card">
+      <div class="label">Your answer so far</div>
+      <div id="deriv"></div>
+    </div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card try">
+    <label for="nval">Try your own n (0 to 20). The ladder and the number check follow it</label>
+    <div class="in">
+      <input id="nval" value="8" inputmode="numeric" autocomplete="off">
+      <button id="go" class="primary">Use this n</button>
+    </div>
+    <div class="warn" id="warn"></div>
+    <div class="check" id="check"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">What to write on the exam</div>
+<pre class="code">T(0) = T(1) = c
+T(n) = 2T(n-2),  n > 1                    3 pts
+
+T(n) = 2T(n-2)
+     = 2·2T(n-4)   = 2²T(n-4)            1 pt
+     = 2·2·2T(n-6) = 2³T(n-6)            1 pt
+     = 2ᵏT(n-2k)   after k steps         2 pts
+
+n - 2k = 0  →  k = n/2                    1 pt
+T(n) = 2^(n/2)·T(0) = c·2^(n/2) = c(√2)ⁿ  1 pt
+
+(b)  Θ((√2)ⁿ)                             1 pt</pre>
+    <ul class="traps">
+      <li>Two calls on <b>n−2</b> means the coefficient is 2 and the step is <b>−2</b>, not −1. So k = n/2, not n.</li>
+      <li>The answer is <b>(√2)ⁿ = 2<sup>n/2</sup></b>, not 2ⁿ. 2ⁿ is (√2)ⁿ squared, which is way bigger, so Θ(2ⁿ) is wrong.</li>
+      <li>Show at least 3 substitutions before the general k line. Each one is worth a point.</li>
+      <li>The answer key leaves out the constant work per call. Writing <code>T(n) = 2T(n−2) + c</code> is also correct, and it still gives Θ((√2)ⁿ), but the sum takes more work. Use the key's form.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let N=8;
+const S2="2<sup>", E="</sup>";
+
+// derivation lines (index = when they appear)
+const LINES=[
+  ["T(0) = T(1) = c<br>T(n) = 2T(n−2), n &gt; 1","3 pts"],
+  ["T(n) = 2T(n−2)",""],
+  [`&nbsp;&nbsp;&nbsp;&nbsp; = 2·2T(n−4) = ${S2}2${E}T(n−4)`,"1 pt"],
+  [`&nbsp;&nbsp;&nbsp;&nbsp; = ${S2}3${E}T(n−6)`,"1 pt"],
+  [`&nbsp;&nbsp;&nbsp;&nbsp; = ${S2}k${E}T(n−2k)`,"2 pts"],
+  ["n − 2k = 0 → k = n/2","1 pt"],
+  [`T(n) = ${S2}n/2${E}T(0) = c(√2)<sup>n</sup>`,"1 pt"],
+  ["(b) Θ((√2)<sup>n</sup>)","1 pt"]];
+
+function steps(){
+  const kb=Math.floor(N/2), odd=N%2===1, base=odd?1:0;
+  const T=(k)=>`T(${N}) = ${S2}${k}${E}·T(${N-2*k})`;
+  return [
+   {line:0,hl:[0],jump:"Recurrence",t:"Write the recurrence",
+    rule:"T(0) = T(1) = c\nT(n) = 2·T(n−2)",
+    why:"Base case: n is 0 or 1, return 18 → constant work, call it c. Otherwise foo makes TWO calls, each on n−2. So T(n) = 2·T(n−2). (The key leaves out the constant work per call. That's fine here.)",
+    num:`n = ${N}: foo(${N}) calls foo(${N-2}) twice.`},
+   {line:1,hl:[0],k:1,jump:"k = 1",t:"Substitution 1",
+    rule:"T(n) = 2T(n−2)",
+    why:"Start from the recurrence itself. This is k = 1: 2 calls of size n−2 (level 1 on the ladder).",
+    num:N>=2?T(1):"(your n is already a base case)"},
+   {line:2,k:2,jump:"k = 2",t:"Substitution 2: expand T(n−2)",
+    rule:"T(n−2) = 2T((n−2)−2) = 2T(n−4)",
+    why:"Plug n−2 into the recurrence to get T(n−2), then replace it. 2·2 = 2². Level 2 has 4 calls of size n−4.",
+    num:N>=4?T(2):"(n too small to reach this level)"},
+   {line:3,k:3,jump:"k = 3",t:"Substitution 3: expand T(n−4)",
+    rule:"T(n−4) = 2T(n−6)",
+    why:"Same move again. Each substitution multiplies by 2 and subtracts 2 more from n.",
+    num:N>=6?T(3):"(n too small to reach this level)"},
+   {line:4,k:"k",jump:"General k",t:"Spot the pattern",
+    rule:"after k steps:  2^k · T(n − 2k)",
+    why:"The power of 2 always equals the step number, and n goes down by 2 each step, so you're at n − 2k. Level k of the ladder has 2^k calls of size n − 2k.",
+    num:`k = ${Math.min(3,kb)}: ${T(Math.min(3,kb))}`},
+   {line:5,k:"base",jump:"Hit base",t:"Pick k so you hit the base case",
+    rule:"n − 2k = 0  →  k = n/2",
+    why:"Stop when the argument is a base case. Set n − 2k = 0 and solve for k. (For odd n you'd land on T(1) with k = (n−1)/2. Same Θ, and the key uses T(0).)",
+    num:`n = ${N}: k = ${odd?`(${N}−1)/2`:`${N}/2`} = ${kb} → T(${base})`},
+   {line:6,k:"base",jump:"Closed form",t:"Plug k = n/2 back in",
+    rule:"2^(n/2) · T(0) = c · 2^(n/2) = c(√2)^n",
+    why:"T(0) = c. And 2^(n/2) = (2^(1/2))^n = (√2)^n. That's the closed form.",
+    num:`${T(kb)} = ${2**kb}c`},
+   {line:7,k:"base",jump:"Θ (part b)",t:"Part (b): Θ notation",final:"Θ((√2)ⁿ)",
+    rule:"c(√2)^n  →  Θ((√2)^n)",
+    why:"Drop the constant c. Don't write 2ⁿ: (√2)ⁿ = 2^(n/2) is the square root of 2ⁿ, which is a different, much smaller growth rate.",
+    num:`n = ${N}: ${2**kb} base-case calls (2^${kb})`}];
+}
+
+let ST=[], k=0;
+function ladder(s){
+  const kb=Math.floor(N/2);
+  let hlRow=s.k==="base"?kb:(s.k==="k"?Math.min(3,kb):s.k);
+  let h="";
+  for(let i=0;i<=kb;i++){
+    const cnt=2**i, show=Math.min(cnt,32), isBase=i===kb;
+    let cls="lv"+(isBase?" base":"");
+    if(hlRow===i) cls+=" hl";
+    else if(s.k===undefined?i>0:(typeof hlRow==="number"&&i>hlRow&&s.k!=="base"&&s.k!=="k")) cls+=" dim";
+    h+=`<div class="${cls}"><div class="nm">foo(${N-2*i})<small>level ${i} · ${cnt} call${cnt>1?"s":""}</small></div><div class="sq">${"<i></i>".repeat(show)}${cnt>show?`<b>+${cnt-show}</b>`:""}</div></div>`;
+  }
+  $("ladder").innerHTML=h;
+  $("ladlabel").textContent=`Calls per level (n = ${N})`;
+}
+function render(){
+  const s=ST[k];
+  ladder(s);
+  $("deriv").innerHTML=LINES.map((l,i)=>`<div class="eq${i===s.line?" hl":""}${i>s.line?" fut":""}"><span>${l[0]}</span><span class="pt">${l[1]}</span></div>`).join("");
+  let w=`<h2>${s.t}</h2><div class="rule">${s.rule.replace(/\n/g,"<br>")}</div><p>${s.why}</p><div class="num">${s.num}</div>`;
+  if(s.final) w+=`<div class="big">${s.final}</div>`;
+  $("why").innerHTML=w;
+  $("stepno").textContent=`Step ${k+1} / ${ST.length}`;
+  $("back").disabled=k===0; $("next").disabled=k===ST.length-1;
+  [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",i===k));
+}
+function realCount(n){ // actually run foo's call pattern
+  let calls=0, leaves=0;
+  const f=m=>{calls++; if(m===0||m===1){leaves++;return 18;} return f(m-2)+f(m-2);};
+  const v=f(n); return {calls,leaves,v};
+}
+function load(){
+  const v=$("nval").value.trim();
+  if(!/^\d+$/.test(v)||+v>20){$("warn").textContent="Enter a whole number from 0 to 20.";return;}
+  $("warn").textContent=""; N=+v;
+  const kb=Math.floor(N/2), r=realCount(N);
+  $("check").textContent=`Ran foo(${N}): ${r.leaves} base-case calls = 2^${kb} = ${2**kb} ${r.leaves===2**kb?"✓":"✗"}  (returns ${r.v} = 18·${r.leaves})`;
+  const keep=k; ST=steps(); k=Math.min(keep,ST.length-1);
+  $("jumps").innerHTML=ST.map(s=>`<button>${s.jump}</button>`).join("");
+  render();
+}
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(b){k=[...$("jumps").children].indexOf(b);render();}});
+$("next").addEventListener("click",()=>{if(k<ST.length-1){k++;render();}});
+$("back").addEventListener("click",()=>{if(k>0){k--;render();}});
+$("reset").addEventListener("click",()=>{k=0;render();});
+$("go").addEventListener("click",load);
+$("nval").addEventListener("keydown",e=>{if(e.key==="Enter")load();});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"&&k<ST.length-1){k++;render();}
+  if(e.key==="ArrowLeft"&&k>0){k--;render();}
+});
+load();
+}
+</script>
+</body>
+</html>

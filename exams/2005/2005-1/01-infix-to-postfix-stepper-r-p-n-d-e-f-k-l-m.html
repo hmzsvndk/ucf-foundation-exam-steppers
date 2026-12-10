@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Infix to postfix stepper (R+P*N-D*(E/F-K)-L+M)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,.tok,.slot,.ob,.rules b{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.expr{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:flex-end}
+.tw{display:flex;flex-direction:column;align-items:center}
+.mk{height:16px;font-size:.75rem;font-weight:600;color:var(--mark);line-height:16px}
+.tok{min-width:22px;padding:2px 4px;text-align:center;border-radius:4px;font-size:.92rem}
+.tok.done{color:var(--garb)}
+.tok.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.flag{width:2px;height:24px;background:var(--mark);align-self:flex-end;margin:0 1px;border-radius:1px}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.stackcol{display:flex;flex-direction:column;align-items:center}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none}
+.slot{width:64px;height:28px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.95rem}
+.slot.top{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.slot.pop{background:var(--no-bg);color:var(--no);text-decoration:line-through}
+.slot.push{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.sname{font-size:.8rem;color:var(--muted);margin-top:4px}
+.out{display:flex;flex-wrap:wrap;gap:0;align-content:flex-start}
+.ob{min-width:28px;height:28px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.85rem;padding:0 3px}
+.ob.e{color:transparent}
+.ob.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.ob.op{color:var(--mark)}
+.ob.new.op{color:var(--amber-ink)}
+.ob.used{color:var(--garb);border-color:var(--rule)}
+.cnt{font-size:.8rem;color:var(--muted);margin-top:8px}
+@media (max-width:420px){ .slot{width:54px} }
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.rules{list-style:none;margin:0;padding:0;font-size:.9rem}
+.rules li{padding:5px 10px;border-radius:6px}
+.rules li.on{background:var(--hl)}
+.rules .h{font-size:.8rem;color:var(--muted);padding-top:8px}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap}
+.own input{flex:1 1 220px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Infix to postfix, one token at a time</h1>
+  <p class="sub">Q1 (12 pts: 3 per correct stack, 3 for the postfix). Red bars mark where the exam asks for the stack: A right after the first *, B after (, C after the − that follows ).</p>
+
+  <section class="sheet">
+    <p class="lbl">Expression</p>
+    <div class="expr" id="expr"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="stage">
+      <div class="stackcol">
+        <div class="stack" id="stack"></div>
+        <span class="sname" id="sname">operator stack</span>
+      </div>
+      <div>
+        <p class="lbl" id="outlbl">Postfix output</p>
+        <div class="out" id="out"></div>
+        <div class="cnt" id="cnt"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The rules (yellow is the one used now)</p>
+    <ul class="rules" id="rules">
+      <li class="h">Infix → postfix</li>
+      <li data-r="num"><b>operand</b>: write it to the output.</li>
+      <li data-r="open"><b>(</b>: push it. Nothing pops past a “(”.</li>
+      <li data-r="op"><b>+ − * /</b>: pop while the top is an operator with the same or higher rank, then push.</li>
+      <li data-r="close"><b>)</b>: pop to the output until “(”, then throw both parentheses away.</li>
+      <li data-r="end"><b>end</b>: pop everything left, top first.</li>
+      <li class="h">Bonus, for all-number expressions: evaluate the postfix</li>
+      <li data-r="evnum"><b>number</b>: push it.</li>
+      <li data-r="evop"><b>operator</b>: pop the right operand (top), pop the left one, push left ○ right.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <label for="exIn">Try your own expression (single letters or integers, + − * / and parentheses; all-number expressions also get evaluated)</label>
+    <div class="row">
+      <input id="exIn" value="R + P * N - D * ( E / F - K ) - L + M" autocomplete="off">
+      <button id="load">Load</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const EXAM = "R + P * N - D * ( E / F - K ) - L + M";
+  const KEY = {
+    'A': ['+','*'],
+    'B': ['-','*','('],
+    'C': ['-'],
+    post: 'R P N * + D E F / K - * - L - M +',
+    value: null
+  };
+  // checkpoint = after this token index (exam only): A after first *, B after (, C after the - following )
+  const EXAM_MARKS = {3:'A', 8:'B', 15:'C'};
+  const MARK_LIST = ['A','B','C'];
+  const PREC = {'+':1,'-':1,'*':2,'/':2};
+  const isOpd = x => /^[A-Za-z]$|^\d+$/.test(x);
+  const show = c => c === '-' ? '−' : String(c);
+  const $ = id => document.getElementById(id);
+  let S = [], cur = 0, toks = [], marks = {}, isExam = true, keyOK = true, jumps = [], total = 0, maxDepth = 0, post = [];
+
+  function tokenize(str){
+    const t = []; let i = 0;
+    while (i < str.length){
+      const c = str[i];
+      if (/\s/.test(c)){ i++; continue; }
+      if (/\d/.test(c)){ let j = i; while (j < str.length && /\d/.test(str[j])) j++; t.push(str.slice(i,j)); i = j; continue; }
+      if (/[A-Za-z]/.test(c)){ t.push(c.toUpperCase()); i++; continue; }
+      if ('+-*/()'.includes(c)){ t.push(c); i++; continue; }
+      if (c === '−' || c === '–'){ t.push('-'); i++; continue; }
+      if (c === '×'){ t.push('*'); i++; continue; }
+      if (c === '÷'){ t.push('/'); i++; continue; }
+      throw new Error(`“${c}” isn’t allowed. Use single letters or whole numbers, + − * / and parentheses.`);
+    }
+    let expectOpd = true, depth = 0;
+    for (const x of t){
+      if (isOpd(x)){ if (!expectOpd) throw new Error('Two operands in a row. Put an operator between them.'); expectOpd = false; }
+      else if (x === '('){ if (!expectOpd) throw new Error('A “(” right after an operand needs an operator before it.'); depth++; }
+      else if (x === ')'){ if (expectOpd) throw new Error('A “)” needs an operand before it.'); depth--; if (depth < 0) throw new Error('There’s a “)” with no matching “(”.'); }
+      else { if (expectOpd) throw new Error(`The operator “${show(x)}” needs an operand before it.`); expectOpd = true; }
+    }
+    if (!t.length) throw new Error('Type an expression first, for example 2 + 3 * 4.');
+    if (expectOpd) throw new Error('The expression ends with an operator.');
+    if (depth) throw new Error('A “(” is never closed.');
+    if (t.length > 45) throw new Error('Keep it to 45 tokens or fewer so it fits on screen.');
+    return t;
+  }
+
+  function build(str, examMode){
+    toks = tokenize(str);
+    marks = examMode ? EXAM_MARKS : {};
+    total = toks.filter(x => x !== '(' && x !== ')').length;
+    S = []; jumps = []; maxDepth = 0;
+    const st = [], out = [];
+    const snap = o => { maxDepth = Math.max(maxDepth, st.length); S.push(Object.assign({st: st.slice(), out: out.slice()}, o)); };
+
+    snap({ti:-1, r:null, msg:`Start: empty stack, empty output. Read left to right.`,
+      rule:`<b>Rule:</b> operands never touch the operator stack; only operators and “(” do.`});
+    jumps.push(['Start', 0]);
+
+    toks.forEach((x, ti) => {
+      if (isOpd(x)){
+        out.push(x);
+        snap({ti, r:'num', newOut:true, msg:`Read <code>${x}</code> → output.`, rule:`<b>Rule:</b> operands go straight to the output.`});
+      } else if (x === '('){
+        st.push(x);
+        snap({ti, r:'open', push:true, msg:`Read <code>(</code> → push.`, rule:`<b>Rule:</b> always push “(”. It acts like a floor: operators below it are safe until the matching “)”.`});
+      } else if (x === ')'){
+        while (st[st.length-1] !== '('){
+          const top = st[st.length-1];
+          snap({ti, r:'close', popMark:true, msg:`Read <code>)</code>. Top is <code>${show(top)}</code>, not “(” → pop it to the output.`, rule:`<b>Rule:</b> “)” empties the stack down to its matching “(”.`});
+          out.push(st.pop());
+          snap({ti, r:'close', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> “)” empties the stack down to its matching “(”.`});
+        }
+        snap({ti, r:'close', popMark:true, msg:`Top is <code>(</code> → remove it. Parentheses never go in the output.`, rule:`<b>Rule:</b> both parentheses disappear; the output never contains “(” or “)”.`});
+        st.pop();
+        snap({ti, r:'close', msg:`<code>)</code> done.`, rule:`<b>Rule:</b> both parentheses disappear; the output never contains “(” or “)”.`});
+      } else {
+        while (st.length && st[st.length-1] !== '(' && PREC[st[st.length-1]] >= PREC[x]){
+          const top = st[st.length-1];
+          const same = PREC[top] === PREC[x];
+          snap({ti, r:'op', popMark:true,
+            msg:`Read <code>${show(x)}</code>. Top is <code>${show(top)}</code>, ${same ? 'same rank' : 'higher rank'} → pop it.`,
+            rule: same
+              ? `<b>Rule:</b> same rank pops too (left to right): ${show(top)} came first, so it goes out first.`
+              : `<b>Rule:</b> * and / outrank + and −, so they leave before a + or − goes on top.`});
+          out.push(st.pop());
+          snap({ti, r:'op', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> keep popping while the top has the same or higher rank.`});
+        }
+        const top = st[st.length-1];
+        const why = !st.length ? 'the stack is empty'
+          : top === '(' ? 'the top is “(”'
+          : `the top <code>${show(top)}</code> has lower rank`;
+        st.push(x);
+        snap({ti, r:'op', push:true, msg:`Push <code>${show(x)}</code> because ${why}.`,
+          rule: top === '(' ? `<b>Rule:</b> stop popping at “(”. Never pop past it.` : `<b>Rule:</b> stop when the top is lower rank, “(”, or nothing.`});
+      }
+      if (marks[ti] !== undefined){
+        S[S.length-1].cp = marks[ti];
+        jumps.push([`Stack ${marks[ti]}`, S.length-1]);
+      }
+    });
+
+    while (st.length){
+      const top = st[st.length-1];
+      snap({ti:toks.length, r:'end', popMark:true, msg:`End of input. Pop <code>${show(top)}</code>.`, rule:`<b>Rule:</b> at the end, pop everything, top first.`});
+      out.push(st.pop());
+      snap({ti:toks.length, r:'end', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> at the end, pop everything, top first.`});
+    }
+    const nOpd = out.filter(isOpd).length, nOp = out.length - nOpd;
+    snap({ti:toks.length, r:'end', fin:true, msg:`Done: <code>${out.map(show).join(' ')}</code>`,
+      rule:`<b>Rule:</b> check the count: operands + operators = boxes. Here ${nOpd} operands and ${nOp} operators.`});
+    jumps.push(['Postfix', S.length-1]);
+    post = out.slice();
+
+    let value = null;
+    if (post.every(x => !/^[A-Za-z]$/.test(x))){
+      const ev = [];
+      const esnap = o => { maxDepth = Math.max(maxDepth, ev.length); S.push(Object.assign({phase:'eval', st: ev.slice(), out: post}, o)); };
+      esnap({ti:-1, r:null, msg:`Bonus: read the postfix left to right with a fresh, empty stack — this time it holds numbers.`,
+        rule:`<b>Rule:</b> numbers go on the stack; each operator eats the top two.`});
+      jumps.push(['Start eval', S.length-1]);
+      let bad = false;
+      post.forEach((x, k) => {
+        if (bad) return;
+        if (isOpd(x)){
+          ev.push(+x);
+          esnap({ti:k, r:'evnum', push:true, msg:`Read <code>${x}</code> → push.`, rule:`<b>Rule:</b> numbers are pushed.`});
+        } else {
+          const b = ev[ev.length-1], a = ev[ev.length-2];
+          esnap({ti:k, r:'evop', popMark:true, msg:`Read <code>${show(x)}</code>: right = <code>${b}</code> (top), left = <code>${a}</code> (under it).`,
+            rule:`<b>Rule:</b> the top is the <i>right</i> operand. Order matters for − and /.`});
+          ev.pop(); ev.pop();
+          if (x === '/' && b === 0){ bad = true; esnap({ti:k, r:'evop', msg:`Division by zero — this expression has no value.`, rule:`<b>Rule:</b> can’t divide by 0.`}); return; }
+          const r = x === '+' ? a + b : x === '-' ? a - b : x === '*' ? a * b : Math.trunc(a / b);
+          ev.push(r);
+          esnap({ti:k, r:'evop', push:true, msg:`Push <code>${a} ${show(x)} ${b} = ${r}</code>.`,
+            rule: x === '/' ? `<b>Rule:</b> C integer division truncates (here ${a} / ${b} = ${r}).` : `<b>Rule:</b> push the result back; it's an operand for a later operator.`});
+        }
+      });
+      if (!bad){
+        value = ev[0];
+        esnap({ti:post.length, r:null, evfin:true, msg:`Evaluation done: one number left on the stack → value = <code>${value}</code>.`,
+          rule:`<b>Rule:</b> a correct postfix always ends with exactly one number on the stack.`});
+        jumps.push(['Value', S.length-1]);
+      }
+    }
+
+    isExam = examMode;
+    if (isExam){
+      const stackAt = L => S.find(s => s.cp === L).st;
+      keyOK = MARK_LIST.every(L => { const a = stackAt(L); return a.length === KEY[L].length && a.every((v,k) => v === KEY[L][k]); })
+        && post.join(' ') === KEY.post && value === KEY.value;
+    }
+    $('keynote').textContent = isExam
+      ? (keyOK ? 'Loaded with the exam’s expression. Stacks A–C and the postfix were checked against the answer key and all match.'
+               : 'Warning: something does not match the answer key.')
+      : `Your own expression: ${total} output boxes.`;
+
+    $('jumps').innerHTML = jumps.map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur], ev = s.phase === 'eval';
+    let h = '';
+    toks.forEach((x, i) => {
+      const cls = ev ? 'tok done' : i === s.ti ? 'tok now' : i < s.ti ? 'tok done' : 'tok';
+      h += `<span class="tw"><span class="mk"></span><span class="${cls}">${show(x)}</span></span>`;
+      if (marks[i] !== undefined) h += `<span class="tw"><span class="mk">${marks[i]}</span><span class="flag"></span></span>`;
+    });
+    $('expr').innerHTML = h;
+
+    const rows = Math.max(5, maxDepth + 1);
+    let sh = '';
+    for (let k = 0; k < rows; k++){
+      const v = s.st[k];
+      let c = 'slot';
+      if (v !== undefined && (k === s.st.length-1 || (s.popMark && ev && k === s.st.length-2))){
+        c += s.popMark ? ' pop' : s.push ? ' push' : ' top';
+      }
+      sh += `<div class="${c}">${v === undefined ? '' : show(v)}</div>`;
+    }
+    $('stack').innerHTML = sh;
+    $('sname').textContent = ev ? 'number stack' : 'operator stack';
+    $('outlbl').textContent = ev ? 'Postfix (reading it to evaluate)' : 'Postfix output';
+
+    let oh = '';
+    for (let k = 0; k < total; k++){
+      const v = s.out[k];
+      if (v === undefined) oh += `<span class="ob e">.</span>`;
+      else {
+        const op = !isOpd(v);
+        const cls = ev ? (k === s.ti ? ' new' : k < s.ti ? ' used' : '') : (s.newOut && k === s.out.length-1 ? ' new' : '');
+        oh += `<span class="ob${op ? ' op' : ''}${cls}">${show(v)}</span>`;
+      }
+    }
+    $('out').innerHTML = oh;
+    $('cnt').textContent = ev ? `Reading box ${Math.min(Math.max(s.ti+1,0), total)} of ${total}` : `${s.out.length} of ${total} boxes filled`;
+
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+
+    const bd = $('badge');
+    if (isExam && keyOK && s.cp){
+      const st = KEY[s.cp];
+      bd.textContent = st.length
+        ? `Stack ${s.cp} (bottom to top): ${st.map(show).join('  ')}, matches the answer key ✓`
+        : `Stack ${s.cp}: EMPTY, matches the answer key ✓`;
+      bd.classList.add('on');
+    } else if (isExam && keyOK && s.fin){
+      bd.textContent = `Postfix matches the answer key: ${s.out.filter(isOpd).length} operands, ${s.out.filter(v=>!isOpd(v)).length} operators ✓`;
+      bd.classList.add('on');
+    } else bd.classList.remove('on');
+
+    document.querySelectorAll('#rules li[data-r]').forEach(li => li.classList.toggle('on', li.dataset.r === s.r));
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  function load(){
+    const v = $('exIn').value;
+    try {
+      const norm = s => s.replace(/\s+/g,'').toUpperCase();
+      build(v, norm(v) === norm(EXAM));
+      $('err').textContent = '';
+    } catch (e){ $('err').textContent = e.message; }
+  }
+  $('load').onclick = load;
+  $('exIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+
+  build(EXAM, true);
+})();
+</script>
+</body>
+</html>

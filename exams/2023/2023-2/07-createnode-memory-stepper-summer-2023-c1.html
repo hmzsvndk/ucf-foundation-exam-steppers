@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>createNode memory stepper (Summer 2023 C1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f1f4; --panel:#ffffff; --ink:#1c1f2a; --muted:#5e6374; --line:#cdd1db;
+  --code:#f5f6f9; --hl:#ffe88a; --hl-ink:#3a2e00;
+  --mem:#2f62c0; --mem-bg:#e2eafa; --node:#9a4c16; --node-bg:#fbe9db; --cap:#1e7a4c; --cap-bg:#dff2e7;
+  --bad:#b5382b; --bad-bg:#fbe5e2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12141b; --panel:#1a1d27; --ink:#e3e5ed; --muted:#9a9fb2; --line:#2f3342;
+    --code:#161922; --hl:#57490f; --hl-ink:#fff1c0;
+    --mem:#93b4f4; --mem-bg:#1e2a44; --node:#f3ad7d; --node-bg:#3b2618; --cap:#69d39d; --cap-bg:#163327;
+    --bad:#ff8b7d; --bad-bg:#3b1f1c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12141b; --panel:#1a1d27; --ink:#e3e5ed; --muted:#9a9fb2; --line:#2f3342;
+  --code:#161922; --hl:#57490f; --hl-ink:#fff1c0;
+  --mem:#93b4f4; --mem-bg:#1e2a44; --node:#f3ad7d; --node-bg:#3b2618; --cap:#69d39d; --cap-bg:#163327;
+  --bad:#ff8b7d; --bad-bg:#3b1f1c;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Sora",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.codebox,.math{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.45rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--mem);border-color:var(--mem);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mem);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.85rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.88rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel);width:7em}
+.msg{color:var(--bad);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.15rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.rule{border-left:4px solid var(--mem);background:var(--mem-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--bad);background:var(--bad-bg)}
+.pts{font-size:.8rem;font-weight:600;background:var(--cap-bg);color:var(--cap);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:.86rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.mem{background:var(--mem-bg)}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.ln.trapl{background:var(--bad-bg);color:var(--bad)}
+.ln .tag{font-weight:600;color:var(--mem)}
+.levels{display:flex;flex-direction:column;gap:6px}
+.lv{display:grid;grid-template-columns:8.5em 1fr 4.5em;gap:8px;align-items:center;font-family:"IBM Plex Mono",monospace;font-size:.85rem}
+.lv .name{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:18px;background:var(--code);border-radius:4px;position:relative;overflow:hidden}
+.fill{height:100%;background:var(--mem);border-radius:4px;transition:width .25s}
+.lv.hide{opacity:.2}
+.lv .amt{text-align:right}
+.total{margin-top:14px}
+.stackbar{height:26px;border:2px dashed var(--cap);border-radius:6px;position:relative;display:flex;overflow:hidden;background:var(--panel)}
+.seg{height:100%;border-right:2px solid var(--panel)}
+.seg:nth-child(odd){background:var(--mem)}
+.seg:nth-child(even){background:var(--node)}
+.caplabel{display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:.82rem;color:var(--muted);margin-top:4px}
+.tot{font-family:"IBM Plex Mono",monospace;font-size:.9rem;margin-top:8px}
+.tot b{color:var(--cap)}
+.sheet .line{font-family:"IBM Plex Mono",monospace;padding:6px 10px;border-left:3px solid transparent;font-size:.95rem;overflow-x:auto;white-space:nowrap}
+.sheet .line.new{border-left-color:var(--hl);background:var(--hl);color:var(--hl-ink)}
+.sheet .line.hidden{color:transparent;border-bottom:1px dashed var(--line);user-select:none}
+.sheet .line .p{color:var(--cap);font-weight:600;font-size:.8rem;margin-left:10px;font-family:"Sora",sans-serif}
+.sheet .line.new .p{color:var(--hl-ink)}
+sup,sub{font-size:.72em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>createNode: memory is N + N/2 + N/4 + … ≤ 2N</h1>
+  <p>Summer 2023, Section C, Q1 (10 pts). Count only what malloc allocates, set up the recurrence, then iterate it into a geometric sum.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>N <input id="nIn" value="64" aria-label="Value of N"></label>
+    <button id="apply">Load N</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Pointer slots malloc’d at each call</h2>
+    <div class="levels" id="levels"></div>
+    <div class="total">
+      <div class="stackbar" id="stackbar" aria-hidden="true"></div>
+      <div class="caplabel"><span>0</span><span id="capR"></span></div>
+      <div class="tot" id="tot"></div>
+    </div>
+  </section>
+  <section class="panel full sheet">
+    <h2>Your answer sheet</h2>
+    <div id="sheet"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CODE=[
+  {id:'sig',t:'Node * createNode(int N) {'},
+  {id:'m1',t:'    Node * res = (Node *) malloc(sizeof(Node));',m:'O(1)'},
+  {id:'base',t:'    if (N == 0) return res;'},
+  {id:'m2',t:'    res->children = (Node **) malloc(sizeof(Node*) * N);',m:'O(N)'},
+  {id:'rec',t:'    res->children[0] = createNode(N / 2);',m:'T(N/2)'},
+  {id:'v',t:'    res->val = 0;'},
+  {id:'loop',t:'    for (int i = 0; i < N; i++)'},
+  {id:'loop2',t:'        res->val += i;'},
+  {id:'ret',t:'    return res;'},
+  {id:'end',t:'}'}];
+const SHEET=[
+  {id:'r',h:'T(N) = T(N/2) + O(N),&nbsp;&nbsp;T(1) = O(1)',p:'4 pts: recurrence'},
+  {id:'i1',h:'T(N) = T(N/4) + N/2 + N'},
+  {id:'i2',h:'T(N) = T(N/8) + N/4 + N/2 + N',p:'2 pts: iteration'},
+  {id:'ik',h:'T(N) = T(N/2<sup>k</sup>) + Σ<sub>i=0</sub><sup>k−1</sup> N/2<sup>i</sup>'},
+  {id:'s',h:'k = lg N: &nbsp;T(N) ≤ T(1) + N·1/(1 − ½) = 1 + 2N',p:'2 pts: solve'},
+  {id:'a',h:'T(N) = O(N)',p:'2 pts: answer'}];
+
+let N=64, S=[], k=0;
+function levels(n){const a=[];let x=n;while(true){a.push(x);if(x===0)break;x=Math.floor(x/2);}return a;}
+
+function build(){
+  const L=levels(N);
+  const out=[];
+  const push=o=>out.push(Object.assign({cp:null,trap:false,pts:'',lines:[],show:0,newLine:null,hl:[]},o));
+  push({cp:'cost',hl:['m1','m2'],show:1,title:'What does one call allocate?',text:`Ignore the recursive call for now. One call mallocs one Node (constant) and an array of N pointers. For N = ${N}, that’s ${N} pointer slots.`,rule:'Memory questions: count only what malloc (or calloc) allocates.'});
+  push({trap:true,hl:['loop','loop2'],show:1,title:'The for loop allocates nothing',text:'The loop is O(N) time, but it only adds to an int that already exists. It uses no new memory, so it doesn’t go in the memory recurrence.',rule:'Loops cost time, not memory, unless they call malloc.'});
+  push({cp:'rec',hl:['rec'],show:2,lines:['r'],newLine:'r',pts:'4 pts',title:'Recurrence: T(N) = T(N/2) + O(N)',text:`The call also makes one recursive call on N/2, which allocates T(N/2) on its own. Base case N = 0 or 1: constant memory. So T(N) = T(N/2) + N.`,rule:'One recursive call on half the input → T(N/2). What the call allocates itself → + f(N).'});
+  push({hl:['rec'],show:3,lines:['r','i1'],newLine:'i1',title:'Iterate once: plug in T(N/2) = T(N/4) + N/2',text:'Replace T(N/2) using the same rule with N/2 in place of N.',rule:'Iteration: rewrite the T(…) term with the recurrence, keep everything else.'});
+  push({cp:'iter',hl:['rec'],show:4,lines:['r','i1','i2'],newLine:'i2',pts:'2 pts',title:'Iterate again: T(N/4) = T(N/8) + N/4',text:'The pattern is clear: each level adds half of the one before.',rule:'Do at least two iterations so the pattern is visible to the grader.'});
+  push({show:L.length,lines:['r','i1','i2','ik'],newLine:'ik',title:'After k iterations',text:'Each iteration adds one more term N/2^i and shrinks the argument to N/2^k.',rule:'Write the general k-th step as T(N/2^k) + Σ.'});
+  const total=L.reduce((s,x)=>s+x,0);
+  push({cp:'solve',show:L.length,full:true,lines:['r','i1','i2','ik','s'],newLine:'s',pts:'2 pts',title:'Stop at N/2^k = 1, sum the geometric series',text:`Set 2^k = N, so k = lg N and T(N/2^k) = T(1). The sum N(1 + ½ + ¼ + …) is at most N · 1/(1 − ½) = 2N. For N = ${N}: ${L.filter(x=>x>0).join(' + ')} = ${total} ≤ ${2*N}.`,rule:'Geometric series with ratio r < 1: Σ r^i ≤ 1/(1 − r). With r = ½, that’s 2.'});
+  push({cp:'done',show:L.length,full:true,lines:['r','i1','i2','ik','s','a'],newLine:'a',pts:'2 pts',title:'Answer: O(N)',text:`Total memory ≤ 1 + 2N, which is O(N). The ${L.length} Node structs add only O(log N), which 2N dominates.`,rule:'Halving input + linear work per level → the first level dominates → O(N).'});
+  return out;
+}
+
+function render(){
+  const s=S[k], L=levels(N);
+  $('explain').className='panel explain full'+(s.trap?' trap':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=CODE.map(l=>{
+    let c='ln';if(l.m)c+=' mem';if(s.hl.includes(l.id))c+=s.trap?' trapl':' cur';
+    return `<div class="${c}">${l.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}${l.m?`   <span class="tag">// ${l.m}</span>`:''}</div>`;}).join('');
+  $('levels').innerHTML=L.map((x,i)=>`<div class="lv${i>=s.show?' hide':''}"><span class="name">createNode(${x})</span><div class="track"><div class="fill" style="width:${N?100*x/N:0}%"></div></div><span class="amt">${x}</span></div>`).join('');
+  const shown=L.slice(0,s.show).filter(x=>x>0);
+  const sum=shown.reduce((a,b)=>a+b,0);
+  $('stackbar').innerHTML=shown.map(x=>`<div class="seg" style="width:${100*x/(2*N)}%"></div>`).join('');
+  $('capR').textContent=`2N = ${2*N}`;
+  $('tot').innerHTML=`Pointer slots so far: ${sum}${s.full?` &nbsp;≤&nbsp; <b>2N = ${2*N}</b>`:''}<br>Node structs: ${Math.min(s.show,L.length)} of ${L.length}`;
+  $('sheet').innerHTML=SHEET.map(l=>{const on=s.lines.includes(l.id);return `<div class="line${on?(s.newLine===l.id?' new':''):' hidden'}">${on?l.h:'&nbsp;'}${on&&l.p?`<span class="p">${l.p}</span>`:''}</div>`;}).join('');
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',s.cp===JUMPS[+b.dataset.i].cp));
+}
+const JUMPS=[{label:'Per-call cost',cp:'cost'},{label:'Recurrence',cp:'rec'},{label:'Iterate',cp:'iter'},{label:'Solve',cp:'solve'},{label:'Answer',cp:'done'}];
+function renderJumps(){
+  $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-i="${i}">${j.label}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=S.findIndex(s=>s.cp===JUMPS[+b.dataset.i].cp);render();});
+}
+function load(){
+  const v=Number($('nIn').value);
+  if(!Number.isInteger(v)||v<1||v>100000){$('msg').textContent='Use a whole number from 1 to 100000.';return;}
+  $('msg').textContent='';N=v;S=build();k=0;render();
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+$('apply').onclick=load;
+$('nIn').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+renderJumps();load();
+</script>
+</body>
+</html>

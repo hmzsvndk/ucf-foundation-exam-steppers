@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Recursive List Reverse</title>
+<meta name="claude:search" content="A step-through tracer for a recursive C function that reverses a singly linked list in one pass. Press Next and Back to watch the pointers p, q and t move along the nodes, each next arrow flip backwards, and the call stack grow to the base case and unwind. Enter your own list values to practise, including an empty or one-node list. Similar to a linked list visualizer or recursion tracer.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&family=Overpass+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm and exam-room clear, nothing extra
+   IDEA: the textbook box-and-arrow linked list drawing, with pointer tags
+   PICTURE: nodes in a row; forward arrows arc above, flipped arrows arc below; call stack beside the code
+   COLOUR and TYPE: paper and navy ink; magenta = q and the arrow just flipped, brown = p; Overpass + Overpass Mono
+   LAYOUT: step controls, list drawing full width, then code | call stack + why, then rules and try-your-own */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--pp:light-dark(#fff,#13262f);--ink:light-dark(#13242e,#e6eef0);--mu:light-dark(#56666e,#97abb2);--cd:light-dark(#efefef,#0a161c);--ln:light-dark(#c3cdd0,#2c434c);--hot:light-dark(#d6127e,#ff5aac);--pt:light-dark(#a8551b,#e8955a);--on:light-dark(#bfe3ee,#1c4a5a);--tt:light-dark(#1d6f86,#6cc3da)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px)}.wrap{max-width:1180px;margin:0 auto}
+code,pre,.m{font-family:"Overpass Mono",ui-monospace,monospace}
+h1{font:800 clamp(26px,4vw,38px)/1.05 Overpass,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:800 20px/1.2 Overpass,sans-serif;margin:0 0 10px}p{margin:0 0 8px}.mu{color:var(--mu)}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--pp);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0"><div class="wrap">
+<h1>Reverse a linked list, one pass, recursively</h1>
+<p class="mu">Arrows above = original next pointers. Arrows below = flipped. Slash in a next box = NULL. Magenta arrow = just flipped.</p>
+</div></header>
+
+<style>
+.ctrl{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
+.ctrl .pri{background:var(--ink);color:var(--bg)}#cnt{font-weight:700;margin-inline:4px;white-space:nowrap}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}.jumps button{font-size:14px;padding:0 10px;border-width:1px}.jumps button.on{background:var(--on)}
+@media(max-width:860px){.jumps{margin-inline-start:0}}
+.fig{background:var(--pp);border:1.5px solid var(--ink);border-radius:10px;margin-top:16px;overflow-x:auto;padding:6px}
+.fig svg{display:block;width:100%;height:auto}
+svg .cell{fill:var(--pp);stroke:var(--ink);stroke-width:2}
+svg .dat{font:700 20px "Overpass Mono",monospace;fill:var(--ink)}
+svg .nul{font:700 14px "Overpass Mono",monospace;fill:var(--mu)}
+svg .nb{fill:none;stroke:var(--ln);stroke-width:1.5;stroke-dasharray:4 3}
+svg .ar{fill:none;stroke:var(--ink);stroke-width:2}svg .ar.hot{stroke:var(--hot);stroke-width:3}
+svg .sl{stroke:var(--ink);stroke-width:2}
+svg .tg{font:700 14px "Overpass Mono",monospace}
+svg .mh{fill:var(--ink)}svg .mh.hot{fill:var(--hot)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.right{order:-1}}
+#code{margin:0;background:var(--cd);border:1px solid var(--ln);padding:12px 0;font-size:13.5px;line-height:1.6;overflow-x:auto}
+.ln{padding:0 12px;white-space:pre;border-left:4px solid transparent}.ln.on{background:var(--on);border-left-color:var(--hot);font-weight:700}
+.stack{background:var(--pp);border:1.5px solid var(--ink);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.lab{font:800 15px/1.2 Overpass,sans-serif;margin-bottom:8px}.lab small{font-weight:400;color:var(--mu)}
+.fr{font:14px/1.4 "Overpass Mono",monospace;border:1.5px solid var(--ln);border-radius:6px;padding:6px 10px;margin-bottom:5px;color:var(--mu)}
+.fr.top{border-color:var(--hot);color:var(--ink);font-weight:700}
+.fr .r{color:var(--hot);font-weight:700}
+.why{background:var(--pp);border-left:5px solid var(--hot);padding:12px 16px;border-radius:0 10px 10px 0;min-height:96px}
+.why code,.rules code{background:var(--cd);padding:1px 5px;border-radius:4px;font-size:.92em}
+#key{margin-top:12px;font-weight:700}
+.warn{border:2px solid var(--pt);border-radius:10px;padding:12px 16px;margin-top:16px;background:var(--pp)}
+.warn b{color:var(--pt)}
+</style>
+<main class="band" style="padding-top:8px"><div class="wrap">
+  <div class="ctrl">
+    <button id="back">← Back</button><button id="next" class="pri">Next →</button>
+    <span id="cnt"></span><div class="jumps" id="jumps"></div>
+  </div>
+  <div class="fig"><svg id="svg" role="img" aria-label="Linked list drawing"></svg></div>
+  <div class="grid">
+    <section><pre id="code"></pre>
+      <div class="warn"><b>Compile note.</b> C has no function overloading, so two functions both named <code>reverse</code> won't compile. Rename the helper, e.g. <code>reverseRec(p, q)</code>, and call that from <code>reverse</code> and from itself. The logic is unchanged.</div></section>
+    <section class="right">
+      <div class="stack"><div class="lab">Call stack <small>newest on top</small></div><div id="frames"></div></div>
+      <div class="why" id="why" aria-live="polite"></div>
+      <p id="key"></p>
+    </section>
+  </div>
+</div></main>
+
+<style>
+.rules{border-top:1px solid var(--ln)}
+.rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.rg div{background:var(--pp);border:1.5px solid var(--ink);border-radius:10px;padding:14px 16px}.rg b{display:block;margin-bottom:4px}
+</style>
+<section class="band rules"><div class="wrap">
+<h2>What earns the points</h2>
+<div class="rg">
+  <div><b>Two pointers: p behind, q current</b>Start with p = NULL, because the old first node becomes the last and must point to NULL.</div>
+  <div><b>Save t before you flip</b><code>t = q->next</code> must come before <code>q->next = p</code>, or the rest of the list is lost.</div>
+  <div><b>Base case = last node</b>When <code>q->next == NULL</code>, flip it and return q. That node is the new head, passed back up unchanged.</div>
+  <div><b>Guard the empty list</b>The wrapper checks <code>head == NULL</code> first, since the helper reads <code>q->next</code> and would crash on NULL.</div>
+</div>
+</div></section>
+
+<style>
+.try{border-top:1px solid var(--ln)}
+.tf{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;max-width:760px}
+.tf label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px;flex:1 1 260px}
+.tf input{font:16px "Overpass Mono",monospace;min-height:44px;padding:0 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--pp);color:var(--ink)}
+#terr{color:#c62828;font-weight:700;margin-top:8px}
+</style>
+<section class="band try"><div class="wrap">
+<h2>Try your own list</h2>
+<p class="mu">Up to 8 whole numbers, space-separated. Leave it empty to see the NULL case; one number shows a single-node list.</p>
+<div class="tf"><label>List data, head first<input id="tL" value="1 2 3 4"></label>
+<button id="run" style="background:var(--ink);color:var(--bg)">Trace this list</button><button id="reset">Default list</button></div>
+<p id="terr" role="alert"></p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CODE=`struct node * reverse(struct node *head)
+{
+    if (head == NULL)
+        return NULL;
+    else
+        return(reverse(NULL, head));
+}
+
+struct node * reverse (struct node * p, struct node *q)
+{
+    struct node *t;
+
+    if (q -> next == NULL){
+        q -> next = p;
+        return q;
+    }
+    else {
+        t = q -> next;
+        q -> next = p;
+        return(reverse (q, t));
+    }
+}`.split('\n');
+const DEF=[1,2,3,4];
+let V=DEF,S=[],k=0;
+
+function sim(V){
+  const n=V.length,nx=V.map((_,i)=>i<n-1?i+1:-1),fr=[],S=[];let my=n?0:-1,first=true;
+  const nm=i=>i<0?'NULL':`[${V[i]}]`;
+  const snap=(line,text,o={})=>S.push({line,nx:nx.slice(),my,fr:fr.map(f=>({...f})),text,hot:o.hot??null,cp:o.cp||null});
+  const chain=()=>{let o=[],i=my,g=0;while(i>=0&&g++<20){o.push(V[i]);i=nx[i]}return o.concat('NULL').join(' → ')};
+  snap(-1,`Start: mylist → ${nm(my)}. ${n?'Every next points to the following node.':'The list is empty.'}`);
+  fr.push({k:'o',head:my});
+  snap(2,`Call <code>reverse(mylist)</code>: head = ${nm(my)}. Is it NULL? <b>${my<0?'Yes':'No'}</b>.`);
+  if(my<0){fr.at(-1).ret=-1;snap(3,'Empty list: return NULL. Nothing to flip.');fr.pop();snap(-1,'mylist = NULL. Done.',{cp:'Done'});return S}
+  fr.push({k:'i',p:-1,q:my});
+  snap(5,`Not NULL, so call the helper <code>reverse(NULL, head)</code>: p = NULL (what the old first node must end up pointing to), q = ${nm(my)}.`);
+  for(;;){
+    const f=fr.at(-1),q=f.q;
+    if(nx[q]<0){
+      snap(12,`<code>q->next</code> is NULL: ${nm(q)} is the last node. Base case.`);
+      nx[q]=f.p;snap(13,`<code>q->next = p</code>: ${nm(q)} now points to ${nm(f.p)}.`,{hot:q,cp:first?'First flip':null});first=false;
+      f.ret=q;snap(14,`<code>return q</code>: <b>${nm(q)} is the new head</b>.`,{cp:'Base case'});break;
+    }
+    snap(12,`<code>q->next</code> is ${nm(nx[q])}, not NULL, so keep going.`);
+    f.t=nx[q];snap(17,`<code>t = q->next</code> = ${nm(f.t)}. Save it now: the next line overwrites q->next, and t is the only way left to reach the rest of the list.`);
+    nx[q]=f.p;snap(18,`<code>q->next = p</code>: ${nm(q)} now points back to ${nm(f.p)}.`,{hot:q,cp:first?'First flip':null});first=false;
+    fr.push({k:'i',p:q,q:f.t});
+    snap(19,`<code>reverse(q, t)</code>: slide one node right. New p = ${nm(q)}, new q = ${nm(f.t)}.`);
+  }
+  const r=fr.at(-1).ret;fr.pop();
+  while(fr.at(-1).k==='i'){fr.at(-1).ret=r;snap(19,`Back in the call where q = ${nm(fr.at(-1).q)}: it passes ${nm(r)} straight up. No more work.`);fr.pop()}
+  fr.at(-1).ret=r;snap(5,`The first <code>reverse</code> returns ${nm(r)}.`);fr.pop();
+  my=r;snap(-1,`<code>mylist = ${nm(r)}</code>. The list is now <b>${chain()}</b>. Each node was visited once.`,{cp:'Done'});
+  return S;
+}
+
+function draw(){
+  const s=S[k],n=V.length,X=i=>i<0?14:80+i*100,Y=118,W=80+Math.max(n,1)*100,H=212;
+  const f=s.fr.at(-1),tags={};
+  const add=(i,name,c)=>(tags[i]=tags[i]||[]).push([name,c]);
+  add(s.my,'mylist','var(--ink)');
+  if(f){if(f.k==='o')add(f.head,'head','var(--tt)');else{add(f.p,'p','var(--pt)');add(f.q,'q','var(--hot)');if(f.t!==undefined)add(f.t,'t','var(--tt)')}}
+  let g=`<defs>${['mh','mh hot'].map((c,i)=>`<marker id="m${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="${c}" d="M0 0L10 5L0 10z"/></marker>`).join('')}</defs>`;
+  g+=`<rect class="nb" x="${X(-1)}" y="${Y}" width="54" height="40" rx="4"/><text class="nul" x="${X(-1)+27}" y="${Y+25}" text-anchor="middle">NULL</text>`;
+  V.forEach((v,i)=>{
+    const x=X(i);g+=`<rect class="cell" x="${x}" y="${Y}" width="52" height="40"/><rect class="cell" x="${x+52}" y="${Y}" width="26" height="40"/>
+      <text class="dat" x="${x+26}" y="${Y+27}" text-anchor="middle">${esc(v)}</text>`;
+    const j=s.nx[i],sx=x+65,hot=s.hot===i;
+    if(j===-1&&!(hot))g+=`<line class="sl" x1="${x+54}" y1="${Y+38}" x2="${x+76}" y2="${Y+2}"/>`;
+    if(j===-1&&hot){const tx=X(-1)+27;g+=`<path class="ar hot" marker-end="url(#m1)" d="M${sx} ${Y+42}C${sx} ${Y+82} ${tx} ${Y+82} ${tx} ${Y+44}"/>`}
+    else if(j>i){const tx=X(j)+26;g+=`<path class="ar" marker-end="url(#m0)" d="M${sx} ${Y-2}C${sx} ${Y-40} ${tx} ${Y-40} ${tx} ${Y-4}"/>`}
+    else if(j>=0){const tx=X(j)+26;g+=`<path class="ar${hot?' hot':''}" marker-end="url(#m${hot?1:0})" d="M${sx} ${Y+42}C${sx} ${Y+82} ${tx} ${Y+82} ${tx} ${Y+44}"/>`}
+  });
+  for(const [i,list] of Object.entries(tags)){
+    const cx=X(+i)+(+i<0?27:26);
+    list.forEach(([nm,c],r)=>{const w=nm.length*9+14,y=Y-58-r*21;
+      g+=`<rect x="${cx-w/2}" y="${y}" width="${w}" height="18" rx="9" style="fill:${c}"/><text class="tg" x="${cx}" y="${y+13.5}" text-anchor="middle" style="fill:var(--bg)">${nm}</text>`});
+  }
+  const svg=$('svg');svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.minWidth=Math.min(W*0.72,W)+'px';svg.innerHTML=g;
+  $('code').innerHTML=CODE.map((t,i)=>`<div class="ln${i===s.line?' on':''}">${esc(t)||' '}</div>`).join('');
+  const nm=i=>i<0?'NULL':`[${esc(V[i])}]`;
+  $('frames').innerHTML=s.fr.length?s.fr.slice().reverse().map((f,i)=>`<div class="fr${i===0?' top':''}">${f.k==='o'?`reverse(head=${nm(f.head)})`:`reverse(p=${nm(f.p)}, q=${nm(f.q)})${f.t!==undefined?`  t=${nm(f.t)}`:''}`}${f.ret!==undefined?` <span class="r">→ returns ${nm(f.ret)}</span>`:''}</div>`).join(''):'<p class="mu" style="margin:0">No calls running.</p>';
+  $('why').innerHTML=s.text;
+  $('cnt').textContent=`Step ${k+1} / ${S.length}`;$('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  for(const b of $('jumps').children)b.classList.toggle('on',+b.dataset.i===k);
+}
+function load(v){
+  V=v;S=sim(V);k=0;
+  $('jumps').innerHTML=[[0,'Start']].concat(S.map((s,i)=>s.cp?[i,s.cp]:null).filter(Boolean)).map(([i,l])=>`<button data-i="${i}">${l}</button>`).join('');
+  const f=S.at(-1);let o=[],i=f.my,g=0;while(i>=0&&g++<20){o.push(V[i]);i=f.nx[i]}
+  const ok=JSON.stringify(o)===JSON.stringify(V.slice().reverse())&&f.nx.filter(x=>x===-1).length===(V.length?1:0);
+  $('key').textContent=(ok?'Checked: ':'Problem: ')+(o.length?o.join(' → ')+' → NULL':'NULL')+(ok?', every node now points to its predecessor.':' is not the reversed list.');
+  draw();
+}
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('next').onclick=()=>{if(k<S.length-1){k++;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.i;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;
+  if(e.key==='ArrowRight'){$('next').click();e.preventDefault()}if(e.key==='ArrowLeft'){$('back').click();e.preventDefault()}});
+$('run').onclick=()=>{
+  const v=$('tL').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(v.length>8||!v.every(Number.isInteger)){$('terr').textContent='Use at most 8 whole numbers.';return}
+  $('terr').textContent='';load(v);document.querySelector('main').scrollIntoView({behavior:'smooth'});
+};
+$('tL').addEventListener('keydown',e=>{if(e.key==='Enter')$('run').click()});
+$('reset').onclick=()=>{$('tL').value=DEF.join(' ');$('terr').textContent='';load(DEF)};
+load(DEF);
+}
+</script>
+</body>
+</html>

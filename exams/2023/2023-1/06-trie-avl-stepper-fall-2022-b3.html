@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trie + AVL stepper (Fall 2022 B3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ecf0ea; --panel:#ffffff; --ink:#1f2a24; --muted:#5b685f; --line:#cdd6cf;
+  --code:#f5f7f4; --hl:#fff0c2; --mark:#f2b632; --mark-ink:#2a1e00;
+  --old:#e8ece9; --old-ink:#8a958d; --newp:#dcf1e5; --newp-ink:#1d7a4f;
+  --cmp:#3b4cb8; --cmp-bg:#e5e8fb; --bad:#c62828; --bad-bg:#fdeaea; --rot:#a8327c; --rot-bg:#f8e3f0;
+  --ok:#1d7a4f; --ok-bg:#ddf2e6; --trap:#b03a2e; --rule-bg:#dcf1f0; --rule:#2a8c8c;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131915; --panel:#1b231e; --ink:#e2eae4; --muted:#9aa89f; --line:#334039;
+    --code:#171e1a; --hl:#4a3f17; --mark:#f2b632; --mark-ink:#2a1e00;
+    --old:#232c26; --old-ink:#7a867e; --newp:#163527; --newp-ink:#6fd4a0;
+    --cmp:#9eabff; --cmp-bg:#232a4a; --bad:#ff8a80; --bad-bg:#3b1f22; --rot:#f08cc8; --rot-bg:#40203a;
+    --ok:#6fd4a0; --ok-bg:#163527; --trap:#ff8f80; --rule-bg:#173434; --rule:#5fd0cf;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131915; --panel:#1b231e; --ink:#e2eae4; --muted:#9aa89f; --line:#334039;
+  --code:#171e1a; --hl:#4a3f17; --mark:#f2b632; --mark-ink:#2a1e00;
+  --old:#232c26; --old-ink:#7a867e; --newp:#163527; --newp-ink:#6fd4a0;
+  --cmp:#9eabff; --cmp-bg:#232a4a; --bad:#ff8a80; --bad-bg:#3b1f22; --rot:#f08cc8; --rot-bg:#40203a;
+  --ok:#6fd4a0; --ok-bg:#163527; --trap:#ff8f80; --rule-bg:#173434; --rule:#5fd0cf;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 14px;max-width:70ch}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs a{font:600 15px "Bricolage Grotesque",sans-serif;text-decoration:none;color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:7px 14px;background:var(--panel)}
+.tabs a.on{border-color:var(--ink);background:var(--ink);color:var(--panel)}
+.tabs a:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.grid.wide{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:760px){.grid,.grid.wide{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600}
+[hidden]{display:none!important}
+
+/* trie rows */
+.trows{overflow-x:auto}
+.tr{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.tr .w{width:118px;flex:none;font:500 13px "DM Mono",monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr .bx{display:flex}
+.lt{width:22px;height:26px;border:1.5px solid var(--ink);margin-left:-1.5px;display:flex;align-items:center;justify-content:center;font:500 14px "DM Mono",monospace;flex:none}
+.lt:first-child{margin-left:0}
+.lt.old{background:var(--old);color:var(--old-ink);border-color:var(--line)}
+.lt.newp{background:var(--newp);color:var(--newp-ink)}
+.lt.newc{background:var(--mark);color:var(--mark-ink)}
+.lt.root{width:auto;padding:0 8px}
+.tr .plus{font:600 14px "DM Mono",monospace;flex:none;width:36px;text-align:right}
+.tr.cur .w{color:var(--ink);font-weight:600}
+.total{font:600 15px "DM Mono",monospace;margin-top:10px;padding-top:8px;border-top:1.5px solid var(--ink);display:flex;justify-content:space-between}
+.total b{font-size:22px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:5px;border-radius:2px}
+.method{margin:0;padding-left:18px}
+.method li{margin:4px 0}
+.formula{font:500 14px "DM Mono",monospace;background:var(--hl);padding:8px 10px;border-radius:6px;margin-bottom:10px}
+
+/* avl */
+.treebox{overflow-x:auto}
+svg.tree{display:block;margin:0 auto}
+.tree text{font:500 14px "DM Mono",monospace;fill:var(--ink)}
+.tree text.h{font-size:10px;fill:var(--muted)}
+.tree .nc{fill:var(--panel);stroke:var(--ink);stroke-width:1.6}
+.tree .nc.cmp{fill:var(--cmp-bg);stroke:var(--cmp);stroke-width:3}
+.tree .nc.new{fill:var(--mark);stroke:var(--ink)}
+.tree .nc.ok{fill:var(--ok-bg);stroke:var(--ok);stroke-width:3}
+.tree .nc.bad{fill:var(--bad-bg);stroke:var(--bad);stroke-width:3}
+.tree .nc.rot{fill:var(--rot-bg);stroke:var(--rot);stroke-width:3}
+.tree .e{stroke:var(--ink);stroke-width:1.6}
+.cases{width:100%;border-collapse:collapse;font-size:14px}
+.cases td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.cases td:first-child{font:600 13px "DM Mono",monospace;width:44px}
+.cases tr.on td{background:var(--hl)}
+.cases tr.on td:first-child{box-shadow:inset 3px 0 var(--mark)}
+
+.step{margin-top:14px}
+.count{font:500 13px "DM Mono",monospace;color:var(--muted)}
+.step h3{font-size:1.25rem;margin:2px 0 6px;font-weight:600;line-height:1.3}
+.what{margin:0 0 10px;max-width:72ch}
+.rule{border-left:3px solid var(--rule);background:var(--rule-bg);padding:8px 12px;border-radius:0 6px 6px 0;max-width:72ch}
+.rule b{font-weight:600}
+.check{margin-top:10px;padding:8px 12px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-weight:600;display:none}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+button{font:600 15px "Bricolage Grotesque",system-ui,sans-serif;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 16px;cursor:pointer}
+button.primary{background:var(--ink);color:var(--panel)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{font-size:13px;padding:5px 10px;border-width:1px;border-color:var(--line);font-weight:500}
+.jumps button.cur{border-color:var(--ink);background:var(--hl)}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mark);width:0}
+.lower{margin-top:14px}
+.traps{margin:0;padding-left:18px}
+.traps li{margin:4px 0}
+.traps b{color:var(--trap);font-weight:600}
+.try input{font:500 15px "DM Mono",monospace;padding:7px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--panel);color:var(--ink);width:100%}
+.try label{display:block;margin-top:6px}
+.try .row{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.hint{font-size:13px;color:var(--muted)}
+.err{color:var(--trap);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tries and AVL trees, step by step</h1>
+  <p class="sub">Fall 2022, Section B Q3 (10 pts). Part (a) counts trie nodes (all or nothing, answer 35). Part (b) inserts 42 into an AVL tree and rebalances.</p>
+  <nav class="tabs"><a href="#trie" id="tab-trie">(a) Trie node count</a><a href="#avl" id="tab-avl">(b) AVL insert 42</a></nav>
+
+  <!-- TRIE -->
+  <div id="v-trie">
+    <div class="grid wide">
+      <section class="panel">
+        <h2>Nodes created per word</h2>
+        <div class="trows" id="trows"></div>
+        <div class="total"><span>Total nodes</span><b id="ttotal">1</b></div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--old);border:1px solid var(--line)"></span>node already exists</span>
+          <span><span class="sw" style="background:var(--mark)"></span>new node (this word)</span>
+          <span><span class="sw" style="background:var(--newp)"></span>new node (earlier word)</span>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Method</h2>
+        <div class="formula">new nodes = length − longest prefix already in the trie</div>
+        <ul class="method">
+          <li>Start at 1 for the root.</li>
+          <li>For each word, walk down the letters that already exist.</li>
+          <li>Every letter after that point is one new node.</li>
+          <li>End-of-word flags are not nodes.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <!-- AVL -->
+  <div id="v-avl" hidden>
+    <div class="grid wide">
+      <section class="panel">
+        <h2>AVL tree (h = height, leaf h = 0)</h2>
+        <div class="treebox" id="atree"></div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--cmp-bg);border:2px solid var(--cmp);border-radius:50%"></span>comparing</span>
+          <span><span class="sw" style="background:var(--mark);border-radius:50%"></span>new node</span>
+          <span><span class="sw" style="background:var(--ok-bg);border:2px solid var(--ok);border-radius:50%"></span>balanced</span>
+          <span><span class="sw" style="background:var(--bad-bg);border:2px solid var(--bad);border-radius:50%"></span>unbalanced</span>
+          <span><span class="sw" style="background:var(--rot-bg);border:2px solid var(--rot);border-radius:50%"></span>rotated</span>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>The four cases</h2>
+        <table class="cases" id="cases">
+          <tr data-c="LL"><td>LL</td><td>Right rotation at the unbalanced node.</td></tr>
+          <tr data-c="RR"><td>RR</td><td>Left rotation at the unbalanced node.</td></tr>
+          <tr data-c="LR"><td>LR</td><td>Left rotation at its left child, then right rotation at the node.</td></tr>
+          <tr data-c="RL"><td>RL</td><td>Right rotation at its right child, then left rotation at the node.</td></tr>
+        </table>
+        <p class="hint" style="margin-top:8px">The letters are the path from the unbalanced node toward the new value: first step, second step.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel step">
+    <div class="count" id="count"></div>
+    <h3 id="title"></h3>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+    <div class="check" id="check"></div>
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count">or use ← →</span>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <div class="grid lower">
+    <section class="panel">
+      <h2>Where points get lost</h2>
+      <ul class="traps" id="traps-trie">
+        <li><b>34:</b> forgot the root (the key gives 4 of 5).</li>
+        <li><b>36:</b> counted something extra, often an end-of-word marker (3 of 5).</li>
+        <li><b>Counting a shared prefix twice:</b> cap only adds p; c and a already exist from cat.</li>
+        <li><b>pancakes:</b> only the s is new; the other 7 letters were built by pancake.</li>
+      </ul>
+      <ul class="traps" id="traps-avl" hidden>
+        <li><b>Single left rotation at 38.</b> That is the RR fix; here the path is right then left (RL), so it needs two rotations.</li>
+        <li><b>Rebalancing at 18.</b> Fix the lowest unbalanced node on the way up; after that, 18 is balanced.</li>
+        <li><b>Losing 12.</b> 12 is untouched by the rotation; the key gives 4 of 5 if one node goes missing.</li>
+      </ul>
+    </section>
+    <section class="panel try">
+      <h2>Try your own</h2>
+      <div id="try-trie">
+        <label for="win" class="hint">Words, separated by spaces.</label>
+        <input id="win" value="cat cap catapult catalyst phosphorescent pancake pancakes" autocomplete="off">
+        <div class="row"><button id="tgo">Run</button><button id="treset">Exam words</button></div>
+        <div class="err" id="terr"></div>
+      </div>
+      <div id="try-avl" hidden>
+        <label for="ain" class="hint">Starting tree, as insert order (built without stepping).</label>
+        <input id="ain" value="18 7 38 12 59" autocomplete="off">
+        <label for="bin" class="hint">Values to insert, stepped.</label>
+        <input id="bin" value="42" autocomplete="off">
+        <div class="row"><button id="ago">Run</button><button id="areset">Exam tree</button></div>
+        <div class="err" id="aerr"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* ---------- TRIE ---------- */
+const EXAM_WORDS='cat cap catapult catalyst phosphorescent pancake pancakes';
+function buildTrie(words){
+  const root={};let total=1;const rows=[],S=[];
+  const snap=o=>S.push(Object.assign({rows:rows.map(r=>({...r})),total},o));
+  snap({title:'Root: 1 node',what:'An empty trie still has its root node. Count it first.',
+    rule:'<b>Rule:</b> total starts at 1 (the root).',tag:'Start'});
+  words.forEach((w,wi)=>{
+    let node=root,k=0;
+    while(k<w.length&&node[w[k]]){node=node[w[k]];k++;}
+    for(let j=k;j<w.length;j++){node[w[j]]={};node=node[w[j]];}
+    let src=null,best=0;
+    words.slice(0,wi).forEach(p=>{let c=0;while(c<p.length&&c<w.length&&p[c]===w[c])c++;if(c>best){best=c;src=p;}});
+    const add=w.length-k;total+=add;
+    rows.forEach(r=>r.cur=false);
+    rows.push({w,k,add,cur:true});
+    let what;
+    if(k===0)what=`No word so far starts with “${w[0]}”, so every letter is new: ${add} nodes.`;
+    else if(add===0)what=`“${w}” already exists as a path (from “${src}”). No new nodes; only its end-of-word flag is set.`;
+    else what=`“${w.slice(0,k)}” already exists (from “${src}”), so only “${w.slice(k)}” is new: ${add} node${add===1?'':'s'}.`;
+    snap({title:`${w}: +${add} → ${total}`,what:what+` Running total: ${total}.`,
+      rule:'<b>Rule:</b> new nodes = length − longest prefix already in the trie.',
+      tag:wi===words.length-1?'Total':(w==='phosphorescent'?'phosphorescent':null),done:wi===words.length-1});
+  });
+  return S;
+}
+function renderTrie(s){
+  let h=`<div class="tr"><span class="w">root</span><span class="bx"><span class="lt root newp">root</span></span><span class="plus">+1</span></div>`;
+  s.rows.forEach(r=>{
+    h+=`<div class="tr${r.cur?' cur':''}"><span class="w" title="${esc(r.w)}">${esc(r.w)}</span><span class="bx">`;
+    [...r.w].forEach((c,i)=>{h+=`<span class="lt ${i<r.k?'old':(r.cur?'newc':'newp')}">${esc(c)}</span>`;});
+    h+=`</span><span class="plus">+${r.add}</span></div>`;
+  });
+  $('trows').innerHTML=h;$('ttotal').textContent=s.total;
+}
+
+/* ---------- AVL ---------- */
+let NID=0;const nn=v=>({id:NID++,v,l:null,r:null});
+const H=n=>n?1+Math.max(H(n.l),H(n.r)):-1;
+const clone=n=>n?{id:n.id,v:n.v,l:clone(n.l),r:clone(n.r)}:null;
+const shape=n=>n?`${n.v}(${shape(n.l)},${shape(n.r)})`:'_';
+function rotR(y){const x=y.l;y.l=x.r;x.r=y;return x;}
+function rotL(x){const y=x.r;x.r=y.l;y.l=x;return y;}
+
+function avlInsert(R,v,snap,tagFirst){
+  if(!R){const n=nn(v);snap(n,{hi:{[n.id]:'new'},title:`Insert ${v} as the root`,what:'The tree was empty.',rule:'<b>Rule:</b> a single node is balanced.',tag:tagFirst});return n;}
+  const path=[];let cur=R;
+  while(cur){
+    path.push(cur);
+    if(v===cur.v){snap(R,{hi:{[cur.id]:'cmp'},title:`${v} is already in the tree`,what:'Duplicates are not inserted.',rule:'<b>Rule:</b> BST insert ignores an equal key.'});return R;}
+    const L=v<cur.v;
+    snap(R,{hi:{[cur.id]:'cmp'},tag:path.length===1?tagFirst:null,title:`${v} ${L?'<':'>'} ${cur.v}: go ${L?'left':'right'}`,
+      what:`Normal BST insert first: compare with ${cur.v} and move ${L?'left':'right'}.`,
+      rule:'<b>Rule:</b> AVL insert = BST insert, then fix heights on the way back up.'});
+    cur=L?cur.l:cur.r;
+  }
+  const p=path[path.length-1],n=nn(v);
+  if(v<p.v)p.l=n;else p.r=n;
+  snap(R,{hi:{[n.id]:'new'},tag:`Insert ${v}`,title:`Place ${v} as ${p.v}’s ${v<p.v?'left':'right'} child`,
+    what:`${p.v} has no ${v<p.v?'left':'right'} child, so ${v} goes there as a new leaf.`,
+    rule:'<b>Rule:</b> now walk back up the path and check each node’s balance.'});
+  for(let i=path.length-1;i>=0;i--){
+    const z=path[i],hl=H(z.l),hr=H(z.r),b=hl-hr;
+    if(Math.abs(b)<=1){
+      snap(R,{hi:{[z.id]:'ok'},title:`${z.v}: left h ${hl}, right h ${hr}, balanced`,
+        what:`The heights differ by ${Math.abs(b)}, which is allowed.`,
+        rule:'<b>Rule:</b> balanced when |h(left) − h(right)| ≤ 1 (an empty subtree has h = −1).'});
+      continue;
+    }
+    const cas=b>1?(v<z.l.v?'LL':'LR'):(v>z.r.v?'RR':'RL');
+    const ch=b>1?z.l:z.r;
+    snap(R,{hi:{[z.id]:'bad'},cas,tag:`Unbalanced at ${z.v}`,title:`${z.v} is unbalanced: left h ${hl}, right h ${hr}`,
+      what:`Difference ${Math.abs(b)} > 1. From ${z.v}, ${v} is reached by going ${cas[0]==='L'?'left':'right'} (to ${ch.v}) then ${cas[1]==='L'?'left':'right'}: case ${cas}.`,
+      rule:'<b>Rule:</b> fix the lowest unbalanced node. Name the case by the first two steps from it toward the new node.'});
+    const attach=s=>{if(i===0)R=s;else{const par=path[i-1];if(par.l===z)par.l=s;else par.r=s;}};
+    if(cas==='LL'||cas==='RR'){
+      const x=cas==='LL'?rotR(z):rotL(z);attach(x);
+      snap(R,{hi:{[x.id]:'rot',[z.id]:'rot'},cas,tag:'Rotation',title:`${cas==='LL'?'Right':'Left'} rotation at ${z.v}: ${x.v} moves up`,
+        what:`${x.v} takes ${z.v}’s place; ${z.v} becomes its ${cas==='LL'?'right':'left'} child.`,
+        rule:`<b>Rule:</b> ${cas} is a straight line, so one rotation fixes it.`});
+    } else {
+      const y=ch;
+      if(cas==='LR')z.l=rotL(y);else z.r=rotR(y);
+      const mid=cas==='LR'?z.l:z.r;
+      snap(R,{hi:{[mid.id]:'rot',[y.id]:'rot'},cas,tag:'Rotation 1',title:`${cas==='LR'?'Left':'Right'} rotation at ${y.v}: ${mid.v} moves up`,
+        what:`This turns the bent ${cas} shape into a straight ${cas==='LR'?'LL':'RR'} line: ${z.v} → ${mid.v} → ${y.v}.`,
+        rule:'<b>Rule:</b> a bent case needs the first rotation at the child to straighten it.'});
+      const x=cas==='LR'?rotR(z):rotL(z);attach(x);
+      snap(R,{hi:{[x.id]:'rot',[z.id]:'rot',[y.id]:'rot'},cas,tag:'Rotation 2',title:`${cas==='LR'?'Right':'Left'} rotation at ${z.v}: ${x.v} becomes the subtree root`,
+        what:`${x.v} (the middle value of ${[z.v,y.v,x.v].sort((a,b)=>a-b).join(', ')}) is on top, with ${Math.min(z.v,y.v)} on the left and ${Math.max(z.v,y.v)} on the right.`,
+        rule:'<b>Rule:</b> after a double rotation, the middle of the three values ends up as the parent.'});
+    }
+  }
+  return R;
+}
+const EXAM_START='18 7 38 12 59',EXAM_INS='42',EXAM_AVL='18(7(_,12(_,_)),42(38(_,_),59(_,_)))';
+function buildAVL(start,ins){
+  NID=0;let R=null;const noop=()=>{};
+  for(const v of start)R=avlInsert(R,v,noop);
+  const S=[];
+  const snap=(root,o)=>S.push(Object.assign({root:clone(root),hi:{}},o));
+  snap(R,{title:'Starting tree',what:`Insert ${ins.join(', ')} into this AVL tree.`,rule:'<b>Rule:</b> heights are shown under each node; a leaf has h = 0.',tag:'Start'});
+  ins.forEach(v=>{R=avlInsert(R,v,snap,null);});
+  snap(R,{title:'Done: the tree is balanced',what:'Every node’s subtrees now differ in height by at most 1.',rule:'<b>Rule:</b> one rotation (single or double) per insert is enough to restore balance.',done:true,tag:'Final'});
+  return S;
+}
+function renderAVL(s){
+  let ord=0;const pos={};
+  (function lay(n,d){if(!n)return;lay(n.l,d+1);pos[n.id]={x:30+ord*50,y:26+d*62};ord++;lay(n.r,d+1);})(s.root,0);
+  const ys=Object.values(pos).map(p=>p.y);const W=Math.max(60,60+(ord-1)*50),Hh=(ys.length?Math.max(...ys):26)+40;
+  let e='',c='';const R=17;
+  (function draw(n){if(!n)return;const P=pos[n.id];
+    for(const ch of [n.l,n.r])if(ch){const Q=pos[ch.id],dx=Q.x-P.x,dy=Q.y-P.y,L=Math.hypot(dx,dy);
+      e+=`<line class="e" x1="${P.x+dx/L*R}" y1="${P.y+dy/L*R}" x2="${Q.x-dx/L*R}" y2="${Q.y-dy/L*R}"/>`;draw(ch);}
+    c+=`<circle class="nc ${s.hi[n.id]||''}" cx="${P.x}" cy="${P.y}" r="${R}"/><text x="${P.x}" y="${P.y+5}" text-anchor="middle">${n.v}</text><text class="h" x="${P.x+R+2}" y="${P.y+R+2}">h${H(n)}</text>`;
+  })(s.root);
+  $('atree').innerHTML=s.root?`<svg class="tree" width="${W+20}" height="${Hh}" viewBox="0 0 ${W+20} ${Hh}" role="img" aria-label="AVL tree">${e}${c}</svg>`:'<p class="hint">Empty tree.</p>';
+  document.querySelectorAll('#cases tr').forEach(tr=>tr.classList.toggle('on',tr.dataset.c===s.cas));
+}
+
+/* ---------- shared stepper ---------- */
+const M={
+  trie:{S:buildTrie(EXAM_WORDS.split(' ')),k:0,exam:true},
+  avl:{S:buildAVL(EXAM_START.split(' ').map(Number),[42]),k:0,exam:true}
+};
+let mode='trie';
+function render(){
+  const m=M[mode],s=m.S[m.k];
+  if(mode==='trie')renderTrie(s);else renderAVL(s);
+  $('count').textContent=`Step ${m.k+1} of ${m.S.length}`;
+  $('title').textContent=s.title;$('what').textContent=s.what;$('rule').innerHTML=s.rule;
+  const ck=$('check');
+  if(s.done){
+    if(mode==='trie')ck.textContent=m.exam?(s.total===35?'Matches the answer key: 35 nodes (1 + 3 + 1 + 5 + 4 + 14 + 6 + 1).':'Does not match the key.'):`Total: ${s.total} nodes.`;
+    else ck.textContent=m.exam?(shape(s.root)===EXAM_AVL?'Matches the answer key: 18 on top; 7 with right child 12; 42 with children 38 and 59.':'Does not match the key.'):'Balanced.';
+    ck.style.display='block';
+  } else ck.style.display='none';
+  $('back').disabled=m.k===0;$('next').disabled=m.k===m.S.length-1;
+  $('bar').style.width=(m.S.length>1?m.k/(m.S.length-1)*100:100)+'%';
+  $('jumps').innerHTML=m.S.map((x,ix)=>x.tag?`<button data-k="${ix}" class="${ix===m.k?'cur':''}">${esc(x.tag)}</button>`:'').join('');
+}
+function setMode(){
+  mode=location.hash==='#avl'?'avl':'trie';
+  for(const v of ['trie','avl']){
+    $('v-'+v).hidden=v!==mode;$('traps-'+v).hidden=v!==mode;$('try-'+v).hidden=v!==mode;
+    $('tab-'+v).classList.toggle('on',v===mode);
+  }
+  render();
+}
+$('back').onclick=()=>{const m=M[mode];if(m.k>0){m.k--;render();}};
+$('next').onclick=()=>{const m=M[mode];if(m.k<m.S.length-1){m.k++;render();}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){M[mode].k=+b.dataset.k;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+window.addEventListener('hashchange',setMode);
+
+function runTrie(){
+  const w=$('win').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(!w.length||w.some(x=>!/^[a-z]+$/.test(x))){$('terr').textContent='Use lowercase letters only, words separated by spaces.';return;}
+  if(w.length>12||w.some(x=>x.length>16)){$('terr').textContent='Up to 12 words, 16 letters each.';return;}
+  $('terr').textContent='';M.trie={S:buildTrie(w),k:0,exam:w.join(' ')===EXAM_WORDS};render();
+}
+function nums(str){const t=str.trim().split(/[\s,]+/).filter(Boolean);if(t.some(x=>!/^-?\d+$/.test(x)))throw 'Use whole numbers only.';return t.map(Number);}
+function runAVL(){
+  try{const a=nums($('ain').value),b=nums($('bin').value);
+    if(!b.length)throw 'Enter at least one value to insert.';
+    if(a.length+b.length>15)throw 'Keep it to 15 values total.';
+    $('aerr').textContent='';M.avl={S:buildAVL(a,b),k:0,exam:a.join(' ')===EXAM_START&&b.join(' ')===EXAM_INS};render();}
+  catch(e){$('aerr').textContent=typeof e==='string'?e:'Could not read those values.';}
+}
+$('tgo').onclick=runTrie;$('treset').onclick=()=>{$('win').value=EXAM_WORDS;runTrie();};
+$('ago').onclick=runAVL;$('areset').onclick=()=>{$('ain').value=EXAM_START;$('bin').value=EXAM_INS;runAVL();};
+$('win').addEventListener('keydown',e=>{if(e.key==='Enter')runTrie();});
+['ain','bin'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')runAVL();}));
+setMode();
+</script>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insertion Sort + Partition Stepper (Summer 2014 B5)</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#e2dfd7; --grid:#1f2328;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --bad:#c2410c; --bad-soft:#fdeee5; --amber:#f4c542; --amber-ink:#4a3700; --code:#f3f1ea;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d; --grid:#9aa1a9;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; --amber:#e0b23a; --amber-ink:#1c1400; --code:#1c1c20; color-scheme:dark; }
+  }
+  :root[data-theme=dark]{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d; --grid:#9aa1a9;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; --amber:#e0b23a; --amber-ink:#1c1400; --code:#1c1c20; color-scheme:dark; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:12px;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;min-height:38px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.tab.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  input[type=text]{font-family:var(--mono);font-size:16px;flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .jump button{font-size:12.5px;padding:3px 8px;min-height:32px}
+  .jump button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+  .explain{min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .rule{margin-top:8px;padding:6px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 6px 6px 0;font-size:14px}
+  .pts{font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:10px;padding:0 7px;white-space:nowrap}
+  .note{font-size:12px;color:var(--mute);margin-top:6px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  .hidden{display:none}
+  /* live array */
+  .arr{display:grid;gap:3px;font-family:var(--mono)}
+  .cell{height:38px;border:1.5px solid var(--grid);border-radius:5px;display:grid;place-items:center;font-size:15px;font-weight:600;background:var(--card);position:relative}
+  .cell.sorted{background:var(--good-soft)}
+  .cell.hole{border-style:dashed;color:transparent}
+  .cell.cmp{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+  .cell.shift{background:var(--accent-soft)}
+  .cell.ins{background:var(--amber);color:var(--amber-ink)}
+  .cell.lo{background:var(--good-soft)} .cell.hi{background:var(--bad-soft)}
+  .cell.piv{background:var(--amber);color:var(--amber-ink)}
+  .cell.sw{box-shadow:0 0 0 3px var(--amber)}
+  .dense .arr,.dense .idx,.dense .ptrs{gap:2px}
+  .dense .cell{font-size:12px;border-width:1px;border-radius:3px;height:32px}
+  .dense .ptrs{font-size:10px}
+  .keyrow{display:grid;gap:3px;height:42px;font-family:var(--mono)}
+  .key{height:36px;border:2px solid var(--bad);border-radius:5px;display:grid;place-items:center;font-weight:700;background:var(--amber);color:var(--amber-ink)}
+  .idx{display:grid;gap:3px;font:11px var(--mono);color:var(--mute);text-align:center;margin-top:2px}
+  .ptrs{display:grid;gap:3px;font:11px var(--mono);text-align:center;min-height:18px;font-weight:700}
+  .ptrs .l{color:var(--good)} .ptrs .h{color:var(--bad)}
+  /* exam table */
+  .scroll{overflow-x:auto}
+  table.ex{border-collapse:collapse;width:100%;font:13.5px var(--mono)}
+  table.ex th,table.ex td{border:1px solid var(--grid);padding:4px 5px;text-align:center}
+  table.ex th{font:600 12px system-ui,sans-serif;text-align:left;white-space:nowrap}
+  table.ex td.f{color:var(--bad);font-weight:700}
+  table.ex tr.on td{background:var(--accent-soft)}
+  table.ex td.e{color:transparent}
+  table.ex tr td.ch{background:var(--amber);color:var(--amber-ink)}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2014 · Part B Q5 — Sorting</h1>
+  <div class="sub">(a) Insertion sort, row after each outer-loop pass (1 pt per row, must be perfect) · (b) in-place partition around index 0 (45)</div>
+
+  <div class="card sticky">
+    <div class="row" id="tabs">
+      <button class="tab on" data-p="a">(a) Insertion sort</button>
+      <button class="tab" data-p="b">(b) Partition</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="step">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="card">
+    <div class="lbl" id="arrlbl">Array now</div><div id="arrbox">
+    <div class="keyrow" id="keyrow"></div>
+    <div class="ptrs" id="ptrs"></div>
+    <div class="arr" id="arr"></div>
+    <div class="idx" id="idx"></div></div>
+    <div class="note" id="legend"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl" id="tbllbl">The exam's table</div>
+    <div class="scroll" id="table"></div>
+    <div class="note" id="tblnote"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Try your own array</div>
+    <div class="row">
+      <input id="inArr" type="text" spellcheck="false">
+      <button id="load" class="primary">Load</button>
+      <button id="exam">Exam</button>
+    </div>
+    <div class="note" id="innote"></div>
+    <div class="note err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the points</summary>
+      <ul class="tips">
+        <li><b>(a)</b> One row per outer-loop pass: n − 1 = 5 rows. Pass i takes the value at index i and slides it left past every bigger value. The left part is always sorted; the right part hasn't been touched yet. One wrong number makes that row worth 0, so copy the untouched right side exactly.</li>
+        <li><b>(b)</b> 1 pt: 45 ends at index 6. 2 pts: indexes 0–5 all < 45. 2 pts: indexes 7–15 all > 45. The order inside each side depends on which partition version you use, which is why the key accepts 3 answers. This page steps through the low/high sweep the question describes (key Sol 1).</li>
+        <li>Partition is not sorting. After one partition only the pivot is in its final place; both sides stay scrambled.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const EXAM_A = [12,8,9,1,6,4], EXAM_B = [45,48,83,7,1,77,37,61,39,75,54,23,64,42,65,93];
+const KEY_A = [[8,12,9,1,6,4],[8,9,12,1,6,4],[1,8,9,12,6,4],[1,6,8,9,12,4],[1,4,6,8,9,12]];
+const KEY_B = [[37,42,23,7,1,39,45,61,77,75,54,83,64,48,65,93],[42,23,39,7,1,37,45,61,83,75,54,48,64,93,65,77],[7,1,37,39,23,42,45,61,93,75,54,48,64,77,65,83]];
+const ORD = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th","13th","14th","15th"];
+let part = "a", A = EXAM_A.slice(), B = EXAM_B.slice(), evA = [], evB = [], jA = [], jB = [], cur = 0, rowsA = [], resB = null;
+
+/* ---------- (a) insertion sort ---------- */
+function buildA(){
+  const a = A.slice(), ev = [], rows = []; jA = [];
+  const S = o => ev.push(Object.assign({arr: a.slice(), rows: rows.map(r => r.slice()), key:null, hole:-1}, o));
+  S({sorted:1, msg:`Original array. Index 0 alone (<b>${a[0]}</b>) counts as a sorted list of length 1. The outer loop runs i = 1 … ${a.length-1}: <b>${a.length-1} passes, ${a.length-1} rows</b>.`,
+     rule:`<b>Rule:</b> each pass takes the next value and inserts it into the sorted part on its left.`});
+  jA.push(["start", 0]);
+  for (let i = 1; i < a.length; i++){
+    const key = a[i]; let j = i - 1;
+    S({sorted:i, key, keyAt:i, hole:i, pass:i, msg:`<b>Pass ${i}</b>: lift out <b>${key}</b> (index ${i}). Indexes 0–${i-1} are sorted.`, rule:`<b>Rule:</b> compare with the values to its left, from right to left.`});
+    if (i === 1) jA.push(["pass 1", ev.length-1]);
+    while (j >= 0 && a[j] > key){
+      S({sorted:i, key, keyAt:j+1, hole:j+1, cmp:j, pass:i, msg:`${a[j]} &gt; ${key} → slide ${a[j]} one place right.`, rule:`<b>Rule:</b> bigger values move right to make room.`});
+      a[j+1] = a[j]; j--;
+      S({sorted:i, key, keyAt:j+1, hole:j+1, shifted:j+2, pass:i, msg:`${a[j+2]} moved to index ${j+2}. The gap is now at index ${j+1}.`, rule:`<b>Rule:</b> keep comparing until you hit a smaller value or the front.`});
+    }
+    S({sorted:i, key, keyAt:j+1, hole:j+1, cmp: j >= 0 ? j : -1, pass:i,
+       msg: j >= 0 ? `${a[j]} ≤ ${key} → stop. ${key} goes in the gap at index ${j+1}.` : `Reached the front → ${key} goes at index 0.`,
+       rule: j === i-1 ? `<b>Note:</b> ${key} was already bigger than everything before it, so nothing moves and the row repeats the previous one.` : `<b>Rule:</b> stop at the first value ≤ the key.`});
+    a[j+1] = key; rows.push(a.slice());
+    S({sorted:i+1, ins:j+1, pass:i, rowDone:i, fin: i === a.length-1,
+       msg:`Write row <b>${ORD[i-1]} iteration</b>: ${a.join(" ")}.` + (i === a.length-1 ? ` The array is sorted.` : ``),
+       rule:`<b>Check:</b> indexes 0–${i} are sorted, and indexes ${i+1}–${a.length-1} are copied unchanged from the row above.`});
+    jA.push([`row ${i}`, ev.length-1]);
+  }
+  rowsA = rows; return ev;
+}
+
+/* ---------- (b) partition (low/high sweep) ---------- */
+function buildB(){
+  const a = B.slice(), ev = [], p = a[0]; jB = [];
+  let lo = 1, hi = a.length - 1, swaps = 0;
+  const S = o => ev.push(Object.assign({arr: a.slice(), lo, hi}, o));
+  S({msg:`Pivot = a[0] = <b>${p}</b>. low starts at index 1, high at index ${a.length-1}.`, rule:`<b>Rule:</b> low moves right over values ≤ ${p}; high moves left over values &gt; ${p}. When both stop, swap them.`});
+  jB.push(["start", 0]);
+  while (lo <= hi){
+    while (lo <= hi && a[lo] <= p){ S({msg:`a[low] = a[${lo}] = ${a[lo]} ≤ ${p} → it belongs on the left; low++.`, rule:`<b>low</b> skips values that are already on the correct side.`, look:lo}); lo++; }
+    S({msg: lo <= hi ? `a[low] = a[${lo}] = <b>${a[lo]}</b> &gt; ${p} → low stops (this value is on the wrong side).` : `low (${lo}) passed high (${hi}) → stop.`, rule:`<b>low</b> stops at a value bigger than the pivot.`, look: lo <= hi ? lo : -1, stopL:true});
+    while (hi >= lo && a[hi] > p){ S({msg:`a[high] = a[${hi}] = ${a[hi]} &gt; ${p} → it belongs on the right; high--.`, rule:`<b>high</b> skips values that are already on the correct side.`, look:hi}); hi--; }
+    S({msg: hi >= lo ? `a[high] = a[${hi}] = <b>${a[hi]}</b> ≤ ${p} → high stops.` : `high (${hi}) is now left of low (${lo}): the indexes have crossed.`, rule:`<b>high</b> stops at a value ≤ the pivot.`, look: hi >= lo ? hi : -1, stopH:true});
+    if (lo < hi){
+      const x = a[lo], y = a[hi];
+      [a[lo], a[hi]] = [a[hi], a[lo]]; swaps++;
+      S({msg:`Swap a[${lo}] and a[${hi}]: ${x} ↔ ${y}. Now ${y} is on the left and ${x} is on the right.`, rule:`<b>Rule:</b> each swap fixes two wrong-side values at once.`, sw:[lo,hi]});
+      jB.push([`swap ${swaps}`, ev.length-1]);
+    }
+  }
+  S({msg:`low = ${lo} &gt; high = ${hi}: crossed, so the sweep is over. Everything at indexes 1–${hi} is ≤ ${p}, and everything at ${lo}–${a.length-1} is &gt; ${p}.`, rule:`<b>Rule:</b> high now sits on the last "small" value, which is exactly where the pivot belongs.`, crossed:true});
+  jB.push(["crossed", ev.length-1]);
+  const x = a[hi]; [a[0], a[hi]] = [a[hi], a[0]];
+  S({msg:`Swap the pivot a[0] with a[high] = a[${hi}]: ${p} ↔ ${x}. <b>${p}</b> is now at index ${hi}, its final sorted position.`, rule:`<b>Done:</b> left of ${p} is all smaller, right of ${p} is all bigger. Neither side is sorted, and that's fine.`, sw:[0,hi], fin:true, pivAt:hi});
+  jB.push(["answer", ev.length-1]);
+  resB = {arr: a.slice(), at: hi, p};
+  return ev;
+}
+
+/* ---------- render ---------- */
+const cols = n => `repeat(${n},minmax(0,1fr))`;
+function renderA(e){
+  const n = e.arr.length;
+  ["arr","idx","keyrow","ptrs"].forEach(id => $(id).style.gridTemplateColumns = cols(n));
+  $("arrlbl").textContent = e.key !== null ? `Array now (key ${e.key} lifted out)` : "Array now";
+  $("keyrow").innerHTML = Array.from({length:n}, (_,k) => k === e.keyAt && e.key !== null ? `<div class="key">${e.key}</div>` : `<div></div>`).join("");
+  $("ptrs").innerHTML = "";
+  $("arr").innerHTML = e.arr.map((v,k) => {
+    let c = "cell"; if (k < e.sorted) c += " sorted";
+    if (k === e.hole) c += " hole"; if (k === e.cmp) c += " cmp"; if (k === e.shifted) c += " shift"; if (k === e.ins) c += " ins";
+    return `<div class="${c}">${v}</div>`; }).join("");
+  $("idx").innerHTML = e.arr.map((_,k) => `<span>${k}</span>`).join("");
+  $("legend").innerHTML = `Green = sorted part · dashed = the gap · blue ring = comparing · yellow = just inserted`;
+  const isEx = A.join() === EXAM_A.join();
+  let h = `<table class="ex"><tr><th>Original</th>${A.map(v => `<td>${v}</td>`).join("")}</tr>`;
+  for (let r = 0; r < A.length-1; r++){
+    const got = e.rows[r], prev = r ? e.rows[r-1] || null : A;
+    h += `<tr class="${e.pass === r+1 ? "on" : ""}"><th>${ORD[r]} iteration</th>${A.map((_,k) => got ? `<td class="f${e.rowDone === r+1 && prev && got[k] !== prev[k] ? " ch" : ""}">${got[k]}</td>` : `<td class="e">.</td>`).join("")}</tr>`;
+  }
+  $("table").innerHTML = h + `</table>`;
+  $("tbllbl").innerHTML = `The exam's table ${isEx ? '<span class="pts">1 pt per row</span>' : ""}`;
+  $("tblnote").innerHTML = e.rowDone ? `Yellow cells = what changed from the row above.` : "";
+}
+function renderB(e){
+  const n = e.arr.length, p = B[0];
+  ["arr","idx","keyrow","ptrs"].forEach(id => $(id).style.gridTemplateColumns = cols(n));
+  $("arrlbl").textContent = `Array now (pivot ${p})`;
+  $("keyrow").innerHTML = ""; $("keyrow").style.height = "0";
+  $("ptrs").innerHTML = Array.from({length:n}, (_,k) => {
+    if (e.fin) return `<span></span>`;
+    const L = k === e.lo, H = k === e.hi;
+    return `<span>${L ? '<span class="l">lo</span>' : ""}${L && H ? "/" : ""}${H ? '<span class="h">hi</span>' : ""}</span>`; }).join("");
+  $("arr").innerHTML = e.arr.map((v,k) => {
+    let c = "cell";
+    if (e.fin){ c += k === e.pivAt ? " piv" : k < e.pivAt ? " lo" : " hi"; }
+    else if (k === 0) c += " piv";
+    else if (k < e.lo) c += " lo"; else if (k > e.hi) c += " hi";
+    if (e.look === k) c += " cmp"; if (e.sw && e.sw.includes(k)) c += " sw";
+    return `<div class="${c}">${v}</div>`; }).join("");
+  $("idx").innerHTML = e.arr.map((_,k) => `<span>${k}</span>`).join("");
+  $("legend").innerHTML = `Yellow = pivot · green = confirmed ≤ ${p} · orange = confirmed &gt; ${p} · blue ring = value being checked`;
+  const isEx = B.join() === EXAM_B.join();
+  let h = `<table class="ex"><tr><th>Index</th>${B.map((_,k) => `<td>${k}</td>`).join("")}</tr><tr><th>Values</th>${B.map(v => `<td>${v}</td>`).join("")}</tr>`;
+  if (e.fin){
+    h += `<tr class="on"><th>Answer</th>${e.arr.map(v => `<td class="f">${v}</td>`).join("")}</tr>`;
+    if (isEx) KEY_B.forEach((s,i) => h += `<tr><th>Key Sol ${i+1}${i===0 ? " ✓" : ""}</th>${s.map(v => `<td>${v}</td>`).join("")}</tr>`);
+  }
+  $("table").innerHTML = h + `</table>`;
+  $("tbllbl").innerHTML = `The exam's table ${isEx ? '<span class="pts">1 + 2 + 2 pts</span>' : ""}`;
+  if (e.fin){
+    const at = e.pivAt, okL = e.arr.slice(0,at).every(v => v < p || v === p), okR = e.arr.slice(at+1).every(v => v > p);
+    $("tblnote").innerHTML = `${p} at index ${at} <span class="ok">✓</span> · indexes 0–${at-1} all ≤ ${p} ${okL ? '<span class="ok">✓</span>' : '<span class="err">✗</span>'} · indexes ${at+1}–${n-1} all &gt; ${p} ${okR ? '<span class="ok">✓</span>' : '<span class="err">✗</span>'}` +
+      (isEx ? `<br>Your answer matches key Sol 1 exactly. Sol 2 and 3 come from other partition versions and pass the same three checks.` : "");
+  } else $("tblnote").innerHTML = "";
+}
+function events(){ return part === "a" ? evA : evB; }
+function render(){
+  const ev = events(), e = ev[cur];
+  $("arrbox").classList.toggle("dense", e.arr.length > 10);
+  $("counter").textContent = `step ${cur+1} / ${ev.length}`;
+  $("slider").max = ev.length-1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === ev.length-1;
+  $("explain").innerHTML = e.msg + `<div class="rule">${e.rule}</div>`;
+  $("explain").classList.toggle("final", !!e.fin);
+  if (part === "a"){ $("keyrow").style.height = ""; renderA(e); } else renderB(e);
+  const J = part === "a" ? jA : jB; let on = 0; J.forEach(([,i]) => { if (i <= cur) on = i; });
+  $("jumps").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.i === on));
+}
+function setPart(p){
+  part = p; cur = 0;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  const J = p === "a" ? jA : jB;
+  $("jumps").innerHTML = J.map(([l,i]) => `<button data-i="${i}">${l}</button>`).join("");
+  $("inArr").value = (p === "a" ? A : B).join(" ");
+  $("innote").textContent = p === "a" ? "2–10 integers. Checked against a direct sort." : "3–16 integers; index 0 is the pivot.";
+  $("err").textContent = "";
+  verify(); render();
+}
+function verify(){
+  if (part === "a"){
+    const ok = rowsA[rowsA.length-1].join() === A.slice().sort((x,y)=>x-y).join();
+    const key = A.join() === EXAM_A.join() ? rowsA.every((r,i) => r.join() === KEY_A[i].join()) : null;
+    $("innote").innerHTML = (ok ? '<span class="ok">✓ last row is sorted</span>' : '<span class="err">✗</span>') + (key === true ? ' · <span class="ok">✓ all 5 rows match the answer key</span>' : key === false ? ' · <span class="err">✗ key mismatch</span>' : "");
+  } else {
+    const key = B.join() === EXAM_B.join() ? resB.arr.join() === KEY_B[0].join() : null;
+    $("innote").innerHTML = `Pivot ${B[0]} ends at index ${resB.at}` + (key === true ? ' · <span class="ok">✓ matches answer-key Sol 1</span>' : key === false ? ' · <span class="err">✗ key mismatch</span>' : "");
+  }
+}
+function load(){
+  const nums = $("inArr").value.split(/[\s,]+/).filter(Boolean).map(Number);
+  const [mn, mx] = part === "a" ? [2,10] : [3,16];
+  if (nums.length < mn || nums.length > mx || nums.some(x => !Number.isInteger(x) || Math.abs(x) > 999)){ $("err").textContent = `Use ${mn}–${mx} whole numbers (−999 to 999).`; return; }
+  if (part === "a"){ A = nums; evA = buildA(); } else { B = nums; evB = buildB(); }
+  setPart(part);
+}
+$("load").onclick = load;
+$("inArr").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+$("exam").onclick = () => { if (part === "a"){ A = EXAM_A.slice(); evA = buildA(); } else { B = EXAM_B.slice(); evB = buildB(); } setPart(part); };
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => setPart(b.dataset.p));
+$("jumps").onclick = e => { const b = e.target.closest("[data-i]"); if (b){ cur = +b.dataset.i; render(); } };
+$("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+$("next").onclick = () => { if (cur < events().length-1){ cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "text") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+evA = buildA(); evB = buildB(); setPart("a");
+}
+</script>
+</body>
+</html>

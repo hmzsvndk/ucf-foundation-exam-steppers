@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R(10) Sort Stepper</title>
+<meta name="claude:search" content="An interactive step-through tracer for a Foundation Exam C code question: a nested-loop exchange sort on an array that also counts swaps in x and adds j to z while z is below a. Step forward and back one comparison at a time, watch the array boxes swap, the code lines light up and x, y and z change, then try your own array and value of a. Looks like an exam answer sheet with blue-ink answer boxes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study aid, exam-sheet precise
+   IDEA: the exam's own answer sheet, filled in live in blue ink
+   PICTURE: the array boxes with i/j pointers, the code with lit lines, the x/y/z boxes
+   COLOUR and TYPE: paper white, ink black, exam blue answers, highlighter yellow, red for swaps; Hanken Grotesk + IBM Plex Mono
+   LAYOUT: one narrow column (max 760px) so nothing gets cut off */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14161b);--ink:light-dark(#16181d,#e9eaee);--mute:light-dark(#5d6270,#9aa0ad);--line:light-dark(#16181d,#c9ccd4);--blue:light-dark(#1d3fd0,#8aa6ff);--hl:light-dark(#fff1a6,#5a4d12);--red:light-dark(#c8262b,#ff7a7e);--soft:light-dark(#f3f4f7,#1e2128);--ok:light-dark(#127a3c,#5fd48d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,14px)}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 20px}
+button,input{font:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.arr{display:grid;gap:0;border:2px solid var(--line);margin-top:6px}
+.arr .lab{grid-row:span 2;display:flex;align-items:center;padding:0 8px;font-weight:700;border-right:2px solid var(--line);font-size:15px}
+.cell{display:flex;align-items:center;justify-content:center;height:48px;font:600 clamp(17px,4vw,22px)/1 "IBM Plex Mono",monospace;color:var(--blue);border-right:1px solid var(--line);transition:background .2s}
+.pos{display:flex;align-items:center;justify-content:center;height:22px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);border-right:1px solid var(--line)}
+.cell:last-of-type,.pos:last-child{border-right:0}
+.cell.ci,.cell.cj{background:var(--hl)}
+.cell.sw{color:var(--red);animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+.ptr{display:grid;margin-top:4px;font:600 14px "IBM Plex Mono",monospace;text-align:center}
+.ptr span{color:var(--red)}
+.vars{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}
+.v{display:flex;border:2px solid var(--line)}
+.v b{padding:6px 10px;border-right:2px solid var(--line)}
+.v i{font:600 18px "IBM Plex Mono",monospace;color:var(--blue);padding:6px 12px;min-width:52px;text-align:center;font-style:normal}
+.v.ch i{background:var(--hl)}
+.v.a i{color:var(--ink)}
+</style>
+<h1>R(10): swap sort, step by step</h1>
+<p class="sub">Section I‑A, question 1. One step = one <span class="mono">(i, j)</span> comparison. Use ← → keys too.</p>
+
+<div id="arr" class="arr"></div>
+<div id="ptr" class="ptr"></div>
+<div class="vars" id="vars"></div>
+
+<style>
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px;align-items:center}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.jumps button{min-height:36px;padding:0 10px;font-size:14px;font-weight:600;border-width:1px}
+.jumps button.on{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.why{background:var(--soft);border-left:4px solid var(--blue);padding:12px 14px;border-radius:0 8px 8px 0;min-height:76px}
+.why .t{font-weight:700;margin-bottom:2px}
+.why .ok{color:var(--ok);font-weight:700}
+</style>
+<div class="ctrl">
+  <button id="back">← Back</button>
+  <button id="next" class="primary">Next →</button>
+  <button id="nsw">Next swap ⇥</button>
+  <span class="count" id="count"></span>
+</div>
+<div class="jumps" id="jumps"></div>
+<div class="why" id="why" aria-live="polite"></div>
+
+<style>
+.code{margin:18px 0 0;border:1.5px solid var(--line);border-radius:8px;padding:10px 0;overflow-x:auto;font:14px/1.6 "IBM Plex Mono",monospace}
+.code div{padding:0 12px;white-space:pre}
+.code .hl{background:var(--hl)}
+.code .no{background:var(--hl);text-decoration:line-through;text-decoration-color:var(--red)}
+</style>
+<div class="code" id="code"></div>
+
+<style>
+.key{margin-top:30px;border-top:2px solid var(--line);padding-top:18px}
+.key ol{padding-left:22px;margin:0}
+.key li{margin-bottom:10px}
+.key .ans{color:var(--blue);font-weight:600}
+.trick{margin-top:14px;padding:12px 14px;border:1.5px dashed var(--red);border-radius:8px}
+</style>
+<section class="key">
+  <h2>What to write (checked against the key)</h2>
+  <ol type="a">
+    <li>Final array: <span class="ans mono">1 2 3 4 5 7 7 8</span> (sorted ascending; T[i] ≤ T[j] for i ≤ j)</li>
+    <li><span class="mono">x = </span><span class="ans mono">12</span>, <span class="mono">z = </span><span class="ans mono">16</span></li>
+    <li><span class="ans">x counts the number of swaps (exchanges) of T[i] and T[j].</span></li>
+  </ol>
+  <div class="trick"><b>The trap is z.</b> It only grows while <span class="mono">z &lt; a</span>, and it adds the <i>index j</i>, not a value: 0 → 7 → 9 → 16. Once 16 ≥ 10 it freezes for the rest of the run. x keeps counting every swap.</div>
+</section>
+
+<style>
+.try{margin-top:28px;border-top:2px solid var(--line);padding-top:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row label{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
+.row input{min-height:44px;font-size:16px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:"IBM Plex Mono",monospace}
+#inA{width:90px}#inT{width:min(320px,100%)}
+.err{color:var(--red);font-size:14px;margin-top:6px;min-height:1.2em}
+</style>
+<section class="try">
+  <h2>Try your own</h2>
+  <div class="row">
+    <label>Array T (2–12 integers)<input id="inT" value="2 7 3 8 4 7 5 1"></label>
+    <label>a<input id="inA" value="10" inputmode="numeric"></label>
+    <button id="load" class="primary">Load</button>
+    <button id="reset">Exam question</button>
+  </div>
+  <div class="err" id="err"></div>
+</section>
+
+</div>
+<script>
+{
+const CODE=["void R(int a) {","  int i, j, x=0, y=0, z=0;","  for (i=0; i<n; i++) {","    for (j=i+1; j<n; j++) {","      if (T[i] > T[j]) {","        if (z < a) {","          z = z + j;","        }","        y = T[i];","        T[i] = T[j];","        T[j] = y;","        x = x + 1;","      }","    }","  }","}"];
+const EX={T:[2,7,3,8,4,7,5,1],a:10,key:{T:[1,2,3,4,5,7,7,8],x:12,z:16}};
+let S=[],k=0,A=10,exam=true;
+const $=id=>document.getElementById(id);
+
+function build(arr,a){
+  const T=arr.slice(),n=T.length;let x=0,y=0,z=0;
+  const s=[{T:T.slice(),x,y,z,i:-1,j:-1,kind:'start'}];
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    const ti=T[i],tj=T[j];
+    if(ti>tj){const zb=z;let za=false;if(z<a){z=z+j;za=true}
+      y=T[i];T[i]=T[j];T[j]=y;x++;
+      s.push({T:T.slice(),x,y,z,i,j,kind:'swap',ti,tj,zb,za});
+    }else s.push({T:T.slice(),x,y,z,i,j,kind:'skip',ti,tj});
+  }
+  const L=s[s.length-1];s.push({T:L.T.slice(),x:L.x,y:L.y,z:L.z,i:-1,j:-1,kind:'end'});
+  return s;
+}
+
+function jumps(){
+  const J=[['Start',0]];const n=S[0].T.length;
+  for(let i=0;i<n-1;i++){const p=S.findIndex(s=>s.i===i);if(p>0)J.push(['i='+i,p])}
+  const f=S.findIndex((s,p)=>p>0&&s.kind==='swap'&&s.za&&s.z>=A);
+  if(f>0)J.push(['z freezes',f]);
+  J.push(['Final',S.length-1]);
+  return J;
+}
+
+function render(){
+  const s=S[k],p=S[k-1],n=s.T.length;
+  const cols=`auto repeat(${n},minmax(0,1fr))`;
+  $('arr').style.gridTemplateColumns=cols;
+  let h='<div class="lab">Array T</div>';
+  s.T.forEach((v,q)=>{let c='cell';if(q===s.i)c+=' ci';if(q===s.j)c+=' cj';if(s.kind==='swap'&&(q===s.i||q===s.j))c+=' sw';h+=`<div class="${c}">${v}</div>`});
+  s.T.forEach((v,q)=>h+=`<div class="pos">${q}</div>`);
+  $('arr').innerHTML=h;
+  $('ptr').style.gridTemplateColumns=cols;
+  $('ptr').innerHTML='<div style="visibility:hidden;padding:0 8px;font-weight:700">Array T</div>'+s.T.map((v,q)=>`<span>${q===s.i?'i':q===s.j?'j':''}</span>`).join('');
+  const ch=key=>p&&p[key]!==s[key]?' ch':'';
+  $('vars').innerHTML=`<div class="v${ch('x')}"><b>x</b><i>${s.x}</i></div><div class="v${ch('y')}"><b>y</b><i>${s.y}</i></div><div class="v${ch('z')}"><b>z</b><i>${s.z}</i></div><div class="v a"><b>a</b><i>${A}</i></div>`;
+  let t='',b='';
+  if(s.kind==='start'){t='Before the loops';b=`x = y = z = 0. The call R(${A}) sets a = ${A}. Press Next to start comparing.`}
+  else if(s.kind==='skip'){t=`i = ${s.i}, j = ${s.j}`;b=`T[${s.i}] = ${s.ti} > T[${s.j}] = ${s.tj}? <b>No</b>${s.ti===s.tj?' (equal values are never swapped)':''} → nothing changes.`}
+  else if(s.kind==='swap'){t=`i = ${s.i}, j = ${s.j}: swap`;b=`T[${s.i}] = ${s.ti} > T[${s.j}] = ${s.tj}? <b>Yes.</b> `+(s.za?`z = ${s.zb} &lt; ${A} → z = ${s.zb} + j = ${s.zb} + ${s.j} = <b>${s.z}</b>. `:`z = ${s.zb} &lt; ${A}? <b>No</b> → z stays ${s.z}. `)+`Swap with y: y = ${s.ti}, T[${s.i}] = ${s.tj}, T[${s.j}] = ${s.ti}. x = <b>${s.x}</b>.`}
+  else{t='Procedure ends';b=`Array is sorted ascending. x = ${s.x} swaps, z = ${s.z}.`;
+    if(exam){const K=EX.key,ok=K.T.join()===s.T.join()&&K.x===s.x&&K.z===s.z;b+=ok?' <span class="ok">✓ Matches the answer key: 1 2 3 4 5 7 7 8, x = 12, z = 16.</span>':' Does not match the key.'}}
+  $('why').innerHTML=`<div class="t">${t}</div>${b}`;
+  const lit=s.kind==='start'?{1:'hl'}:s.kind==='skip'?{3:'hl',4:'no'}:s.kind==='swap'?Object.assign({3:'hl',4:'hl',5:s.za?'hl':'no',8:'hl',9:'hl',10:'hl',11:'hl'},s.za?{6:'hl'}:{}):{15:'hl'};
+  $('code').innerHTML=CODE.map((l,q)=>`<div class="${lit[q]||''}">${l.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>`).join('');
+  $('count').textContent=`Step ${k} / ${S.length-1}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('nsw').disabled=!S.slice(k+1).some(x=>x.kind==='swap');
+  const J=jumps();let cur=0;J.forEach((j,q)=>{if(j[1]<=k)cur=q});
+  $('jumps').innerHTML=J.map((j,q)=>`<button data-k="${j[1]}" class="${q===cur?'on':''}">${j[0]}</button>`).join('');
+}
+
+function go(n){k=Math.max(0,Math.min(S.length-1,n));render()}
+function load(arr,a,isEx){A=a;exam=isEx;S=build(arr,a);k=0;render()}
+
+$('next').onclick=()=>go(k+1);
+$('back').onclick=()=>go(k-1);
+$('nsw').onclick=()=>{const p=S.findIndex((s,q)=>q>k&&s.kind==='swap');if(p>0)go(p)};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.k)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1)});
+$('load').onclick=()=>{
+  const parts=$('inT').value.trim().split(/[\s,]+/).filter(Boolean),a=$('inA').value.trim();
+  const arr=parts.map(Number);
+  if(arr.length<2||arr.length>12||arr.some(v=>!Number.isInteger(v)||Math.abs(v)>999)){$('err').textContent='Enter 2 to 12 whole numbers (−999 to 999), separated by spaces.';return}
+  if(!/^-?\d{1,4}$/.test(a)){$('err').textContent='a must be a whole number.';return}
+  $('err').textContent='';
+  const isEx=arr.join()===EX.T.join()&&+a===EX.a;
+  load(arr,+a,isEx);
+};
+$('reset').onclick=()=>{$('inT').value=EX.T.join(' ');$('inA').value=EX.a;$('err').textContent='';load(EX.T,EX.a,true)};
+load(EX.T,EX.a,true);
+}
+</script>
+</body>
+</html>

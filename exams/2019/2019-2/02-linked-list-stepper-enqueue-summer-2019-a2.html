@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked List Stepper — enqueue (Summer 2019 A2)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --heap:#eef4ff; --heap-line:#9db4e8; --stack:#f5f3ee; --gone:#c9c7c0;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --heap:#1d2738; --heap-line:#4c6699; --stack:#2a2a2d; --gone:#55555a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  pre.code{margin:0;font:13px/1.5 var(--mono);overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre;min-height:1.5em}
+  .ln .cm{color:var(--muted)}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+  .ln.skip{opacity:.45}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:4px 9px}
+  .jumps button.call{border-style:dashed}
+  .jumps button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  .mem{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:640px){ .mem{grid-template-columns:170px 1fr} }
+  .region{border-radius:8px;padding:8px;border:1px dashed var(--line)}
+  .region.stack{background:var(--stack)}
+  .region.heap{background:var(--heap);border-color:var(--heap-line)}
+  .region h3{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+  .var{display:flex;justify-content:space-between;gap:8px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);background:var(--card);border-radius:6px;margin-bottom:4px}
+  .var .v{font-weight:600}
+  .var.new{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+  .var.gone{opacity:.35;text-decoration:line-through}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .empty{font-size:13px;color:var(--muted);padding:10px 4px}
+
+  .qs{display:inline-block;border:2px solid var(--heap-line);border-radius:8px;background:var(--card);padding:6px 8px;margin-bottom:10px}
+  .qs .addr{font:11px var(--mono);color:var(--muted);margin-bottom:3px}
+  .qrow{display:flex;gap:4px}
+  .qf{text-align:center}
+  .qf .n{font:11px var(--mono);color:var(--muted)}
+
+  .list{display:flex;flex-wrap:wrap;align-items:flex-end;row-gap:10px}
+  .node{display:flex;flex-direction:column;align-items:center}
+  .tags{font:11px var(--mono);color:var(--accent);font-weight:600;min-height:15px;text-align:center}
+  .nbox{border:2px solid var(--heap-line);border-radius:6px;background:var(--card);padding:3px}
+  .nbox.loose{border-style:dashed}
+  .nbox .addr{font:11px var(--mono);color:var(--muted);text-align:center}
+  .cells{display:flex;gap:2px}
+  .c{text-align:center}
+  .c .n{font:10px var(--mono);color:var(--muted)}
+  .box{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:26px;padding:0 3px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font:12px var(--mono)}
+  .box.g{color:var(--gone)}
+  .box.w{background:var(--accent-bg);border-color:var(--accent);font-weight:600}
+  .conn{width:30px;text-align:center;font:18px var(--mono);color:var(--muted);padding-bottom:8px}
+  .conn.half{color:var(--accent)}
+
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .pts{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:1px 8px;margin-left:6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  code{font-family:var(--mono);font-size:.92em}
+  .score{font-size:13px;color:var(--muted)}
+  .score b{color:var(--ok)}
+  .ret{font:13px var(--mono);font-weight:600}
+
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:8px 0}
+  .trap code{display:block;padding:3px 6px;margin:2px 0;background:var(--stack);border-radius:4px;overflow-x:auto;white-space:pre}
+  .bad{color:#b91c1c} .good{color:var(--ok)}
+  @media (prefers-color-scheme: dark){ .bad{color:#f87171} }
+
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input,.try select{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .try input{width:120px}
+  .warn{color:#b91c1c;font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>enqueue — doubly linked queue (10 pts)</h1>
+  <div class="sub">Summer 2019 · Part A · Q2 · ALG (Linked Lists) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Code (answer key)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="score" id="score"></span>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Memory</div>
+    <div class="mem">
+      <div>
+        <div class="region stack" id="stack"></div>
+      </div>
+      <div class="region heap" id="heap"></div>
+    </div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <details>
+      <summary>Point traps (what loses marks)</summary>
+      <div class="trap"><span class="bad">✗</span> Moving tail BEFORE linking (old tail never points to newNode, newNode points to itself):
+        <code>thisQ->tail = newNode;
+thisQ->tail->next = newNode;</code>
+        <span class="good">✓</span> Link first, move <code>tail</code> <b>last</b>.</div>
+      <div class="trap"><span class="bad">✗</span> Checking size after it was already incremented:
+        <code>if (thisQ->size == 0)</code>
+        <span class="good">✓</span> <code>if (thisQ->head == NULL)</code></div>
+      <div class="trap"><span class="bad">✗</span> Empty case: setting only head:
+        <code>thisQ->head = newNode;</code>
+        <span class="good">✓</span> One node is both front and back → set <b>head and tail</b>.</div>
+      <div class="trap"><span class="bad">✗</span> Leaving next unset (malloc gives garbage → traversal crashes)
+        <span class="good">✓</span> <code>newNode->next = NULL;</code> — it's the new last node.</div>
+      <div class="trap"><span class="bad">✗</span> Dot on a pointer:
+        <code>newNode.data = item;</code>
+        <span class="good">✓</span> <code>newNode->data = item;</code></div>
+      <div class="trap"><span class="bad">✗</span> Forgetting <code>size</code>, or updating it in only one branch.
+        <span class="good">✓</span> Do it once, before the <code>if</code>, so both cases get it.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="try">
+      <label>queue at start<input type="text" id="inStart" value="" placeholder="empty, or 4, 9"></label>
+      <label>enqueue items<input type="text" id="inItems" value="5, 8, 3"></label>
+      <label>first call<select id="inCase">
+        <option value="none">normal</option>
+        <option value="nullq">thisQ is NULL</option>
+        <option value="full">malloc fails (full)</option>
+      </select></label>
+      <button id="load">Load &amp; restart</button>
+    </div>
+    <div class="note">Comma-separated ints. Up to 6 nodes total. Checked against the answer key compiled in C (5, 8, 3 → forward 5 8 3, backward 3 8 5, size 3).</div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  ["int enqueue(queue *thisQ, int item) {", ""],
+  ["    struct node *newNode =", ""],
+  ["        malloc(sizeof(struct node));", "  // 1"],
+  ["    if (thisQ == NULL) return 0;", ""],
+  ["    if (newNode == NULL) return 0;", ""],
+  ["", ""],
+  ["    newNode->data = item;", "        // .5"],
+  ["    newNode->next = NULL;", "        // .5"],
+  ["    thisQ->size = thisQ->size + 1;", "  // .5"],
+  ["", ""],
+  ["    if (thisQ->head == NULL) {", ""],
+  ["        newNode->prev = NULL;", "     // .5"],
+  ["        thisQ->head = newNode;", "    // .5"],
+  ["        thisQ->tail = newNode;", "    // .5"],
+  ["        return 1;", ""],
+  ["    }", ""],
+  ["", ""],
+  ["    newNode->prev = thisQ->tail;", "  // 2"],
+  ["    thisQ->tail->next = newNode;", "  // 2"],
+  ["    thisQ->tail = newNode;", "        // 2"],
+  ["    return 1;", ""],
+  ["}", ""],
+];
+const PTS = {2:1, 6:.5, 7:.5, 8:.5, 11:.5, 12:.5, 13:.5, 17:2, 18:2, 19:2};
+const JUMP = {2:"malloc · 1", 6:"data · .5", 7:"next · .5", 8:"size · .5", 11:"prev=NULL · .5", 12:"head · .5", 13:"tail · .5", 17:"prev · 2", 18:"tail->next · 2", 19:"tail · 2"};
+
+const Q_ADDR = "0x08";
+let START = [], ITEMS = [5,8,3], CASE = "none";
+let STEPS = [], step = 0;
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// ---- simulation: each step stores a full snapshot ----
+function build(){
+  STEPS = [];
+  let addrN = 1;
+  const newAddr = () => "0x" + (addrN++ * 16).toString(16).toUpperCase();
+  const M = {q:{size:0, head:"NULL", tail:"NULL"}, nodes:[], frame:null, ret:null, call:null};
+  // pre-build starting queue
+  let prev = "NULL";
+  for (const v of START){
+    const a = newAddr();
+    M.nodes.push({addr:a, data:v, prev:prev, next:"NULL"});
+    if (prev !== "NULL") M.nodes.find(n=>n.addr===prev).next = a;
+    else M.q.head = a;
+    M.q.tail = a; M.q.size++; prev = a;
+  }
+  const node = a => M.nodes.find(n=>n.addr===a);
+  const push = (lines, kind, extra={}) => STEPS.push(Object.assign({lines, kind, snap:clone(M)}, extra));
+
+  ITEMS.forEach((item, ci) => {
+    const special = ci===0 ? CASE : "none";
+    const qp = special==="nullq" ? "NULL" : Q_ADDR;
+    M.frame = {thisQ:qp, item, newNode:"?"}; M.ret = null; M.call = ci;
+    push([0], "call", {ci, item, jump:`enqueue(${item})`});
+    let a = "NULL";
+    if (special !== "full"){ a = newAddr(); M.nodes.push({addr:a, data:"?", prev:"?", next:"?", fresh:true}); }
+    M.frame.newNode = a;
+    push([1,2], "malloc", {ci, w:"newNode"});
+    if (qp === "NULL"){ M.ret = 0; push([3], "nullq", {ci}); M.frame = null; return; }
+    push([3], "chkq", {ci});
+    if (a === "NULL"){ M.ret = 0; push([4], "full", {ci}); M.frame = null; return; }
+    push([4], "chkn", {ci});
+    node(a).data = item;   push([6], "data", {ci, wn:[a,"data"]});
+    node(a).next = "NULL"; push([7], "next", {ci, wn:[a,"next"]});
+    M.q.size++;            push([8], "size", {ci, wq:"size"});
+    const empty = M.q.head === "NULL";
+    push([10], "chkhead", {ci, empty});
+    if (empty){
+      node(a).prev = "NULL"; push([11], "eprev", {ci, wn:[a,"prev"]});
+      M.q.head = a;          push([12], "ehead", {ci, wq:"head"});
+      M.q.tail = a;          push([13], "etail", {ci, wq:"tail"});
+      M.ret = 1;             push([14], "ret", {ci, empty:true});
+    } else {
+      const old = M.q.tail;
+      node(a).prev = old;    push([17], "prev", {ci, old, wn:[a,"prev"]});
+      node(old).next = a;    push([18], "link", {ci, old, wn:[old,"next"]});
+      M.q.tail = a;          push([19], "tail", {ci, old, wq:"tail"});
+      M.ret = 1;             push([20], "ret", {ci, empty:false});
+    }
+    delete node(a).fresh;
+    M.frame = null;
+  });
+  // points: first time each pointed line runs
+  const seen = new Set();
+  STEPS.forEach(s => {
+    s.pts = 0;
+    s.lines.forEach(l => { if (PTS[l] && !seen.has(l)){ seen.add(l); s.pts += PTS[l]; s.jumpPts = JUMP[l]; } });
+  });
+}
+
+// ---- rendering ----
+function renderCode(){
+  const s = STEPS[step], hl = new Set(s.lines);
+  $("code").innerHTML = CODE.map((l,i)=>`<span class="ln${hl.has(i)?" hl":""}">${esc(l[0])}<span class="cm">${esc(l[1])}</span></span>`).join("");
+}
+
+function reachable(snap){
+  const r = new Set(); let a = snap.q.head, guard = 0;
+  while (a !== "NULL" && guard++ < 20){ r.add(a); const n = snap.nodes.find(x=>x.addr===a); if (!n) break; a = n.next; }
+  return r;
+}
+
+function renderMem(){
+  const s = STEPS[step], snap = s.snap, f = snap.frame;
+  // stack
+  if (f){
+    const nn = s.w==="newNode" ? " new" : "";
+    $("stack").innerHTML = `<h3>enqueue frame</h3>
+      <div class="var"><span>thisQ</span><span class="v">${f.thisQ}</span></div>
+      <div class="var"><span>item</span><span class="v">${f.item}</span></div>
+      <div class="var${nn}"><span>newNode</span><span class="v">${f.newNode}</span></div>
+      ${snap.ret!==null?`<div class="note">returns <span class="ret">${snap.ret}</span></div>`:""}`;
+  } else {
+    $("stack").innerHTML = `<h3>enqueue frame</h3><div class="empty">—</div>`;
+  }
+  // queue struct
+  const q = snap.q, wq = s.wq;
+  const qf = (k,v) => `<div class="qf"><div class="n">${k}</div><span class="box${wq===k?" w":""}">${v}</span></div>`;
+  const qHtml = `<div class="qs"><div class="addr">queue @${Q_ADDR}</div>
+    <div class="qrow">${qf("size",q.size)}${qf("head",q.head)}${qf("tail",q.tail)}</div></div>`;
+  // nodes
+  const reach = reachable(snap);
+  const nodes = snap.nodes;
+  let list = "";
+  if (!nodes.length) list = `<div class="empty">No nodes yet (head = tail = NULL).</div>`;
+  nodes.forEach((n,i) => {
+    if (i>0){
+      const a = nodes[i-1], fw = a.next===n.addr, bk = n.prev===a.addr;
+      const sym = fw&&bk ? "⇄" : fw ? "→" : bk ? "←" : "&nbsp;";
+      list += `<div class="conn${(fw!==bk)?" half":""}">${sym}</div>`;
+    }
+    const tags = [];
+    if (q.head===n.addr) tags.push("head");
+    if (q.tail===n.addr) tags.push("tail");
+    if (f && f.newNode===n.addr) tags.push("newNode");
+    const wn = s.wn && s.wn[0]===n.addr ? s.wn[1] : null;
+    const cell = (k) => { const v = n[k]; return `<div class="c"><div class="n">${k}</div><span class="box${v==="?"?" g":""}${wn===k?" w":""}">${v}</span></div>`; };
+    list += `<div class="node"><div class="tags">${tags.join(" · ")||"&nbsp;"}</div>
+      <div class="nbox${reach.has(n.addr)?"":" loose"}"><div class="addr">@${n.addr}</div>
+      <div class="cells">${cell("prev")}${cell("data")}${cell("next")}</div></div></div>`;
+  });
+  $("heap").innerHTML = `<h3>heap</h3>${qHtml}<div class="list">${list}</div>
+    <div class="note">⇄ linked both ways · → or ← only one way (half-linked) · dashed = not reachable from head yet</div>`;
+}
+
+function why(){
+  const s = STEPS[step], snap = s.snap, f = snap.frame || {}, P = s.pts ? ` <span class="pts">+${s.pts}</span>` : "";
+  switch (s.kind){
+    case "call": return `<h2>Call #${s.ci+1}: enqueue(thisQ, ${s.item})</h2>
+      <p>Queue now: ${snap.nodes.length ? snap.nodes.map(n=>n.data).join(" ⇄ ") : "empty"} (size ${snap.q.size}).</p>
+      <div class="rule">Enqueue = add at the <b>back</b> (tail).</div>`;
+    case "malloc": return f.newNode==="NULL"
+      ? `<h2>malloc returns NULL${P}</h2><p>No memory for a new node — this is what "full" means here.</p>`
+      : `<h2>Allocate one node${P}</h2><p><code>newNode</code> = ${f.newNode}. Its fields are garbage (<code>?</code>).</p>
+        <div class="rule">One node → <code>malloc(sizeof(struct node))</code> — sizeof the struct, not the pointer.</div>`;
+    case "nullq": return `<h2>thisQ == NULL → return 0</h2><p>The queue was never created, so do nothing.</p>
+      <div class="note">(The key mallocs first, so newNode leaks here — doesn't cost points. Freeing it would be cleaner.)</div>`;
+    case "chkq": return `<h2>thisQ == NULL? No → continue</h2>`;
+    case "full": return `<h2>newNode == NULL → return 0</h2><p>Queue is "full": no change at all — size, head and tail untouched.</p>`;
+    case "chkn": return `<h2>newNode == NULL? No → continue</h2><p>Both guards passed — now fill the node.</p>`;
+    case "data": return `<h2>newNode->data = ${f.item}${P}</h2>${s.pts?`<div class="rule">Pointer to struct → <code>-&gt;</code>.</div>`:""}`;
+    case "next": return `<h2>newNode->next = NULL${P}</h2><p>The new node goes at the back, so nothing comes after it.</p>`;
+    case "size": return `<h2>size: ${snap.q.size-1} → ${snap.q.size}${P}</h2>
+      ${s.pts?`<div class="rule">Done <b>before</b> the if, so both branches count it. ⚠ From here on size is already +1 — that's why the next check uses <code>head</code>, not size.</div>`:""}`;
+    case "chkhead": return s.empty
+      ? `<h2>head == NULL? Yes → empty-queue case</h2><p>New node will be the only node: both front and back.</p>`
+      : `<h2>head == NULL? No → skip the if, append after tail</h2><p>Old tail is <code>@${snap.q.tail}</code> (data ${snap.nodes.find(n=>n.addr===snap.q.tail).data}).</p>`;
+    case "eprev": return `<h2>newNode->prev = NULL${P}</h2><p>Nothing before it.</p>`;
+    case "ehead": return `<h2>thisQ->head = newNode${P}</h2>`;
+    case "etail": return `<h2>thisQ->tail = newNode${P}</h2><div class="rule">Single node: head <b>and</b> tail both point to it.</div>`;
+    case "prev": return `<h2>newNode->prev = thisQ->tail${P}</h2>
+      <p>Back-link: new node points back to the old tail. Arrow is <b>←</b> only — old tail doesn't know about it yet.</p>
+      <div class="rule">Use <code>thisQ->tail</code> <b>now</b>, while it still means the old last node.</div>`;
+    case "link": return `<h2>thisQ->tail->next = newNode${P}</h2>
+      <p><code>thisQ->tail</code> is still <code>@${s.old}</code>, so this sets the old tail's <code>next</code>. Now ⇄ — fully linked.</p>`;
+    case "tail": return `<h2>thisQ->tail = newNode${P}</h2>
+      <div class="rule">Move tail <b>last</b>. If you did this first, <code>thisQ->tail->next</code> would hit the new node itself.</div>`;
+    case "ret": {
+      const tot = STEPS.slice(0,step+1).reduce((a,x)=>a+x.pts,0);
+      return `<h2>return 1</h2><p>Queue: ${snap.nodes.filter(n=>reachable(snap).has(n.addr)).map(n=>n.data).join(" ⇄ ")} (size ${snap.q.size}).</p>
+      ${!s.empty && tot===10 ? `<div class="rule">Every point line has run: <b>10/10</b>. Grading rounds <b>down</b> (8.5 → 8), so each .5 line matters.</div>`:""}`;
+    }
+  }
+}
+
+function render(){
+  renderCode(); renderMem();
+  $("why").innerHTML = why();
+  const earned = STEPS.slice(0,step+1).reduce((a,x)=>a+x.pts,0);
+  $("score").innerHTML = `Points: <b>${earned}</b>/10`;
+  $("stepno").textContent = `Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled = step===0;
+  $("next").disabled = step===STEPS.length-1;
+  [...$("jumps").children].forEach(b=>b.classList.toggle("on", +b.dataset.i===step));
+}
+function renderJumps(){
+  $("jumps").innerHTML = STEPS.map((s,i)=>{
+    if (s.kind==="call") return `<button class="call" data-i="${i}">${s.jump}</button>`;
+    if (s.jumpPts) return `<button data-i="${i}">${s.jumpPts}</button>`;
+    return "";
+  }).join("");
+}
+
+$("jumps").addEventListener("click", e=>{ const i=e.target.dataset.i; if(i!==undefined){step=+i;render();} });
+$("next").onclick = ()=>{ if(step<STEPS.length-1){step++;render();} };
+$("back").onclick = ()=>{ if(step>0){step--;render();} };
+document.addEventListener("keydown", e=>{
+  if (e.target.tagName==="INPUT"||e.target.tagName==="SELECT") return;
+  if (e.key==="ArrowRight") $("next").click();
+  if (e.key==="ArrowLeft") $("back").click();
+});
+function parseList(str){
+  const t = str.trim(); if (!t) return [];
+  const parts = t.split(",").map(x=>x.trim());
+  if (parts.some(p=>!/^-?\d{1,6}$/.test(p))) return null;
+  return parts.map(Number);
+}
+$("load").onclick = ()=>{
+  const st = parseList($("inStart").value), it = parseList($("inItems").value);
+  if (!st || !it){ $("warn").textContent = "Use comma-separated ints, e.g. 4, 9"; return; }
+  if (!it.length){ $("warn").textContent = "Give at least one item to enqueue."; return; }
+  if (st.length + it.length > 6){ $("warn").textContent = "Keep it to 6 nodes total so the picture stays readable."; return; }
+  $("warn").textContent = "";
+  START = st; ITEMS = it; CASE = $("inCase").value; build(); renderJumps(); step = 0; render();
+};
+build(); renderJumps(); render();
+</script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIM XOR stepper (Spring 2021 AA-B3)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.rt{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
+.src{font:13px/1.6 ui-monospace,Menlo,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto}
+.ln{display:flex;white-space:pre;padding:0 8px 0 0;border-left:3px solid transparent}
+.ln .g{width:22px;flex:none;text-align:center;color:var(--mute)}
+.ln.cur{background:var(--hlbg);border-left-color:var(--hl)}
+.pts{margin-left:10px;font:700 11px system-ui,sans-serif;color:var(--ok);background:var(--okbg);border-radius:4px;padding:0 5px;align-self:center}
+.piles{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.pile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 6px;border-radius:8px;border:2px solid transparent}
+.pile.on{border-color:var(--hl);background:var(--hlbg)}
+.pile.done{opacity:.55}
+.stones{display:flex;flex-wrap:wrap-reverse;width:58px;gap:2px;justify-content:center}
+.st{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.pile .lb{font:700 14px ui-monospace,Menlo,monospace}
+.pile .ix{font-size:11px;color:var(--mute)}
+table.bin{border-collapse:collapse;font:14px ui-monospace,Menlo,monospace;margin-top:4px}
+table.bin td,table.bin th{border:1px solid var(--line);padding:2px 0;text-align:center;width:30px}
+table.bin th{color:var(--mute);font:600 11px system-ui,sans-serif}
+table.bin td.nm{width:auto;padding:0 8px;text-align:left;font:13px system-ui,sans-serif;color:var(--mute);white-space:nowrap}
+table.bin td.dec{width:auto;padding:0 8px;text-align:right;font-weight:700}
+table.bin tr.cur td{background:var(--hlbg)}
+table.bin tr.res td{border-top:2px solid var(--ink);font-weight:700}
+table.bin td.one{color:var(--ink);font-weight:700}
+table.bin td.zero{color:var(--mute)}
+table.bin td.flip{background:var(--okbg)!important;color:var(--ok)}
+table.bin tr.dim{opacity:.3}
+.rb{display:flex;align-items:flex-start;gap:8px;padding:4px 0;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.rb:last-child{border-bottom:none}
+.rb .ic{width:18px;flex:none;text-align:center}
+.rb .p{margin-left:auto;font-weight:700;white-space:nowrap}
+.rb.got{color:var(--ink)}
+.rb.got .ic,.rb.got .p{color:var(--ok)}
+.rb.now{background:var(--okbg);border-radius:5px;padding:4px 6px;margin:0 -6px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps,.presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button,.presets button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>canWinNIM: XOR all the piles</h1>
+  <div class="sub">Spring 2021 · Algorithms &amp; Analysis Tools · Part B · Q3 (10 pts, Bitwise Operators). Return 1 if the XOR of all piles ≠ 0, else 0.</div>
+
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Answer-key code <span class="rt">10 pts</span></h2>
+    <div class="src" id="src"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Piles <span class="rt" id="resH"></span></h2>
+    <div class="piles" id="piles"></div>
+    <table class="bin" id="bin"></table>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">End</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Grading rubric <span class="rt" id="score"></span></h2>
+    <div id="rubric"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try other piles</h2>
+    <div class="presets" id="presets"></div>
+    <div class="row">
+      <label>pile sizes (1 to 6 piles, 0–63)<input id="inP" value="3 4 5" style="width:200px"></label>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  {t:"int canWinNIM(int piles[], int numPiles) {"},
+  {t:"    int res = 0;", pts:"1 pt"},
+  {t:"    for (int i=0; i<numPiles; i++)", pts:"3 pts"},
+  {t:"        res ^= piles[i];", pts:"4 pts"},
+  {t:"    return res != 0;", pts:"2 pts"},
+  {t:"}"}
+];
+const RUBRIC = [
+  {id:'init', p:1, t:'Initialize res = 0'},
+  {id:'loop', p:3, t:'Loop over all numPiles piles'},
+  {id:'xor', p:4, t:'XOR each pile into res (^=)'},
+  {id:'ret', p:2, t:'Return 1/0: res != 0 (just "return res" gets 1 pt)'}
+];
+const PRESETS = [[3,4,5],[3,5,6],[1,1],[7],[1,2,3,4],[0,0]];
+const $ = id => document.getElementById(id);
+let steps = [], cur = 0, P = [], BITS = 3;
+const bin = v => v.toString(2).padStart(BITS, '0');
+
+function build(piles){
+  P = piles; BITS = Math.max(1, ...piles.map(v => v.toString(2).length)); steps = [];
+  let res = 0;
+  const snap = o => steps.push(Object.assign({res}, o));
+  snap({lines:[], cp:'Start', title:`Piles: ${piles.join(', ')}`,
+    html:`<div class="rule"><b>XOR (^) works bit by bit:</b> a bit of the result is 1 when the two bits differ, 0 when they match. So for a whole list, a result bit is 1 when that column has an <b>odd</b> number of 1s.</div>
+    <p>The question gives you the rule: the current player wins exactly when the XOR of all piles is not 0. You only have to compute it.</p>`});
+  snap({lines:[1], earn:'init', title:'res = 0',
+    html:`<p>0 is the identity for XOR: 0 ^ x = x. So start there, like starting a sum at 0.</p>`});
+  piles.forEach((v, i) => {
+    const before = res; res ^= v;
+    snap({lines:[2,3], on:i, before, earn: i === 0 ? 'loop' : undefined, earn2: i === 0 ? 'xor' : undefined, cp:`pile ${i}`,
+      title:`res = ${before} ^ ${v} = ${res}`,
+      html:`<p>${bin(before)} ^ ${bin(v)} = <b>${bin(res)}</b>. Green bits are where piles[${i}] has a 1, so that bit of res flipped.</p>`});
+  });
+  const win = res !== 0;
+  snap({lines:[4], earn:'ret', cp:'Return', done:true, title:`return ${res} != 0 → ${win ? 1 : 0}`,
+    html:`<p>XOR of all piles = <b>${res}</b> → the current player ${win ? '<b>can win</b>: returns 1' : '<b>loses</b> with best play: returns 0'}.</p>
+    <div class="trap"><code>return res;</code> would return ${res}${res > 1 ? ', not 1' : ''}. The question asks for exactly 1 or 0, so that only gets 1 of the 2 pts. <code>res != 0</code> is 1 or 0 in C.</div>` +
+    (win ? `<div class="rule">Bonus (not asked): a winning move makes the XOR 0. For example, change a pile p to p ^ ${res} when that's smaller: ${piles.map((p,k) => (p ^ res) < p ? `pile ${k}: ${p} → ${p ^ res}` : null).filter(Boolean).join(', ')}.</div>` : '')});
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], n = P.length;
+  $('src').innerHTML = CODE.map((c,k) => `<div class="ln${s.lines.includes(k) ? ' cur' : ''}"><span class="g">${s.lines[0] === k ? '▶' : ''}</span>${c.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}${c.pts ? `<span class="pts">${c.pts}</span>` : ''}</div>`).join('');
+  const doneUpTo = s.done ? n : s.on === undefined ? -1 : s.on;
+  $('piles').innerHTML = P.map((v,i) => `<div class="pile${s.on === i ? ' on' : ''}${i < doneUpTo || (s.done) ? ' done' : ''}"><div class="stones">${'<span class="st"></span>'.repeat(Math.min(v, 20))}${v > 20 ? '…' : ''}</div><div class="lb">${v}</div><div class="ix">piles[${i}]</div></div>`).join('');
+  const hdr = `<tr><th></th>${Array.from({length:BITS}, (_,b) => `<th>${2 ** (BITS-1-b)}</th>`).join('')}<th></th></tr>`;
+  const row = (nm, v, cls, flipMask) => `<tr class="${cls}"><td class="nm">${nm}</td>${bin(v).split('').map((c,b) => `<td class="${c === '1' ? 'one' : 'zero'}${flipMask && (flipMask >> (BITS-1-b)) & 1 ? ' flip' : ''}">${c}</td>`).join('')}<td class="dec">${v}</td></tr>`;
+  let t = hdr + P.map((v,i) => row(`piles[${i}]`, v, s.on === i ? 'cur' : (i <= doneUpTo ? '' : 'dim'))).join('');
+  t += row('res', s.res, 'res', s.on !== undefined ? P[s.on] : 0);
+  $('bin').innerHTML = t;
+  $('resH').textContent = `res = ${s.res}`;
+  const got = new Set(steps.slice(0, cur+1).flatMap(x => [x.earn, x.earn2]).filter(Boolean));
+  $('rubric').innerHTML = RUBRIC.map(r => `<div class="rb${got.has(r.id) ? ' got' : ''}${s.earn === r.id || s.earn2 === r.id ? ' now' : ''}"><span class="ic">${got.has(r.id) ? '✓' : '○'}</span><span>${r.t}</span><span class="p">${r.p} pt${r.p > 1 ? 's' : ''}</span></div>`).join('');
+  $('score').textContent = `${RUBRIC.reduce((a,r) => a + (got.has(r.id) ? r.p : 0), 0)} / 10`;
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+function runInput(){
+  const v = $('inP').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if (!v.length || v.length > 6){ $('err').textContent = 'Use 1 to 6 piles.'; return; }
+  if (v.some(x => !Number.isInteger(x) || x < 0 || x > 63)){ $('err').textContent = 'Pile sizes 0 to 63.'; return; }
+  $('err').textContent = ''; build(v);
+}
+$('run').onclick = runInput;
+$('inP').addEventListener('keydown', e => { if (e.key === 'Enter') runInput(); });
+$('presets').innerHTML = PRESETS.map((p,k) => `<button data-k="${k}">${p.join(' ')} → ${p.reduce((a,b) => a ^ b, 0) ? 'win' : 'lose'}</button>`).join('');
+$('presets').querySelectorAll('button').forEach(b => b.onclick = () => { $('inP').value = PRESETS[+b.dataset.k].join(' '); runInput(); });
+
+build([3,4,5]);
+</script>
+</body>
+</html>

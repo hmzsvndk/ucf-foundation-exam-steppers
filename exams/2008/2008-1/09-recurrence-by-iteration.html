@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recurrence by Iteration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the call chain unrolled level by level, each level paying "+1", next to the key's iteration lines
+   PICTURE: rows of call boxes (n, n/2, n/4 … 1), one per level, with the work tally beside each row
+   COLOUR and TYPE: white paper, blue-black ink, red pen for points; STIX for math, mono for code
+   LAYOUT: one narrow column: code, call levels, iteration lines, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--blue:light-dark(#1b3fbf,#8aa6ff);--hi:light-dark(#fff4d6,#2c2716);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri,button.on{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{font-size:14px;min-height:40px}
+.paper{background:var(--paper);border-radius:14px;padding:14px;box-shadow:0 8px 24px -16px #0004}
+pre{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--bg);font:13.5px/1.5 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 4px;border-radius:4px;opacity:.5}pre span.on{opacity:1;background:var(--hi);font-weight:600}
+.levels{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.lv{display:grid;grid-template-columns:44px minmax(0,1fr) 92px;gap:8px;align-items:center;transition:opacity .2s}
+.lv.dim{opacity:.18}
+.lv .k{font:13px "JetBrains Mono",monospace;color:var(--mute)}
+.lv .boxes{display:flex;gap:3px;flex-wrap:nowrap;justify-content:center}
+.cb{flex:0 1 auto;min-width:0;padding:5px 7px;border:1.6px solid var(--ink);border-radius:6px;font:600 13px "JetBrains Mono",monospace;background:var(--paper);white-space:nowrap;overflow:hidden;text-align:center}
+.lv.cur .cb{background:var(--hi);border:2.6px solid var(--red)}
+.lv.base .cb{border-style:double;border-width:3px}
+.lv .w{font:14px "JetBrains Mono",monospace;text-align:right;color:var(--red);white-space:nowrap}
+.tot{display:flex;justify-content:space-between;border-top:1.5px solid var(--ink);padding-top:6px;font:600 15px "JetBrains Mono",monospace}
+.math{border-top:1px solid var(--rule);padding-top:8px}
+.ml{display:flex;justify-content:space-between;gap:10px;font:600 18px/1.9 "STIX Two Text",serif;color:var(--blue);padding:0 6px;border-radius:6px;overflow-x:auto;white-space:nowrap}
+.ml.now{background:var(--hi)}
+.ml small{color:var(--red);font:700 13px "Atkinson Hyperlegible";flex:none}
+sup,sub{font-size:.65em}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red);background:transparent}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+select{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+@media(max-width:520px){.lv{grid-template-columns:30px minmax(0,1fr) 70px}.cb{padding:4px 4px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.lv{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Recurrence for modpower, solved by iteration</h1>
+  <p class="sub">FE Summer 2008 · Part B · Q3 (12 pts). Blue = what you write, red = points from the key.</p>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="paper">
+    <pre id="code"></pre>
+    <div class="levels" id="levels"></div>
+    <div class="math" id="math"></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>Try a different n</summary>
+    <div class="grid"><label>n for the picture<select id="inN"></select></label></div>
+    <p class="sub" id="real"></p>
+  </details>
+
+  <details>
+    <summary>Notes on the key</summary>
+    <p>Line 4 calls <span class="mono">power(...)</span>; it means <span class="mono">modpower(...)</span>, otherwise there's no recursion to analyse.</p>
+    <p>The key's point labels add to 13 while the question says 12. Don't worry about it: just write every line.</p>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=[
+ ['','int modpower(int a, int n, int mod) {'],
+ ['b','  if (n == 0) return 1;'],
+ ['b','  if (n == 1) return a%mod;'],
+ ['r','  answer = modpower(a, n/2, mod);'],
+ ['c','  if (n%2 == 0)'],
+ ['c','    return (answer*answer)%mod;'],
+ ['c','  else'],
+ ['c','    return (answer*answer*a)%mod;'],
+ ['','}']];
+const CODE2=[...CODE.slice(0,3),['r','  answer = modpower(a,n/2,mod) * modpower(a,n/2,mod);'],['c','  return answer % mod;'],['','}']];
+const T=x=>`T(${x})`,P=k=>k===0?'n':k===1?'n/2':`n/${2**k}`;
+let mode='one',N=16,cur=0,steps=[];
+
+function gen(){
+  const two=mode==='two',L=Math.log2(N);
+  if(!two)return [
+   {code:'b',lv:[],ml:0,t:'Lines 2–3: base cases',x:'<p>n = 0 or 1 returns right away: constant time. So T(1) = 1 (a constant).</p>'},
+   {code:'r',lv:[0,1],ml:0,t:'Line 4: ONE recursive call, on n/2',x:`<p>The call is made <b>once</b> and saved in <span class="mono">answer</span>. Lines 6 and 8 reuse the variable; they don't call again.</p><p>So the recursive cost is <b>T(n/2)</b>, not 2T(n/2).</p>`},
+   {code:'c',lv:[0,1],ml:1,pts:'3 pts',t:'Lines 5–8: constant work → +1',x:'<p>A %, a compare, two multiplies: same cost for any n. Call it O(1) = 1.</p>'},
+   {code:'',lv:[0,1,2],ml:2,pts:'1 pt',t:'Iterate once: plug in T(n/2)',x:`<p>Use the recurrence on n/2: <span class="mono">T(n/2) = T(n/4) + 1</span>. Substitute it in: one more +1.</p>`},
+   {code:'',lv:[0,1,2,3],ml:3,pts:'2 pts',t:'Iterate again',x:'<p>T(n/4) = T(n/8) + 1. Now there are three 1s: one per level.</p>'},
+   {code:'',lv:'all',ml:4,pts:'3 pts',t:'Spot the pattern after k steps',x:'<p>After k substitutions: the argument is n/2<sup>k</sup> and you have added k ones.</p>'},
+   {code:'',lv:'all',base:1,ml:5,pts:'2 pts',t:'Stop at the base case: n/2<sup>k</sup> = 1',x:`<p>Solve for k: n = 2<sup>k</sup> ⇒ k = log₂ n. For n = ${N}: k = ${L}.</p>`},
+   {code:'',lv:'all',base:1,tot:1,ml:6,pts:'2 pts',t:'Substitute k = log₂ n',x:`<p>T(n) = T(1) + log₂ n = 1 + log₂ n = <b class="r">O(log n)</b>.</p><p>Check with n = ${N}: ${L+1} levels × 1 = ${L+1} = 1 + log₂ ${N}. ✓</p>`}];
+  return [
+   {code:'b',lv:[],ml:0,t:'Same base cases',x:'<p>Still constant: T(1) = 1.</p>'},
+   {code:'r',lv:[0,1],ml:0,t:'Line 4 now calls TWICE',x:'<p>Writing the call twice instead of saving it in a variable doubles the calls at every level.</p>'},
+   {code:'c',lv:[0,1],ml:1,t:'Recurrence: T(n) = 2T(n/2) + 1',x:'<p>Two subproblems of size n/2, plus constant work.</p>'},
+   {code:'',lv:[0,1,2],ml:2,t:'Iterate once',x:'<p>2T(n/2) = 2(2T(n/4) + 1) = 4T(n/4) + 2.</p>'},
+   {code:'',lv:[0,1,2,3],ml:3,t:'Iterate again',x:'<p>4T(n/4) = 4(2T(n/8) + 1) = 8T(n/8) + 4.</p>'},
+   {code:'',lv:'all',ml:4,t:'Pattern after k steps',x:'<p>Coefficient 2<sup>k</sup>, and the added terms 1 + 2 + … + 2<sup>k−1</sup> = 2<sup>k</sup> − 1.</p>'},
+   {code:'',lv:'all',base:1,ml:5,t:'Stop at n/2<sup>k</sup> = 1 → 2<sup>k</sup> = n',x:'<p>Same stopping point, but now 2<sup>k</sup> = n multiplies T(1).</p>'},
+   {code:'',lv:'all',base:1,tot:1,ml:6,t:'T(n) = n + n − 1 = O(n)',x:`<p>The bottom level alone has n calls. One copied call turned O(log n) into <b class="r">O(n)</b>.</p>`}];}
+
+const ML1=[`T(n) = T(n/2) + 1`,`= T(n/4) + 1 + 1`,`= T(n/8) + 1 + 1 + 1`,`= T(n/2<sup>k</sup>) + k`,`n/2<sup>k</sup> = 1 ⇒ n = 2<sup>k</sup>, k = log₂ n`,`T(n) = T(1) + log₂ n = 1 + log₂ n = O(log n)`];
+const ML2=[`T(n) = 2T(n/2) + 1`,`= 4T(n/4) + 2 + 1`,`= 8T(n/8) + 4 + 2 + 1`,`= 2<sup>k</sup>T(n/2<sup>k</sup>) + 2<sup>k</sup> − 1`,`n/2<sup>k</sup> = 1 ⇒ 2<sup>k</sup> = n`,`T(n) = n·T(1) + n − 1 = O(n)`];
+const PTS=['3 pts','1 pt','2 pts','3 pts','2 pts','2 pts'];
+
+function render(){
+  const s=steps[cur],two=mode==='two',L=Math.log2(N);
+  $('tabs').innerHTML=`<button data-m="one" class="${two?'':'on'}">Exam code: 1 call</button><button data-m="two" class="${two?'on':''}">Contrast: 2 calls</button>`;
+  $('code').innerHTML=(two?CODE2:CODE).map(([t,l])=>`<span class="${t&&t===s.code?'on':''}">${l.replace(/</g,'&lt;')}</span>`).join('');
+  const show=s.lv==='all'?Array.from({length:L+1},(_,i)=>i):s.lv;
+  let rows='';
+  for(let k=0;k<=L;k++){const cnt=two?2**k:1,sz=N/2**k,vis=show.includes(k);
+    const boxes=cnt>16?`<div class="cb">${cnt} × (${sz})</div>`:Array.from({length:cnt},()=>`<div class="cb">${two&&cnt>4?sz:`mp(${sz})`}</div>`).join('');
+    rows+=`<div class="lv ${vis?'':'dim'} ${vis&&k===Math.max(...show)&&!s.tot?'cur':''} ${k===L?'base':''}"><span class="k">k=${k}</span><div class="boxes">${boxes}</div><span class="w">${cnt} × 1 = ${cnt}</span></div>`;}
+  if(s.tot){const tot=two?2**(L+1)-1:L+1;rows+=`<div class="tot"><span>total work, n = ${N}</span><span class="r">${tot}</span></div>`}
+  $('levels').innerHTML=show.length?rows:'<p class="sub">Read the code first →</p>';
+  const ml=two?ML2:ML1;
+  $('math').innerHTML=ml.slice(0,s.ml).map((l,i)=>`<div class="ml ${i===s.ml-1?'now':''}"><span>${l}</span><small>${two?'':PTS[i]}</small></div>`).join('')||'<div class="ml"><span>&nbsp;</span></div>';
+  $('rule').innerHTML=`<h2>${s.t}</h2>${s.x}${s.pts&&!two?`<p class="r">Key: ${s.pts}</p>`:''}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  $('cnt').textContent=`Step ${cur+1} of ${steps.length}`;
+  $('jumps').innerHTML=two?'':steps.map((x,i)=>x.pts?`<button data-i="${i}" class="${i===cur?'on':''}">Line ${x.ml} (${x.pts})</button>`:'').join('');
+  const calls=two?2**(L+1)-1:L+1;
+  $('real').textContent=`Running the ${two?'2-call':'exam'} version with n = ${N} makes ${calls} calls (counting down to n = 1).`;}
+
+const build=()=>{steps=gen();cur=Math.min(cur,steps.length-1);render()};
+$('inN').innerHTML=[4,8,16,32,64].map(v=>`<option${v===N?' selected':''}>${v}</option>`).join('');
+$('inN').addEventListener('change',e=>{N=+e.target.value;build()});
+const go=d=>{cur=Math.max(0,Math.min(steps.length-1,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;cur=0;build()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+build();
+}
+</script>
+</body>
+</html>

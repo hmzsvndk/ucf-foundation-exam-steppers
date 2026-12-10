@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Linked Queue Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the exam's box-and-arrow linked list, redrawn after every command and every line of dequeue.
+   PICTURE: nodes as data|next boxes joined by arrows, front/rear/t pointers tagged in red, freed nodes struck out.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for code/data, Plex Sans for text.
+   LAYOUT: part tabs + checkpoints, code | list, step card, try-your-own commands. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input{font:inherit;color:inherit}
+.tabs,.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tab{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:none;border-radius:6px;cursor:pointer;font-weight:600}
+.tab.on{background:var(--ink);color:var(--bg)}
+.chip{min-height:38px;padding:0 10px;border:1px solid var(--line);background:var(--soft);border-radius:19px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font-style:normal;color:var(--red);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 0;font:13.5px/1.7 "IBM Plex Mono",monospace;overflow-x:auto;align-self:start}
+.code div{display:flex;gap:10px;padding:0 12px;white-space:pre}
+.code div span:first-child{flex:1}
+.code .h{background:var(--hl)}
+.code .tg{color:var(--red);font-weight:600;font-family:"IBM Plex Sans",sans-serif;font-size:12.5px}
+.cmds{display:flex;flex-wrap:wrap;gap:6px}
+.cmd{border:2px solid var(--ink);border-radius:5px;padding:4px 10px;font:14px "IBM Plex Mono",monospace}
+.cmd.done{background:var(--ink);color:var(--bg)}.cmd.now{background:var(--hl)}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:6px}
+.ll{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px 0;padding:6px 0}
+.cell{display:flex;flex-direction:column;align-items:center}
+.node{display:flex;border:2px solid var(--ink);height:44px;background:var(--bg)}
+.node .dv{min-width:44px;display:grid;place-items:center;font:600 16px "IBM Plex Mono",monospace;padding:0 6px}
+.node .nx{width:24px;border-left:2px solid var(--ink);position:relative}
+.node .nx.nul::before,.node .nx.nul::after{content:"";position:absolute;left:2px;right:2px;top:50%;border-top:2px solid var(--ink);transform:rotate(55deg)}
+.node .nx.nul::after{transform:rotate(-55deg)}
+.node.hl{background:var(--hl)}
+.node.fr{border-color:var(--red);opacity:.55}.node.fr .dv{text-decoration:line-through;color:var(--red)}
+.node.det{border-style:dashed}
+.arr{margin-top:12px;padding:0 4px;font:18px "IBM Plex Mono",monospace}
+.tags{display:flex;flex-direction:column;align-items:center;margin-top:4px;min-height:18px}
+.tags span{font:600 12.5px "IBM Plex Mono",monospace;color:var(--red);line-height:1.3}
+.tags span::before{content:"↑ "}
+.nulls{font:14px "IBM Plex Mono",monospace;margin-top:8px;color:var(--red)}
+.dbox{margin-top:12px;font:16px "IBM Plex Mono",monospace}
+.dbox b{color:var(--red)}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0 0}
+.trap{margin-top:10px;padding:8px 12px;border-left:4px solid var(--red);background:var(--soft);font-size:15px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.bug{margin-top:16px;padding:12px 16px;border-left:4px solid var(--red);background:var(--soft)}
+.bug h3{margin:0 0 6px;font-size:17px}.bug ul{margin:0;padding-left:20px}.bug code{font-family:"IBM Plex Mono",monospace;font-size:14px}
+.mine{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.mine.on{display:flex}
+.mine input{min-height:44px;width:min(28em,100%);font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.mine span{font-size:14px;color:var(--mut)}
+</style></head><body>
+<div class="band">
+  <h1>Q5 Queue as a linked list</h1>
+  <p class="sub">Enqueue adds at rear and dequeue removes at front. Step through (a) the commands and (b) every line of dequeue. ← → keys work too.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="mine" id="mine"><input id="mc" value="enqueue 5, enqueue 8, dequeue, dequeue, dequeue, enqueue 9" aria-label="commands"><span>commands separated by commas</span></div>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="code" id="code"></div>
+    <div class="panel"><div class="gt" id="lt"></div><div id="vis"></div></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="trap" id="trap"></div>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+  <div class="bug"><h3>Fixes to the key's dequeue (write the version shown here)</h3><ul>
+    <li><code>if (front == NULL)</code> is wrong: <code>front</code> is a <code>struct node **</code>, so it's never NULL. Test <code>*front == NULL</code>.</li>
+    <li>Save the old front in <code>t</code> and <code>free(t)</code>, or the removed node leaks.</li>
+    <li>Use the full types: <code>struct node **front, struct node **rear, int *d</code>.</li></ul></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DQ=[["void dequeue(struct node **front,",""],["             struct node **rear, int *d)",""],["{",""],["    struct node *t;",""],["    if (*front == NULL)","1 pt"],["        *d = -55;",""],["    else {",""],["        t = *front;","3 pts"],["        *d = t->data;",""],["        *front = t->next;",""],["        free(t);",""],["        if (*front == NULL)","3 pts"],["            *rear = NULL;",""],["    }",""],["}",""]];
+const EQ=[["/* enqueue x: add at the rear */",""],["n = malloc(sizeof(struct node));",""],["n->data = x;  n->next = NULL;",""],["if (*rear == NULL) *front = n;",""],["else (*rear)->next = n;",""],["*rear = n;",""],["",""],["/* dequeue: remove at the front */",""],["d = front->data;",""],["front = front->next;",""],["if (front == NULL) rear = NULL;",""]];
+/* state: {q:[vals], fr:bool front→q[0], re:"last"|"null"|"dangle", det:{v,cls}, t:"det"|0|null, hl:[i], d} */
+const S=(q,o={})=>({q:[...q],fr:o.fr??q.length>0,re:o.re??(q.length?"last":"null"),det:o.det,t:o.t,hl:o.hl||[],d:o.d});
+function cmdsFrames(cmds,partA){const F=[];let q=[],out=[];
+  F.push({st:S(q),i:-1,code:[],t:"Empty queue",txt:"front = rear = NULL."});
+  cmds.forEach((c,i)=>{
+    if(c.op==="e"){q.push(c.v);F.push({st:S(q,{hl:[q.length-1]}),i,code:[1,2,3,4,5],t:`enqueue ${c.v}`,txt:q.length===1?`The queue was empty, so ${c.v} becomes both front and rear.`:`New node ${c.v} is linked after the old rear, and rear moves to it. front doesn't change.`})}
+    else{if(!q.length){out.push(-55);F.push({st:S(q,{d:-55}),i,code:[8],t:"dequeue on an empty queue",txt:"Nothing to remove, so d = −55."})}
+      else{const v=q.shift();out.push(v);F.push({st:S(q,{det:{v,cls:"fr"},d:v}),i,code:[8,9,10],t:`dequeue → ${v}`,txt:`${v} was at the front (first in, first out). front moves to ${q.length?q[0]:"NULL"}${q.length?"":", so rear must become NULL too"}.`})}}});
+  const last=F[F.length-1];
+  F.push({...last,st:S(q),code:[],t:partA?"Answer (a)":"Final state",txt:`front → ${q.length?q.join(" → ")+" → NULL":"NULL"}; rear → ${q.length?q[q.length-1]:"NULL"}. Values dequeued: ${out.join(", ")||"none"}.`,pt:partA?"3 pts":""});
+  return F}
+function dqFrames(q0,label,pt){const F=[],q=[...q0];
+  F.push({st:S(q),code:[0,1],t:`${label}: call dequeue(&front, &rear, &d)`,txt:q.length?`Queue: ${q.join(" → ")}. We pass the ADDRESSES of front and rear, so the function can change them.`:"The queue is empty: front = rear = NULL."});
+  F.push({st:S(q),code:[4],t:"Is the queue empty?",txt:`*front is ${q.length?"the node "+q[0]:"NULL"}.`});
+  if(!q.length){F.push({st:S(q,{d:-55}),code:[5],t:"Empty → d = −55",txt:"The main program sees −55 in d. Nothing else changes.",pt});return F}
+  F.push({st:S(q,{t:0,hl:[0]}),code:[7],t:"Save the front node",txt:`t = *front, so t points at ${q[0]}. We need t to free it after front moves on.`});
+  F.push({st:S(q,{t:0,hl:[0],d:q[0]}),code:[8],t:"Copy the data out",txt:`*d = t->data = ${q[0]}.`});
+  const v=q.shift();
+  F.push({st:S(q,{t:"det",det:{v,cls:"det"},d:v,fr:q.length>0,re:q.length?"last":"dangle"}),code:[9],t:"Move front forward",txt:q.length?`*front = t->next, so front now points at ${q[0]}. Node ${v} is unlinked.`:`*front = t->next = NULL. But rear still points at node ${v}!`});
+  F.push({st:S(q,{det:{v,cls:"fr"},d:v,fr:q.length>0,re:q.length?"last":"dangle"}),code:[10],t:`free(t)`,txt:q.length?`Node ${v} is returned to memory.`:`Node ${v} is freed, so rear is now a dangling pointer to freed memory.`});
+  F.push({st:S(q,{det:{v,cls:"fr"},d:v,fr:q.length>0,re:q.length?"last":"dangle"}),code:[11],t:"Did the queue become empty?",txt:q.length?`*front isn't NULL, so rear stays at ${q[q.length-1]}. Done.`:"*front == NULL → yes, so fix rear.",pt:q.length?pt:"",
+    tr:q.length?"":"Without the next line, the next enqueue does (*rear)->next = n on freed memory, and front stays NULL, so the new node is lost."});
+  if(!q.length)F.push({st:S(q,{d:v}),code:[12],t:"*rear = NULL",txt:"front = rear = NULL. The queue is properly empty again.",pt});
+  return F}
+const parse=s=>s.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean).map(x=>{const m=x.match(/^(enqueue|e)\s+(-?\d+)$/);if(m)return{op:"e",v:+m[2]};if(/^(dequeue|d)$/.test(x))return{op:"d"};return null});
+const PA=[50,35,15,null,70,20].map(v=>v===null?{op:"d"}:{op:"e",v});
+const TABS=[["a","a) Draw the queue · 3 pts"],["b","b) dequeue code · 7 pts"],["m","Your own commands"]];
+let mode="a",F=[],cur=0,cmds=PA;
+function load(){if(mode==="a"){cmds=PA;F=cmdsFrames(PA,1)}else if(mode==="b"){F=[...dqFrames([],"Empty queue","1 pt").map(f=>({...f,g:0})),...dqFrames([35,15,70,20],"General case","3 pts").map(f=>({...f,g:1})),...dqFrames([20],"Single node","3 pts").map(f=>({...f,g:2}))]}
+  else{const c=parse($("mc").value);cmds=c.every(Boolean)&&c.length&&c.length<=20?c:[];F=cmds.length?cmdsFrames(cmds,0):[]}cur=0}
+function vis(f){const s=f.st;let h="";
+  if(f.i!==undefined)h+=`<div class="gt">commands</div><div class="cmds" style="margin-bottom:12px">${cmds.map((c,i)=>`<span class="cmd ${i<f.i?"done":i===f.i?"now":""}">${c.op==="e"?"enqueue "+c.v:"dequeue"}</span>`).join("")}</div>`;
+  h+=`<div class="ll">`;
+  if(s.det){const tg=[];if(s.t==="det")tg.push("t");if(s.re==="dangle")tg.push("rear (dangling)");
+    h+=`<div class="cell"><div class="node ${s.det.cls}"><span class="dv">${esc(s.det.v)}</span><span class="nx"></span></div><div class="tags">${tg.map(t=>`<span>${t}</span>`).join("")}</div></div><span class="arr" style="opacity:.4">⇢</span>`}
+  s.q.forEach((v,i)=>{const tg=[];if(i===0&&s.fr)tg.push("front");if(s.t===i)tg.push("t");if(i===s.q.length-1&&s.re==="last")tg.push("rear");
+    h+=`<div class="cell"><div class="node${s.hl.includes(i)?" hl":""}"><span class="dv">${esc(v)}</span><span class="nx${i===s.q.length-1?" nul":""}"></span></div><div class="tags">${tg.map(t=>`<span>${t}</span>`).join("")}</div></div>${i<s.q.length-1?'<span class="arr">→</span>':""}`});
+  h+="</div>";
+  const nl=[];if(!s.fr)nl.push("front = NULL");if(s.re==="null")nl.push("rear = NULL");if(nl.length)h+=`<div class="nulls">${nl.join("   ")}</div>`;
+  if(s.d!==undefined)h+=`<div class="dbox">*d = <b>${esc(s.d)}</b></div>`;
+  return h}
+function render(){
+  $("tabs").innerHTML=TABS.map(([k,t])=>`<button class="tab${k===mode?" on":""}" data-k="${k}">${t}</button>`).join("");
+  $("mine").classList.toggle("on",mode==="m");
+  if(!F.length){$("vis").innerHTML="";$("code").innerHTML="";$("chips").innerHTML="";$("st").textContent="Check the commands";$("txt").textContent="Use enqueue N or dequeue, separated by commas (up to 20).";$("pts").style.display="none";$("trap").style.display="none";return}
+  const f=F[cur],C=mode==="b"?DQ:EQ;
+  $("chips").innerHTML=mode==="b"?["Empty queue · 1 pt","General case · 3 pts","Single node · 3 pts"].map((t,g)=>`<button class="chip${f.g===g?" on":""}" data-g="${g}">${t.replace(/· (.*)/,"<em>$1</em>")}</button>`).join(""):"";
+  $("code").innerHTML=C.map(([l,t],i)=>`<div class="${f.code.includes(i)?"h":""}"><span>${esc(l)||" "}</span><span class="tg">${t}</span></div>`).join("");
+  $("vis").innerHTML=vis(f);$("lt").textContent=mode==="b"?"the queue in memory":"queue after this command";
+  $("st").textContent=f.t;$("txt").textContent=f.txt;$("pts").textContent=f.pt||"";$("pts").style.display=f.pt?"":"none";
+  $("trap").textContent=f.tr?"Why it matters: "+f.tr:"";$("trap").style.display=f.tr?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===F.length-1;
+  const own=mode==="b"?F.filter(x=>x.g===f.g):F;$("ctr").textContent=`step ${own.indexOf(f)+1} of ${own.length}`}
+const go=i=>{cur=Math.max(0,Math.min(F.length-1,i));render()};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){mode=b.dataset.k;load();render()}});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b)go(F.findIndex(f=>f.g===+b.dataset.g))});
+$("mc").addEventListener("input",()=>{load();render()});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+document.addEventListener("keydown",e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+load();render();
+}
+</script>
+</body></html>

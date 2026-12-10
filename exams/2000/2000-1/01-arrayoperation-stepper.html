@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayOperation Stepper</title>
+<meta name="claude:search" content="Interactive step-through of a nested-loop array procedure from a data structures exam, where each pass overwrites X[i] with the current sum of the whole array. Next and Back buttons step one line at a time with the array drawn like the exam's answer boxes, the pseudocode highlighted, and a shortcut chain for the totals. Includes the all-m symbolic case, the equal-neighbors relationship, and an input to trace your own array.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the exam's own answer sheet: Courier boxes, "Array X / Position" table, graded in red pen
+   PICTURE the live answer-box table with i and j pointers, the sum building under it
+   COLOUR paper white, ink black, red pen for writes, pencil blue for the j scan
+   TYPE Courier Prime for code and boxes + Inter for explanations
+   LAYOUT laptop: stage left, code right; phone: title, boxes, controls, code */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141518);--ink:light-dark(#111111,#ececec);--mute:light-dark(#5b5e66,#a3a7b0);--line:light-dark(#111111,#d9d9d9);--soft:light-dark(#f3f3f1,#1e2024);--red:light-dark(#c8231a,#ff6b5e);--blue:light-dark(#1d4fc4,#83a8ff);--redbg:light-dark(#fde9e7,#3a1d1b);--bluebg:light-dark(#e6eeff,#1b2440);--ok:light-dark(#17803d,#5fd08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+code,.mono{font-family:"Courier Prime",Courier,monospace}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-bottom:0}
+h1{font:700 clamp(28px,4vw,40px)/1.05 "Courier Prime",monospace;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.modes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;padding:0 14px;min-height:44px;cursor:pointer;font-weight:600;font-size:15px}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.own{display:flex;gap:6px}
+.own input{width:11em;min-height:44px;border:2px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;background:var(--bg);font-family:"Courier Prime",monospace}
+.own button{min-height:44px;border:2px solid var(--line);border-radius:8px;background:var(--soft);padding:0 14px;font-weight:600;cursor:pointer}
+.err{color:var(--red);font-size:14px;width:100%;text-align:right;min-height:0;margin:0}
+</style>
+<header class="band top wrap">
+  <div>
+    <h1>ArrayOperation()</h1>
+    <p class="sub" id="sub">FE Q1 · X[1..6] = 1 3 1 2 1 2 · each pass writes the current total into X[i]</p>
+  </div>
+  <div class="modes">
+    <div class="seg" role="group" aria-label="Which array">
+      <button id="mA" aria-pressed="true">(a) Exam</button>
+      <button id="mB" aria-pressed="false">(b) All m</button>
+    </div>
+    <form class="own" id="ownF">
+      <input id="ownI" aria-label="Your own array" placeholder="e.g. 2 2 5 1" inputmode="numeric">
+      <button type="submit">Trace</button>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;padding-top:20px}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{border:2px solid var(--line);border-radius:10px;padding:18px clamp(12px,2vw,22px)}
+.tblw{overflow-x:auto;padding-bottom:4px}
+.tbl{display:grid;border:2px solid var(--line);font-family:"Courier Prime",monospace;min-width:300px}
+.tbl>div{border-left:1px solid var(--line);display:flex;align-items:center;justify-content:center;text-align:center;font-variant-numeric:tabular-nums}
+.tbl .h{border-left:0;font-weight:700;font-size:clamp(15px,2.4vw,19px);justify-content:flex-start;padding:0 8px}
+.tbl .v{font-weight:700;font-size:clamp(15px,2.6vw,21px);height:56px;transition:background .25s}
+.tbl .p{font-size:13px;height:24px;border-top:1px solid var(--line)}
+.tbl .hp{border-left:0;justify-content:flex-start;padding:0 8px;font-size:13px;height:24px;border-top:1px solid var(--line)}
+.tbl .v.add{background:var(--bluebg);color:var(--blue)}
+.tbl .v.wr{background:var(--redbg);color:var(--red)}
+.tbl .v.done{color:var(--red)}
+.ptr{display:grid;min-width:300px;height:30px;font:700 15px "Courier Prime",monospace}
+.ptr span{text-align:center}
+.ptr .pi{color:var(--red)}.ptr .pj{color:var(--blue)}
+.vars{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0 4px;font:700 18px "Courier Prime",monospace}
+.vars b{color:var(--mute);font-weight:400}
+.msg{background:var(--soft);border-radius:8px;padding:12px 14px;min-height:5.2em;font-size:16px}
+.msg strong{color:var(--red)}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:14px}
+.ctl button{min-height:48px;padding:0 22px;border-radius:8px;border:2px solid var(--line);font-weight:700;cursor:pointer;background:var(--bg)}
+.ctl #next{background:var(--ink);color:var(--bg)}
+.ctl button:disabled{opacity:.35;cursor:default}
+.cnt{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jump button{min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font:600 14px "Courier Prime",monospace}
+.jump button.on{background:var(--red);border-color:var(--red);color:#fff}
+.jl{width:100%;font-size:13px;color:var(--mute)}
+</style>
+<main class="band wrap main" style="padding-top:20px">
+  <section class="stage" aria-label="Step-through">
+    <div class="tblw"><div class="tbl" id="tbl"></div><div class="ptr" id="ptr"></div></div>
+    <div class="vars" id="vars"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="ctl">
+      <button id="back">◀ Back</button><button id="next">Next ▶</button>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="jump" id="jump"></div>
+  </section>
+
+<style>
+.code{border:2px solid var(--line);border-radius:10px;padding:14px 0;font:15px/1.5 "Courier Prime",monospace;overflow-x:auto;margin:0;align-self:start}
+.code span{display:block;padding:0 16px;white-space:pre}
+.code span.hl{background:var(--redbg);box-shadow:inset 4px 0 var(--red)}
+</style>
+  <pre class="code" id="code" aria-label="Pseudocode"></pre>
+</main>
+
+<style>
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding-top:0}
+@media(max-width:820px){.lower{grid-template-columns:minmax(0,1fr)}}
+.card{border-top:2px solid var(--line);padding-top:12px}
+h2{font:700 20px/1.2 "Courier Prime",monospace;margin:0 0 8px}
+.chain{list-style:none;padding:0;margin:0;font:16px/1.6 "Courier Prime",monospace}
+.chain li{padding:3px 8px;border-radius:6px}
+.chain li.cur{background:var(--redbg)}
+.chain .w{color:var(--red);font-weight:700}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.ans p{margin:0 0 10px}
+.ans .q{font-weight:700}
+.ok{color:var(--ok);font-weight:700;white-space:nowrap}
+.ans code{font-weight:700}
+</style>
+<section class="band wrap lower">
+  <div class="card">
+    <h2>Shortcut: the total chain</h2>
+    <ol class="chain" id="chain"></ol>
+    <p class="note">X[i] gets the current total T. Then only X[i] changed, so the next total is T − old X[i] + T = <b>2T − old X[i]</b>. Six multiplications instead of 36 additions.</p>
+  </div>
+  <div class="card ans">
+    <h2>Answers vs key</h2>
+    <p><span class="q">(a)</span> <code>10 19 35 69 136 271</code> <span class="ok" id="okA"></span></p>
+    <p><span class="q">(b)</span> <code>6m+11m+21m+41m+81m+161m = 321m</code> <span class="ok" id="okB"></span></p>
+    <p><span class="q">(c)</span> <code>X[i+1] = 2·X[i] − old X[i+1]</code> <span class="ok">✓ correct</span><br>
+    <span class="note" style="display:block">Pass i+1 sums the array right after X[i] was written: T − old X[i] + X[i] = 2X[i] − old X[i], and old X[i] = old X[i+1]. Since old X[i+1] &lt; X[i], this also gives X[i] &lt; X[i+1] &lt; 2·X[i].</span></p>
+    <p id="pairs" class="note"></p>
+  </div>
+</section>
+
+<script>
+{
+const CODE=["procedure ArrayOperation()","  i, j, k, s, t: integer;","  i ← 0;","  while (i < n) do","    i ← i + 1;","    s ← 0;","    j ← 1;","    while (j <= n) do","      s ← X[j] + s;","      j ← j + 1;","    endwhile","    X[i] ← s;","  endwhile","endprocedure"];
+const KEY_A=[10,19,35,69,136,271];
+const $=id=>document.getElementById(id);
+let base=[1,3,1,2,1,2],sym=false,steps=[],k=0;
+const F=v=>sym?(v===1?"m":v+"m"):String(v);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+
+function run(a){
+  const X=a.slice(),n=X.length,S=[];let i=0;
+  const snap=(o)=>S.push(Object.assign({X:X.slice(),pass:0,jp:null,s:null,i:i,j:null,lines:[],msg:""},o));
+  snap({lines:[2],msg:`Start: i ← 0. Current total of the array = <strong>${F(sum(X))}</strong>. That total is what X[1] will get.`});
+  while(i<n){
+    i++;let s=0,j=1;
+    snap({i,pass:i,jp:1,j:1,s:0,lines:[4,5,6],msg:`Pass i = ${i}: s ← 0, j ← 1. The inner loop adds up the <em>whole</em> array as it is right now, including values already overwritten.`});
+    while(j<=n){
+      const b=s;s=X[j-1]+s;
+      snap({i,pass:i,jp:j,j,s,add:j,lines:[8,9],msg:`s ← X[${j}] + s = ${F(X[j-1])} + ${F(b)} = <strong>${F(s)}</strong>`+(j<i?` &nbsp;(X[${j}] is a new value from pass ${j})`:"")});
+      j++;
+    }
+    const old=X[i-1];X[i-1]=s;
+    const nx=2*s-old;
+    snap({i,pass:i,j,s,write:i,cp:i,lines:[11],old,msg:`X[${i}] ← s = <strong>${F(s)}</strong> (was ${F(old)}).`+(i<n?` Next total = 2·${F(s)} − ${F(old)} = ${F(nx)}.`:` Last write.`)});
+  }
+  snap({i,pass:n+1,s:null,lines:[13],end:true,msg:`Done. Final X = <strong>${X.map(F).join("  ")}</strong>`+(sym?`. Sum = ${X.map(F).join(" + ")} = <strong>${F(sum(X))}</strong>`:"")});
+  return S;
+}
+
+function grid(n){return `5.6em repeat(${n},minmax(2.6em,1fr))`}
+
+function draw(){
+  const st=steps[k],n=st.X.length;
+  const t=$("tbl");t.style.gridTemplateColumns=grid(n);
+  t.innerHTML=`<div class="h">Array X</div>`+st.X.map((v,x)=>{
+    const p=x+1;let c="v";
+    if(st.write===p)c+=" wr";else if(st.add===p)c+=" add";else if(p<st.pass||(st.end))c+=" done";
+    return `<div class="${c}">${F(v)}</div>`}).join("")+
+    `<div class="hp">Position</div>`+st.X.map((v,x)=>`<div class="p">${x+1}</div>`).join("");
+  const pt=$("ptr");pt.style.gridTemplateColumns=grid(n);
+  pt.innerHTML="<span></span>"+st.X.map((v,x)=>{const p=x+1,a=[];
+    if(!st.end&&st.pass===p)a.push('<b class="pi">i</b>');
+    if(st.jp===p)a.push('<b class="pj">j</b>');
+    return `<span>${a.length?"▲"+a.join(","):""}</span>`}).join("");
+  $("vars").innerHTML=`<span><b>i =</b> ${st.i}</span><span><b>j =</b> ${st.j??"–"}</span><span><b>s =</b> ${st.s==null?"–":F(st.s)}</span><span><b>total =</b> ${F(sum(st.X))}</span>`;
+  $("msg").innerHTML=st.msg;
+  $("code").innerHTML=CODE.map((l,x)=>`<span${st.lines.includes(x)?' class="hl"':""}>${l}</span>`).join("");
+  $("back").disabled=k===0;$("next").disabled=k===steps.length-1;
+  $("cnt").textContent=`step ${k+1} / ${steps.length}`;
+  for(const b of $("jump").querySelectorAll("button"))b.classList.toggle("on",+b.dataset.k===k);
+  for(const li of $("chain").children)li.classList.toggle("cur",+li.dataset.p===st.pass);
+}
+
+function setup(a,isSym,label){
+  base=a;sym=isSym;steps=run(a);k=0;
+  $("sub").textContent=`${label} · X[1..${a.length}] = ${a.map(F).join(" ")} · each pass writes the current total into X[i]`;
+  const cps=steps.map((s,x)=>[s,x]).filter(([s])=>s.cp||s.end||x0(s));
+  function x0(s){return s===steps[0]}
+  $("jump").innerHTML=`<span class="jl">Jump to the moment each box is filled:</span>`+cps.map(([s,x])=>`<button data-k="${x}">${s.cp?`X[${s.cp}]`:s.end?"End":"Start"}</button>`).join("");
+  const writes=steps.filter(s=>s.cp);
+  $("chain").innerHTML=writes.map((s,x)=>{const T=s.s,nx=2*T-s.old;return `<li data-p="${s.cp}"><span class="w">X[${s.cp}] = ${F(T)}</span>${x<writes.length-1?` → T = 2·${F(T)} − ${F(s.old)} = ${F(nx)}`:""}</li>`}).join("");
+  const fin=steps[steps.length-1].X;
+  const pairs=[];for(let p=0;p<a.length-1;p++)if(a[p]===a[p+1])pairs.push(p);
+  $("pairs").innerHTML=pairs.length?"Check (c) on this array: "+pairs.map(p=>`old X[${p+1}] = old X[${p+2}] = ${F(a[p])} → X[${p+2}] = ${F(fin[p+1])} = 2·${F(fin[p])} − ${F(a[p+1])} ✓`).join("; ")
+    :"This array has no equal neighbours, so (c) doesn't apply here. Try (b) All m, or type 2 2 5 1.";
+  draw();
+}
+
+function check(){
+  const fa=run(KEY_A.length?[1,3,1,2,1,2]:[]).pop().X;
+  $("okA").textContent=fa.join()===KEY_A.join()?"✓ simulated = key":"✗";
+  const fb=run([1,1,1,1,1,1]).pop().X;
+  $("okB").textContent=sum(fb)===321?"✓ simulated = key":"✗";
+}
+
+function mode(m){
+  $("mA").setAttribute("aria-pressed",m==="a");$("mB").setAttribute("aria-pressed",m==="b");$("err").textContent="";
+  if(m==="a")setup([1,3,1,2,1,2],false,"FE Q1 (a)");
+  else if(m==="b")setup([1,1,1,1,1,1],true,"FE Q1 (b), every X = m");
+}
+
+$("mA").onclick=()=>mode("a");
+$("mB").onclick=()=>mode("b");
+$("ownF").addEventListener("submit",e=>{
+  e.preventDefault();
+  const v=$("ownI").value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if(v.length<2||v.length>8||v.some(x=>!Number.isInteger(x)||x<1||x>999)){$("err").textContent="2 to 8 positive whole numbers, up to 999";return}
+  $("mA").setAttribute("aria-pressed",false);$("mB").setAttribute("aria-pressed",false);$("err").textContent="";
+  setup(v,false,"Your array");
+});
+$("back").onclick=()=>{if(k>0){k--;draw()}};
+$("next").onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$("jump").addEventListener("click",e=>{const b=e.target.closest("button");if(b){k=+b.dataset.k;draw()}});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"){$("next").click()}else if(e.key==="ArrowLeft"){$("back").click()}
+});
+check();
+mode("a");
+}
+</script>
+</body>
+</html>

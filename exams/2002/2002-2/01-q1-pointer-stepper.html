@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>q1 Pointer Stepper</title>
+<meta name="claude:search" content="An interactive step-through tracer for a C exam question where a function receives two pointers and a copied value and changes a variable in main through a pointer. Press Next and Back to run the program one line at a time and watch main's variables, the function's locals and every pointer arrow change, with the rule for each line explained. The printed output is drawn as the exam's answer box and checked against the key, and you can enter your own starting values.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one line at a time
+   IDEA: an engineering datasheet of memory: every variable is a labelled cell, every pointer names its target
+   PICTURE: the live memory board (main frame, q1 frame) beside the code
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: code | memory board, then explanation + controls, then exam answer box, then your own values */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+</style>
+<header class="strip"><div class="wrap"><h1>FE Q1 — tracing q1 through pointers</h1><p>Step one line at a time. Yellow = changed this step. Blue outline = what the pointers in this step point at.</p></div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;padding:18px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:10px 0;font-size:13.5px;line-height:1.6;overflow-x:auto}
+.code div{padding:0 12px;white-space:pre}
+.code .cur{background:var(--hot);font-weight:600}
+.board{display:flex;flex-direction:column;gap:12px}
+.frame{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.frame h2{font-size:15px;margin-bottom:8px;color:var(--coT)}
+.frame.fn{background:var(--zone)}.frame.gone{opacity:.35}
+.cells{display:flex;flex-wrap:wrap;gap:8px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.cell small{font-size:13px;color:var(--mut)}
+.box{min-width:52px;height:44px;display:grid;place-items:center;border:2px solid var(--line);border-radius:6px;font:600 17px "JetBrains Mono",monospace;padding:0 6px;transition:background .25s}
+.box.p{color:var(--coT);font-size:15px}
+.box.hot{background:var(--hot)}
+.box.tgt{border-color:var(--coT);box-shadow:0 0 0 2px var(--coT)}
+.ptr{font:600 14px "JetBrains Mono",monospace;color:var(--coT);margin:8px 0 0}
+</style>
+<main class="wrap">
+<section class="main">
+  <div class="code mono" id="code" aria-label="Program"></div>
+  <div class="board" id="board"></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .nav{background:var(--co);color:#fff;border-color:var(--co);font-weight:600;min-width:96px}
+.ctl .nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}
+.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}
+.why p{margin:0;max-width:70ch}
+.trap{margin-top:8px;color:var(--rd);font-size:15px;max-width:70ch}
+</style>
+<section>
+  <div class="ctl">
+    <button class="nav" id="back">◀ Back</button>
+    <button class="nav" id="next">Next ▶</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p><div class="trap" id="ww"></div></div>
+</section>
+
+<style>
+.out{margin:22px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:760px){.out{grid-template-columns:minmax(0,1fr)}}
+.ans{border:1.5px solid var(--ink);padding:14px 18px;max-width:420px;min-height:96px;font:600 16px "JetBrains Mono",monospace;line-height:2}
+.ans .none{color:var(--mut);font-weight:400}
+.raw{background:var(--zone);border-radius:8px;padding:10px 12px;font-size:14px;white-space:pre;overflow-x:auto;min-height:60px}
+.key{margin-top:8px;font-weight:600}
+.key.ok{color:var(--ok)}.key.no{color:var(--rd)}
+h3{font:600 17px "Space Grotesk",sans-serif;margin:0 0 8px}
+</style>
+<section class="out">
+  <div><h3>Output (exam answer box)</h3><div class="ans" id="ans"></div><div class="key" id="key"></div></div>
+  <div><h3>Exact text printed</h3><div class="raw mono" id="raw"></div></div>
+</section>
+
+<style>
+.own{margin:28px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+.own .ctl{margin-top:12px}
+#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own">
+  <h3>Try your own values</h3>
+  <p>Same program, different starting numbers. Change them, press Run, then step through.</p>
+  <form id="f" class="fields">
+    <label>main: int a =<input id="iA" value="3" inputmode="numeric"></label>
+    <label>main: int b =<input id="iB" value="15" inputmode="numeric"></label>
+    <label>q1: int a =<input id="iL" value="7" inputmode="numeric"></label>
+  </form>
+  <div class="ctl"><button class="nav" id="run" form="f" type="submit">Run</button><button id="reset" type="button">Exam values</button><span id="err"></span></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={a:3,b:15,l:7};
+const KEY=['1. *x = 3, y = 15, *z = 15','2. a = 28, b = 10, *c = 10'];
+let cfg=DEF,steps=[],k=0,marks=[];
+
+const codeOf=g=>['#include <stdio.h>','','int  q1 (int *, int, int *);','','int main ( ) {','     int a = '+g.a+';','     int b = '+g.b+';','     int *c;','','     c = &b;','     a = q1(&a, b, c);','     printf("2. a = %d, b = %d, *c = %d\\n", a, b, *c);','     return 0;','}','','int q1 (int *x, int y, int *z){','     int a = '+g.l+';','     int *p;','','     printf("1. *x = %d, y = %d, *z = %d\\n", *x, y, *z);','     p = z;','     *p = a + *x;','     return (*x + *z + y);','}'];
+
+function sim(g){
+  const S={m:{a:'?',b:'?',c:'?'},f:null,out:[]};
+  const L=[],M=[];
+  const push=(line,t,r,hot,tg,w)=>L.push({line,t,r,w:w||'',hot:hot||[],tg:tg||[],s:JSON.parse(JSON.stringify(S))});
+  const mark=n=>M.push([n,L.length]);
+  mark('Start');
+  push(4,'main starts','main gets its own a, b and c. Nothing has a value yet.',[]);
+  S.m.a=g.a;push(5,'a = '+g.a,'Plain assignment in main.',['m-a']);
+  S.m.b=g.b;push(6,'b = '+g.b,'Plain assignment in main.',['m-b']);
+  push(7,'int *c;','c is a pointer to int. It holds garbage until it is given an address.',['m-c']);
+  S.m.c='&b';push(9,'c = &b  →  c points at b','c holds b\'s address. From now on *c means "the value in b", so if b changes, *c changes with it.',['m-c'],['m-b']);
+  mark('Call q1');
+  S.f={x:'&a',y:S.m.b,z:'&b',a:'?',p:'?'};
+  push(10,'Call q1(&a, b, c)','Match arguments to parameters left to right. x = &a (address of main\'s a). y = '+S.m.b+' (a COPY of b\'s value). z = c, which is a copy of the address in c, so z also points at b.',['f-x','f-y','f-z'],['m-a','m-b'],'Trap: y is just the number '+S.m.b+'. If b changes later, y does not.');
+  S.f.a=g.l;push(16,'int a = '+g.l,'This a belongs to q1 only. It is NOT main\'s a; main\'s a is reached only through x.',['f-a']);
+  push(17,'int *p;','Another pointer, garbage for now.',['f-p']);
+  mark('Output 1');
+  S.out.push('1. *x = '+S.m.a+', y = '+S.f.y+', *z = '+S.m.b);
+  push(19,'printf → *x = '+S.m.a+', y = '+S.f.y+', *z = '+S.m.b,'*x follows x to main\'s a = '+S.m.a+'. y is the copy = '+S.f.y+'. *z follows z to main\'s b = '+S.m.b+'.',[],['m-a','m-b']);
+  S.f.p='&b';push(20,'p = z  →  p points at b','Copying a pointer copies the address, not the value. Now p, z and main\'s c all point at the same b.',['f-p'],['m-b']);
+  mark('*p write');
+  const nb=S.f.a+S.m.a;S.m.b=nb;
+  push(21,'*p = a + *x  →  b = '+S.f.a+' + '+S.m.a+' = '+nb,'a here is q1\'s local a = '+S.f.a+'. *x is main\'s a = '+S.m.a+'. Writing through *p stores '+nb+' into main\'s b for real.',['m-b'],['m-b','m-a'],'Trap: use q1\'s a ('+S.f.a+'), not main\'s a. Inside q1, the name a means the local one.');
+  mark('return');
+  const r=S.m.a+S.m.b+S.f.y;
+  push(22,'return *x + *z + y  →  '+S.m.a+' + '+S.m.b+' + '+S.f.y+' = '+r,'*x = main\'s a = '+S.m.a+'. *z = main\'s b, which is NOW '+S.m.b+' (changed through p on the line before). y is still the old copy = '+S.f.y+'.',[],['m-a','m-b'],'Trap: *z is '+S.m.b+', not '+g.b+'. z and p point at the same b.');
+  S.f=null;S.m.a=r;
+  push(10,'Back in main: a = '+r,'The return value is assigned to main\'s a, overwriting '+g.a+'. q1\'s locals (x, y, z, a, p) are gone; only the change to b through *p survives.',['m-a']);
+  mark('Output 2');
+  S.out.push('2. a = '+S.m.a+', b = '+S.m.b+', *c = '+S.m.b);
+  push(11,'printf → a = '+S.m.a+', b = '+S.m.b+', *c = '+S.m.b,'a is the returned '+S.m.a+'. b was changed by q1 to '+S.m.b+'. c still points at b, so *c = '+S.m.b+' too.',[],['m-b']);
+  push(12,'return 0','Program ends. Two lines were printed.',[]);
+  L.at(-1).end=true;
+  return[L,M];
+}
+
+const cell=(lab,v,cls)=>'<div class="cell"><div class="box '+cls+'">'+v+'</div><small class="mono">'+lab+'</small></div>';
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function draw(){
+  const st=steps[k],S=st.s,h=new Set(st.hot),tg=new Set(st.tg);
+  const c=(key,lab,v)=>{const ptr=typeof v==='string'&&v[0]==='&';return cell(lab,esc(v),(h.has(key)?'hot ':'')+(tg.has(key)?'tgt ':'')+(ptr?'p':''))};
+  $('code').innerHTML=codeOf(cfg).map((t,i)=>'<div'+(i===st.line?' class="cur"':'')+'>'+(esc(t)||' ')+'</div>').join('');
+  const arrows=[];
+  if(S.m.c==='&b')arrows.push('c → b');
+  if(S.f){arrows.push('x → main\'s a','z → b');if(S.f.p==='&b')arrows.push('p → b')}
+  $('board').innerHTML=
+   '<div class="frame"><h2>main</h2><div class="cells">'+c('m-a','a',S.m.a)+c('m-b','b',S.m.b)+c('m-c','c (int *)',S.m.c)+'</div></div>'+
+   (S.f?'<div class="frame fn"><h2>q1 (its own variables)</h2><div class="cells">'+
+     c('f-x','x (int *)',S.f.x)+c('f-y','y',S.f.y)+c('f-z','z (int *)',S.f.z)+c('f-a','a',S.f.a)+c('f-p','p (int *)',S.f.p)+'</div></div>'
+     :'<div class="frame fn gone"><h2>q1 — not running</h2></div>')+
+   (arrows.length?'<p class="ptr">'+esc(arrows.join('   ·   '))+'</p>':'');
+  $('wt').textContent=st.t;$('wr').textContent=st.r;$('ww').textContent=st.w;
+  $('count').textContent='Step '+(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  $('ans').innerHTML=S.out.length?S.out.map(l=>'<div>'+esc(l)+'</div>').join(''):'<span class="none">nothing printed yet</span>';
+  $('raw').textContent=S.out.join('\n');
+  const def=JSON.stringify(cfg)===JSON.stringify(DEF),kEl=$('key');
+  if(st.end&&def){const ok=JSON.stringify(S.out)===JSON.stringify(KEY);kEl.className='key '+(ok?'ok':'no');kEl.textContent=ok?'✓ Matches the answer key':'✗ Differs from the answer key'}
+  else{kEl.className='key';kEl.textContent=''}
+  const cur=marks.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=marks.map(m=>'<button type="button" data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+esc(m[0])+'</button>').join('')+'<button type="button" data-j="'+(steps.length-1)+'">End</button>';
+}
+function load(g){cfg=g;[steps,marks]=sim(g);k=0;draw()}
+$('next').onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+const int=v=>/^-?\d+$/.test(v.trim())?+v:NaN;
+$('f').onsubmit=e=>{e.preventDefault();
+  const g={a:int($('iA').value),b:int($('iB').value),l:int($('iL').value)};
+  if([g.a,g.b,g.l].some(isNaN)){$('err').textContent='Enter whole numbers in all three boxes.';return}
+  $('err').textContent='';load(g);window.scrollTo({top:0,behavior:'smooth'})};
+$('reset').onclick=()=>{$('iA').value=3;$('iB').value=15;$('iL').value=7;$('err').textContent='';load(DEF)};
+load(DEF);
+}
+</script>
+</body>
+</html>

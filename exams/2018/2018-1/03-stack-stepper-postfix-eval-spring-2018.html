@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stack Stepper — Postfix eval (Spring 2018)</title>
+<style>
+:root{--bg:#000;--card:#121212;--ink:#ececec;--mute:#9a9a9a;--line:#2c2c2c;--hl:#facc15;--ok:#22c55e;--bad:#ef4444;--code:#0a0a0a;--op:#f472b6;--num:#60a5fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:0 0 4px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;border:1px solid var(--line);background:#1e1e1e;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{background:#2a2a2a}
+button.pri{background:#ececec;color:#000;border-color:#ececec}
+button.pri:hover{background:#cfcfcf}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cps button{font-size:12px;padding:4px 9px}
+.cps button.on{background:#ececec;color:#000}
+.count{color:var(--mute);font-size:13px;margin-left:auto}
+.lbl{font:600 11px system-ui;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;margin:2px 0 8px}
+.arr{display:flex;flex-wrap:wrap;gap:0;padding-top:4px}
+.ac{width:52px;text-align:center;border:1.5px solid #555;margin-left:-1.5px;font:14px ui-monospace,Menlo,monospace;position:relative;background:#161616}
+.ac b{display:block;padding:7px 0;font-weight:600}
+.ac small{display:block;font-size:11px;color:var(--mute);border-top:1px solid var(--line);padding:1px 0}
+.ac em{display:block;font-style:normal;font-size:12px;padding:2px 0;border-top:1px solid var(--line)}
+.ac.o b{color:var(--op)}.ac.o em{color:var(--op)}
+.ac.n em{color:var(--num)}
+.ac.done{opacity:.4}
+.ac.cur{border-color:var(--hl);background:#2a2410;z-index:1;box-shadow:0 0 0 2px var(--hl)}
+.pf{margin-top:8px;font:14px ui-monospace,Menlo,monospace;color:var(--mute)}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:820px){.grid{grid-template-columns:1.15fr 1fr}}
+.exp h2{font-size:16px;margin:0 0 6px}
+.exp p{margin:0 0 8px}
+.rule{background:#0f1d33;border-left:3px solid #3b82f6;padding:6px 9px;border-radius:4px;font-size:14px}
+.warn{background:#2a1a08;border-left:3px solid #f59e0b;padding:6px 9px;border-radius:4px;font-size:14px;margin-top:8px}
+pre.code{margin:0;background:var(--code);border:1px solid var(--line);color:#e2e8f0;border-radius:8px;padding:8px 0;font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+.ln{display:flex;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln .t{flex:1}
+.ln .p{color:var(--ok);font-size:11px;padding-left:10px}
+.ln.cur{background:#26324a;border-left-color:var(--hl)}
+.memgrid{display:flex;gap:18px 64px;flex-wrap:wrap;align-items:flex-start}
+.stack{width:150px}
+.stk{border:2px solid #94a3b8;border-top:none;border-radius:0 0 8px 8px;min-height:60px;padding:6px;display:flex;flex-direction:column;gap:5px;justify-content:flex-end}
+.si{border:1.5px solid #64748b;border-radius:6px;text-align:center;padding:5px 0 3px;font:600 16px ui-monospace,Menlo,monospace;background:#1a1a1a;position:relative}
+.si small{display:block;font:11px ui-monospace,Menlo,monospace;color:var(--mute)}
+.si.new{border-color:var(--ok);background:#0f2a18}
+.si.top::after{content:"← top";position:absolute;right:-48px;top:50%;transform:translateY(-50%);font:12px system-ui;color:var(--hl)}
+.ghost{border:1.5px dashed #ef4444;border-radius:6px;text-align:center;padding:5px 0;font:600 16px ui-monospace,Menlo,monospace;color:#ef4444;opacity:.8}
+.empty{color:var(--mute);font-size:13px;text-align:center;padding:6px 0}
+table.v{border-collapse:collapse;font:14px ui-monospace,Menlo,monospace;min-width:170px}
+table.v td{border:1px solid var(--line);padding:5px 10px}
+table.v td:first-child{color:#a3aec0}
+tr.hl td{background:#3a3010}
+.try input{font:14px ui-monospace,Menlo,monospace;padding:6px 8px;border:1px solid var(--line);background:#1e1e1e;color:var(--ink);border-radius:6px;width:260px}
+.try label{display:inline-flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.err{color:var(--bad);font-size:13px;margin-top:6px}
+.hint{color:var(--mute);font-size:12px;margin-top:6px}
+code{background:#222;padding:0 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Spring 2018 · Part A · Q3 — Stacks: evaluate postfix (10 pts)</h1>
+  <div class="sub">Positive int = operand · −1 = + · −2 = − · ← → keys step</div>
+
+  <div class="card">
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <button id="next" class="pri">Next ▶</button>
+      <button id="reset">⟲ Start</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="cps" id="cps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">int expr[] (len = <span id="len"></span>)</div>
+    <div class="arr" id="arr"></div>
+    <div class="pf" id="pf"></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card exp" id="exp"></div>
+      <div class="card" style="padding:8px"><pre class="code" id="code"></pre></div>
+    </div>
+    <div class="card">
+      <div class="memgrid">
+        <div class="stack">
+          <div class="lbl">stack s</div>
+          <div class="stk" id="stk"></div>
+        </div>
+        <div>
+          <div class="lbl">Variables</div>
+          <table class="v" id="vars"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card try">
+    <div class="lbl">Try your own</div>
+    <div class="row">
+      <label>postfix (use + and -, or the -1 / -2 codes)<input id="iexp" value="10 4 - 3 2 + +"></label>
+      <button class="pri" id="load">Load</button>
+      <button id="def">Default example</button>
+    </div>
+    <div class="hint">Examples: <code>5 1 2 + 4 - +</code> · <code>9 3 -</code> · <code>3 9 -</code> (negative answers are fine)</div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE=[
+['int eval(int* expr, int len) {',''],
+['    stack s;',''],
+['    init(&s);',''],
+['    int i;',''],
+['',''],
+['    for (i=0; i<len; i++) {','1 pt'],
+['        if (expr[i] > 0)','1 pt'],
+['            push(&s, expr[i]);','1 pt'],
+['        else {',''],
+['            int op2 = pop(&s);','1 pt'],
+['            int op1 = pop(&s);','1 pt'],
+['            if (expr[i] == -1)','1 pt'],
+['                push(&s, op1+op2);','1 pt'],
+['            else',''],
+['                push(&s, op1-op2);','2 pts'],
+['        }',''],
+['    }',''],
+['',''],
+['    return pop(&s);','1 pt'],
+['}','']];
+const DEF='10 4 - 3 2 + +';
+let expr=[], steps=[], cur=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sym=v=>v===-1?'+':v===-2?'−':String(v);
+
+function parse(str){
+  const toks=str.trim().split(/[\s,]+/).filter(Boolean);
+  if(!toks.length)throw 'Enter at least one number.';
+  const out=toks.map(t=>{
+    if(t==='+'||t==='-1')return -1;
+    if(t==='-'||t==='−'||t==='-2')return -2;
+    if(/^\d{1,4}$/.test(t)&&+t>0)return +t;
+    throw `"${t}" isn't valid. Use positive integers, + and -.`;});
+  let d=0; for(const v of out){ if(v>0)d++; else { if(d<2)throw 'Not valid postfix: an operator needs two values on the stack.'; d--; } }
+  if(d!==1)throw 'Not valid postfix: it should leave exactly one value at the end.';
+  if(out.length>14)throw 'Max 14 tokens so it stays readable.';
+  return out;
+}
+
+function build(e){
+  const st=[], out=[]; let V={i:'?',op2:'?',op1:'?'}; let firstOp=true, firstSub=true, firstPush=true;
+  const snap=o=>out.push(Object.assign({st:JSON.parse(JSON.stringify(st)),V:{...V},hl:[],ghost:null,newTop:false},o));
+  snap({line:2,cp:'Start',title:'init(&s)',text:'Start with an empty stack. Read expr left to right.',rule:'Postfix rule: numbers go on the stack; an operator uses the top two.'});
+  for(let i=0;i<e.length;i++){
+    V.i=i; const v=e[i];
+    snap({line:5,i,hl:['i'],title:`for: i = ${i}, expr[${i}] = ${v}`,text:`Look at the next token: <b>${v}</b>${v<0?` (code for <b>${sym(v)}</b>)`:''}.`});
+    if(v>0){
+      snap({line:6,i,title:`expr[${i}] > 0 → TRUE (operand)`,text:`${v} is positive, so it's a number.`});
+      st.push({v,x:String(v)});
+      const o={line:7,i,newTop:true,title:`push(&s, ${v})`,text:`${v} goes on top of the stack.`,rule:'Operands are always pushed. Nothing is computed yet.'};
+      if(firstPush){o.cp='First push';firstPush=false;}
+      snap(o);
+    } else {
+      const o0={line:6,i,title:`expr[${i}] > 0 → FALSE (operator ${sym(v)})`,text:`${v} is negative, so it's an operator: <b>${sym(v)}</b>. We need two values.`};
+      if(firstOp){o0.cp=`Operator (i=${i})`;firstOp=false;}
+      snap(o0);
+      const b=st.pop(); V.op2=b.v; V.op1='?';
+      snap({line:9,i,hl:['op2'],ghost:b,title:`op2 = pop(&s) → ${b.v}`,text:`The <b>first</b> pop gives the <b>right</b> operand, so op2 = ${b.v}.`,rule:'The top of the stack was pushed last, so it is the right-hand value.'});
+      const a=st.pop(); V.op1=a.v;
+      snap({line:10,i,hl:['op1'],ghost:a,title:`op1 = pop(&s) → ${a.v}`,text:`The <b>second</b> pop gives the <b>left</b> operand, so op1 = ${a.v}.`,rule:'Pop op2 first, then op1.'});
+      snap({line:11,i,title:`expr[${i}] == -1 → ${v===-1?'TRUE (add)':'FALSE (subtract)'}`,text:v===-1?'-1 means +.':'Not -1, so it must be -2 (−). Go to the else.'});
+      const r=v===-1?a.v+b.v:a.v-b.v;
+      st.push({v:r,x:`(${a.x} ${sym(v)} ${b.x})`});
+      const o={line:v===-1?12:14,i,newTop:true,title:v===-1?`push(&s, op1+op2) → ${a.v}+${b.v} = ${r}`:`push(&s, op1-op2) → ${a.v}−${b.v} = ${r}`,
+        text:`Push the result ${r} back. It's now one value that later operators can use.`,
+        rule:v===-1?'For +, the order doesn\'t change the answer.':'op1 − op2, NOT op2 − op1. This is the "1 pt for order".'};
+      if(v===-2){o.warn=`The wrong order would give ${b.v}−${a.v} = ${b.v-a.v}.`; if(firstSub){o.cp='Order matters (−)';firstSub=false;}}
+      snap(o);
+    }
+  }
+  V.i=e.length;
+  snap({line:5,hl:['i'],title:`for: i = ${e.length} → i < len is FALSE`,text:'All tokens are read, so the loop ends.'});
+  const f=st.pop();
+  snap({line:18,cp:'Return',ghost:f,title:`return pop(&s) → ${f.v}`,text:`The valid postfix expression leaves exactly one value: <b>${f.v}</b>.<br>In infix: ${esc(f.x)} = ${f.v}`,rule:'The answer is the last value left on the stack. Pop it and return it.'});
+  return out;
+}
+
+function render(){
+  const s=steps[cur];
+  $('len').textContent=expr.length;
+  $('arr').innerHTML=expr.map((v,i)=>`<div class="ac ${v>0?'n':'o'} ${s.i===i?'cur':''} ${s.i!==undefined&&i<s.i||(s.i===undefined&&cur>0&&s.line!==2&&s.V.i>=expr.length)?'done':''}"><b>${v}</b><em>${v>0?'num':sym(v)}</em><small>[${i}]</small></div>`).join('');
+  $('pf').textContent='postfix: '+expr.map(sym).join(' ');
+  $('code').innerHTML=CODE.map(([t,p],k)=>`<div class="ln${k===s.line?' cur':''}"><span class="t">${esc(t)||' '}</span><span class="p">${p?'// '+p:''}</span></div>`).join('');
+  $('exp').innerHTML=`<h2>${esc(s.title)}</h2><p>${s.text}</p>${s.rule?`<div class="rule"><b>Rule:</b> ${esc(s.rule)}</div>`:''}${s.warn?`<div class="warn">⚠ ${esc(s.warn)}</div>`:''}`;
+  let h='';
+  if(s.ghost)h+=`<div class="ghost">${s.ghost.v} popped</div>`;
+  const rev=s.st.slice().reverse();
+  h+=rev.length?rev.map((x,k)=>`<div class="si ${k===0?'top':''} ${k===0&&s.newTop?'new':''}">${x.v}${x.x!==String(x.v)?`<small>${esc(x.x)}</small>`:''}</div>`).join(''):'<div class="empty">empty</div>';
+  $('stk').innerHTML=h;
+  const hl=new Set(s.hl);
+  $('vars').innerHTML=[['i',s.V.i],['expr[i]',typeof s.V.i==='number'&&s.V.i<expr.length?`${expr[s.V.i]}${expr[s.V.i]<0?' ('+sym(expr[s.V.i])+')':''}`:'—'],['op1',s.V.op1],['op2',s.V.op2]]
+    .map(([n,v])=>`<tr class="${hl.has(n)?'hl':''}"><td>${n}</td><td>${v==='?'?'<span style="color:#777">?</span>':esc(v)}</td></tr>`).join('');
+  $('count').textContent=`Step ${cur+1} / ${steps.length}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  let last=0;steps.forEach((x,i)=>{if(x.cp&&i<=cur)last=i;});
+  $('cps').innerHTML=steps.map((x,i)=>x.cp?`<button data-i="${i}" class="${i===last?'on':''}">${esc(x.cp)}</button>`:'').join('');
+}
+
+function load(e){expr=e;steps=build(e);cur=0;render();}
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render();}};
+$('back').onclick=()=>{if(cur>0){cur--;render();}};
+$('reset').onclick=()=>{cur=0;render();};
+$('cps').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){cur=+i;render();}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click();});
+$('load').onclick=()=>{$('err').textContent='';try{load(parse($('iexp').value));}catch(m){$('err').textContent=m;}};
+$('iexp').addEventListener('keydown',e=>{if(e.key==='Enter')$('load').click();});
+$('def').onclick=()=>{$('iexp').value=DEF;$('err').textContent='';load(parse(DEF));};
+load(parse(DEF));
+</script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Postfix Stack Stepper</title>
+<meta name="claude:search" content="Step-through evaluator for postfix expressions from a data structures exam. Press Next or Back to push operands and apply operators on a stack drawn like the exam's answer boxes, with checkpoints A, B and C and a valid or invalid verdict. Includes four exam expressions and a box to type your own postfix string.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact exam-prep tool; only what earns points.
+   IDEA: the exam's stack answer boxes, filled one token at a time.
+   PICTURE: the token strip with A/B/C markers above a tall column of stack boxes; current token in safety yellow.
+   COLOUR and TYPE: white, black, concrete planes, safety yellow on the active token/box; Hanken Grotesk + JetBrains Mono.
+   LAYOUT: modest title, tokens and stack side by side above 760px, three checkpoint snapshots under them. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5d5d5a,#a8a8a3);--plane:light-dark(#ececea,#262624);--plane2:light-dark(#d8d8d4,#34342f);--line:light-dark(#111,#cfcfca);--hi:#ffe600;--ok:light-dark(#0a7a3d,#5fd38f);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:0 0 20px}
+.key div{background:var(--plane);border-radius:8px;padding:10px 14px;font-size:15px}
+.key b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>Postfix on a stack, token by token</h1>
+  <p class="sub">Number → push. Operator → pop the top (right operand), pop the next (left operand), push <span class="mono">left op right</span>. Valid only if no operator finds fewer than 2 items and exactly 1 item is left.</p>
+  <div class="key">
+    <div><b>(a)</b><span class="mono">A: 6,16 · B: −5 · C: −5,12 · = −60</span></div>
+    <div><b>(b)</b><span class="mono">A: −72 · B: −72,2,11 · C: 8,3,3 · = 8</span></div>
+    <div><b>(c)</b>Valid <span class="mono">(= 1)</span></div>
+    <div><b>(d)</b>Valid <span class="mono">(= 5)</span></div>
+  </div>
+  <div class="tabs" role="group" aria-label="Expression">
+    <button data-m="a" aria-pressed="true">(a)</button><button data-m="b" aria-pressed="false">(b)</button>
+    <button data-m="c" aria-pressed="false">(c)</button><button data-m="d" aria-pressed="false">(d)</button>
+    <button data-m="u" aria-pressed="false">Your own</button>
+  </div>
+</header>
+
+<style>
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 16px}
+.opts label{display:grid;gap:4px;font-size:14px;color:var(--mute);flex:1 1 280px}
+.opts input{min-height:44px;font-size:16px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg)}
+.toks{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:end;margin:0 0 6px;padding-top:22px}
+.tk{position:relative;min-width:38px;height:44px;display:grid;place-items:center;font:600 20px "JetBrains Mono",monospace;border-bottom:3px solid transparent;padding:0 4px}
+.tk.done{color:var(--mute)}
+.tk.cur{background:var(--hi);color:#111;border-radius:4px}
+.mk{font:700 15px "Hanken Grotesk",sans-serif;align-self:start;margin-top:-20px;padding:0 2px}
+.mk.hit{background:var(--hi);color:#111;border-radius:3px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+@media(min-width:760px){.stage{grid-template-columns:minmax(0,1fr) 150px}}
+.msg{font-size:17px;margin:14px 0 6px;min-height:3.2em;max-width:62ch}
+.rule{font-size:15px;color:var(--mute);margin:0 0 14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .cnt{margin-left:auto;color:var(--mute);font-size:14px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{min-height:38px;font-size:14px;padding:0 12px;border-style:dashed}
+.stk{display:flex;flex-direction:column;border:2px solid var(--line);width:120px;margin:0 auto}
+.stk div{height:36px;border-top:1.5px solid var(--line);display:flex;align-items:center;padding:0 10px;font:600 17px "JetBrains Mono",monospace}
+.stk div:first-child{border-top:0}
+.stk div.new{background:var(--hi);color:#111}
+.stk div.pop{color:var(--mute);text-decoration:line-through}
+.cap{text-align:center;font-weight:700;margin-top:6px}
+.res{margin-top:18px;padding:12px 16px;border-left:4px solid var(--ok);background:var(--plane);border-radius:0 8px 8px 0}
+.res.badr{border-color:var(--bad)}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+</style>
+<main class="band" style="padding-top:4px">
+  <div class="opts" id="opts"></div>
+  <div class="stage">
+    <div>
+      <div class="toks" id="toks"></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+      <p class="rule" id="rule"></p>
+      <div class="ctl"><button id="back">← Back</button><button id="next">Next →</button><button id="end">Jump to end</button><span class="cnt" id="cnt"></span></div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+    <div><div class="stk" id="stk"></div><div class="cap">Stack now</div></div>
+  </div>
+  <div class="res" id="res"></div>
+</main>
+
+<style>
+h2{font-size:20px;margin:0 0 12px}
+.snaps{display:flex;flex-wrap:wrap;gap:24px 40px}
+.snaps .stk{width:100px}
+.snaps .stk div{height:32px;font-size:15px}
+.note{color:var(--mute);max-width:70ch;margin-top:16px}
+</style>
+<section class="band" style="padding-top:0">
+  <h2>Answer boxes (what you write on the exam)</h2>
+  <div class="snaps" id="snaps"></div>
+  <p class="note" id="note"></p>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q={
+  a:{s:'6 7 9 + A - 2 / B 11 2 2 / + C *',key:{A:[6,16],B:[-5],C:[-5,12]},fin:-60,note:'Exam key prints “= 60”, but the last step is −5 × 12 = −60. Write −60.'},
+  b:{s:'2 8 - 12 * A 2 5 6 + B - / 3 3 C / *',key:{A:[-72],B:[-72,2,11],C:[8,3,3]},fin:8,note:'Watch the order at “/”: top is −9 (right), under it −72 (left): −72 / −9 = 8.'},
+  c:{s:'3 5 7 - + 3 2 9 * / -',valid:true,note:'Count check: 7 numbers, 6 operators, and no operator ever finds fewer than 2 items → valid. (3/18 = 0 in integer division, so the value is 1.)'},
+  d:{s:'8 2 + 8 2 * 2 3 - 3 * / +',valid:true,note:'Count check: 7 numbers, 6 operators, never short → valid. (16 / −3 = −5 in C integer division, so the value is 5.)'},
+};
+const S={m:'a',u:'4 5 A + 2 B * C 3 -',steps:[],at:0,toks:[]};
+
+function run(src){
+  const raw=src.trim().split(/\s+/).filter(Boolean),toks=[],steps=[],snap={};let st=[],bad=null;
+  raw.forEach(t=>toks.push(t));
+  steps.push({ti:-1,st:[],msg:'Start with an empty stack.',rule:''});
+  toks.forEach((t,ti)=>{
+    if(bad)return;
+    if(/^[A-Za-z]$/.test(t)){snap[t.toUpperCase()]=st.slice();steps.push({ti,st:st.slice(),mark:t.toUpperCase(),msg:`Checkpoint ${t.toUpperCase()}: copy the stack into box ${t.toUpperCase()} (bottom to top: ${st.length?st.join(', '):'empty'}).`,rule:'Nothing is pushed or popped at a marker.'});return}
+    if(/^-?\d+$/.test(t)){st.push(+t);steps.push({ti,st:st.slice(),nw:1,msg:`${t} is a number → push it.`,rule:'Operand → push.'});return}
+    if('+-*/'.includes(t)&&t.length===1){
+      if(st.length<2){bad=`“${t}” needs 2 items but the stack has ${st.length}.`;steps.push({ti,st:st.slice(),msg:`${bad} → INVALID. Stop here.`,rule:'Operator with fewer than 2 items = invalid.',bad:1});return}
+      const r=st.pop(),l=st.pop();
+      if(t==='/'&&r===0){bad='Division by zero.';steps.push({ti,st:st.slice(),msg:'Division by zero → cannot continue.',bad:1});return}
+      const v=t==='+'?l+r:t==='-'?l-r:t==='*'?l*r:Math.trunc(l/r);
+      st.push(v);steps.push({ti,st:st.slice(),nw:1,pop:[l,r],msg:`${t}: pop ${r} (right), pop ${l} (left) → ${l} ${t} ${r} = ${v}. Push ${v}.`,rule:'Operator → pop right, pop left, push left op right.'+(t==='/'&&l%r?' (integer division, truncates toward 0)':'')});return}
+    bad=`Unknown token “${t}”.`;steps.push({ti,st:st.slice(),msg:bad,bad:1});
+  });
+  if(!bad&&st.length!==1){bad=st.length?`${st.length} items left at the end (should be exactly 1).`:'Stack is empty at the end.';steps.push({ti:toks.length,st:st.slice(),msg:`End: ${bad} → INVALID.`,bad:1})}
+  else if(!bad)steps.push({ti:toks.length,st:st.slice(),msg:`End: exactly one item left → valid. Answer = ${st[0]}.`,rule:'Valid: one item left, no operator ever short.'});
+  return {toks,steps,snap,bad,val:bad?null:st[0]};
+}
+
+function setup(){
+  const src=S.m==='u'?S.u:Q[S.m].s;Object.assign(S,run(src));S.at=0;
+  $('#opts').innerHTML=S.m==='u'?`<label>Postfix string (space-separated; letters like A B C mark checkpoints)<input id="ui" class="mono" value="${esc(S.u)}"></label><button id="go">Run</button>`:'';
+  const g=$('#go');if(g){g.onclick=()=>{S.u=$('#ui').value;setup()};$('#ui').onkeydown=e=>{if(e.key==='Enter'){S.u=$('#ui').value;setup()}}}
+  snaps();render();
+}
+
+function box(st,n,hiTop,popped){
+  let h='';const rows=[];for(let i=0;i<n;i++)rows.push(i<st.length?st[i]:'');
+  if(popped)popped.slice().reverse().forEach(()=>{});
+  for(let i=n-1;i>=0;i--)h+=`<div class="${hiTop&&i===st.length-1?'new':''}">${esc(rows[i])}</div>`;
+  return h;
+}
+const depth=()=>Math.max(7,...S.steps.map(s=>s.st.length));
+
+function render(){
+  const s=S.steps[S.at],last=S.at===S.steps.length-1;
+  $('#toks').innerHTML=S.toks.map((t,i)=>{const L=/^[A-Za-z]$/.test(t);const cl=L?'mk'+(i===s.ti?' hit':''):'tk'+(i===s.ti?' cur':i<s.ti?' done':'');return `<span class="${cl}">${esc(L?t.toUpperCase():t)}</span>`}).join('');
+  $('#msg').textContent=s.msg;$('#rule').textContent=s.rule||'';
+  $('#stk').innerHTML=box(s.st,depth(),s.nw);
+  $('#cnt').textContent=`Step ${S.at} / ${S.steps.length-1}`;
+  $('#back').disabled=S.at===0;$('#next').disabled=last;
+  const J=[['Start',0]];S.steps.forEach((x,i)=>{if(x.mark)J.push(['Point '+x.mark,i])});J.push([S.bad?'Where it fails':'Final answer',S.steps.length-1]);
+  $('#jumps').innerHTML=J.map(([t,i])=>`<button data-go="${i}">${t}</button>`).join('');
+  const r=$('#res'),q=Q[S.m];let h;
+  if(S.bad)h=`<span class="bad">Invalid</span> — ${esc(S.bad)}`;
+  else h=`<span class="ok">Valid</span> — final answer <b class="mono">${S.val}</b>`;
+  if(q&&q.fin!=null)h+=S.val===q.fin&&['A','B','C'].every(k=>JSON.stringify(S.snap[k])===JSON.stringify(q.key[k]))?` · <span class="ok">✓ A, B, C and answer match</span>`:` · <span class="bad">✗ check</span>`;
+  if(q&&q.valid!=null)h+=(!S.bad)===q.valid?' · <span class="ok">✓ matches key (Valid)</span>':' · <span class="bad">✗ differs from key</span>';
+  if(!last)h+=' <span style="color:var(--mute)">(after all steps)</span>';
+  r.innerHTML=h;r.classList.toggle('badr',!!S.bad);
+}
+
+function snaps(){
+  const ks=Object.keys(S.snap),n=depth();
+  $('#snaps').innerHTML=ks.length?ks.map(k=>`<div><div class="stk">${box(S.snap[k],n)}</div><div class="cap">${esc(k)}</div></div>`).join(''):'<p style="margin:0;color:var(--mute)">No A/B/C points in this one — only the valid/invalid call is graded.</p>';
+  $('#note').textContent=S.m==='u'?'Tip: a string is valid only if #numbers = #operators + 1 AND no prefix ever has as many operators as numbers.':Q[S.m].note;
+}
+
+const go=i=>{S.at=Math.max(0,Math.min(S.steps.length-1,i));render()};
+$('#next').onclick=()=>go(S.at+1);$('#back').onclick=()=>go(S.at-1);$('#end').onclick=()=>go(S.steps.length-1);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go);const m=e.target.closest('[data-m]');if(m){S.m=m.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===m));setup()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='ArrowRight')go(S.at+1);if(e.key==='ArrowLeft')go(S.at-1)});
+setup();
+}
+</script>
+</body></html>

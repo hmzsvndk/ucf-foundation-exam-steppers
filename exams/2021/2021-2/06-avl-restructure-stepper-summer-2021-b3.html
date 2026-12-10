@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL restructure stepper (Summer 2021 B3)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef; --node:#fff;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29; --node:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.rc{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;align-items:center}
+.tabs .t{font-size:12px;color:var(--mute);margin-right:2px}
+.tabs button{font-size:13px;padding:4px 10px}
+.tabs button.cur{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+svg{width:100%;height:auto;max-height:440px;display:block}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border:1px solid var(--line);padding:4px 8px;text-align:left}
+th{font-size:12px;color:var(--mute);font-weight:600}
+tr.click{cursor:pointer} tr.click:hover{background:var(--hlbg)}
+tr.cur{background:var(--hlbg)}
+.okc{color:var(--ok);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input,select{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AVL tree: count the restructures</h1>
+  <div class="sub">Summer 2021 · Part B · Q3 (10 pts). A single or double rotation each count as <b>one</b> restructure.</div>
+
+  <div class="tabs" id="tabsA"><span class="t">a) delete:</span></div>
+  <div class="tabs" id="tabsB"><span class="t">b) insert:</span></div>
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2><span id="scTitle"></span> <span class="rc" id="rc"></span></h2>
+    <svg id="tree"></svg>
+    <div class="legend">Number beside a node = balance factor h(left) − h(right); red if it's ±2.
+      <span style="color:var(--hl)">●</span> checking · <span style="color:var(--bad)">●</span> imbalanced · <span style="color:var(--ok)">●</span> new/moved up · <span style="color:var(--blue)">○</span> path</div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Part a answers (click a row to step through it)</h2>
+    <table id="ansA"></table>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own</h2>
+    <div class="row">
+      <label>start from<select id="oStart"><option value="exam">exam tree</option><option value="empty">empty tree</option></select></label>
+      <label>operations (+x insert, -x delete)<input id="oOps" value="-6" style="width:220px"></label>
+      <label>2-child delete uses<select id="oConv"><option value="pred">predecessor (max of left)</option><option value="succ">successor (min of right)</option></select></label>
+      <button id="oRun" class="primary">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const EXAM_ORDER = [30,15,70,8,20,45,100,6,33,62,107,57];
+const KEY_A = {6:[1,'30'],20:[2,'15, then 30'],33:[1,'45'],57:[0,''],62:[0,''],100:[1,'70'],107:[1,'70']};
+const B_SEQ = [90,101,31,67,65];
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+
+const mk = v => ({v, l:null, r:null});
+const h = n => n ? 1 + Math.max(h(n.l), h(n.r)) : -1;
+const bf = n => h(n.l) - h(n.r);
+const clone = n => n ? {v:n.v, l:clone(n.l), r:clone(n.r)} : null;
+const fmt = b => b > 0 ? '+' + b : '' + b;
+function bstInsert(root, v){ const n = mk(v); if (!root) return n; let c = root; while (true){ const s = v < c.v ? 'l' : 'r'; if (!c[s]){ c[s] = n; return root; } c = c[s]; } }
+function examTree(){ let r = null; for (const v of EXAM_ORDER) r = bstInsert(r, v); return r; }
+function rotR(y){ const x = y.l; y.l = x.r; x.r = y; return x; }
+function rotL(x){ const y = x.r; x.r = y.l; y.l = x; return y; }
+
+class Run {
+  constructor(root){ this.root = root; this.steps = []; this.rc = 0; this.at = []; }
+  snap(title, html, hl = {}, cp = null){ this.steps.push({tree: clone(this.root), title, html, hl, rc: this.rc, cp}); }
+  setChild(parent, old, nw){ if (!parent) this.root = nw; else if (parent.l === old) parent.l = nw; else parent.r = nw; }
+}
+const pathHl = (path, upto) => { const o = {}; path.slice(0, upto).forEach(p => o[p.v] = 'path'); return o; };
+
+function walkUp(run, path){
+  for (let i = path.length - 1; i >= 0; i--){
+    const n = path[i], b = bf(n), hl = pathHl(path, i);
+    const hs = `h(left) = ${h(n.l)}, h(right) = ${h(n.r)}`;
+    if (Math.abs(b) <= 1){
+      run.snap(`Check ${n.v}: balanced`, `<p>${hs} → bf ${fmt(b)}. OK, go up.</p>`, {...hl, [n.v]:'check'});
+      continue;
+    }
+    const left = b > 1, c = left ? n.l : n.r, cb = bf(c);
+    const kind = left ? (cb >= 0 ? 'LL' : 'LR') : (cb <= 0 ? 'RR' : 'RL');
+    const single = kind === 'LL' || kind === 'RR';
+    const g = kind === 'LR' ? c.r : kind === 'RL' ? c.l : kind === 'LL' ? c.l : c.r;
+    const mid = single ? c : g;
+    run.snap(`Imbalance at ${n.v}!`,
+      `<p>${hs} → bf <b>${fmt(b)}</b>. The ${left ? 'left' : 'right'} side is 2 taller.</p>
+       <p>Look at the taller child <b>${c.v}</b>: bf ${fmt(cb)}. ${single
+         ? `It leans the same way (or is even), so it's the <b>${kind}</b> case: <b>single rotation</b>.`
+         : `It leans the <b>opposite</b> way, so it's the <b>${kind}</b> case: <b>double rotation</b>.`}</p>
+       <div class="rule">The middle value of ${[n.v, c.v, g ? g.v : ''].filter(x => x !== '').sort((a,b)=>a-b).join(', ')} (that's <b>${mid.v}</b>) moves up.</div>`,
+      {...hl, [n.v]:'bad', [c.v]:'child', ...(g ? {[g.v]:'child'} : {})}, `Imbalance at ${n.v}`);
+    let nr;
+    if (kind === 'LL') nr = rotR(n);
+    else if (kind === 'LR'){ n.l = rotL(n.l); nr = rotR(n); }
+    else if (kind === 'RR') nr = rotL(n);
+    else { n.r = rotR(n.r); nr = rotL(n); }
+    run.setChild(path[i-1] || null, n, nr);
+    run.rc++; run.at.push(n.v);
+    run.snap(`Restructure #${run.rc} (at ${n.v}): ${nr.v} moves up`,
+      `<p><b>${nr.v}</b> is now the root of this subtree, with ${nr.l ? nr.l.v : 'nothing'} on the left and ${nr.r ? nr.r.v : 'nothing'} on the right. Subtree height is ${h(nr)}.</p>
+       <p>Keep checking upward. After a delete, a fix can make the subtree shorter, which can unbalance an ancestor.</p>`,
+      {...hl, [nr.v]:'new'});
+  }
+}
+
+function del(run, x, conv){
+  let path = [], cur = run.root;
+  while (cur && cur.v !== x){ path.push(cur); cur = x < cur.v ? cur.l : cur.r; }
+  if (!cur){ run.snap(`${x} isn't in the tree`, `<p>Nothing to delete.</p>`); return; }
+  run.snap(`Delete ${x}: find it`, `<p>Path: ${[...path, cur].map(n => n.v).join(' → ')}.</p>`, {...pathHl(path, path.length), [x]:'bad'}, `Delete ${x}`);
+  if (cur.l && cur.r){
+    const sub = [cur]; let s;
+    if (conv === 'succ'){ s = cur.r; while (s.l){ sub.push(s); s = s.l; } }
+    else { s = cur.l; while (s.r){ sub.push(s); s = s.r; } }
+    run.snap(`${x} has two children`, `<p>Replace it with its in-order ${conv === 'succ' ? 'successor' : 'predecessor'} <b>${s.v}</b>, then remove ${s.v}'s old node.</p>`, {[x]:'bad', [s.v]:'new'});
+    const sp = sub[sub.length - 1], child = s.l || s.r;
+    if (sp.l === s) sp.l = child; else sp.r = child;
+    cur.v = s.v;
+    path = path.concat(sub);
+    run.snap(`${s.v} copied into ${x}'s spot`, `<p>Now walk back up from where ${s.v} was removed.</p>`, {[s.v]:'new'});
+  } else {
+    const child = cur.l || cur.r;
+    run.setChild(path[path.length - 1] || null, cur, child);
+    run.snap(child ? `Remove ${x}: its only child ${child.v} moves up` : `Remove ${x} (leaf)`,
+      `<p>Now walk back up the path, checking each node's balance factor.</p>`, child ? {[child.v]:'new'} : {});
+  }
+  walkUp(run, path);
+}
+
+function ins(run, x){
+  let path = [], cur = run.root;
+  while (cur){ if (cur.v === x){ run.snap(`${x} is already in the tree`, `<p>No duplicates.</p>`); return; } path.push(cur); cur = x < cur.v ? cur.l : cur.r; }
+  const n = mk(x), p = path[path.length - 1];
+  if (!p) run.root = n; else if (x < p.v) p.l = n; else p.r = n;
+  run.snap(`Insert ${x}`, path.length ? `<p>Path: ${path.map(q => q.v).join(' → ')} → goes ${x < p.v ? 'left' : 'right'} of ${p.v}.</p>` : `<p>First node becomes the root.</p>`,
+    {...pathHl(path, path.length), [x]:'new'}, `+${x}`);
+  walkUp(run, path);
+}
+
+// ---------- scenarios ----------
+function scenarioDelete(x){
+  const run = new Run(examTree());
+  run.snap('Exam tree', `<p>Delete <b>${x}</b> on its own from this tree.</p>`, {}, 'Start');
+  del(run, x, 'pred');
+  const k = KEY_A[x], ok = k[0] === run.rc;
+  run.snap(`Result: ${run.rc} restructure${run.rc === 1 ? '' : 's'}`,
+    `<div class="${ok ? 'ok' : 'trap'}">${ok ? '✔' : '✘'} ${run.rc}${run.at.length ? ` (at ${run.at.join(', then ')})` : ''}. Answer key: ${k[0]}${k[1] ? ` (at ${k[1]})` : ''}.</div>`, {}, 'Result');
+  run.title = `Delete ${x}`;
+  return run;
+}
+
+function scenarioB(){
+  const run = new Run(examTree());
+  run.snap('Part b: the goal',
+    `<p>We want a rebalance <b>at 30</b> with no imbalance below it. 30's left side has height ${h(run.root.l)}, so the right side must reach height <b>${h(run.root.l) + 2}</b>.</p>
+     <p>Smallest AVL tree of height 4 has F(7) − 1 = 13 − 1 = <b>12</b> nodes. The right side has <b>7</b> now, so at least <b>12 − 7 = 5</b> inserts are needed. Here are 5 that work:</p>
+     <p><code>90, 101</code> make 70 perfectly balanced · <code>31</code> makes 45 balanced · <code>67</code> balances 62 · <code>65</code> triggers the fix at 30.</p>`, {}, 'Start');
+  for (const v of B_SEQ) ins(run, v);
+  const ok = run.rc === 1 && run.at[0] === 30 && run.root.v === 45;
+  run.snap('Result', `<div class="${ok ? 'ok' : 'trap'}">${ok ? '✔' : '✘'} 5 inserts, and the only restructure is at <b>30</b>. ${run.root.v} is the new root. Answer: <b>5</b>.</div>
+    <p>Grading: 3 pts for 5 · 2 pts for 4 or 6 · 1 pt for 3 or 7.</p>`, {}, 'Result');
+  run.title = 'Insert 90, 101, 31, 67, 65';
+  return run;
+}
+
+// ---------- render ----------
+let run, cur = 0, curKey = null;
+
+function draw(tree, hl){
+  const svg = $('tree'); svg.innerHTML = '';
+  if (!tree){ svg.setAttribute('viewBox', '0 0 200 60'); const t = document.createElementNS(NS, 'text'); t.setAttribute('x', 100); t.setAttribute('y', 35); t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', 'var(--mute)'); t.textContent = '(empty)'; svg.appendChild(t); return; }
+  const nodes = []; let k = 0;
+  (function walk(n, d){ if (!n) return; walk(n.l, d+1); n.x = k++; n.d = d; nodes.push(n); walk(n.r, d+1); })(tree, 0);
+  const dx = 46, dy = 58, pad = 28, maxD = Math.max(...nodes.map(n => n.d));
+  svg.setAttribute('viewBox', `0 0 ${pad*2 + (k-1)*dx + 20} ${pad*2 + maxD*dy}`);
+  const X = n => pad + n.x*dx, Y = n => pad + n.d*dy;
+  const el = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const q in a) e.setAttribute(q, a[q]); if (txt !== undefined) e.textContent = txt; svg.appendChild(e); return e; };
+  (function edges(n){ if (!n) return; for (const c of [n.l, n.r]) if (c){ el('line', {x1:X(n), y1:Y(n), x2:X(c), y2:Y(c), stroke:'var(--mute)', 'stroke-width':2}); edges(c); } })(tree);
+  for (const n of nodes){
+    const s = hl[n.v];
+    let fill = 'var(--node)', stroke = 'var(--ink)', sw = 2;
+    if (s === 'path'){ stroke = 'var(--blue)'; sw = 3; }
+    if (s === 'check'){ fill = 'var(--hlbg)'; stroke = 'var(--hl)'; sw = 4; }
+    if (s === 'bad'){ fill = 'var(--badbg)'; stroke = 'var(--bad)'; sw = 4; }
+    if (s === 'child'){ stroke = 'var(--bad)'; sw = 3; }
+    if (s === 'new'){ fill = 'var(--okbg)'; stroke = 'var(--ok)'; sw = 4; }
+    el('circle', {cx:X(n), cy:Y(n), r:17, fill, stroke, 'stroke-width':sw});
+    el('text', {x:X(n), y:Y(n)+5, 'text-anchor':'middle', 'font-size':14, 'font-weight':700, 'font-family':'ui-monospace,Menlo,monospace', fill:'var(--ink)'}, n.v);
+    const b = bf(n);
+    el('text', {x:X(n)+19, y:Y(n)-13, 'font-size':11, 'font-weight':700, 'font-family':'ui-monospace,Menlo,monospace',
+      fill: Math.abs(b) > 1 ? 'var(--bad)' : 'var(--mute)'}, b === 0 ? '0' : fmt(b));
+  }
+}
+
+function render(){
+  const s = run.steps[cur];
+  draw(s.tree, s.hl);
+  $('scTitle').textContent = run.title;
+  $('rc').textContent = `restructures: ${s.rc}`;
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${run.steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === run.steps.length - 1;
+  const list = run.steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('cur', b.dataset.s === curKey));
+  document.querySelectorAll('#ansA tr.click').forEach(r => r.classList.toggle('cur', r.dataset.s === curKey));
+}
+function go(k){ cur = Math.max(0, Math.min(run.steps.length - 1, k)); render(); }
+function load(key){
+  curKey = key;
+  run = key === 'b' ? scenarioB() : key === 'own' ? run : scenarioDelete(+key.slice(1));
+  cur = 0; render();
+}
+
+// tabs
+for (const x of Object.keys(KEY_A)) $('tabsA').insertAdjacentHTML('beforeend', `<button data-s="d${x}">${x}</button>`);
+$('tabsB').insertAdjacentHTML('beforeend', `<button data-s="b">90, 101, 31, 67, 65</button>`);
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => load(b.dataset.s));
+
+// answer table (computed, compared with key)
+$('ansA').innerHTML = `<tr><th>Delete</th><th>Restructures (computed)</th><th>Key</th></tr>` +
+  Object.keys(KEY_A).map(x => { const r = scenarioDelete(+x), k = KEY_A[x];
+    return `<tr class="click" data-s="d${x}"><td>${x}</td><td>${r.rc}${r.at.length ? ` (at ${r.at.join(', then ')})` : ''}</td><td>${k[0]} ${r.rc === k[0] ? '<span class="okc">✓</span>' : '✘'}</td></tr>`; }).join('');
+document.querySelectorAll('#ansA tr.click').forEach(r => r.onclick = () => load(r.dataset.s));
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(run.steps.length-1);
+document.addEventListener('keydown', e => {
+  if (['INPUT','SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+$('oRun').onclick = () => {
+  const toks = $('oOps').value.trim().split(/[\s,]+/).filter(Boolean);
+  const ops = [];
+  for (const t of toks){
+    const m = t.match(/^([+-]?)(\d+)$/);
+    if (!m){ $('err').textContent = `Can't read "${t}". Use +90 to insert, -6 to delete.`; return; }
+    ops.push([m[1] === '-' ? 'd' : 'i', +m[2]]);
+  }
+  if (!ops.length){ $('err').textContent = 'Type at least one operation.'; return; }
+  if (ops.length > 30){ $('err').textContent = 'Keep it to 30 operations.'; return; }
+  $('err').textContent = '';
+  const r = new Run($('oStart').value === 'exam' ? examTree() : null);
+  r.snap('Start', `<p>Operations run in order on the ${$('oStart').value === 'exam' ? 'exam tree' : 'empty tree'}.</p>`, {}, 'Start');
+  for (const [o,v] of ops) o === 'd' ? del(r, v, $('oConv').value) : ins(r, v);
+  r.snap(`Done: ${r.rc} restructure${r.rc === 1 ? '' : 's'}`, `<p>${r.at.length ? `Restructures at: ${r.at.join(', ')}.` : 'No restructures needed.'}</p>`, {}, 'Done');
+  r.title = 'Your operations';
+  run = r; curKey = 'own'; cur = 0; render();
+};
+$('oOps').addEventListener('keydown', e => { if (e.key === 'Enter') $('oRun').click(); });
+
+load('d6');
+</script>
+</body>
+</html>

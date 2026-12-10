@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>oddDepthSum Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool, like a marked exam page
+   IDEA: a call-stack tracer: the tree, the code line, and the stack frames move together
+   PICTURE: the exam tree on depth bands (odd rows tinted), the live stack beside the code
+   COLOUR and TYPE: aluminium, black ink, one orange pointer; Geist + Geist Mono for code
+   LAYOUT: tree + stack on top, code + controls below; stacks to one column under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#62666d,#9aa0a8);--line:light-dark(#cfd2d6,#2e3136);--or:#ff4f00;--orT:light-dark(rgba(255,79,0,.09),rgba(255,79,0,.13));--done:light-dark(#d9dbde,#34373c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.fig{position:relative;height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.msg{font-size:17px;font-weight:500;min-height:3.2em;margin:0}
+.msg b{color:var(--or)}
+pre{margin:0;font:14px/1.6 'Geist Mono',ui-monospace,monospace;overflow-x:auto}
+pre span{display:block;padding:0 8px;border-radius:4px;white-space:pre}
+pre span.hl{background:var(--orT);box-shadow:inset 3px 0 var(--or)}
+.stack{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.fr{border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font:13px 'Geist Mono',monospace}
+.fr.top{border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+.fr .nm{font-weight:600;flex:1 1 100%}
+.fr i{font-style:normal;color:var(--mut)}
+.fr .ret{color:var(--or);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.j{min-height:36px;font-size:13px;padding:0 10px}
+button.j.on{border-color:var(--or);color:var(--or)}
+button:disabled{opacity:.4;cursor:default}
+.cnt{font:14px 'Geist Mono',monospace;color:var(--mut);margin-left:auto}
+.sum{margin-top:10px;font-size:15px}.sum b{color:var(--or);font-size:20px}
+.ok{display:inline-block;margin-top:6px;font-size:14px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text]{font:16px 'Geist Mono',monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);flex:1 1 260px}
+.err{color:var(--or);font-size:14px;min-height:1.4em;margin:6px 0 0}
+.pts{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--mut)}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.stack{max-height:none}}
+@media(prefers-reduced-motion:no-preference){.nd{transition:fill .2s}}
+</style></head><body>
+<div class="band">
+<h1>oddDepthSum, one call at a time</h1>
+<p class="sub">Fall 2013 Part A, Q1. The <code>odd</code> flag flips on every call down, so it always says whether the current node sits at an odd depth. Step through the whole recursion and watch 20 + 30 + 13 = 63 build up.</p>
+
+<div class="grid">
+ <div class="card"><h2>Tree (orange rows = odd depth)</h2><div class="fig" id="fig"><svg id="svg"></svg></div>
+  <div class="sum" id="sum"></div><span class="ok" id="ok"></span></div>
+ <div class="card"><h2>Call stack (top = running now)</h2><ul class="stack" id="stack"></ul></div>
+ <div class="card"><h2>What happens this step</h2><p class="msg" id="msg"></p>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span class="cnt" id="cnt"></span></div>
+  <h2 style="margin-top:14px">Jump to checkpoint</h2><div class="row" id="jumps"></div></div>
+ <div class="card"><h2>Code (official solution)</h2><pre id="code"></pre>
+  <ul class="pts"><li>2 pts: <code>return foo(root, 0);</code></li><li>1 pt helper header, 1 pt NULL base case</li><li>2 pts current-node term, 2 pts per recursive call</li></ul></div>
+</div>
+
+<div class="card" style="margin-top:16px"><h2>Try your own tree (level order, use null for a missing child)</h2>
+ <div class="row"><input type="text" id="inp" value="10,20,30,8,7,null,null,null,13" aria-label="Tree in level order"><button id="load" class="pri">Load</button></div>
+ <div class="row" style="margin-top:8px"><button class="j" data-p="10,20,30,8,7,null,null,null,13">Exam tree</button><button class="j" data-p="1,2,null,3,null,4,null,5">Left chain</button><button class="j" data-p="5,3,8,1,4,7,9">Full tree</button><button class="j" data-p="42">One node</button></div>
+ <p class="err" id="err"></p></div>
+</div>
+
+<script>
+{
+const CODE=["int oddDepthSum(node *root) {","    return foo(root, 0);","}","int foo(node *root, int odd) {","    if (root == NULL)","        return 0;","    return (odd ? root->data : 0)","         + foo(root->left, !odd)","         + foo(root->right, !odd);","}"];
+const EXAM="10,20,30,8,7,null,null,null,13";
+const $=id=>document.getElementById(id);
+let root=null,steps=[],cur=0,all=[],jumps=[],key="";
+
+function parse(s){
+ const t=s.split(/[\s,]+/).filter(Boolean).map(x=>/^(null|x|-|n)$/i.test(x)?null:x);
+ for(const x of t) if(x!==null&&!/^-?\d+$/.test(x)) throw new Error('"'+x+'" is not an integer or null');
+ const v=t.map(x=>x===null?null:parseInt(x,10));
+ if(v.filter(x=>x!==null).length>31) throw new Error("Keep it to 31 nodes or fewer");
+ if(!v.length||v[0]===null) return null;
+ let id=0;const mk=x=>({v:x,id:id++,l:null,r:null});const r=mk(v[0]),q=[r];let i=1;
+ while(q.length&&i<v.length){const n=q.shift();
+  if(v[i]!==null){n.l=mk(v[i]);q.push(n.l)}i++;
+  if(i<v.length){if(v[i]!==null){n.r=mk(v[i]);q.push(n.r)}i++}}
+ let s2=0;const stub=n=>{if(!n.l)n.l={nul:true,id:'s'+s2++};else stub(n.l);if(!n.r)n.r={nul:true,id:'s'+s2++};else stub(n.r)};stub(r);
+ return r;
+}
+function layout(r){all=[];let slot=0;const w=(n,d)=>{n.d=d;if(n.nul){n.x=slot++;all.push(n);return}w(n.l,d+1);n.x=slot++;all.push(n);w(n.r,d+1)};if(r)w(r,0);return slot}
+function simulate(r){
+ steps=[];jumps=[];const stack=[],counted=[],done=new Set();let sum=0;
+ const snap=o=>steps.push({...o,stack:stack.map(f=>({...f})),counted:counted.slice(),done:new Set(done),sum});
+ const name=(n,odd)=>"foo("+(n.nul?"NULL":n.v)+", "+odd+")";
+ function foo(n,odd,call,pf,side){
+  const f={nm:name(n,odd),term:null,L:null,R:null,ret:null,nul:!!n.nul};stack.push(f);
+  if(n.nul){f.ret=0;if(pf)pf[side]=0;snap({lines:[call,4,5,6],cur:n.id,msg:"<b>"+f.nm+"</b>: root == NULL, so <b>return 0</b>. Back to the caller."});stack.pop();return 0}
+  snap({lines:[call,4,5],cur:n.id,msg:"Call <b>"+f.nm+"</b>. Node "+n.v+" is at depth "+n.d+" ("+(n.d%2?"odd":"even")+"), and odd = "+odd+" matches. Not NULL, keep going."});
+  f.term=odd?n.v:0;if(odd){counted.push(n.v);sum+=n.v}
+  snap({lines:[7],cur:n.id,msg:odd?"odd = 1, so the term is root->data = <b>"+n.v+"</b>.":"odd = 0, so the term is <b>0</b>. "+n.v+" is at an even depth and is skipped."});
+  f.L=foo(n.l,1-odd,8,f,"L");f.R=foo(n.r,1-odd,9,f,"R");
+  f.ret=f.term+f.L+f.R;if(pf)pf[side]=f.ret;done.add(n.id);
+  snap({lines:[7,8,9],cur:n.id,ret:true,msg:"<b>"+f.nm+"</b> returns "+f.term+" + "+f.L+" + "+f.R+" = <b>"+f.ret+"</b>."});
+  if(n.d<=1||(key===EXAM&&n.v===8))jumps.push({i:steps.length-1,t:f.nm+" → "+f.ret});
+  stack.pop();return f.ret;
+ }
+ const ans=r?foo(r,0,2,null,null):(snap({lines:[2,4,5,6],cur:null,msg:"Empty tree: foo(NULL, 0) returns 0."}),0);
+ snap({lines:[2],cur:null,msg:"oddDepthSum returns <b>"+ans+"</b>.",fin:true});
+ jumps.push({i:steps.length-1,t:"Answer = "+ans});
+ return ans;
+}
+function byDepth(n,d){return !n||n.nul?0:(d%2?n.v:0)+byDepth(n.l,d+1)+byDepth(n.r,d+1)}
+
+function drawTree(){
+ const s=$("svg"),fig=$("fig");
+ if(!root){s.innerHTML='<text x="20" y="40" fill="currentColor">Empty tree</text>';return}
+ const rows=Math.max(...all.map(n=>n.d))+1,slots=all.length;fig.style.height=(rows*62+20)+"px";
+ const W=s.clientWidth,H=s.clientHeight,lab=W<520?34:70,gx=(W-lab-10)/slots,gy=(H-10)/rows;
+ const X=n=>lab+gx*(n.x+.5),Y=n=>10+gy*(n.d+.5),st=steps[cur];
+ const stackIds=new Set();
+ let o="";
+ for(let d=0;d<rows;d++){o+=`<rect x="0" y="${10+gy*d}" width="${W}" height="${gy}" fill="${d%2?"var(--orT)":"transparent"}"/>`+
+  `<text x="4" y="${10+gy*(d+.5)+4}" font-size="12" fill="var(--mut)">${W<520?"d"+d:"depth "+d+(d%2?" odd":" even")}</text>`}
+ const edges=n=>{if(n.nul)return;for(const c of[n.l,n.r]){o+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" stroke="var(--line)" stroke-width="1.5" ${c.nul?'stroke-dasharray="3 3"':''}/>`;edges(c)}};edges(root);
+ const r=Math.max(11,Math.min(19,gx*.42));
+ for(const n of all){const x=X(n),y=Y(n),isCur=st.cur===n.id;
+  if(n.nul){o+=`<circle cx="${x}" cy="${y}" r="${isCur?9:5}" fill="${isCur?"var(--or)":"var(--card)"}" stroke="var(--mut)" stroke-dasharray="2 2"/>`;if(isCur)o+=`<text x="${x}" y="${y+24}" text-anchor="middle" font-size="12" fill="var(--or)">NULL</text>`;continue}
+  const dn=st.done.has(n.id),fill=isCur?"var(--or)":dn?"var(--done)":"var(--card)",tc=isCur?"#fff":"var(--ink)";
+  o+=`<circle class="nd" cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${isCur?"var(--or)":"var(--ink)"}" stroke-width="1.5"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="${r>14?14:12}" font-weight="600" fill="${tc}">${n.v}</text>`;
+  const added=n.d%2&&steps.slice(0,cur+1).some(p=>p.cur===n.id&&p.lines.length===1);
+  if(added)o+=`<text x="${x+r+3}" y="${y-r+6}" font-size="12" font-weight="700" fill="var(--or)">+${n.v}</text>`;
+ }
+ s.innerHTML=o;
+}
+function render(){
+ const st=steps[cur];
+ $("msg").innerHTML=st.msg;$("cnt").textContent="Step "+(cur+1)+" / "+steps.length;
+ $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+ $("code").innerHTML=CODE.map((l,i)=>`<span class="${st.lines.includes(i+1)?"hl":""}">${l.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</span>`).join("");
+ const v=x=>x===null?"?":x;
+ $("stack").innerHTML=st.stack.length?st.stack.slice().reverse().map((f,i)=>`<li class="fr${i===0?" top":""}"><span class="nm">${f.nm}</span>${f.nul?"":`<span><i>term</i> ${v(f.term)}</span><span><i>L</i> ${v(f.L)}</span><span><i>R</i> ${v(f.R)}</span>`}<span class="ret"><i>ret</i> ${v(f.ret)}</span></li>`).join(""):'<li class="fr"><span class="nm">oddDepthSum done</span></li>';
+ $("sum").innerHTML="Odd-depth values added so far: "+(st.counted.length?st.counted.join(" + ")+" = ":"")+"<b>"+st.sum+"</b>";
+ [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",jumps[i].i===cur));
+ drawTree();
+}
+function load(s){
+ try{root=parse(s)}catch(e){$("err").textContent=e.message;return}
+ $("err").textContent="";key=s.replace(/\s/g,"");layout(root);const a=simulate(root),b=byDepth(root,0);
+ $("ok").textContent=key===EXAM?(a===63?"✓ Matches the answer key: 63":"✗ Does not match 63"):"Cross-check with the depth % 2 method: "+b+(a===b?" ✓":" ✗");
+ $("jumps").innerHTML=jumps.map(j=>`<button class="j">${j.t}</button>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.onclick=()=>{cur=jumps[i].i;render()});
+ cur=0;render();
+}
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("load").onclick=()=>load($("inp").value);
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter")load($("inp").value)});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{$("inp").value=b.dataset.p;load(b.dataset.p)});
+new ResizeObserver(()=>{if(steps.length)drawTree()}).observe($("fig"));
+load(EXAM);
+}
+</script>
+</body></html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash + Quadratic Probing Stepper (Spring 2020 Part B Q2)</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#ffffff; --ink:#1d1d1b; --mute:#6b6b66; --line:#dddcd5;
+  --acc:#2f6fdb; --accbg:#e8f0fd; --ok:#1f8a4c; --okbg:#e5f5ec;
+  --bad:#c0392b; --badbg:#fbe9e7; --warn:#a86a00; --warnbg:#fff4dc;
+  --code:#f3f2ee; --hl:#fff1b8;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#171716; --card:#21211f; --ink:#ecebe6; --mute:#9a9992; --line:#3a3a36;
+    --acc:#7aa7f5; --accbg:#1f2c45; --ok:#5cc98a; --okbg:#1a3326;
+    --bad:#ef7a6c; --badbg:#3d201c; --warn:#e6b04d; --warnbg:#3a2e12;
+    --code:#1b1b1a; --hl:#4a4119;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+pre.code{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+pre.code div{padding:0 10px;white-space:pre}
+pre.code div.cur{background:var(--hl)}
+.stepinfo{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.stepinfo .n{color:var(--mute);font-size:13px}
+.title{font-weight:700;font-size:16px}
+.expl{margin:6px 0 0}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--accbg);border-radius:4px;font-size:14px}
+.rule.bad{border-color:var(--bad);background:var(--badbg)}
+.rule.ok{border-color:var(--ok);background:var(--okbg)}
+.word{display:flex;gap:3px;margin:8px 0 4px;flex-wrap:wrap}
+.ch{border:1px solid var(--line);border-radius:5px;min-width:30px;text-align:center;padding:3px 0;font:700 16px ui-monospace,Menlo,Consolas,monospace;position:relative}
+.ch.last{border:2px solid var(--acc);background:var(--accbg);color:var(--acc)}
+.ch small{display:block;font:11px system-ui;color:var(--mute)}
+.math{font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:6px;padding:6px 10px;margin-top:6px;overflow-x:auto;white-space:pre}
+.hlist{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font:14px ui-monospace,Menlo,Consolas,monospace;margin-top:4px}
+.hlist .v{font-weight:700;color:var(--bad);border-bottom:1px solid var(--bad);min-width:36px;display:inline-block;text-align:center}
+.hlist .now{background:var(--hl);border-radius:4px;padding:0 4px}
+.table{display:grid;gap:0;margin-top:22px}
+.slot{border:1.5px solid var(--ink);margin-left:-1.5px;min-height:46px;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;text-align:center;padding:2px;position:relative;word-break:break-word;color:var(--bad)}
+.slot:first-child{margin-left:0}
+.slot.probe{background:var(--warnbg)}
+.slot.hit{background:var(--badbg);outline:3px solid var(--bad);outline-offset:-3px;z-index:1}
+.slot.place{background:var(--okbg);outline:3px solid var(--ok);outline-offset:-3px;z-index:1}
+.slot .tag{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font:700 10.5px system-ui;white-space:nowrap;padding:0 4px;border-radius:3px;color:#fff}
+.tag.t-hit{background:var(--bad)} .tag.t-ok{background:var(--ok)}
+.idxrow{display:grid;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);text-align:center;margin-top:3px}
+.probes{margin-top:10px;font:13px ui-monospace,Menlo,Consolas,monospace}
+.probes div{padding:2px 0}
+.probes .x{color:var(--bad)} .probes .o{color:var(--ok);font-weight:700}
+input[type=text]{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1;min-width:180px}
+input[type=number]{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:70px}
+.small{font-size:13px;color:var(--mute)}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+ul.tip{margin:4px 0 0;padding-left:18px;font-size:14px}
+ul.tip li{margin:3px 0}
+.ans{border:2px solid var(--ok);background:var(--okbg);border-radius:8px;padding:10px;margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hash function + quadratic probing</h1>
+  <div class="sub">Spring 2020 Data Structures Exam, Part B, Q2 (5 pts, ALG). Use Next/Back or the ← → keys.</div>
+
+  <div class="card"><div class="row" id="jumps"></div></div>
+
+  <div class="card">
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="stepinfo">
+      <span class="title" id="title"></span>
+      <span class="n" id="stepn"></span>
+    </div>
+    <p class="expl" id="expl"></p>
+    <div id="work"></div>
+    <div class="rule" id="rule"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">a) Hash codes</div>
+    <div class="hlist" id="hlist"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">b) Hash table (length <span id="tsz"></span>)</div>
+    <div class="table" id="table"></div>
+    <div class="idxrow" id="idx"></div>
+    <div id="final"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">What loses points</div>
+    <ul class="tip">
+      <li>Hashing the <b>first</b> letter. <code>strlen(str) - 1</code> is the index of the <b>last</b> character.</li>
+      <li>Forgetting <code>tolower</code>: "Not" ends in 't', and 't' − 'a' = 19.</li>
+      <li>Writing the table index as the hash code. Part a wants 19 and 22, not 9 and 2. You only mod by 10 when placing in the table.</li>
+      <li>Probing from the last slot you tried. Quadratic probing always adds i² to the <b>original</b> spot: h, h+1, h+4, h+9… (mod 10). "Now": 2 → 3 → 6, not 2 → 3 → 7.</li>
+      <li>Grading for b: 1 pt for "Now" in the right slot, and 2 pts only if <b>all</b> the others are right.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="lbl" style="margin-bottom:6px">Try your own</div>
+    <div class="row">
+      <input type="text" id="own" value="Not, Know, Bright, Moon, Now">
+      <span class="small">size</span><input type="number" id="size" value="10" min="2" max="13">
+      <button id="load" class="primary">Load</button>
+    </div>
+    <div class="small" style="margin-top:4px">Comma-separated words (letters only), inserted in that order. Table size 2–13.</div>
+  </div>
+</div>
+
+<script>
+var CODE=[
+"int hash(char *str) {",
+"    int index = strlen(str) - 1;",
+"    return tolower(str[index]) - 'a';",
+"}"
+];
+var words=["Not","Know","Bright","Moon","Now"], N=10, steps=[], cur=0;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function h(w){return w[w.length-1].toLowerCase().charCodeAt(0)-97;}
+
+function simulate(){
+  var out=[], hashes={}, table=[], placed={};
+  for(var i=0;i<N;i++) table.push(null);
+  function snap(o){var s={hashes:JSON.parse(JSON.stringify(hashes)),table:table.slice()};for(var k in o)s[k]=o[k];out.push(s);}
+  // part a
+  words.forEach(function(w,wi){
+    var L=w.length, c=w[L-1], lc=c.toLowerCase(), v=h(w);
+    hashes[wi]=v;
+    snap({part:"a", lines:[1,2], cp:wi===0?"a":null, word:w, now:wi,
+      title:"a) hash(\""+w+"\") = "+v,
+      text:"strlen(\""+w+"\") = "+L+", so index = "+(L-1)+": the LAST letter, '"+c+"'."+(c!==lc?" tolower makes it '"+lc+"'.":"")+" Then '"+lc+"' − 'a' = "+v+".",
+      math:"index = "+L+" − 1 = "+(L-1)+"\nstr["+(L-1)+"] = '"+c+"'"+(c!==lc?" → '"+lc+"'":"")+"\n'"+lc+"' − 'a' = "+lc.charCodeAt(0)+" − 97 = "+v,
+      rule:"The hash only looks at the last letter: a=0, b=1, …, z=25."});
+  });
+  snap({part:"a", lines:[], cp:"aend", title:"a) done",
+    text:"All 5 hash codes. These are the answers for part a. Don't mod them by 10 here.",
+    rule:"Grading: 5 correct = 2 pts, 2–4 correct = 1 pt.", rcls:"ok"});
+  // part b
+  words.forEach(function(w,wi){
+    var hv=hashes[wi], home=hv%N, tries=[];
+    var done=false;
+    for(var i=0;i<N && !done;i++){
+      var slot=(hv+i*i)%N;
+      var occ=table[slot];
+      tries.push({i:i,slot:slot,occ:occ});
+      if(occ===null){
+        table[slot]=w; placed[wi]=slot; done=true;
+        snap({part:"b", lines:[], word:w, cp:i===0?("b"+wi):("b"+wi), tries:tries.slice(), slot:slot, ok:true,
+          title:"b) insert \""+w+"\" → slot "+slot,
+          text:(i===0?"hash = "+hv+", and "+hv+" % "+N+" = "+home+". Slot "+home+" is empty, so it goes straight in."
+                     :"Try i = "+i+": ("+hv+" + "+i+"²) % "+N+" = "+(hv+i*i)+" % "+N+" = "+slot+". That slot is empty, so \""+w+"\" goes here."),
+          rule:i===0?"No collision: slot = hash % "+N+".":"Placed after "+i+" collision"+(i>1?"s":"")+". Every try is hash + i², measured from the ORIGINAL spot.",
+          rcls:"ok"});
+      } else {
+        snap({part:"b", lines:[], word:w, cp:(i===0?("b"+wi):null), tries:tries.slice(), slot:slot, ok:false,
+          title:"b) insert \""+w+"\": slot "+slot+" taken",
+          text:(i===0?"hash = "+hv+", and "+hv+" % "+N+" = "+home+". But slot "+home+" already holds \""+occ+"\": collision."
+                     :"Try i = "+i+": ("+hv+" + "+i+"²) % "+N+" = "+(hv+i*i)+" % "+N+" = "+slot+". Taken by \""+occ+"\" too."),
+          rule:"Quadratic probing: next try is (hash + "+(i+1)+"²) % "+N+" = ("+hv+" + "+((i+1)*(i+1))+") % "+N+".",
+          rcls:"bad"});
+      }
+    }
+    if(!done){
+      snap({part:"b", lines:[], word:w, tries:tries, slot:null, ok:false,
+        title:"b) \""+w+"\" can't be placed",
+        text:"After "+N+" tries, quadratic probing never reached an empty slot. It doesn't always visit every slot.",
+        rule:"Quadratic probing is only guaranteed to work if the table is under half full and its size is prime.", rcls:"bad"});
+    }
+  });
+  snap({part:"b", lines:[], cp:"end", done:true, title:"Final table",
+    text:"This is what you write in the exam's boxes.",
+    rule:N===10&&words.join()==="Not,Know,Bright,Moon,Now"?"Matches the answer key: Bright 0, Know 2, Moon 3, Now 6, Not 9.":"All words processed.", rcls:"ok"});
+  return out;
+}
+
+function build(){steps=simulate();cur=0;renderJumps();render();}
+
+function renderJumps(){
+  var J=document.getElementById("jumps"),h2='<span class="lbl">Jump</span>',seen={};
+  steps.forEach(function(s,i){
+    if(!s.cp||seen[s.cp])return; seen[s.cp]=1;
+    var lab = s.cp==="a"?"a) hashes":s.cp==="aend"?null:s.cp==="end"?"Final table":(s.cp[0]==="b"?"b) "+words[+s.cp.slice(1)]:null);
+    if(lab) h2+='<button data-i="'+i+'">'+esc(lab)+'</button>';
+  });
+  J.innerHTML=h2;
+  J.querySelectorAll("button").forEach(function(b){b.onclick=function(){cur=+b.getAttribute("data-i");render();};});
+}
+
+function render(){
+  var s=steps[cur];
+  document.getElementById("code").innerHTML=CODE.map(function(l,i){return '<div'+(s.lines.indexOf(i)>=0?' class="cur"':'')+'>'+esc(l)+'</div>';}).join("");
+  document.getElementById("title").textContent=s.title;
+  document.getElementById("stepn").textContent="Step "+(cur+1)+" / "+steps.length;
+  document.getElementById("expl").textContent=s.text;
+  var r=document.getElementById("rule");r.textContent=s.rule;r.className="rule"+(s.rcls?" "+s.rcls:"");
+  document.getElementById("back").disabled=cur===0;
+  document.getElementById("next").disabled=cur===steps.length-1;
+
+  var w='';
+  if(s.part==="a" && s.word){
+    w+='<div class="word">'+s.word.split("").map(function(c,i){return '<div class="ch'+(i===s.word.length-1?' last':'')+'">'+esc(c)+'<small>'+i+'</small></div>';}).join("")+'</div>';
+    w+='<div class="math">'+esc(s.math)+'</div>';
+  }
+  if(s.part==="b" && s.tries){
+    var hv=h(s.word);
+    w+='<div class="probes">'+s.tries.map(function(t){
+      return '<div>i='+t.i+': ('+hv+' + '+(t.i*t.i)+') % '+N+' = <b>'+t.slot+'</b> '+(t.occ===null?'<span class="o">empty ✓</span>':'<span class="x">taken by '+esc(t.occ)+' ✗</span>')+'</div>';
+    }).join("")+'</div>';
+  }
+  document.getElementById("work").innerHTML=w;
+
+  document.getElementById("hlist").innerHTML=words.map(function(wd,i){
+    var v=(i in s.hashes)?s.hashes[i]:"";
+    return '<span class="'+(s.now===i&&s.part==="a"?'now':'')+'">hash("'+esc(wd)+'") =</span><span><span class="v">'+v+'</span></span>';
+  }).join("");
+
+  document.getElementById("tsz").textContent=N;
+  var T=document.getElementById("table"), I=document.getElementById("idx");
+  T.style.gridTemplateColumns=I.style.gridTemplateColumns="repeat("+N+",minmax(0,1fr))";
+  var tried={}; if(s.tries) s.tries.forEach(function(t){tried[t.slot]=t;});
+  var last = s.tries ? s.tries[s.tries.length-1] : null;
+  var html='';
+  for(var k=0;k<N;k++){
+    var cls="slot", tag="";
+    if(last && last.slot===k){ if(s.ok){cls+=" place";tag='<span class="tag t-ok">i='+last.i+'</span>';} else {cls+=" hit";tag='<span class="tag t-hit">i='+last.i+'</span>';} }
+    else if(tried[k]){cls+=" probe";tag='<span class="tag t-hit" style="opacity:.6">i='+tried[k].i+'</span>';}
+    html+='<div class="'+cls+'">'+tag+(s.table[k]?esc(s.table[k]):'')+'</div>';
+  }
+  T.innerHTML=html;
+  var ih=''; for(k=0;k<N;k++) ih+='<div>'+k+'</div>'; I.innerHTML=ih;
+  document.getElementById("final").innerHTML = s.done
+    ? '<div class="ans">'+s.table.map(function(x,k){return x?'<b>'+esc(x)+'</b> → '+k:null;}).filter(Boolean).join(" · ")+'</div>' : '';
+}
+
+document.getElementById("next").onclick=function(){if(cur<steps.length-1){cur++;render();}};
+document.getElementById("back").onclick=function(){if(cur>0){cur--;render();}};
+document.getElementById("reset").onclick=function(){cur=0;render();};
+document.getElementById("load").onclick=function(){
+  var ws=document.getElementById("own").value.split(",").map(function(x){return x.trim();}).filter(function(x){return /^[A-Za-z]+$/.test(x);}).slice(0,13);
+  var n=parseInt(document.getElementById("size").value,10); if(isNaN(n))n=10; n=Math.max(2,Math.min(13,n));
+  if(ws.length){words=ws;N=n;build();}
+};
+document.getElementById("own").addEventListener("keydown",function(e){if(e.key==="Enter")document.getElementById("load").click();});
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")document.getElementById("next").click();
+  if(e.key==="ArrowLeft")document.getElementById("back").click();
+});
+build();
+</script>
+</body>
+</html>

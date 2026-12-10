@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMA Stepper — create_case (Summer 2020 A1)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --heap:#eef4ff; --heap-line:#9db4e8; --stack:#f5f3ee; --gone:#c9c7c0;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --heap:#1d2738; --heap-line:#4c6699; --stack:#2a2a2d; --gone:#55555a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  /* code */
+  pre.code{margin:0;font:13px/1.55 var(--mono);overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre}
+  .ln.cm{color:var(--muted)}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+
+  /* controls */
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:4px 9px}
+  .jumps button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  /* memory */
+  .mem{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:640px){ .mem{grid-template-columns:200px 1fr} }
+  .region{border-radius:8px;padding:8px;border:1px dashed var(--line)}
+  .region.stack{background:var(--stack)}
+  .region.heap{background:var(--heap);border-color:var(--heap-line)}
+  .region h3{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+  .var{display:flex;justify-content:space-between;gap:8px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);background:var(--card);border-radius:6px;margin-bottom:4px}
+  .var .v{font-weight:600}
+  .var.new{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+  .var.gone{opacity:.35;text-decoration:line-through}
+  .note{font-size:12px;color:var(--muted);margin-top:4px}
+
+  .struct{border:2px solid var(--heap-line);border-radius:8px;background:var(--card);padding:8px}
+  .struct.new{border-color:var(--accent)}
+  .struct .addr{font:12px var(--mono);color:var(--muted);margin-bottom:6px}
+  .field{margin-bottom:6px}
+  .fname{font:12px var(--mono);color:var(--muted);margin-bottom:2px}
+  .cells{display:flex;flex-wrap:wrap;gap:2px}
+  .cell{width:24px;height:26px;display:flex;align-items:center;justify-content:center;font:12px var(--mono);border:1px solid var(--line);border-radius:3px;background:var(--bg)}
+  .cell.g{color:var(--gone)}
+  .cell.w{background:var(--accent-bg);border-color:var(--accent);font-weight:600}
+  .cell.z{font-size:10px}
+  .cell.more{width:auto;padding:0 6px;color:var(--muted);border-style:dashed}
+  .intbox{display:inline-block;min-width:60px;padding:3px 8px;font:13px var(--mono);border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+  .intbox.w{background:var(--accent-bg);border-color:var(--accent);font-weight:600}
+  .intbox.g{color:var(--gone)}
+  .empty{font-size:13px;color:var(--muted);padding:14px 4px}
+  .callerstr{font:13px var(--mono)}
+
+  /* explanation */
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .pts{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:1px 8px;margin-left:6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  code{font-family:var(--mono);font-size:.92em}
+  .score{font-size:13px;color:var(--muted)}
+  .score b{color:var(--ok)}
+
+  /* traps */
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:6px 0}
+  .trap code{display:block;padding:3px 6px;margin:2px 0;background:var(--stack);border-radius:4px;overflow-x:auto;white-space:pre}
+  .bad{color:#b91c1c} .good{color:var(--ok)}
+  @media (prefers-color-scheme: dark){ .bad{color:#f87171} }
+
+  /* try */
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .try input[type=text]{width:180px}
+  .try input[type=number]{width:90px}
+  .warn{color:#b91c1c;font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>create_case — malloc a struct (5 pts)</h1>
+  <div class="sub">Summer 2020 · Part A · Q1 · DSN (Dynamic Memory) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Code</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="score" id="score"></span>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Memory</div>
+    <div class="mem">
+      <div>
+        <div class="region stack" id="stack"></div>
+        <div class="region stack" id="caller" style="margin-top:8px"></div>
+      </div>
+      <div class="region heap" id="heap"></div>
+    </div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <details>
+      <summary>Point traps (what loses marks)</summary>
+      <div class="trap"><span class="bad">✗</span> Allocating a pointer, not the struct (only 8 bytes):
+        <code>malloc(sizeof(struct juice_case*))</code>
+        <span class="good">✓</span> <code>malloc(sizeof(struct juice_case))</code></div>
+      <div class="trap"><span class="bad">✗</span> Assigning an array with <code>=</code> (won't compile):
+        <code>new_case->name = new_name;</code>
+        <span class="good">✓</span> <code>strcpy(new_case->name, new_name);</code></div>
+      <div class="trap"><span class="bad">✗</span> Dot on a pointer:
+        <code>new_case.num_bottles = new_number;</code>
+        <span class="good">✓</span> <code>new_case->num_bottles = new_number;</code></div>
+      <div class="trap"><span class="bad">✗</span> Local struct, returning its address (dies when function ends):
+        <code>struct juice_case c; ... return &amp;c;</code>
+        <span class="good">✓</span> malloc it, return the pointer.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own call</div>
+    <div class="try">
+      <label>new_name<input type="text" id="inName" value="Apple" maxlength="200"></label>
+      <label>new_number<input type="number" id="inNum" value="12"></label>
+      <button id="load">Load &amp; restart</button>
+    </div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  {t:"struct juice_case* create_case(", c:false},
+  {t:"        char *new_name, int new_number) {", c:false},
+  {t:"  // allocate space for a new case - 2 points", c:true},
+  {t:"  struct juice_case *new_case =", c:false},
+  {t:"      malloc(sizeof(struct juice_case));", c:false},
+  {t:"  // add the name for the case - 1 point", c:true},
+  {t:"  strcpy(new_case->name, new_name);", c:false},
+  {t:"  // add the number for the case - 1 point", c:true},
+  {t:"  new_case->num_bottles = new_number;", c:false},
+  {t:"  // return the case - 1 point", c:true},
+  {t:"  return new_case;", c:false},
+  {t:"}", c:false},
+];
+
+let NAME = "Apple", NUM = 12;
+const NAME_ADDR = "0x2000", HEAP_ADDR = "0x5000";
+
+const STEPS = [
+  { jump:"Call", lines:[0,1], pts:0,
+    title:()=>`Call: create_case("${esc(NAME)}", ${NUM})`,
+    body:()=>`<p><code>new_name</code> already points to a valid string (the question says its memory is allocated). <code>new_number</code> is just a copy of the int.</p>
+      <div class="rule">Goal: make a struct on the <b>heap</b>, fill both fields, return a pointer to it.</div>` },
+  { jump:"malloc · 2", lines:[2,3,4], pts:2,
+    title:()=>`Allocate the struct <span class="pts">+2</span>`,
+    body:()=>`<p><code>sizeof(struct juice_case)</code> = 128 (name) + 4 (int) = <b>132 bytes</b>. <code>new_case</code> now holds the block's address.</p>
+      <div class="rule">sizeof the <b>struct</b>, not the pointer. Contents are garbage (<code>?</code>) — malloc doesn't clear memory.</div>` },
+  { jump:"strcpy · 1", lines:[5,6], pts:1,
+    title:()=>`Copy the name <span class="pts">+1</span>`,
+    body:()=>`<p><code>strcpy</code> copies the characters <b>and</b> the <code>\\0</code> into the struct's own array. Cells after <code>\\0</code> stay garbage — that's fine.</p>
+      <div class="rule"><code>name</code> is a fixed array inside the struct → copy into it with <code>strcpy</code>. You can't assign arrays with <code>=</code>.</div>` },
+  { jump:"num · 1", lines:[7,8], pts:1,
+    title:()=>`Set the number <span class="pts">+1</span>`,
+    body:()=>`<p>Plain int → plain assignment.</p>
+      <div class="rule">Pointer to struct → use <code>-&gt;</code>, not <code>.</code></div>` },
+  { jump:"return · 1", lines:[9,10,11], pts:1,
+    title:()=>`Return the pointer <span class="pts">+1</span>`,
+    body:()=>`<p>The function's locals disappear, but the heap block <b>survives</b> — the caller now owns it (and must <code>free</code> it later).</p>
+      <div class="rule">Return <code>new_case</code> (the pointer), matching return type <code>struct juice_case*</code>. Total: <b>5/5</b>.</div>` },
+];
+
+let step = 0;
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function renderCode(){
+  const hl = new Set(STEPS[step].lines);
+  $("code").innerHTML = CODE.map((l,i)=>`<span class="ln${l.c?" cm":""}${hl.has(i)?" hl":""}">${esc(l.t)}</span>`).join("");
+}
+
+function cellsHTML(filled, justWrote){
+  // show up to 16 cells then an ellipsis
+  const chars = filled ? [...NAME].map(ch=>({t:ch==" "?"␣":ch,k:justWrote?"w":""})).concat([{t:"\\0",k:(justWrote?"w ":"")+"z"}]) : [];
+  const SHOW = 16;
+  let out = [];
+  if (chars.length > SHOW-1){
+    out = chars.slice(0, SHOW-2);
+    out.push({t:"…",k:"g"});
+    out.push(chars[chars.length-1]);
+  } else {
+    out = chars.slice();
+    while (out.length < Math.min(SHOW, chars.length+3) || out.length < 6) out.push({t:"?",k:"g"});
+  }
+  return out.map(c=>`<div class="cell ${c.k}">${esc(c.t)}</div>`).join("") + `<div class="cell more">… [128]</div>`;
+}
+
+function renderMem(){
+  const s = step;
+  const gone = s===4 ? " gone" : "";
+  $("stack").innerHTML = `<h3>create_case's stack frame${s===4?" (popped)":""}</h3>
+    <div class="var${gone}"><span>new_name</span><span class="v">${NAME_ADDR}</span></div>
+    <div class="var${gone}"><span>new_number</span><span class="v">${NUM}</span></div>
+    ${s>=1 ? `<div class="var${s===1?" new":""}${gone}"><span>new_case</span><span class="v">${HEAP_ADDR}</span></div>` : ""}`;
+
+  $("caller").innerHTML = `<h3>caller</h3>
+    <div class="callerstr">@${NAME_ADDR}: "${esc(NAME.length>14?NAME.slice(0,14)+"…":NAME)}\\0"</div>
+    ${s===4 ? `<div class="var new" style="margin-top:6px"><span>result</span><span class="v">${HEAP_ADDR}</span></div>` : ""}`;
+
+  if (s===0){
+    $("heap").innerHTML = `<h3>heap</h3><div class="empty">Nothing allocated yet.</div>`;
+    return;
+  }
+  const nameFilled = s>=2, numFilled = s>=3;
+  $("heap").innerHTML = `<h3>heap</h3>
+    <div class="struct${s===1?" new":""}">
+      <div class="addr">@${HEAP_ADDR} · struct juice_case · 132 bytes</div>
+      <div class="field"><div class="fname">name[128]</div><div class="cells">${cellsHTML(nameFilled, s===2)}</div></div>
+      <div class="field"><div class="fname">num_bottles</div>
+        <span class="intbox ${numFilled?(s===3?"w":""):"g"}">${numFilled?NUM:"?"}</span></div>
+    </div>
+    ${s===4?`<div class="note">Still alive after return ✓</div>`:""}`;
+}
+
+function render(){
+  renderCode(); renderMem();
+  const st = STEPS[step];
+  $("why").innerHTML = `<h2>${st.title()}</h2>${st.body()}`;
+  const earned = STEPS.slice(0,step+1).reduce((a,x)=>a+x.pts,0);
+  $("score").innerHTML = `Points: <b>${earned}</b>/5`;
+  $("stepno").textContent = `Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled = step===0;
+  $("next").disabled = step===STEPS.length-1;
+  [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on", i===step));
+}
+
+$("jumps").innerHTML = STEPS.map((s,i)=>`<button data-i="${i}">${s.jump}</button>`).join("");
+$("jumps").addEventListener("click", e=>{ const i=e.target.dataset.i; if(i!==undefined){step=+i;render();} });
+$("next").onclick = ()=>{ if(step<STEPS.length-1){step++;render();} };
+$("back").onclick = ()=>{ if(step>0){step--;render();} };
+document.addEventListener("keydown", e=>{
+  if (e.target.tagName==="INPUT") return;
+  if (e.key==="ArrowRight") $("next").click();
+  if (e.key==="ArrowLeft") $("back").click();
+});
+$("load").onclick = ()=>{
+  const n = $("inName").value, v = parseInt($("inNum").value,10);
+  if (n.length > 127){ $("warn").textContent = `"${n.length} chars" won't fit: name[128] holds at most 127 chars + \\0 → strcpy would overflow.`; return; }
+  if (Number.isNaN(v)){ $("warn").textContent = "new_number must be an int."; return; }
+  $("warn").textContent = "";
+  NAME = n; NUM = v; step = 0; render();
+};
+render();
+</script>
+</body>
+</html>

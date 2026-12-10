@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summation stepper (Summer 2025 C3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2f5; --panel:#ffffff; --ink:#1d2b3a; --muted:#5d6b7a; --line:#c9d3dc;
+  --ptr:#2f6fde; --ptr-bg:#e6efff; --bad:#c8372d; --bad-bg:#fdeceb;
+  --soft:#8a94a0; --soft-bg:#eceff2; --ok:#21875a; --ok-bg:#e5f5ec; --hl:#fff3c4;
+  --codebg:#f6f8fa; color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141a21; --panel:#1c242d; --ink:#e3e9ef; --muted:#97a4b2; --line:#33404d;
+    --ptr:#79a6ff; --ptr-bg:#1f2e4a; --bad:#ff7b70; --bad-bg:#3a1f1d;
+    --soft:#7c8794; --soft-bg:#232b33; --ok:#5fd39a; --ok-bg:#183326; --hl:#3d3517;
+    --codebg:#161d24; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141a21; --panel:#1c242d; --ink:#e3e9ef; --muted:#97a4b2; --line:#33404d;
+  --ptr:#79a6ff; --ptr-bg:#1f2e4a; --bad:#ff7b70; --bad-bg:#3a1f1d;
+  --soft:#7c8794; --soft-bg:#232b33; --ok:#5fd39a; --ok-bg:#183326; --hl:#3d3517;
+  --codebg:#161d24; color-scheme: dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:620px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.25rem;margin:4px 0 2px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:.9rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.nav button{min-width:76px}
+.counter{color:var(--muted);font-size:.88rem;margin-left:auto}
+h3{font-size:.85rem;color:var(--muted);margin:0 0 6px;font-weight:600}
+.step-title{font-weight:600;margin:0 0 4px}
+.why{margin:0}
+.why b.good{color:var(--ok)} .why b.ptr{color:var(--ptr)} .why b.bad{color:var(--bad)}
+.rule{margin-top:8px;border-left:3px solid var(--ptr);padding:4px 10px;background:var(--ptr-bg);border-radius:0 6px 6px 0;font-size:.9rem}
+.pts{display:inline-block;font-size:.78rem;border:1px solid var(--ok);color:var(--ok);background:var(--ok-bg);border-radius:5px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.work{margin:0;padding:0;list-style:none}
+.work li{display:flex;align-items:baseline;gap:10px;padding:3px 6px;border-radius:4px;font:14px/1.7 "JetBrains Mono",ui-monospace,monospace}
+.work li .eq{flex:1;overflow-x:auto;white-space:nowrap}
+.work li .chk{font-size:12px;color:var(--muted);white-space:nowrap}
+.work li.hidden{visibility:hidden}
+.work li.cur{background:var(--hl);font-weight:600}
+.work li.ans .eq{color:var(--ok)}
+.key{color:var(--ptr)}
+.sub2{font-size:.8rem;color:var(--muted);margin-top:6px}
+table{border-collapse:collapse;font:13px "JetBrains Mono",ui-monospace,monospace;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:right}
+th{color:var(--muted);font-weight:400}
+tr.tot td{font-weight:600;border-bottom:none;color:var(--ok)}
+.tblwrap{max-height:240px;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+  <h1>Σ (i + 3i²), i = 1 to 2n − 1</h1>
+  <p class="sub">Summer 2025, Section C Q3. Use the formulas with N = 2n − 1 as the top limit, cancel the fractions, then factor out n(2n − 1).</p>
+
+  <div class="panel"><div class="row" id="jumps"></div></div>
+
+  <div class="panel">
+    <div class="row nav">
+      <button id="back">Back</button>
+      <button id="next">Next</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <div style="margin-top:10px">
+      <p class="step-title" id="title"></p>
+      <p class="why" id="why"></p>
+      <div class="rule" id="rule"></div>
+    </div>
+  </div>
+
+  <div class="panel" aria-live="polite">
+    <h3>Written work</h3>
+    <ul class="work" id="work"></ul>
+    <div class="sub2">Right column: each line evaluated at n = <span id="nshow"></span>. Every line must give the same number.</div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <span style="font-size:.88rem;color:var(--muted)">Check with n =</span>
+      <span class="row" id="nbtns"></span>
+    </div>
+    <div class="tblwrap" style="margin-top:8px"><table id="tbl"></table></div>
+  </div>
+</main>
+
+<script>
+let n = 2, idx = 0;
+
+function lines(n){
+  const N = 2*n - 1;
+  const s1 = N*(N+1)/2, s2 = N*(N+1)*(2*N+1)/6;
+  return [
+    {eq:'Σ (i + 3i²)', v: s1 + 3*s2},
+    {eq:'= Σ i  +  3·Σ i²', v: s1 + 3*s2},
+    {eq:'<span class="key">N = 2n−1, N+1 = 2n, 2N+1 = 4n−1</span>', v:null},
+    {eq:'= (2n−1)(2n)/2 + 3(2n−1)(2n)(4n−1)/6', v: (2*n-1)*(2*n)/2 + 3*(2*n-1)*(2*n)*(4*n-1)/6},
+    {eq:'= n(2n−1) + n(2n−1)(4n−1)', v: n*(2*n-1) + n*(2*n-1)*(4*n-1)},
+    {eq:'= n(2n−1)[1 + (4n−1)]', v: n*(2*n-1)*(1 + 4*n - 1)},
+    {eq:'= n(2n−1)(4n)', v: n*(2*n-1)*(4*n)},
+    {eq:'= 4n²(2n−1)', v: 4*n*n*(2*n-1), ans:true}
+  ];
+}
+
+const STEPS = [
+  {upto:0, title:'Start', pts:'', why:'The answer must be factored and have no fractions. A polynomial answer caps at 7/10.', rule:'Read the format instructions before you start.', tag:'start'},
+  {upto:1, title:'Split the sum and pull out the 3', pts:'1 pt', why:'A sum of terms splits into separate sums, and constants move outside the Σ.', rule:'Σ(a + b) = Σa + Σb and Σ3x = 3Σx.', tag:'split'},
+  {upto:2, title:'The top limit is N = 2n − 1', pts:'', why:'The formulas use the top limit. Write down <b class="ptr">N + 1 = 2n</b> and <b class="ptr">2N + 1 = 4n − 1</b> first, because those are the expressions that go into the formulas.', rule:'Replace n in the formula with the WHOLE upper limit.', tag:'n'},
+  {upto:3, title:'Apply both formulas', pts:'2 + 2 pts', why:'Σi = N(N+1)/2 → (2n−1)(2n)/2.<br>Σi² = N(N+1)(2N+1)/6 → (2n−1)(2n)(4n−1)/6, times the 3 outside.', rule:'Σi = N(N+1)/2, Σi² = N(N+1)(2N+1)/6.', tag:'formulas'},
+  {upto:4, title:'Cancel the fractions', pts:'2 pts', why:'First term: 2n/2 = n. Second term: 3·2n/6 = n. No fractions are left.', rule:'Cancel against the 2n factor; never multiply everything out.', tag:'cancel'},
+  {upto:5, title:'Factor out n(2n − 1)', pts:'2 pts', why:'Both terms contain <b class="ptr">n(2n − 1)</b>. Pull it out, leaving 1 from the first term and (4n − 1) from the second.', rule:'Look for the factor that every term shares.', tag:'factor'},
+  {upto:6, title:'Simplify the bracket', pts:'', why:'1 + 4n − 1 = 4n.', rule:'Watch the signs inside the bracket.'},
+  {upto:7, title:'Final answer: 4n²(2n − 1)', pts:'1 pt', why:'Collect n · 4n = 4n². <b class="good">Box it.</b> Check: at n = 1 the sum has one term, 1 + 3 = 4, and 4·1·1 = 4.', rule:'Factored form, no fractions.', tag:'ans'}
+];
+
+function render(){
+  const s = STEPS[idx], L = lines(n);
+  document.getElementById('title').innerHTML = s.title + (s.pts ? '<span class="pts">'+s.pts+'</span>' : '');
+  document.getElementById('why').innerHTML = s.why;
+  document.getElementById('rule').textContent = 'Rule: ' + s.rule;
+  document.getElementById('work').innerHTML = L.map((l, i) => {
+    let cls = i > s.upto ? 'hidden' : (i === s.upto ? 'cur' : '');
+    if (l.ans) cls += ' ans';
+    return '<li class="'+cls+'"><span class="eq">'+l.eq+'</span><span class="chk">'+(l.v === null ? '' : (i===0 ? 'brute force: ' : '')+l.v)+'</span></li>';
+  }).join('');
+  document.getElementById('nshow').textContent = n;
+  document.getElementById('counter').textContent = 'Step '+(idx+1)+' of '+STEPS.length;
+  document.getElementById('back').disabled = idx === 0;
+  document.getElementById('next').disabled = idx === STEPS.length-1;
+}
+
+function renderTable(){
+  const N = 2*n - 1;
+  let h = '<tr><th>i</th><th>i + 3i²</th><th>running sum</th></tr>', run = 0;
+  for (let i = 1; i <= N; i++){ const t = i + 3*i*i; run += t; h += '<tr><td>'+i+'</td><td>'+i+' + '+(3*i*i)+' = '+t+'</td><td>'+run+'</td></tr>'; }
+  h += '<tr class="tot"><td colspan="2">4n²(2n−1) = 4·'+(n*n)+'·'+N+'</td><td>'+(4*n*n*N)+'</td></tr>';
+  document.getElementById('tbl').innerHTML = h;
+}
+
+function buildN(){
+  const box = document.getElementById('nbtns'); box.innerHTML = '';
+  [1,2,3,4,5,6].forEach(k => {
+    const b = document.createElement('button');
+    b.textContent = k; b.setAttribute('aria-pressed', k === n);
+    b.onclick = () => { n = k; buildN(); renderTable(); render(); };
+    box.appendChild(b);
+  });
+}
+
+function buildJumps(){
+  const box = document.getElementById('jumps');
+  [['start','Start'],['split','Split'],['n','Top limit'],['formulas','Formulas'],['cancel','Cancel'],['factor','Factor'],['ans','Answer']].forEach(([tag, label]) => {
+    const i = STEPS.findIndex(s => s.tag === tag);
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => { idx = i; render(); };
+    box.appendChild(b);
+  });
+}
+
+document.getElementById('next').onclick = () => { if (idx < STEPS.length-1){ idx++; render(); } };
+document.getElementById('back').onclick = () => { if (idx > 0){ idx--; render(); } };
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+  if (e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+buildJumps(); buildN(); renderTable(); render();
+</script>
+</body>
+</html>

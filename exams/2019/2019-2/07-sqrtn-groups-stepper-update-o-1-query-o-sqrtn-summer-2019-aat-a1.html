@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>√N Groups Stepper — update O(1), query O(√N) (Summer 2019 AAT A1)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --grp:#2b4c9b; --grp-bg:#e2e9f8; --stack:#f5f3ee; --amber:#f4c542; --amber-ink:#4a3700;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --grp:#8fb0ff; --grp-bg:#1d2a44; --stack:#2a2a2d; --amber:#e0b23a; --amber-ink:#1c1400;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:4px 9px}
+  .jumps button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  .gridwrap{overflow-x:auto}
+  .grid{display:grid;gap:2px;align-items:center;width:max-content}
+  .hdr{font:10px var(--mono);color:var(--muted);text-align:center}
+  .rowlbl{font:10px var(--mono);color:var(--muted);text-align:right;padding-right:4px;white-space:nowrap}
+  .cell{width:27px;height:27px;display:flex;align-items:center;justify-content:center;font:12px var(--mono);border:1px solid var(--line);border-radius:3px;background:var(--bg)}
+  .cell.cov{background:var(--grp-bg);border-color:var(--grp);color:var(--grp)}
+  .cell.read{background:var(--ok-bg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .cell.now{background:var(--amber);border-color:var(--accent);color:var(--amber-ink);font-weight:700}
+  .cell.out{opacity:.35}
+  .gcell{width:44px;height:27px;margin-left:8px;display:flex;align-items:center;justify-content:center;font:12px var(--mono);border:1.5px solid var(--grp);border-radius:4px;background:var(--card);color:var(--grp)}
+  .gcell.read{background:var(--grp-bg);font-weight:700}
+  .gcell.now{background:var(--amber);border-color:var(--accent);color:var(--amber-ink);font-weight:700}
+  .gcell.out{opacity:.35}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+
+  .meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .meter{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--stack)}
+  .meter .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .meter .v{font:700 20px var(--mono)}
+  .meter .cap{font:11px var(--mono);color:var(--muted)}
+  .bar{height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent)}
+
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .rule.ok{border-color:var(--ok);background:var(--ok-bg)}
+  .calc{font:13px var(--mono);background:var(--stack);border-radius:6px;padding:6px 8px;margin:6px 0;overflow-x:auto;white-space:pre}
+  code{font-family:var(--mono);font-size:.92em}
+
+  .exam{font-size:14px}
+  .exam h3{font-size:14px;margin:8px 0 4px}
+  .exam ol{margin:4px 0;padding-left:20px}
+  .exam li{margin:2px 0}
+
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:80px}
+  .warn{color:#b91c1c;font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Table with √N groups — update O(1), query O(√N) (10 pts)</h1>
+  <div class="sub">Summer 2019 · AAT Part A · Q1 · ANL · 1 + 3 pts update, 2 + 4 pts query · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">freq[] drawn as k rows of k · each row = one group · right column = groups[]</div>
+    <div class="gridwrap"><div class="grid" id="grid"></div></div>
+    <div class="note" id="gnote"></div>
+  </div>
+
+  <div class="card">
+    <div class="meters" id="meters"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card exam">
+    <div class="label">What to write on the exam (enough for full points)</div>
+    <h3>(1) Update index i by x → <b>O(1)</b></h3>
+    <ol>
+      <li><code>freq[i] += x;</code> and <code>groups[i/k] += x;</code></li>
+      <li>Exactly 2 statements, no loop → constant work no matter how big N is.</li>
+    </ol>
+    <h3>(2) Sum of indexes 0…m → <b>O(√N)</b></h3>
+    <ol>
+      <li>Every group that is <b>fully</b> inside 0…m: add its one <code>groups</code> entry. There are at most k groups → ≤ k accesses.</li>
+      <li>The leftover indexes after the last full group: add them from <code>freq</code>. There are fewer than k of them (k or more would make a full group) → ≤ k − 1 accesses.</li>
+      <li>Total ≤ k + (k − 1) = O(k). Since N = k², k = √N → <b>O(√N)</b>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="try">
+      <label>k (2–12)<input type="number" id="inK" value="10" min="2" max="12"></label>
+      <label>update index i<input type="number" id="inI" value="23"></label>
+      <label>add x<input type="number" id="inX" value="5"></label>
+      <label>query m<input type="number" id="inM" value="67"></label>
+      <button id="load">Load &amp; restart</button>
+      <button id="worst">Worst-case m</button>
+    </div>
+    <div class="note">N = k². The table is pre-filled with small sample values so the sums aren't all 0 (the exam's table starts at 0 — that doesn't change the run-time). Each query is checked against a plain loop that adds freq[0..m].</div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+let K = 10, UI = 23, UX = 5, M = 67;
+let STEPS = [], step = 0;
+const $ = id => document.getElementById(id);
+
+function build(){
+  const N = K*K;
+  const freq = Array.from({length:N}, (_,i) => (i*7 + 3) % 5);
+  const groups = Array.from({length:K}, (_,g) => freq.slice(g*K, g*K+K).reduce((a,b)=>a+b,0));
+  STEPS = [];
+  const snap = o => STEPS.push(Object.assign({freq:freq.slice(), groups:groups.slice()}, o));
+
+  snap({kind:"intro", jump:"Setup"});
+  // update
+  snap({kind:"uhead", jump:"Update (1)"});
+  freq[UI] += UX;
+  snap({kind:"u1", cell:UI, acc:1});
+  groups[Math.floor(UI/K)] += UX;
+  snap({kind:"u2", cell:UI, grp:Math.floor(UI/K), acc:2});
+  snap({kind:"uend"});
+  // query
+  const full = Math.floor((M+1)/K), rest = (M+1) % K;
+  snap({kind:"qhead", jump:"Query (2)", full, rest});
+  let sum = 0, ga = 0, fa = 0;
+  const readG = [], readF = [];
+  for (let g=0; g<full; g++){
+    sum += groups[g]; ga++; readG.push(g);
+    snap({kind:"qg", g, sum, ga, fa, readG:readG.slice(), readF:readF.slice(), full, rest, jump: g===0 ? "groups loop" : null});
+  }
+  for (let j=full*K; j<=M; j++){
+    sum += freq[j]; fa++; readF.push(j);
+    snap({kind:"qf", j, sum, ga, fa, readG:readG.slice(), readF:readF.slice(), full, rest, jump: j===full*K ? "freq leftovers" : null});
+  }
+  const naive = freq.slice(0, M+1).reduce((a,b)=>a+b,0);
+  snap({kind:"qend", sum, ga, fa, readG, readF, full, rest, naive, jump:"Result"});
+  snap({kind:"proof", ga, fa, full, rest, jump:"Proof O(√N)"});
+}
+
+function render(){
+  const s = STEPS[step], N = K*K;
+  const inQuery = s.kind.startsWith("q") || s.kind==="proof";
+  const rG = new Set(s.readG||[]), rF = new Set(s.readF||[]);
+  // grid
+  let h = `<div></div>`;
+  for (let c=0;c<K;c++) h += `<div class="hdr">${c}</div>`;
+  h += `<div class="hdr" style="margin-left:8px">groups</div>`;
+  for (let g=0; g<K; g++){
+    h += `<div class="rowlbl">${g*K}–${g*K+K-1}</div>`;
+    for (let c=0;c<K;c++){
+      const i = g*K+c;
+      let cls = "cell";
+      if (inQuery){
+        if (i > M) cls += " out";
+        else if (rG.has(g)) cls += " cov";
+        if (rF.has(i)) cls += " read";
+        if (s.kind==="qf" && s.j===i) cls += " now";
+      }
+      if ((s.kind==="u1"||s.kind==="u2") && i===s.cell) cls += " now";
+      h += `<div class="${cls}">${s.freq[i]}</div>`;
+    }
+    let gc = "gcell";
+    if (inQuery){
+      if (rG.has(g)) gc += " read"; else if (g*K > M || g >= s.full) gc += " out";
+      if (s.kind==="qg" && s.g===g) gc += " now";
+    }
+    if (s.kind==="u2" && g===s.grp) gc += " now";
+    h += `<div class="${gc}">${s.groups[g]}</div>`;
+  }
+  $("grid").style.gridTemplateColumns = `auto repeat(${K}, 27px) auto`;
+  $("grid").innerHTML = h;
+  $("gnote").textContent = `N = ${N} = ${K}², k = ${K}. groups[g] = sum of freq[g·${K}] … freq[g·${K}+${K-1}].`;
+
+  // meters
+  const ga = s.ga||0, fa = s.fa||0;
+  const meter = (k, v, cap, max) => `<div class="meter"><div class="k">${k}</div><div class="v">${v}</div><div class="cap">${cap}</div><div class="bar"><i style="width:${Math.min(100, max? v/max*100 : 0)}%"></i></div></div>`;
+  if (s.kind==="uhead"||s.kind==="u1"||s.kind==="u2"||s.kind==="uend"){
+    $("meters").innerHTML = meter("array writes", s.acc||0, "always 2 → O(1)", 2) + meter("naive would need", 1, "freq only (but then queries are slow)", 2);
+  } else if (inQuery){
+    $("meters").innerHTML = meter("groups reads", ga, `≤ k = ${K}`, K) + meter("freq reads", fa, `≤ k−1 = ${K-1}`, K) +
+      meter("total", ga+fa, `≤ 2k−1 = ${2*K-1}`, 2*K) + meter("plain loop", M+1, `m+1 = ${M+1} reads`, M+1) +
+      (s.sum!==undefined ? meter("sum so far", s.sum, "", 0) : "");
+  } else {
+    $("meters").innerHTML = meter("N", N, `k = √N = ${K}`, 0);
+  }
+
+  $("why").innerHTML = why(s);
+  $("stepno").textContent = `Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled = step===0; $("next").disabled = step===STEPS.length-1;
+  [...$("jumps").children].forEach(b=>b.classList.toggle("on", +b.dataset.i===step));
+}
+
+function why(s){
+  const N = K*K, g = Math.floor(UI/K);
+  switch (s.kind){
+    case "intro": return `<h2>Two arrays, one table</h2>
+      <p><code>freq</code> (size N = ${N}) holds each index's value. <code>groups</code> (size k = ${K}) holds the sum of each block of k indexes — one row of the grid.</p>
+      <div class="rule">Same information stored twice: per index, and per group of k. Updates must keep both correct; queries can use whichever is faster.</div>`;
+    case "uhead": return `<h2>Operation (1): add ${UX} to index ${UI}</h2><p>Which group is index ${UI} in? Group <code>${UI}/${K} = ${g}</code> (integer division) — row ${g} of the grid.</p>`;
+    case "u1": return `<h2>freq[${UI}] += ${UX}</h2><p>One write to the index itself.</p>`;
+    case "u2": return `<h2>groups[${UI}/${K}] = groups[${g}] += ${UX}</h2><p>One write to its group, so the group sum stays correct.</p>`;
+    case "uend": return `<h2>Update done: 2 statements → O(1)</h2>
+      <div class="rule ok">No loop, nothing depends on N. Try k = 2 or k = 12 below — it's always exactly 2 writes. <b>Answer: O(1)</b>.</div>`;
+    case "qhead": return `<h2>Operation (2): sum of indexes 0 … ${M}</h2>
+      <p>Indexes 0…${M} = ${M+1} values. Split them:</p>
+      <div class="calc">full groups  = (${M}+1) / ${K} = ${s.full}   → groups[0..${s.full-1}]
+leftovers    = (${M}+1) % ${K} = ${s.rest}   → freq[${s.full*K}..${M}]</div>
+      <div class="rule">Use one <code>groups</code> read for every row that's completely inside 0…${M}; only the last partial row needs <code>freq</code>.</div>`;
+    case "qg": return `<h2>sum += groups[${s.g}] (covers indexes ${s.g*K}–${s.g*K+K-1})</h2>
+      <p>One read adds ${K} values at once. Sum = ${s.sum}.</p>`;
+    case "qf": return `<h2>sum += freq[${s.j}]</h2>
+      <p>Row ${s.full} isn't fully inside the range (it would end at ${s.full*K+K-1} &gt; ${M}), so add these one by one. Sum = ${s.sum}.</p>`;
+    case "qend": return `<h2>Sum(0…${M}) = ${s.sum}</h2>
+      <div class="calc">groups reads: ${s.ga}   freq reads: ${s.fa}   total: ${s.ga+s.fa}
+plain loop over freq[0..${M}]: ${M+1} reads → sum ${s.naive} ${s.naive===s.sum?"✓ same":"✗"}</div>
+      ${K===10&&M===67?`<div class="rule ok">Exactly the exam's example: groups[0]…groups[5] and freq[60]…freq[67].</div>`:""}`;
+    case "proof": return `<h2>Why it's O(√N) for ANY m</h2>
+      <div class="calc">groups reads ≤ k        (only k groups exist)
+freq reads   ≤ k − 1    (k leftovers would be a full group)
+total        ≤ 2k − 1 = O(k)
+N = k²  →  k = √N  →  O(√N)</div>
+      <div class="rule ok">Press "Worst-case m" to see the most reads possible: m = N − 2 → ${K-1} groups + ${K-1} freq = ${2*K-2}. Still ≤ 2k. <b>Answer: O(√N)</b>.</div>`;
+  }
+}
+
+function renderJumps(){
+  $("jumps").innerHTML = STEPS.map((s,i)=> s.jump ? `<button data-i="${i}">${s.jump}</button>` : "").join("");
+}
+$("jumps").addEventListener("click", e=>{ const i=e.target.dataset.i; if(i!==undefined){step=+i;render();} });
+$("next").onclick = ()=>{ if(step<STEPS.length-1){step++;render();} };
+$("back").onclick = ()=>{ if(step>0){step--;render();} };
+document.addEventListener("keydown", e=>{
+  if (e.target.tagName==="INPUT") return;
+  if (e.key==="ArrowRight") $("next").click();
+  if (e.key==="ArrowLeft") $("back").click();
+});
+function load(){
+  const k = parseInt($("inK").value,10), i = parseInt($("inI").value,10), x = parseInt($("inX").value,10), m = parseInt($("inM").value,10);
+  if (!(k>=2 && k<=12)){ $("warn").textContent = "k: 2 to 12."; return; }
+  const N = k*k;
+  if (!(i>=0 && i<N)){ $("warn").textContent = `update index: 0 to ${N-1}.`; return; }
+  if (!(Math.abs(x)<=99)){ $("warn").textContent = "x: −99 to 99."; return; }
+  if (!(m>=0 && m<N)){ $("warn").textContent = `m: 0 to ${N-1}.`; return; }
+  $("warn").textContent = ""; K=k; UI=i; UX=x; M=m; build(); renderJumps(); step=0; render();
+}
+$("load").onclick = load;
+$("worst").onclick = ()=>{ const k = parseInt($("inK").value,10)||10; $("inM").value = k*k-2; load();
+  const q = STEPS.findIndex(s=>s.kind==="qhead"); if (q>=0){ step=q; render(); } };
+build(); renderJumps(); render();
+</script>
+</body>
+</html>

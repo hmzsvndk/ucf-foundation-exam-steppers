@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AVL delete stepper (Summer 2023 B3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f3; --panel:#ffffff; --ink:#1a2229; --muted:#5b6670; --line:#c9d1d8;
+  --hl:#ffe78a; --hl-ink:#3a2e00;
+  --path:#2b5fb5; --path-bg:#e2eafa; --z:#c0392b; --z-bg:#fbe5e2; --y:#c46a00; --y-bg:#fdeedb; --x:#7b4cc4; --x-bg:#efe6fb;
+  --ok:#1e7a4c; --ok-bg:#dff2e7; --gone:#9aa3ab;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161b; --panel:#192027; --ink:#e1e7ec; --muted:#98a4ae; --line:#2e3943;
+    --hl:#57490f; --hl-ink:#fff1c0;
+    --path:#93b4f3; --path-bg:#1e2a44; --z:#ff8a7c; --z-bg:#3b1f1c; --y:#ffb661; --y-bg:#3a2a14; --x:#c3a3f5; --x-bg:#2d2240;
+    --ok:#69d39d; --ok-bg:#163327; --gone:#5f6973;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161b; --panel:#192027; --ink:#e1e7ec; --muted:#98a4ae; --line:#2e3943;
+  --hl:#57490f; --hl-ink:#fff1c0;
+  --path:#93b4f3; --path-bg:#1e2a44; --z:#ff8a7c; --z-bg:#3b1f1c; --y:#ffb661; --y-bg:#3a2a14; --x:#c3a3f5; --x-bg:#2d2240;
+  --ok:#69d39d; --ok-bg:#163327; --gone:#5f6973;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Outfit",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono{font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.5rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--path);border-color:var(--path);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--path);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.85rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.9rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input,.opts select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel)}
+#buildIn{width:24em;max-width:100%;font-family:"Space Mono",monospace;font-size:.85rem}
+#delIn{width:5em}
+.hint{color:var(--muted);font-size:.85rem;width:100%}
+.msg{color:var(--z);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.2rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.rule{border-left:4px solid var(--path);background:var(--path-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.bad .rule{border-color:var(--z);background:var(--z-bg)}
+.explain.fix .rule{border-color:var(--ok);background:var(--ok-bg)}
+.pts{font-size:.8rem;font-weight:600;background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.treewrap{overflow-x:auto}
+svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.edge{stroke:var(--line);stroke-width:2}
+.edge.p{stroke:var(--path);stroke-width:3}
+.nd circle{fill:var(--panel);stroke:var(--line);stroke-width:2}
+.nd text.v{font:700 14px "Space Mono",monospace;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.nd text.h{font:400 10px "Space Mono",monospace;fill:var(--muted)}
+.nd text.bf{font:700 10px "Space Mono",monospace}
+.nd.p circle{stroke:var(--path);stroke-width:3;fill:var(--path-bg)}
+.nd.del circle{stroke:var(--z);stroke-width:3;stroke-dasharray:4 3}
+.nd.z circle{stroke:var(--z);stroke-width:4;fill:var(--z-bg)}
+.nd.y circle{stroke:var(--y);stroke-width:4;fill:var(--y-bg)}
+.nd.x circle{stroke:var(--x);stroke-width:4;fill:var(--x-bg)}
+.nd.ok circle{stroke:var(--ok);stroke-width:3;fill:var(--ok-bg)}
+.nd.cur circle{stroke:var(--ink);stroke-width:4}
+.role{font:700 11px "Outfit",sans-serif}
+.role.z{fill:var(--z)}.role.y{fill:var(--y)}.role.x{fill:var(--x)}
+.bfbad{fill:var(--z)}.bfok{fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.85rem;color:var(--muted);margin-top:8px;justify-content:center}
+.legend i{font-style:normal;font-family:"Space Mono",monospace}
+.sheet{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){.sheet{grid-template-columns:1fr}}
+.sheet h4{margin:0 0 6px;font-size:1rem;text-decoration:underline;text-underline-offset:3px}
+.sbox{border:1px dashed var(--line);border-radius:8px;min-height:140px;display:flex;align-items:center;justify-content:center;padding:6px;overflow-x:auto}
+.blank{color:var(--muted);font-style:italic;font-size:.9rem}
+.got{color:var(--ok);font-weight:600;font-size:.85rem;margin-top:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>AVL delete: two rebalances on the way up</h1>
+  <p>Summer 2023, Section B, Q3 (10 pts). Delete 8, then walk back up toward the root checking every ancestor. Small numbers show height (h) and balance (right − left).</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label><span class="sr">Build order </span><input id="buildIn" value="27 15 49 8 23 46 60 18 35 53 70 58" aria-label="Values inserted as a plain BST, in order"></label>
+    <label>Delete <input id="delIn" value="8" aria-label="Value to delete"></label>
+    <label><span class="sr">Two-child rule </span><select id="repl">
+      <option value="pred">2 children: use predecessor (max of left)</option>
+      <option value="succ">2 children: use successor (min of right)</option>
+    </select></label>
+    <button id="apply">Load</button>
+    <span class="msg" id="msg"></span>
+    <span class="hint">Build order: values inserted into a plain BST (no rotations) to draw the starting tree, so enter them root first. Then pick the value to delete.</span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel full">
+    <h2>Tree</h2>
+    <div class="treewrap" id="tree"></div>
+    <div class="legend"><span><i>h</i> height (leaf = 0)</span><span><i>bf</i> right − left; ±2 = unbalanced</span><span style="color:var(--z)">z: unbalanced node</span><span style="color:var(--y)">y: its taller child</span><span style="color:var(--x)">x: y’s taller child</span></div>
+  </section>
+  <section class="panel full">
+    <h2>Your answer sheet</h2>
+    <div class="sheet" id="sheet"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const KEY1='27 18 15 23 49 46 35 60 53 58 70', KEY2='49 27 18 15 23 46 35 60 53 58 70';
+const h=n=>n?1+Math.max(h(n.l),h(n.r)):-1;
+const bf=n=>h(n.r)-h(n.l);
+const clone=n=>n?{v:n.v,l:clone(n.l),r:clone(n.r)}:null;
+const pre=n=>n?[n.v,...pre(n.l),...pre(n.r)]:[];
+function insertBST(root,v){if(!root)return{v,l:null,r:null};if(v<root.v)root.l=insertBST(root.l,v);else if(v>root.v)root.r=insertBST(root.r,v);return root;}
+function isAVL(n){if(!n)return true;return Math.abs(bf(n))<=1&&isAVL(n.l)&&isAVL(n.r);}
+const rotL=z=>{const y=z.r;z.r=y.l;y.l=z;return y;};
+const rotR=z=>{const y=z.l;z.l=y.r;y.r=z;return y;};
+
+let S=[], k=0;
+function build(start,x,repl){
+  let root=clone(start); const out=[]; const sheets=[];
+  const push=o=>out.push(Object.assign({cp:null,kind:'',pts:'',hl:{},cur:null,showBf:false},o,{tree:clone(root),sheets:sheets.map(s=>Object.assign({},s))}));
+  push({cp:'start',title:`Delete ${x} from this AVL tree`,text:'An AVL delete is a normal BST delete, then a walk back up from where the node was removed, checking the balance of every ancestor. Unlike insert, delete can need more than one rebalance.',rule:'Delete = BST delete, then check every ancestor up to the root.'});
+  const path=[]; let cur=root;
+  while(cur&&cur.v!==x){path.push(cur);cur=x<cur.v?cur.l:cur.r;}
+  const hl={}; path.forEach(n=>hl[n.v]='p');
+  if(!cur){push({hl,title:`${x} isn’t in the tree`,text:'Nothing to delete.',rule:'Check the value exists before tracing.'});return out;}
+  hl[x]='del';
+  push({hl,title:`Find ${x}: ${[...path.map(n=>n.v),x].join(' → ')}`,text:`Go left when smaller, right when larger.`,rule:'Remember this path: you’ll walk it back up after deleting.'});
+  let removedTxt, delNote='';
+  if(cur.l&&cur.r){
+    path.push(cur);
+    let q, qpar=cur;
+    if(repl==='pred'){q=cur.l;while(q.r){path.push(q);qpar=q;q=q.r;}}
+    else {q=cur.r;while(q.l){path.push(q);qpar=q;q=q.l;}}
+    const old=cur.v; cur.v=q.v;
+    const child=q.l||q.r;
+    if(qpar.l===q)qpar.l=child;else qpar.r=child;
+    removedTxt=`${old} has two children, so copy its ${repl==='pred'?'predecessor (largest value in the left subtree)':'successor (smallest value in the right subtree)'}, ${q.v}, into its spot, then delete the old ${q.v} node.`;
+    delNote=' Check your class convention: the key uses one consistently.';
+  } else {
+    const child=cur.l||cur.r;
+    const par=path[path.length-1];
+    if(!par)root=child;else if(par.l===cur)par.l=child;else par.r=child;
+    removedTxt=child?`${x} has one child, ${child.v}, which moves up into its place.`:`${x} is a leaf, so just remove it.`;
+  }
+  push({cp:'remove',hl:Object.fromEntries(path.map(n=>[n.v,'p'])),showBf:true,title:`Remove ${x}`,text:removedTxt+delNote,rule:'Leaf: remove. One child: child moves up. Two children: replace, then delete the replacement.'});
+  let count=0;
+  for(let i=path.length-1;i>=0;i--){
+    const n=path[i], b=bf(n), hlU=Object.fromEntries(path.slice(0,i).map(m=>[m.v,'p']));
+    if(Math.abs(b)<=1){
+      hlU[n.v]='ok';
+      push({cur:n.v,hl:hlU,showBf:true,title:`Check ${n.v}: balance ${b>0?'+':''}${b}, fine`,text:`Left height ${h(n.l)}, right height ${h(n.r)}. They differ by at most 1, so keep walking up.`,rule:'Keep going even when a node is fine: an ancestor higher up can still be off.'});
+      continue;
+    }
+    const heavyR=b>0, y=heavyR?n.r:n.l, by=bf(y);
+    const single=heavyR?by>=0:by<=0;
+    const xx=single?(heavyR?y.r:y.l):(heavyR?y.l:y.r);
+    const hlB=Object.assign({},hlU,{[n.v]:'z',[y.v]:'y'}); if(xx)hlB[xx.v]='x';
+    const caseName=heavyR?(single?'right-right':'right-left'):(single?'left-left':'left-right');
+    const rotName=single?`single ${heavyR?'left':'right'} rotation at ${n.v}`:`double rotation: ${heavyR?'right':'left'} at ${y.v}, then ${heavyR?'left':'right'} at ${n.v}`;
+    const newTop=single?y.v:xx.v;
+    push({cur:n.v,hl:hlB,kind:'bad',showBf:true,title:`Check ${n.v}: balance ${b>0?'+':''}${b}, unbalanced`,
+      text:`Left height ${h(n.l)}, right height ${h(n.r)}. z = ${n.v}. Its taller child is y = ${y.v} (${heavyR?'right':'left'}). y’s balance is ${by>0?'+':''}${by}, so ${single?(by===0?`y is even, which on delete means a single rotation`:`y leans the same way as z`):`y leans the opposite way`}: ${caseName} case, ${rotName}. ${newTop} comes up.`,
+      rule:single?'Same direction (or y even) → single rotation; the middle value y rises.':'Zig-zag (y leans the other way) → double rotation; x, the middle value of z, y, x, rises.'});
+    let sub;
+    if(heavyR){ if(!single) n.r=rotR(y); sub=rotL(n); }
+    else { if(!single) n.l=rotL(y); sub=rotR(n); }
+    const par=path[i-1];
+    if(!par)root=sub;else if(par.l===n)par.l=sub;else par.r=sub;
+    count++;
+    const snap=clone(root);
+    sheets.push({n:count,tree:snap,pre:pre(snap).join(' ')});
+    const fresh=Object.assign({},hlU);
+    [sub,sub.l,sub.r].forEach(m=>{if(m)fresh[m.v]='ok';});
+    const isLastHere=(()=>{let r=clone(root);return true;})();
+    let pts='';
+    if(count===1&&pre(snap).join(' ')===KEY1)pts='4 pts';
+    if(count===2&&pre(snap).join(' ')===KEY2)pts='6 pts';
+    const left=Math.abs(bf(root))>1||!isAVL(root);
+    push({cp:'rb'+count,pts,cur:sub.v,hl:fresh,kind:'fix',showBf:true,title:`Rebalance ${count}: ${newTop} is the new root of this subtree`,
+      text:`${rotName.charAt(0).toUpperCase()+rotName.slice(1)}. Draw the whole tree now: this is the picture for the answer box.${i>0&&!isAVL(root)?' The tree as a whole still isn’t balanced, exactly as the question warns: keep walking up.':''}`,
+      rule:'After a rotation, nodes keep their in-order (sorted) order: check left-to-right reading is unchanged.'});
+  }
+  push({cp:'done',showBf:true,title:`Done: ${count} rebalance${count===1?'':'s'}`,text:`Reached the root. Every node now has balance −1, 0, or +1.`,rule:'Quick check: in-order reading of the final tree is still sorted, and the root’s two sides differ by at most 1.'});
+  return out;
+}
+
+function layout(root){
+  const nodes=[],edges=[];let i=0;
+  (function walk(n,d,par){if(!n)return;walk(n.l,d+1,n);n.x=i++;n.d=d;nodes.push(n);if(par)edges.push([par,n]);walk(n.r,d+1,n);})(root,0,null);
+  return {nodes,edges,W:i,D:nodes.length?Math.max(...nodes.map(n=>n.d)):0};
+}
+function svgTree(root,opt){
+  opt=opt||{};
+  if(!root)return '<span class="blank">(empty tree)</span>';
+  const L=layout(root), sx=opt.small?34:52, sy=opt.small?46:66, pad=opt.small?18:30, r=opt.small?14:19;
+  const W=Math.max((L.W-1)*sx+pad*2,120), H=L.D*sy+pad*2+(opt.small?0:14);
+  const P=n=>[pad+n.x*sx,pad+6+n.d*sy];
+  const hl=opt.hl||{};
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Tree">`;
+  L.edges.forEach(([a,b])=>{const[x1,y1]=P(a),[x2,y2]=P(b);const on=hl[a.v]&&hl[a.v]!=='ok'&&hl[b.v]&&hl[b.v]!=='ok';s+=`<line class="edge${on?' p':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;});
+  L.nodes.forEach(n=>{const[x,y]=P(n);const c=hl[n.v]||'';
+    s+=`<g class="nd ${c}${opt.cur===n.v?' cur':''}"><circle cx="${x}" cy="${y}" r="${r}"/><text class="v" x="${x}" y="${y}" style="${opt.small?'font-size:11px':''}">${n.v}</text>`;
+    if(!opt.small&&opt.showBf){const b=bf(n);s+=`<text class="h" x="${x+r+2}" y="${y-8}">h${h(n)}</text><text class="bf ${Math.abs(b)>1?'bfbad':'bfok'}" x="${x+r+2}" y="${y+12}">${b>0?'+':''}${b}</text>`;}
+    if(!opt.small&&['z','y','x'].includes(c))s+=`<text class="role ${c}" x="${x-r-12}" y="${y-r+2}">${c}</text>`;
+    s+='</g>';});
+  return s+'</svg>';
+}
+
+const JUMPS=[{label:'Start',cp:'start'},{label:'Remove',cp:'remove'},{label:'Rebalance 1',cp:'rb1'},{label:'Rebalance 2',cp:'rb2'},{label:'Done',cp:'done'}];
+function renderJumps(){
+  $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-i="${i}">${j.label}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>{const j=JUMPS[+b.dataset.i];b.disabled=!S.some(s=>s.cp===j.cp);b.onclick=()=>{k=S.findIndex(s=>s.cp===j.cp);render();};});
+}
+function render(){
+  const s=S[k];
+  $('explain').className='panel explain full'+(s.kind?' '+s.kind:'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('tree').innerHTML=svgTree(s.tree,{hl:s.hl,cur:s.cur,showBf:s.showBf});
+  const total=Math.max(2,S[S.length-1].sheets.length);
+  let sh='';
+  for(let i=0;i<total;i++){
+    const got=s.sheets[i];
+    const title=i===0?'Picture after first rebalance':i===total-1?'Picture after second (last) rebalance':`Picture after rebalance ${i+1}`;
+    let note='';
+    if(got){if(i===0&&got.pre===KEY1)note='Matches the key: 4 pts';if(i===1&&got.pre===KEY2)note='Matches the key: 6 pts';}
+    sh+=`<div><h4>${title}</h4><div class="sbox">${got?svgTree(got.tree,{small:true}):'<span class="blank">Fills in when this rebalance happens.</span>'}</div>${note?`<div class="got">${note}</div>`:''}</div>`;
+  }
+  $('sheet').innerHTML=sh;
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',s.cp===JUMPS[+b.dataset.i].cp));
+}
+function load(){
+  const vals=$('buildIn').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  const x=Number($('delIn').value);
+  if(!vals.length||vals.some(v=>!Number.isInteger(v))||!Number.isInteger(x)||$('delIn').value.trim()===''){$('msg').textContent='Use whole numbers.';return;}
+  if(new Set(vals).size!==vals.length){$('msg').textContent='Values must be unique.';return;}
+  if(vals.length>20){$('msg').textContent='Use at most 20 values.';return;}
+  let root=null; vals.forEach(v=>root=insertBST(root,v));
+  $('msg').textContent=isAVL(root)?'':'Warning: that starting tree isn’t a valid AVL tree. Tracing anyway.';
+  S=build(root,x,$('repl').value);k=0;renderJumps();render();
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+$('apply').onclick=load;$('repl').onchange=load;
+['buildIn','delIn'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')load();}));
+load();
+</script>
+</body>
+</html>

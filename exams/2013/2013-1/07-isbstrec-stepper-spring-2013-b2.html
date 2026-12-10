@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isBSTRec Stepper (Spring 2013 B2)</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool for one recursive function
+   IDEA: every node carries the [min, max] window its ancestors allow
+   PICTURE: the tree with a range tag on each visited node, call stack beside the answer code
+   COLOUR and TYPE: sky band, white/night ground, orange = current call, green pass, red fail; Outfit + Inter, mono for code
+   LAYOUT: band title, presets, tree, stack | code, step text, controls, try-your-own */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#566a80,#9db0c6);--card:light-dark(#f1f6fb,#122339);--line:light-dark(#d3e0ec,#26405c);--sky:#4fb3e8;--or:#ff7a1a;--ok:light-dark(#1d7a46,#5fd08f);--okbg:light-dark(#e3f4ea,#173324);--no:light-dark(#c62828,#ff6b6b);--nobg:light-dark(#fde7e7,#3a1d1d);--stk:light-dark(#d9effb,#173f5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--sky);color:#10223a}
+h1{font:600 clamp(28px,4vw,40px)/1.05 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:62ch}
+h2{font:600 17px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.wrap{max-width:1100px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{font-size:14px;min-height:38px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;height:260px;border:1px solid var(--line);border-radius:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;margin-top:14px}
+.panel{border:1px solid var(--line);border-radius:10px;padding:14px}
+.stack{display:flex;flex-direction:column-reverse;gap:6px}
+.fr{border:2px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fr b{font:600 13px 'JetBrains Mono',monospace}
+.fr.active{border-color:var(--or)}
+.fr small{color:var(--mut)}
+.empty{color:var(--mut);font-size:14px;margin:0}
+pre{margin:0;font:13px/1.65 'JetBrains Mono',monospace;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:0 6px;border-radius:4px;white-space:pre}
+.ln.on{background:color-mix(in srgb,var(--or) 22%,transparent)}
+.pt{font:600 12px Inter;color:var(--mut);align-self:center}
+.ln.on .pt{color:var(--or)}
+.say{margin-top:16px;border-left:4px solid var(--or);padding:10px 14px;background:var(--card);border-radius:0 8px 8px 0}
+.say .m{font:600 17px/1.4 Inter;margin:0 0 4px}.say .r{margin:0;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input{font:500 16px Inter;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.jmp{font-size:14px;min-height:38px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#cnt{color:var(--mut);font-size:14px;margin-left:auto}
+.try{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.try label{font-size:14px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+#tIn{width:100%;font-family:'JetBrains Mono',monospace}
+.mm{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.mm input{width:100%}
+#warn{font-size:14px;margin:6px 0 0;min-height:1em}
+.bad{color:var(--no)}.good{color:var(--ok)}
+.keys{margin:14px 0 0;padding-left:20px;color:var(--mut);font-size:15px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}#cnt{margin-left:0;width:100%}.mm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mm label:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>isBSTRec: pass the allowed range down</h1>
+<p>Spring 2013 FE, Part B Q2 (10 pts). Each call checks its own node against [min, max], then shrinks the range for each child. Watch the ranges appear on the tree.</p>
+</div></header>
+<main class="band"><div class="wrap">
+<div class="chips" id="pre"></div>
+<div class="fig" id="fig"><svg id="svg" role="img" aria-label="Binary tree with ranges"></svg></div>
+<div class="legend"><span><i style="border-color:var(--or)"></i>current call</span><span><i style="border-color:var(--sky);background:var(--stk)"></i>waiting on the stack</span><span><i style="border-color:var(--ok);background:var(--okbg)"></i>returned 1</span><span><i style="border-color:var(--no);background:var(--nobg)"></i>returned 0</span><span>[min, max] = range this node must be in</span></div>
+<div class="grid">
+<section class="panel"><h2>Call stack (top = newest)</h2><div class="stack" id="stack"></div></section>
+<section class="panel"><h2>Answer code + points</h2><pre id="code"></pre></section>
+</div>
+<div class="say"><p class="m" id="msg"></p><p class="r" id="rule"></p></div>
+<div class="ctl">
+<button id="back">← Back</button><button id="next" class="pri">Next →</button>
+<span id="cnt"></span>
+</div>
+<div class="ctl" id="jumps"></div>
+<div class="try">
+<h2>Try your own tree</h2>
+<div class="mm">
+<label>Level order (null = empty)<input id="tIn" aria-label="Tree in level order"></label>
+<label>min<input id="mnIn" type="number"></label>
+<label>max<input id="mxIn" type="number"></label>
+<button id="run" class="pri">Run</button>
+</div>
+<p id="warn"></p>
+<ul class="keys">
+<li>Comparing a node only with its parent is not enough. The "trap" preset shows 60 sitting right of 30 (fine for its parent) but inside 50's left subtree (not fine).</li>
+<li>Going left, max becomes root->data. Going right, min becomes root->data. The other bound is passed down unchanged.</li>
+<li>Check children for NULL before calling: the function assumes root is not NULL.</li>
+<li>Name the recursive calls the same as the function header. The key's header says isBST but calls isBSTRec; write one name.</li>
+<li>&& short-circuits: once ans is 0, the right subtree is never called.</li>
+</ul>
+</div>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PRE=[['Valid BST','50 30 70 20 40 60 80',0,100],['Trap: deep violation','50 30 70 20 60 null 80',0,100],['Out of [min, max]','50 30 70 20 40 60 80',0,75],['Equal values (inclusive)','50 50 70',0,100]];
+const CODE=[
+['sig','int isBSTRec(struct treeNode* root,',''],['sig','             int min, int max) {',''],
+['chk','    if (root->data < min ||','+2'],['chk','        root->data > max)',''],
+['ret0','        return 0;','+1'],
+['ans1','    int ans = 1;',''],
+['lchk','    if (root->left != NULL)','+3'],
+['lcall','        ans = ans && isBSTRec(root->left,',''],['lcall','                min, root->data);',''],
+['rchk','    if (root->right != NULL)','+3'],
+['rcall','        ans = ans && isBSTRec(root->right,',''],['rcall','                root->data, max);',''],
+['ret','    return ans;','+1'],['','}','']];
+let nodes=[],root=null,steps=[],k=0,MIN=0,MAX=100,res=0;
+
+function parse(text){
+  const t=text.trim().split(/[\s,]+/).filter(Boolean);
+  if(!t.length||/^null$/i.test(t[0]))throw 'First value must be the root (not null).';
+  nodes=[];
+  const mk=v=>{if(!/^-?\d+$/.test(v))throw `“${v}” isn't a number or null.`;const n={v:+v,l:null,r:null,id:nodes.length};nodes.push(n);return n};
+  const r=mk(t[0]),q=[r];let i=1;
+  while(q.length&&i<t.length){const p=q.shift();
+    if(i<t.length){if(!/^null$/i.test(t[i])){p.l=mk(t[i]);q.push(p.l)}i++}
+    if(i<t.length){if(!/^null$/i.test(t[i])){p.r=mk(t[i]);q.push(p.r)}i++}}
+  if(i<t.length)throw 'Too many values: some have no parent.';
+  if(nodes.length>15)throw 'Keep it to 15 nodes or fewer.';
+  return r;
+}
+function lay(){let x=0,md=0;(function f(n,d,p){if(!n)return;n.p=p;n.d=d;md=Math.max(md,d);f(n.l,d+1,n);n.x=x++;f(n.r,d+1,n)})(root,0,null);return md}
+
+function build(){
+  lay();steps=[];const stack=[],st={},rng={};
+  const snap=(line,cur,msg,rule,kind)=>steps.push({line,cur,msg,rule,kind,stack:stack.map(f=>({...f})),st:{...st},rng:{...rng}});
+  function rec(n,mn,mx,how){
+    stack.forEach(f=>f.s='wait');
+    stack.push({id:n.id,mn,mx,s:'run'});rng[n.id]=[mn,mx];st[n.id]='run';
+    snap('sig',n.id,`Call isBSTRec(${n.v}, ${mn}, ${mx}).`,how,stack.length===1?'first':how.startsWith('Left')?'lcall':'rcall');
+    const lo=n.v<mn,hi=n.v>mx;
+    if(lo||hi){
+      snap('chk',n.id,`${n.v} < ${mn}? ${lo?'yes':'no'}. ${n.v} > ${mx}? ${hi?'yes':'no'}. → out of range.`,`${n.v} is not inside [${mn}, ${mx}], so this tree is not a valid BST.`,'fail');
+      st[n.id]='bad';stack[stack.length-1].s='ret0';
+      snap('ret0',n.id,'return 0;','Stop right here: no need to look at its children.');
+      stack.pop();if(stack.length)stack[stack.length-1].s='run';return 0;
+    }
+    snap('chk',n.id,`${n.v} < ${mn}? no. ${n.v} > ${mx}? no. → ${n.v} is in range.`,'Both checks are inclusive: a value equal to min or max is allowed.');
+    let ans=1;
+    snap('ans1',n.id,'ans = 1.','Assume valid until a subtree says otherwise.');
+    if(n.l){
+      snap('lchk',n.id,`Left child ${n.l.v} exists.`,`Everything on the left must be ≤ ${n.v}, so the new max is ${n.v}.`);
+      const r=rec(n.l,mn,n.v,`Left of ${n.v}: range [${mn}, ${n.v}] (min stays, max becomes ${n.v}).`);
+      ans=ans&&r;
+      snap('lcall',n.id,`Back at ${n.v}: left subtree returned ${r}, so ans = ${ans}.`,r?'Left side is fine.':'One bad node anywhere below makes the whole answer 0.');
+    } else snap('lchk',n.id,`${n.v} has no left child: skip.`,'Never call with NULL: the function reads root->data right away.');
+    if(n.r){
+      if(!ans){
+        snap('rcall',n.id,`Right child ${n.r.v} exists, but ans is already 0.`,'&& short-circuits: ans && isBSTRec(...) is 0 without making the call, so the right subtree is never visited.','short');
+      } else {
+        snap('rchk',n.id,`Right child ${n.r.v} exists.`,`Everything on the right must be ≥ ${n.v}, so the new min is ${n.v}.`);
+        const r=rec(n.r,n.v,mx,`Right of ${n.v}: range [${n.v}, ${mx}] (min becomes ${n.v}, max stays).`);
+        ans=ans&&r;
+        snap('rcall',n.id,`Back at ${n.v}: right subtree returned ${r}, so ans = ${ans}.`,r?'Right side is fine.':'One bad node anywhere below makes the whole answer 0.');
+      }
+    } else snap('rchk',n.id,`${n.v} has no right child: skip.`,'Never call with NULL.');
+    st[n.id]=ans?'ok':'bad';stack[stack.length-1].s='ret'+ans;
+    snap('ret',n.id,`return ${ans};`,stack.length>1?`Hand ${ans} back to ${n.p.v}.`:'This is the final answer.');
+    stack.pop();if(stack.length)stack[stack.length-1].s='run';return ans;
+  }
+  res=rec(root,MIN,MAX,`First call: the whole range [${MIN}, ${MAX}].`);
+  const io=[];(function f(n){if(!n)return;f(n.l);io.push(n.v);f(n.r)})(root);
+  const brute=io.every((v,i)=>v>=MIN&&v<=MAX&&(i===0||io[i-1]<=v))?1:0;
+  steps.push({line:'',cur:-1,kind:'answer',stack:[],st:steps[steps.length-1].st,rng:steps[steps.length-1].rng,
+    msg:`Answer: ${res} (${res?'valid BST within the range':'not a valid BST within the range'}).`,
+    rule:`Brute-force check (in-order ${io.join(', ')} sorted and all in [${MIN}, ${MAX}]): ${brute}. ${brute===res?'Matches ✓':'Differs ✗'}`});
+}
+
+const JUMPS=[['first','First call'],['lcall','First left call'],['rcall','First right call'],['fail','Range fails'],['short','Short-circuit'],['answer','Answer']];
+function draw(){
+  const s=steps[k],svg=$('#svg'),W=svg.clientWidth||600,md=lay(),G=64;
+  $('#fig').style.height=Math.max(160,(md+1)*G+40)+'px';
+  const n=nodes.length,sm=W<420,R=sm?15:18,X=a=>(a.x+.5)*W/n,Y=a=>40+a.d*G;
+  const onStk=new Set(s.stack.map(f=>f.id));
+  let e='',c='';
+  for(const a of nodes)for(const b of [a.l,a.r])if(b)e+=`<line x1="${X(a)}" y1="${Y(a)}" x2="${X(b)}" y2="${Y(b)}" stroke="var(--mut)" stroke-width="2"/>`;
+  for(const a of nodes){
+    let stc='var(--ink)',f='var(--bg)',sw=2;const t=s.st[a.id];
+    if(t==='ok'){stc='var(--ok)';f='var(--okbg)'}else if(t==='bad'){stc='var(--no)';f='var(--nobg)'}else if(onStk.has(a.id)){stc='var(--sky)';f='var(--stk)'}
+    if(a.id===s.cur){stc='var(--or)';sw=3.5}
+    c+=`<circle cx="${X(a)}" cy="${Y(a)}" r="${R}" fill="${f}" stroke="${stc}" stroke-width="${sw}"/><text x="${X(a)}" y="${Y(a)+5}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="600" font-size="${sm?12:14}" fill="var(--ink)">${a.v}</text>`;
+    const r=s.rng[a.id];
+    if(r)c+=`<text x="${X(a)}" y="${Y(a)-R-6}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="${sm?10:11}" fill="${a.id===s.cur?'var(--or)':'var(--mut)'}">[${r[0]},${r[1]}]</text>`;
+  }
+  svg.innerHTML=e+c;
+}
+const ro=new ResizeObserver(()=>{if(steps.length)draw()});ro.observe($('#svg'));
+
+function render(){
+  const s=steps[k];
+  draw();
+  $('#stack').innerHTML=s.stack.length?s.stack.map(f=>{const nd=nodes[f.id];
+    const lab=f.s==='run'?'running':f.s==='wait'?'waiting':f.s==='ret0'?'returns 0':'returns '+f.s.slice(3);
+    return `<div class="fr${f.s==='run'?' active':''}"><b>isBSTRec(${nd.v}, ${f.mn}, ${f.mx})</b><small>${lab}</small></div>`}).join('')
+    :`<p class="empty">Empty. Result: ${res}</p>`;
+  $('#code').innerHTML=CODE.map(([id,t,p])=>`<div class="ln${id&&id===s.line?' on':''}"><span>${esc(t)}</span><span class="pt">${p}</span></div>`).join('');
+  $('#msg').textContent=s.msg;$('#rule').textContent=s.rule;
+  $('#cnt').textContent=`Step ${k+1} of ${steps.length}`;
+  $('#back').disabled=k===0;$('#next').disabled=k===steps.length-1;
+}
+function load(text,mn,mx){
+  try{root=parse(text)}catch(err){$('#warn').innerHTML=`<span class="bad">${esc(err)}</span>`;return}
+  if(!Number.isInteger(mn)||!Number.isInteger(mx)||mn>mx){$('#warn').innerHTML='<span class="bad">min and max must be whole numbers with min ≤ max.</span>';return}
+  MIN=mn;MAX=mx;$('#tIn').value=text;$('#mnIn').value=mn;$('#mxIn').value=mx;
+  build();k=0;
+  $('#warn').innerHTML=`<span class="${res?'good':'bad'}">${nodes.length} nodes · isBSTRec returns ${res}</span>`;
+  $('#jumps').innerHTML=JUMPS.map(([kd,t])=>{const i=steps.findIndex(s=>s.kind===kd);return `<button class="jmp" data-j="${i}" ${i<0?'disabled':''}>${t}</button>`}).join('');
+  $('#pre').innerHTML=PRE.map(([l,t,a,b],i)=>`<button class="${t===text&&a===mn&&b===mx?'on':''}" data-p="${i}">${l}</button>`).join('');
+  render();
+}
+$('#pre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const p=PRE[+b.dataset.p];load(p[1],p[2],p[3])}});
+$('#jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){k=+b.dataset.j;render()}});
+$('#next').addEventListener('click',()=>{if(k<steps.length-1){k++;render()}});
+$('#back').addEventListener('click',()=>{if(k>0){k--;render()}});
+const go=()=>load($('#tIn').value.trim(),Number($('#mnIn').value),Number($('#mxIn').value));
+$('#run').addEventListener('click',go);
+['#tIn','#mnIn','#mxIn'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click()});
+load(PRE[1][1],PRE[1][2],PRE[1][3]);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Array Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: the exam's index/value table, traced live with i, j, s as a trace table
+   PICTURE: array boxes (plus the dashed out-of-bounds X[n] slot), j lit blue, the X[i] being written outlined
+   COLOUR and TYPE: white paper, black ink, answer-key blue, amber for the write target, red-pen for the bug; Public Sans + JetBrains Mono
+   LAYOUT: one narrow column: mode tabs, array, variables, code, rule, nav, own values */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#cfd3da,#343944);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#e6ecff,#1d2747);--amber:light-dark(#9a5b00,#ffc566);--amberBg:light-dark(#fff4dc,#3a2c10);--cyan:light-dark(#cdf6fb,#173e45);--red:light-dark(#c42b1f,#ff7f73);--cell:light-dark(#eef0f3,#23272f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:780px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 16px}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.row button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.qt{margin:0}.ded{margin:6px 0 0;font-size:14px;color:var(--red)}
+.bug{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--red);background:light-dark(#fdeeec,#2e1917);font-size:14px}
+table.arr{border-collapse:separate;border-spacing:4px;margin-top:14px}
+.arrwrap{overflow-x:auto}
+table.arr th{font-size:13px;color:var(--mute);font-weight:600;text-align:center}
+table.arr th.l{text-align:left;padding-right:6px}
+table.arr td{min-width:clamp(40px,10vw,62px);height:46px;text-align:center;background:var(--cell);border:2px solid transparent;border-radius:6px;font-size:clamp(15px,4vw,19px);font-family:"JetBrains Mono",monospace;padding:0 4px}
+table.arr td.ghost{background:none;border:2px dashed var(--red);color:var(--red)}
+table.arr td.done{background:var(--cyan)}
+table.arr td.j{border-color:var(--blue);background:var(--blueBg);font-weight:700}
+table.arr td.w{border-color:var(--amber);background:var(--amberBg);font-weight:700}
+.ptr{font:600 12px "JetBrains Mono",monospace;height:16px}
+.ptr .pj{color:var(--blue)}.ptr .pi{color:var(--amber)}
+.vars{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.vars div{font:15px "JetBrains Mono",monospace;padding:6px 12px;border-radius:6px;background:var(--bg);border:2px solid transparent}
+.vars div.ch{border-color:var(--blue);background:var(--blueBg);font-weight:600}
+.sum{margin-top:10px;font:15px "JetBrains Mono",monospace;color:var(--mute);overflow-x:auto;white-space:nowrap}
+pre.code{margin:14px 0 0;font:13.5px/1.5 "JetBrains Mono",monospace;background:var(--bg);border-radius:10px;padding:8px 0;overflow-x:auto}
+pre.code span{display:block;padding:0 12px 0 6px;border-left:3px solid transparent;white-space:pre}
+pre.code span.on{background:var(--blueBg);border-color:var(--blue);font-weight:600}
+.rule{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.nav label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:44px;cursor:pointer}
+.nav input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+.own{margin-top:30px}.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:minmax(0,1fr) 9em auto;gap:10px;align-items:end}
+form label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+form input{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.err{color:var(--red);margin:6px 0 0;min-height:1em}
+@media(max-width:560px){form{grid-template-columns:1fr}}
+</style></head><body>
+<div class="wrap">
+<h1>Array trace: each X[i] becomes the sum of X[1..n]</h1>
+<p class="sub">Q4 (a) and (b). Checked by running the C code. Next/Back or arrow keys.</p>
+<div class="row" id="modes"></div>
+<div class="row" id="jumps"></div>
+<div class="sheet">
+  <p class="qt" id="qt"></p><p class="ded" id="ded"></p>
+  <p class="bug">Bug in the question: <code>while (j &lt;= n)</code> reads X[n] = X[6], one past the end of a 6-element array, and the last pass writes X[6]. The key's answer only works if X[6] is treated as 0. On the exam, give the key's answer; you can add a short note that X[6] is out of bounds.</p>
+  <div class="arrwrap"><table class="arr" id="arr"></table></div>
+  <div class="vars" id="vars"></div>
+  <div class="sum" id="sum"></div>
+  <pre class="code" id="code"></pre>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><label><input type="checkbox" id="fine" checked>every addition</label><span class="count" id="count"></span></div>
+</div>
+<section class="own">
+  <h2>Try your own array</h2>
+  <p class="sub">2 to 8 integers (n becomes the count), plus what the out-of-bounds X[n] holds. Change it from 0 to see how the bug changes every answer.</p>
+  <form id="own"><label>X[0] … X[n−1]<input id="inp" value="2 1 4 0 3"></label><label>X[n] (out of bounds)<input id="gh" type="number" value="0"></label><button type="submit">Trace it</button></form>
+  <p class="err" id="err"></p>
+</section>
+</div>
+<script>
+{
+const CODE=['void arrayOp(int X[])','{   int i, j, k, s, t;','    i = 0;','    while (i < n)','    {   i++;','        s = 0;','        j = 1;','        while (j <= n)','        {   s = X[j] + s;','            j++;','        }','        X[i] = s;','    }','}'];
+/*ENGINE*/
+// values are numbers; in symbolic mode they are coefficients of m
+function trace(init,ghost){
+ const n=init.length,X=[...init,ghost],st=[];let i=0,j=null,s=null;
+ const E=o=>st.push({X:[...X],i,j,s,n,...o});
+ E({line:3,ch:['i'],t:'i = 0',m:`Outer loop runs while i < ${n}. Note i++ comes first, so the writes go to X[1] … X[${n}]; X[0] is never touched.`,cp:'start'});
+ while(i<n){
+  i++;E({line:5,ch:['i'],t:`Outer pass: i++ → i = ${i}`,m:`This pass will compute s = X[1] + … + X[${n}] and store it in X[${i}].`,cp:`i=${i}`,wi:i});
+  s=0;j=1;E({line:7,ch:['s','j'],t:'s = 0, j = 1',m:'Reset the sum. The inner loop starts at index 1, not 0, so X[0] is never added.',fine:true,wi:i});
+  while(j<=n){const old=s;s=X[j]+s;
+   E({line:9,ch:['s'],jj:j,wi:i,fine:true,t:`j = ${j}: s = X[${j}] + s`,m:`${X[j]} + ${old} = ${s}.${j===n?` X[${n}] is past the end of the array (the out-of-bounds read); here it is ${X[j]}.`:''}${j<i?` X[${j}] already holds a new value from an earlier pass, so the sums snowball.`:''}`});
+   j++}
+  E({line:8,ch:['j'],fine:true,wi:i,t:`j = ${j} > ${n}: inner loop ends`,m:`s = ${s} is the sum of X[1..${n}] right now.`});
+  X[i]=s;E({line:12,ch:[],wi:i,wrote:true,t:`X[${i}] = ${s}`,m:i===n?`i = ${n}: this writes X[${n}], out of bounds. It does not change X[0..${n-1}], which is what the question asks for.`:`Store the sum. The NEXT pass will add this new value in. Missing this line is the trap the grader mentions.`})
+ }
+ E({line:4,ch:[],t:`i = ${n}: outer loop ends`,m:'Done.',cp:'done'});
+ return st;
+}
+/*END*/
+const MODES=[{id:'a',label:'(a) numbers',init:[1,3,1,2,1,2],sym:false,q:'(a) Show the values in array X after arrayOp finishes.',ded:'1 point per value.'},
+ {id:'b',label:'(b) every X[k] = m',init:[1,1,1,1,1,1],sym:true,q:'(b) Every element starts as m. What is the sum of X in terms of m when the program finishes?',ded:'Answer must be in terms of m.'}];
+let mode=MODES[0],ghost=0,all=[],steps=[],idx=0,fine=true;
+const $=id=>document.getElementById(id);
+const fmt=v=>mode.sym?(v===0?'0':v===1?'m':`${v}m`):String(v);
+$('code').innerHTML=CODE.map(l=>`<span>${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>`).join('');
+function build(keepCp){
+ all=trace(mode.init,ghost);steps=fine?all:all.filter(s=>!s.fine);idx=0;
+ if(keepCp){const k=steps.findIndex(s=>s.cp===keepCp);if(k>=0)idx=k}
+ $('modes').innerHTML=MODES.map(m=>`<button data-m="${m.id}" class="${m===mode?'on':''}">${m.label}</button>`).join('');
+ $('jumps').innerHTML=steps.map((s,i)=>s.cp?`<button data-i="${i}">${s.cp==='start'?'Start':s.cp==='done'?'Done':s.cp}</button>`:'').join('');
+ $('qt').textContent=mode.q;$('ded').textContent=mode.ded;render()}
+function render(){
+ const s=steps[idx],n=s.n,fin=s.i;
+ const idxs=[...Array(n+1).keys()];
+ $('arr').innerHTML=`<tr><th class="l"></th>${idxs.map(k=>`<th><div class="ptr">${k===s.jj?'<span class="pj">j</span>':''}${k===s.wi&&s.jj!==k?'<span class="pi">X[i]</span>':''}</div></th>`).join('')}</tr>
+ <tr><th class="l">index</th>${idxs.map(k=>`<th>${k}${k===n?'<br><small style="color:var(--red)">out of bounds</small>':''}</th>`).join('')}</tr>
+ <tr><th class="l">value</th>${idxs.map(k=>`<td class="${k===n?'ghost':''}${k===s.jj?' j':''}${k===s.wi?' w':''}${k>=1&&k<n&&k<fin&&k!==s.wi?' done':''}${s.cp==='done'&&k<n?' done':''}">${fmt(s.X[k])}</td>`).join('')}</tr>`;
+ const v=(nm,val)=>`<div class="${s.ch.includes(nm)?'ch':''}">${nm} = ${val==null?'?':val}</div>`;
+ $('vars').innerHTML=v('i',s.i)+v('j',s.j)+v('s',s.s==null?null:fmt(s.s));
+ const arr=s.X.slice(0,n),tot=arr.reduce((a,b)=>a+b,0);
+ $('sum').textContent=s.cp==='done'?(mode.sym?`Sum = ${arr.map(fmt).join(' + ')} = ${fmt(tot)}`:`X = { ${arr.join(', ')} }`):'';
+ [...$('code').children].forEach((el,k)=>el.classList.toggle('on',k+1===s.line));
+ $('rt').textContent=s.t;$('rp').textContent=s.m;
+ $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;$('count').textContent=`${idx+1} / ${steps.length}`;
+ for(const b of $('jumps').children)b.classList.toggle('on',+b.dataset.i===idx);
+}
+const go=i=>{idx=Math.max(0,Math.min(steps.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('fine').onchange=()=>{let cp=null;for(let k=idx;k>=0;k--)if(steps[k].cp){cp=steps[k].cp;break}fine=$('fine').checked;build(cp)};
+$('modes').onclick=e=>{const m=MODES.find(x=>x.id===e.target.dataset.m);if(m){mode=m;ghost=0;build()}};
+$('jumps').onclick=e=>{const i=e.target.dataset.i;if(i!=null)go(+i)};
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+$('own').onsubmit=e=>{e.preventDefault();const v=$('inp').value.trim().split(/[\s,]+/).filter(Boolean).map(Number),g=+$('gh').value;
+ if(v.length<2||v.length>8||!v.every(Number.isInteger)||!Number.isInteger(g)){$('err').textContent='Enter 2 to 8 integers, and an integer for X[n].';return}
+ $('err').textContent='';const own={id:'y',label:`Yours (n = ${v.length})`,init:v,sym:false,q:`Your array, n = ${v.length}: values after arrayOp.`,ded:'Same rules as part (a).'};
+ if(MODES.length>2)MODES[2]=own;else MODES.push(own);mode=own;ghost=g;build();$('arr').scrollIntoView({behavior:'smooth',block:'center'})};
+build();
+}
+</script>
+</body></html>

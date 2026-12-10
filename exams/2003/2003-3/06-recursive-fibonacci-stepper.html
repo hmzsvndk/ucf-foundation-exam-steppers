@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive Fibonacci stepper</title>
+<meta name="claude:search" content="Interactive step-through of the naive recursive Fibonacci function in C, showing its call tree grow one call and one return at a time, the call stack, a running call count and how often each subproblem is recomputed. A growth table compares the running time with n cubed to show it is exponential, and you can pick your own n.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,pre,svg text,table,.st,.own input{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+h2{font-size:1.15rem;margin:28px 0 8px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Recursive fib(n): watch the calls pile up</h1>
+  <p class="sub">10 pts. Answer: <b>e) more than n³</b>. Every call (except the base case) makes two more calls, and the same values get recomputed again and again, so the work grows exponentially.</p>
+
+<style>
+.tree{overflow-x:auto}
+.tree svg{display:block;width:100%;min-width:var(--mw,320px);height:var(--th,260px)}
+.side{display:grid;grid-template-columns:auto 1fr;gap:16px;margin-top:10px}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none;min-width:92px}
+.st{height:26px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.78rem}
+.st.top{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.sname{font-size:.75rem;color:var(--muted);text-align:center;margin-top:2px}
+.stats{font-size:.9rem}
+.stats b{font-family:"JetBrains Mono",monospace}
+.legend{font-size:.78rem;color:var(--muted);margin:6px 0 0}
+pre{margin:0;font-size:.82rem;line-height:1.5;background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto}
+pre span{display:block;padding:0 12px;white-space:pre}
+pre span.on{background:var(--hl);font-weight:600}
+</style>
+  <section class="sheet">
+    <p class="lbl" id="tlbl"></p>
+    <div class="tree"><svg id="svg" role="img" aria-label="Recursion tree of fib calls"></svg></div>
+    <p class="legend">Yellow = running now · teal = returned (value shown below) · outlined = not called yet. Code calls fib(n − 2) first, so the left branch runs first.</p>
+    <div class="side">
+      <div><div class="stack" id="stack"></div><div class="sname">call stack</div></div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+
+  <section class="sheet"><pre id="code"></pre></section>
+
+<style>
+.what{margin:0 0 8px} .what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:44px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem;min-height:36px}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.own{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--rule)}
+.own label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.own input{width:90px;font-size:16px;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;margin:6px 0 0;min-height:1.2em}
+</style>
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+    <div class="own">
+      <label for="nin">Try your own n (0 to 7)<input id="nin" type="number" value="5" min="0" max="7"></label>
+      <button id="load">Load</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+
+  <h2>Why “more than n³”</h2>
+<style>
+.just{margin:0;padding-left:18px}
+.just li{margin-bottom:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:.82rem;width:100%}
+th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{color:var(--muted);font-weight:400}
+td.w{color:var(--mark);font-weight:600}
+tr.x td{background:var(--hl)}
+</style>
+  <section class="sheet">
+    <ol class="just">
+      <li><b>Recurrence:</b> T(0) = T(1) = 1, T(n) = T(n − 1) + T(n − 2) + 2 (the 2 is the <code>if</code> and the <code>+</code>).</li>
+      <li><b>Compare with fib:</b> T(n) has the same shape as fib(n) = fib(n − 1) + fib(n − 2) plus extra, so T(n) &gt; fib(n).</li>
+      <li><b>fib grows exponentially:</b> fib(n) &gt; (3/2)ⁿ once n ≥ 11, so T(n) &gt; (3/2)ⁿ.</li>
+      <li><b>Exponential beats any polynomial:</b> (3/2)ⁿ eventually passes n³, n¹⁰, anything. Answer <b>e</b>.</li>
+    </ol>
+    <p class="lbl" style="margin-top:12px">T(n) from the recurrence vs n³ (yellow row = where T(n) passes n³ for good)</p>
+    <div class="scroll"><table><thead><tr><th>n</th><th>T(n)</th><th>n³</th><th>bigger</th></tr></thead><tbody id="gt"></tbody></table></div>
+  </section>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const CODE = ['int fib(n)', '{', '  if (n < 2)', '    return n;', '  else return (fib(n - 2) + fib(n - 1));', '}'];
+  let S = [], cur = 0, nodes = [], N = 5, jumps = [];
+
+  function build(n){
+    N = n; nodes = []; S = []; jumps = [];
+    let leafX = 0;
+    const mk = (k, depth, parent) => {
+      const id = nodes.length;
+      nodes.push({k, depth, parent, kids:[], x:0});
+      if (k >= 2){ const a = mk(k - 2, depth + 1, id), b = mk(k - 1, depth + 1, id); nodes[id].kids = [a, b]; nodes[id].x = (nodes[a].x + nodes[b].x) / 2; }
+      else nodes[id].x = leafX++;
+      return id;
+    };
+    mk(n, 0, null);
+    const ret = {}, called = new Set(), stack = [];
+    let calls = 0;
+    const snap = o => S.push(Object.assign({ret:{...ret}, called:new Set(called), stack:stack.slice(), calls}, o));
+    snap({act:null, line:-1, msg:`Ready to call fib(${n}).`, rule:'<b>Watch:</b> count the calls. That count is the running time.'});
+    jumps.push(['Start', 0]);
+    const run = id => {
+      const nd = nodes[id];
+      called.add(id); stack.push(id); calls++;
+      snap({act:id, line:2, msg:`Call <code>fib(${nd.k})</code>. That is call #${calls}.`, rule: nd.k < 2 ? '<b>Rule:</b> n &lt; 2 is the base case: constant time.' : '<b>Rule:</b> n ≥ 2 makes <i>two</i> more calls. Two branches per level is what makes it exponential.'});
+      let v;
+      if (nd.k < 2){
+        v = nd.k; ret[id] = v;
+        snap({act:id, line:3, msg:`${nd.k} &lt; 2 → <code>return ${v}</code>.`, rule:'<b>Rule:</b> base case returns n directly.'});
+      } else {
+        const a = run(nd.kids[0]);
+        if (id === 0) jumps.push([`fib(${n-2}) done`, S.length - 1]);
+        const b = run(nd.kids[1]);
+        v = a + b; ret[id] = v;
+        snap({act:id, line:4, msg:`Both calls are back: <code>fib(${nd.k}) = fib(${nd.k-2}) + fib(${nd.k-1}) = ${a} + ${b} = ${v}</code>.`, rule:'<b>Rule:</b> the if and the + are constant work: the “+ 2” in T(n) = T(n − 1) + T(n − 2) + 2.'});
+      }
+      stack.pop();
+      return v;
+    };
+    const val = run(0);
+    const times = {};
+    nodes.forEach(x => times[x.k] = (times[x.k] || 0) + 1);
+    const rep = Object.keys(times).filter(k => k < n && times[k] > 1).sort((a, b) => b - a).map(k => `fib(${k}) ×${times[k]}`).join(', ');
+    S.push(Object.assign({}, S[S.length - 1], {act:null, line:-1, fin:true, stack:[],
+      msg:`fib(${n}) = ${val} took <b>${nodes.length}</b> call${nodes.length > 1 ? 's' : ''}.${rep ? ` Repeated work: ${rep}.` : ''}`,
+      rule:'<b>Key idea:</b> the number of calls grows like fib itself, about 1.6ⁿ. Add 1 to n and the tree grows by roughly 60%.'}));
+    jumps.push(['Done', S.length - 1]);
+    $('jumps').innerHTML = jumps.map(([t, k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+    const leaves = leafX, depth = Math.max(...nodes.map(x => x.depth));
+    const svg = $('svg');
+    svg.style.setProperty('--mw', Math.max(320, leaves * 38) + 'px');
+    svg.style.setProperty('--th', (60 + depth * 58) + 'px');
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur], svg = $('svg');
+    const W = Math.max(svg.clientWidth, 320), H = svg.clientHeight || 260;
+    const leaves = Math.max(...nodes.map(x => x.x)) + 1;
+    const X = x => (x + 0.5) / leaves * W, Y = d => 24 + d * 58;
+    let e = '', c = '';
+    nodes.forEach((nd, id) => {
+      if (nd.parent !== null) e += `<line x1="${X(nodes[nd.parent].x)}" y1="${Y(nodes[nd.parent].depth)}" x2="${X(nd.x)}" y2="${Y(nd.depth)}" stroke="var(--${s.called.has(id) ? 'ink' : 'rule'})" stroke-width="1.5"/>`;
+      const on = s.act === id, done = id in s.ret, seen = s.called.has(id);
+      const fill = on ? 'var(--amber)' : done ? 'var(--teal-bg)' : 'var(--sheet)';
+      const stroke = on ? 'var(--amber-ink)' : done ? 'var(--teal)' : seen ? 'var(--ink)' : 'var(--rule)';
+      const tc = on ? 'var(--amber-ink)' : done ? 'var(--teal)' : seen ? 'var(--ink)' : 'var(--muted)';
+      c += `<rect x="${X(nd.x) - 16}" y="${Y(nd.depth) - 12}" width="32" height="24" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`
+        + `<text x="${X(nd.x)}" y="${Y(nd.depth)}" text-anchor="middle" dominant-baseline="central" font-size="11" fill="${tc}" font-weight="${on ? 600 : 400}">f${nd.k}</text>`;
+      if (done) c += `<text x="${X(nd.x)}" y="${Y(nd.depth) + 22}" text-anchor="middle" font-size="10" fill="var(--teal)">=${s.ret[id]}</text>`;
+    });
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = e + c;
+    $('tlbl').textContent = `Recursion tree for fib(${N}): ${nodes.length} calls in total`;
+    const rows = Math.max(4, N + 1);
+    let sh = '';
+    for (let i = 0; i < rows; i++){ const id = s.stack[i]; sh += `<div class="st${id !== undefined && i === s.stack.length - 1 ? ' top' : ''}">${id === undefined ? '' : `fib(${nodes[id].k})`}</div>`; }
+    $('stack').innerHTML = sh;
+    $('stats').innerHTML = `Calls so far: <b>${s.calls}</b> of ${nodes.length}<br>Stack depth: <b>${s.stack.length}</b> (max ${N || 1})`;
+    $('code').innerHTML = CODE.map((l, i) => `<span class="${i === s.line ? 'on' : ''}">${l.replace('<', '&lt;')}</span>`).join('');
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (s.fin){ bd.textContent = 'Answer e) more than n³, matches the answer key ✓'; bd.classList.add('on'); } else bd.classList.remove('on');
+    $('count').textContent = `Step ${cur + 1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length - 1;
+    $('jumps').querySelectorAll('button').forEach(b => b.classList.toggle('here', +b.dataset.k === cur));
+  }
+  function go(k){ cur = Math.max(0, Math.min(S.length - 1, k)); render(); }
+  $('back').onclick = () => go(cur - 1);
+  $('next').onclick = () => go(cur + 1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur + 1);
+    if (e.key === 'ArrowLeft') go(cur - 1);
+  });
+  $('load').onclick = () => {
+    const n = parseInt($('nin').value, 10);
+    if (!(n >= 0 && n <= 7)) return void ($('err').textContent = 'Pick n from 0 to 7 so the tree fits on screen.');
+    $('err').textContent = ''; build(n);
+  };
+  $('nin').addEventListener('keydown', e => { if (e.key === 'Enter') $('load').click(); });
+  const ro = new ResizeObserver(() => { if (S.length) render(); });
+  ro.observe($('svg'));
+  build(5);
+
+  /* growth table */
+  const T = [1, 1];
+  for (let i = 2; i <= 40; i++) T[i] = T[i - 1] + T[i - 2] + 2;
+  let cross = 0;
+  for (let i = 40; i >= 1; i--) if (T[i] <= i ** 3){ cross = i + 1; break; }
+  $('gt').innerHTML = [5, 10, 15, cross, 20, 25, 30, 40].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b)
+    .map(n => { const big = T[n] > n ** 3; return `<tr class="${n === cross ? 'x' : ''}"><td>${n}</td><td class="${big ? 'w' : ''}">${T[n].toLocaleString()}</td><td class="${big ? '' : 'w'}">${(n ** 3).toLocaleString()}</td><td>${big ? 'T(n)' : 'n³'}</td></tr>`; }).join('');
+}
+</script>
+</body>
+</html>

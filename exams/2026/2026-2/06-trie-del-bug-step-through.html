@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>trie del() — Bug Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark; box-sizing:border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5c6673; --line:#dfe3e8;
+    --code-bg:#0f1419; --code-ink:#c9d4e0; --hl:#2d4b6b; --accent:#2563eb; --accent-ink:#fff;
+    --cur:#f59e0b; --freed:#ef4444; --dangle:#ef4444; --ok:#10b981; --cell:#eef1f5; --cell-line:#c7cdd6;
+    --badge-bg:#eaf1ff; --badge-ink:#1d4ed8;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --freed:#f87171; --dangle:#f87171; --ok:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2; --line:#2b313a;
+    --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f; --accent:#3b82f6; --accent-ink:#fff;
+    --cur:#f59e0b; --freed:#f87171; --dangle:#f87171; --ok:#34d399; --cell:#242a32; --cell-line:#3a424d;
+    --badge-bg:#17233b; --badge-ink:#93b4ff;
+  }
+  *{box-sizing:inherit}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; -webkit-text-size-adjust:100%;}
+  .wrap{max-width:660px; margin:0 auto; padding:18px 14px 40px;}
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  .modes{display:flex; gap:6px; margin-bottom:10px;}
+  .modebtn{flex:1; background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px; font-size:.85rem; font-weight:700;}
+  .modebtn.active.buggy{background:var(--freed); color:#fff; border-color:var(--freed);}
+  .modebtn.active.fixed{background:var(--ok); color:#06281c; border-color:var(--ok);}
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow label{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .inrow input[type=text]{flex:1 1 140px; min-width:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px; background:var(--bg); color:var(--ink);}
+  .inrow input.small{flex:0 0 84px; width:84px;}
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.715rem; line-height:1.5;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--cur);}
+  pre.code .ln.crashln.on{border-left-color:var(--freed); background:color-mix(in srgb,var(--freed) 22%,var(--code-bg));}
+  pre.code .miss{color:#6b7482; text-decoration:line-through;}
+  pre.code .miss .note{color:var(--freed); text-decoration:none; font-style:italic;}
+  pre.code .pres{color:var(--ok);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;} .tok-n{color:#ffa657;}
+
+  .treewrap{overflow-x:auto; padding:2px;}
+  svg{display:block; margin:0 auto;}
+  svg .edge{stroke:var(--cell-line); stroke-width:2; fill:none;}
+  svg .edge.dangle{stroke:var(--dangle); stroke-width:2.6; stroke-dasharray:1 0;}
+  svg .edge.gone{stroke:var(--cell-line); stroke-width:1; stroke-dasharray:2 4; opacity:.5;}
+  svg .echar{fill:var(--muted); font:10px ui-monospace,monospace; text-anchor:middle;}
+  svg .echar.dangle{fill:var(--dangle); font-weight:700;}
+  svg .nrect{fill:var(--cell); stroke:var(--cell-line); stroke-width:1.5;}
+  svg .nrect.cur{stroke:var(--cur); stroke-width:3;}
+  svg .nrect.freed{fill:none; stroke:var(--freed); stroke-dasharray:4 3; stroke-width:1.5;}
+  svg .nrect.crash{stroke:var(--freed); stroke-width:3.5;}
+  svg .nlbl{fill:var(--ink); font:700 12px ui-monospace,monospace; text-anchor:middle;}
+  svg .nlbl.freed{fill:var(--freed);}
+  svg .ncnt{fill:var(--muted); font:9px ui-monospace,monospace; text-anchor:middle;}
+
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:5px;}
+  .phasetag.free{color:var(--freed);} .phasetag.crash{color:var(--freed);} .phasetag.fix{color:var(--ok);}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700; border-radius:6px; padding:2px 7px; margin-top:8px;}
+  .crashbox{background:color-mix(in srgb,var(--freed) 14%,transparent); border:1px solid var(--freed); border-radius:8px; padding:8px 10px; margin-top:8px; font-size:.84rem; color:var(--freed); font-weight:600;}
+  code{font-family:ui-monospace,monospace; font-size:.92em; background:color-mix(in srgb,var(--cell) 70%,transparent); padding:0 3px; border-radius:4px;}
+
+  .legend{display:flex; gap:12px; flex-wrap:wrap; margin-top:9px; font-size:.68rem; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:4px;}
+  .dot{width:10px; height:10px; border-radius:3px; border:2px solid;}
+  .dot.c{border-color:var(--cur);} .dot.f{border-color:var(--freed); border-style:dashed;}
+
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.74rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.72rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .12s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>trie del() — Dangling-Pointer Bug</h1>
+  <p class="sub">Summer 2026 · Section B · Trie. The fix is two lines: <code>r = NULL;</code> after each <code>free(r)</code>. Toggle Buggy/Fixed and watch what the second delete does.</p>
+
+  <div class="panel">
+    <div class="modes">
+      <button class="modebtn buggy active" id="mBuggy">Buggy (no r=NULL)</button>
+      <button class="modebtn fixed" id="mFixed">Fixed (r=NULL added)</button>
+    </div>
+    <div class="inrow">
+      <label>words</label>
+      <input id="inpWords" type="text" value="box cat" autocomplete="off" spellcheck="false">
+      <label>delete</label>
+      <input id="inpDel" class="small" type="text" value="box" autocomplete="off" spellcheck="false">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <p class="hint">The chosen word is deleted <b>twice</b> (just like the exam). Freed nodes show as dashed tombstones; a red arrow is a <b>dangling pointer</b> into freed memory.</p>
+  </div>
+
+  <div class="panel"><pre class="code" id="code"></pre></div>
+
+  <div class="panel">
+    <h2>The trie in memory</h2>
+    <div class="treewrap"><div id="tree"></div></div>
+    <div class="legend">
+      <span><span class="dot c"></span> current <code>r</code></span>
+      <span><span class="dot f"></span> freed node</span>
+      <span style="color:var(--freed)">red arrow = dangling pointer</span>
+    </div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="crash"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // code with per-line keys; fix:1|2 marks the two added lines
+  const CODE=[
+    [[],'<span class="tok-t">struct</span> trie* <span class="tok-f">del</span>(<span class="tok-t">struct</span> trie* r, <span class="tok-t">char</span> word[], <span class="tok-t">int</span> k) {'],
+    [['nullcheck'],'    <span class="tok-k">if</span> (r == <span class="tok-n">NULL</span>)', {crash:true}],
+    [['nullcheck'],'        <span class="tok-k">return</span> <span class="tok-n">NULL</span>;', {crash:true}],
+    [['end'],'    <span class="tok-k">if</span> (word[k] == <span class="tok-n">\'\\0\'</span>) {'],
+    [['end'],'        r->count = r->count - <span class="tok-n">1</span>;'],
+    [['endfree'],'        <span class="tok-k">if</span> (<span class="tok-f">isEmpty</span>(r) && r->count == <span class="tok-n">0</span>) {'],
+    [['endfree'],'            <span class="tok-f">free</span>(r);'],
+    [['fix1'],'            r = <span class="tok-n">NULL</span>;', {fix:1}],
+    [['endfree'],'        }'],
+    [['endret'],'        <span class="tok-k">return</span> r;'],
+    [[],'    }'],
+    [['descend'],'    <span class="tok-t">int</span> nextIdx = word[k] - <span class="tok-n">\'a\'</span>;'],
+    [['descend'],'    r->next[nextIdx] = <span class="tok-f">del</span>(r->next[nextIdx], word, k+1);'],
+    [['free2'],'    <span class="tok-k">if</span> (<span class="tok-f">isEmpty</span>(r) && r->count == <span class="tok-n">0</span>) {'],
+    [['free2'],'        <span class="tok-f">free</span>(r);'],
+    [['fix2'],'        r = <span class="tok-n">NULL</span>;', {fix:2}],
+    [['free2'],'    }'],
+    [['ret'],'    <span class="tok-k">return</span> r;'],
+    [[],'}']
+  ];
+  function renderCode(key, mode){
+    return CODE.map(([keys,html,meta])=>{
+      meta=meta||{};
+      let cls='ln'+(meta.crash?' crashln':'');
+      if(keys.includes(key)) cls+=' on';
+      let content=html;
+      if(meta.fix){
+        if(mode==='buggy') content='<span class="miss">'+html+'   <span class="note">// ✗ MISSING — the bug</span></span>';
+        else content='<span class="pres">'+html+'   // ✓ fix</span>';
+      }
+      return '<span class="'+cls+'">'+(content||' ')+'</span>';
+    }).join('');
+  }
+
+  // ---- trie build ----
+  let TID=0, nodes={}, root=null, origEdges=[], origNext={};
+  function mk(ch){ const n={id:TID++, ch, count:0, next:{}}; nodes[n.id]=n; return n; }
+  function addWord(r,w){ let cur=r; for(const ch of w){ if(cur.next[ch]===undefined){ const nd=mk(ch); cur.next[ch]=nd.id; } cur=nodes[cur.next[ch]]; } cur.count++; }
+  function buildTrie(words){
+    TID=0; nodes={}; root=mk('root');
+    words.forEach(w=>addWord(root,w));
+    origEdges=[]; origNext={};
+    for(const id in nodes){ origNext[id]={}; for(const ch in nodes[id].next){ origNext[id][ch]=nodes[id].next[ch]; origEdges.push({p:+id, ch, c:nodes[id].next[ch]}); } }
+  }
+
+  // ---- layout (leaf-spread over original structure) ----
+  function layout(){
+    const pos={}; let x=0, maxD=0;
+    function place(id,d){ maxD=Math.max(maxD,d);
+      const chs=Object.keys(origNext[id]).sort().map(ch=>origNext[id][ch]);
+      if(chs.length===0){ pos[id]={x:x++, d}; }
+      else { chs.forEach(c=>place(c,d+1)); const xs=chs.map(c=>pos[c].x); pos[id]={x:(Math.min(...xs)+Math.max(...xs))/2, d}; }
+    }
+    place(root.id,0);
+    return {pos, maxX:x-1, maxD};
+  }
+
+  // ---- simulate two deletes ----
+  function simulate(delWord, mode){
+    const freed=new Set(); const steps=[]; let crashed=false;
+    const fixed=(mode==='fixed');
+    let fb1=true, fb2=true, fsw=true;
+
+    function snap(){
+      const nx={}; const cnt={};
+      for(const id in nodes){ nx[id]=Object.assign({}, nodes[id].next); cnt[id]=nodes[id].count; }
+      return {next:nx, counts:cnt, freed:[...freed]};
+    }
+    function emit(st){ const s=snap(); st.next=s.next; st.counts=s.counts; st.freed=s.freed; steps.push(st); }
+
+    function del(id, k){
+      if(crashed) return 'X';
+      if(id===null || id===undefined){
+        emit({key:'nullcheck', phase:'Base case', current:null,
+          explain:`<code>del(r = NULL, ...)</code> → <code>r == NULL</code> is true → <b>return NULL</b>. Nothing to do.`, badge:null});
+        return null;
+      }
+      if(freed.has(id)){
+        emit({key:'nullcheck', phase:'CRASH', current:id, crash:true, crashId:id,
+          explain:`<code>del(r, ...)</code> is handed a pointer to node <b>'${nodes[id].ch}'</b> — but that node was <b>freed earlier</b>. The pointer is <b>not NULL</b> (it still holds the old address), so <code>if (r == NULL)</code> is <b>false</b> and we fall through and dereference <code>r-&gt;...</code> on freed memory.`,
+          crashMsg:'💥 Use-after-free: invalid memory access. This is the crash the question describes.', badge:null});
+        crashed=true; return 'X';
+      }
+      const node=nodes[id];
+      if(k>=delWord.length){ // word[k]=='\0'
+        node.count--;
+        emit({key:'end', phase:'Word ends', current:id,
+          explain:`Reached the end of "${delWord}" at node <b>'${node.ch}'</b>: <code>r->count--</code> → count = ${node.count}.`, badge:null});
+        if(Object.keys(node.next).length===0 && node.count===0){
+          freed.add(id);
+          emit({key:'endfree', phase:'Free', current:id,
+            explain:`<code>isEmpty(r)</code> (no children) and <code>count == 0</code> → <code>free(r)</code>. Node <b>'${node.ch}'</b> is released.`,
+            badge: fb1?'2 pts — base case + 3 pts — this free path':null}); fb1=false;
+          if(fixed){ emit({key:'fix1', phase:'The fix', current:id, fix:true,
+            explain:`<code>r = NULL;</code> — now <code>return r</code> hands back <b>NULL</b>, so the caller stores NULL and the link to this freed node is cut.`,
+            badge:'3 pts — r = NULL after free (fix #1)'}); return null; }
+          else { emit({key:'endret', phase:'The bug', current:id, bug:true,
+            explain:`<b>No <code>r = NULL</code></b> here. <code>r</code> still holds the address of the node just freed. <code>return r</code> returns a <b>dangling pointer</b> — the caller will store it as a child link.`,
+            badge:'bug: returns a dangling pointer'}); return id; }
+        }
+        emit({key:'endret', phase:'Return', current:id,
+          explain:`Node <b>'${node.ch}'</b> isn’t empty (it’s still a prefix of another word) or count ≠ 0, so it stays. <code>return r</code>.`, badge:null});
+        return id;
+      }
+      const ch=delWord[k];
+      const childId = node.next[ch]!==undefined ? node.next[ch] : null;
+      emit({key:'descend', phase:'Descend', current:id,
+        explain:`At node <b>'${node.ch}'</b>: next letter is '<b>${ch}</b>'. Recurse into <code>r->next['${ch}']</code> before touching this node.`, badge:null});
+      const ret=del(childId, k+1);
+      if(crashed) return 'X';
+      if(ret===null){ delete node.next[ch];
+        emit({key:'descend', phase:'Relink', current:id,
+          explain:`The child returned <b>NULL</b>, so <code>r->next['${ch}'] = NULL</code>. The '${ch}' link is cleanly removed.`, badge:null});
+      } else { node.next[ch]=ret;
+        const dang = freed.has(ret);
+        emit({key:'descend', phase:'Relink', current:id,
+          explain:`The child returned ${dang?'a <b style="color:var(--freed)">dangling pointer</b>':'a live pointer'}, stored as <code>r->next['${ch}']</code>.${dang?' Because it’s non-NULL, this node still <i>looks</i> like it has a child — so it won’t be cleaned up, and the dangling link stays.':''}`, badge:null});
+      }
+      if(Object.keys(node.next).length===0 && node.count===0){
+        freed.add(id);
+        emit({key:'free2', phase:'Free', current:id,
+          explain:`After relinking, <code>isEmpty(r)</code> and <code>count == 0</code> → <code>free(r)</code>. Node <b>'${node.ch}'</b> released.`,
+          badge: fb2?'3 pts — swap/free logic':null}); fb2=false;
+        if(fixed){ emit({key:'fix2', phase:'The fix', current:id, fix:true,
+          explain:`<code>r = NULL;</code> — <code>return r</code> now returns NULL so the parent unlinks this freed node too.`,
+          badge:'2 pts — r = NULL after free (fix #2)'}); return null; }
+        else { emit({key:'ret', phase:'The bug', current:id, bug:true,
+          explain:`<b>No <code>r = NULL</code></b>. <code>return r</code> returns a dangling pointer again.`,
+          badge:'bug: returns a dangling pointer'}); return id; }
+      }
+      emit({key:'ret', phase:'Return', current:id,
+        explain:`Node <b>'${node.ch}'</b> still has children or count ≠ 0 → it stays. <code>return r</code>.`, badge:null});
+      return id;
+    }
+
+    // Run 1
+    steps.push({marker:'run1'});
+    emit({key:null, phase:'Delete #1', current:null,
+      explain:`<b>First</b> <code>del(root, "${delWord}", 0)</code>. Watch the recursion walk down to the end of "${delWord}", then free nodes on the way back up.`, badge:null});
+    del(root.id, 0);
+    // Run 2
+    steps.push({marker:'run2'});
+    emit({key:null, phase:'Delete #2', current:null,
+      explain:`Now delete "${delWord}" <b>again</b> — the exact step that crashes in the real exam program. ${fixed?'The freed nodes are now unlinked (NULL), so this should be clean.':'The parent nodes still hold dangling links to freed memory…'}`, badge:null});
+    del(root.id, 0);
+    if(!crashed){
+      emit({key:null, phase:'Done', current:null,
+        explain:`Second delete completed with <b>no crash</b>. Because every <code>free(r)</code> was followed by <code>r = NULL</code>, the links to freed nodes became NULL, and the <code>if (r == NULL)</code> guard stops the recursion safely. ✅`, badge:null});
+    }
+    return {steps, crashed};
+  }
+
+  // ---- render ----
+  let mode='buggy', model=null, idx=0, L=null;
+  const $=id=>document.getElementById(id);
+  const $code=$('code'),$tree=$('tree'),$phase=$('phase'),$explain=$('explain'),$crash=$('crash'),
+        $badge=$('badge'),$counter=$('counter'),$bar=$('bar'),$cps=$('cps'),$back=$('back'),$next=$('next');
+
+  const COLW=54, ROWH=62, PADX=22, PADY=22, NW=38, NH=38;
+
+  function renderTree(step){
+    const W=PADX*2 + L.maxX*COLW + NW;
+    const H=PADY*2 + L.maxD*ROWH + NH;
+    const cx=id=>PADX + L.pos[id].x*COLW + NW/2;
+    const cy=id=>PADY + L.pos[id].d*ROWH + NH/2;
+    const freed=new Set(step.freed||[]);
+    let s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg">';
+    // edges (from original structure, styled by current pointer state)
+    origEdges.forEach(e=>{
+      const cur = step.next && step.next[e.p] ? step.next[e.p][e.ch] : undefined;
+      let cls='edge', lbl='echar';
+      if(cur===undefined){ cls+=' gone'; }
+      else if(freed.has(cur)){ cls+=' dangle'; lbl+=' dangle'; }
+      const mx=(cx(e.p)+cx(e.c))/2, my=(cy(e.p)+cy(e.c))/2;
+      s+='<line class="'+cls+'" x1="'+cx(e.p)+'" y1="'+cy(e.p)+'" x2="'+cx(e.c)+'" y2="'+cy(e.c)+'"/>';
+      s+='<text class="'+lbl+'" x="'+(mx+6)+'" y="'+(my)+'">'+e.ch+'</text>';
+    });
+    // nodes
+    for(const id in nodes){
+      const x=PADX + L.pos[id].x*COLW, y=PADY + L.pos[id].d*ROWH;
+      const isFreed=freed.has(+id);
+      let rc='nrect';
+      if(step.crash && step.crashId===+id) rc+=' crash';
+      else if(step.current===+id) rc+=' cur';
+      if(isFreed) rc+=' freed';
+      s+='<rect class="'+rc+'" x="'+x+'" y="'+y+'" width="'+NW+'" height="'+NH+'" rx="8"/>';
+      const lbl = (+id===root.id)?'•':nodes[id].ch;
+      s+='<text class="nlbl'+(isFreed?' freed':'')+'" x="'+(x+NW/2)+'" y="'+(y+NH/2-1)+'">'+lbl+'</text>';
+      const cnt = step.counts? step.counts[id] : nodes[id].count;
+      s+='<text class="ncnt" x="'+(x+NW/2)+'" y="'+(y+NH-7)+'">'+(isFreed?'freed':'c:'+cnt)+'</text>';
+    }
+    s+='</svg>';
+    return s;
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $code.innerHTML=renderCode(s.key, mode);
+    const on=$code.querySelector('.ln.on'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+    $tree.innerHTML=renderTree(s);
+    $phase.textContent=s.phase||'';
+    $phase.className='phasetag'+(s.phase==='Free'?' free':'')+(s.phase==='CRASH'?' crash':'')+(s.phase==='The fix'?' fix':'');
+    $explain.innerHTML=s.explain||'';
+    $crash.innerHTML=s.crashMsg?'<div class="crashbox">'+s.crashMsg+'</div>':'';
+    $badge.innerHTML=s.badge?'<span class="badge">'+s.badge+'</span>':'';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=(idx/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0); $next.disabled=(idx===model.steps.length-1);
+    [...$cps.children].forEach(el=>el.classList.toggle('active', +el.dataset.at===idx));
+  }
+
+  function buildCps(){
+    const steps=model.steps;
+    const r1=steps.findIndex(s=>s.marker==='run1');
+    const r2=steps.findIndex(s=>s.marker==='run2');
+    const crashI=steps.findIndex(s=>s.phase==='CRASH');
+    const list=[['Start',0],['Delete #1', r1>=0?r1:0],['Delete #2', r2>=0?r2:0]];
+    if(crashI>=0) list.push(['💥 Crash', crashI]); else list.push(['Done', steps.length-1]);
+    $cps.innerHTML='';
+    // skip marker-only steps for display: jump to the step right after marker
+    list.forEach(([label,at])=>{
+      let a=at; while(a<steps.length-1 && steps[a].marker) a++;
+      const b=document.createElement('button'); b.className='cp'; b.dataset.at=a; b.textContent=label;
+      b.onclick=()=>{ idx=a; render(); }; $cps.appendChild(b);
+    });
+  }
+
+  // steps include marker-only entries; make them navigable but skip visually
+  function cleanMarkers(steps){ return steps.filter(s=>!s.marker); }
+
+  function load(){
+    const words=$('inpWords').value.toLowerCase().split(/[\s,]+/).map(w=>w.replace(/[^a-z]/g,'')).filter(Boolean);
+    const del=($('inpDel').value||'').toLowerCase().replace(/[^a-z]/g,'');
+    if(words.length===0 || !del) return;
+    buildTrie(words);
+    L=layout();
+    const sim=simulate(del, mode);
+    sim.steps=cleanMarkers2(sim.steps); // keep markers attached to following step
+    model=sim; idx=0; buildCps(); render();
+  }
+  // attach marker to the next real step so checkpoints work, then drop standalone markers
+  function cleanMarkers2(steps){
+    const out=[];
+    for(let i=0;i<steps.length;i++){
+      if(steps[i].marker){ if(i+1<steps.length){ steps[i+1].marker=steps[i].marker; } continue; }
+      out.push(steps[i]);
+    }
+    return out;
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  $('load').onclick=load;
+  ['inpWords','inpDel'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter') load(); }));
+  $('mBuggy').onclick=()=>{ mode='buggy'; $('mBuggy').classList.add('active'); $('mFixed').classList.remove('active'); load(); };
+  $('mFixed').onclick=()=>{ mode='fixed'; $('mFixed').classList.add('active'); $('mBuggy').classList.remove('active'); load(); };
+  document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight') $next.click(); else if(e.key==='ArrowLeft') $back.click(); });
+
+  load();
+})();
+</script>
+</body>
+</html>

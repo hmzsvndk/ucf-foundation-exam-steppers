@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postfix stack stepper</title>
+<meta name="claude:search" content="A step-through evaluator for postfix expressions from the August 1999 UCF Foundation Exam, question 2. Step one token at a time and watch the stack boxes push and pop, with checkpoints A, B and C filled in like the exam's answer columns and a valid or invalid verdict. Switch between parts a to d or type your own postfix string. Works like a stack-machine tracer on an answer sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clear exam-prep tool, plain and exact
+   IDEA: the exam's stack-box answer columns with a highlighter run over them
+   PICTURE: the live stack column beside the A/B/C answer columns, token strip above
+   COLOUR and TYPE: white paper, ink, highlighter yellow; popped cells magenta; Plex Sans + Plex Mono
+   LAYOUT: one narrow column; stacks side by side, wrapping on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11161c);--card:light-dark(#f4f6f8,#18202a);--ink:light-dark(#15202b,#e8edf2);--mute:light-dark(#5b6876,#9aa8b6);--line:light-dark(#c9d1d9,#33404d);--hl:light-dark(#ffe14d,#6b5a00);--i:light-dark(#1f5fd6,#6ea2ff);--j:light-dark(#c2255c,#ff7aa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,14px)}
+h1{font-size:clamp(26px,4vw,34px);line-height:1.1;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--i);outline-offset:2px}
+.lbl{font-size:13px;color:var(--mute);margin:0 0 6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Postfix on a stack</h1>
+<p class="sub">Aug 1999 FE, Q2. Pick a part, then step one token at a time.</p>
+
+<style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{min-width:52px;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.toks{display:flex;flex-wrap:wrap;gap:4px;font:600 20px/1 "IBM Plex Mono",monospace;margin:0 0 14px}
+.toks span{padding:8px 7px;border-radius:6px;position:relative}
+.toks span.done{color:var(--mute)}
+.toks span.on{background:var(--hl);color:#15202b}
+.toks sup{font-size:12px;color:var(--j);margin-left:1px}
+</style>
+<div class="tabs" id="tabs"></div>
+<div class="toks" id="toks" aria-label="Postfix tokens"></div>
+
+<style>
+.sheet{background:var(--card);border-radius:14px;padding:16px;display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:0}
+.col .cell{width:64px;height:44px;border:2px solid var(--ink);margin-top:-2px;display:grid;place-items:center;font:600 20px "IBM Plex Mono",monospace;background:var(--bg);transition:background .25s}
+.col .cell.new{background:var(--hl);color:#15202b}
+.col .cell.gone{color:var(--j);text-decoration:line-through;border-style:dashed}
+.col .name{margin-top:6px;font-weight:600;font-size:15px;border:2px solid var(--ink);width:64px;text-align:center}
+.col.live .name{background:var(--ink);color:var(--bg)}
+.col.wait .cell{border-color:var(--line)}
+.side{font-size:13px;color:var(--mute);align-self:center}
+</style>
+<div class="sheet" aria-live="polite" id="sheet"></div>
+
+<style>
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 8px}
+.ctl .main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600;min-width:96px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.jumps button{min-height:38px;padding:0 10px;font-size:14px}
+.jumps button.on{background:var(--hl);border-color:var(--ink);color:#15202b}
+.why{border-left:4px solid var(--ink);padding:4px 0 4px 14px}
+.why p{margin:0 0 8px}.why .rule{font-size:14px;color:var(--mute)}
+.verdict{font-weight:600}
+</style>
+<div class="ctl">
+  <button id="back" aria-label="Back one step">← Back</button>
+  <button id="next" class="main" aria-label="Next step">Next →</button>
+  <span class="lbl" id="stepno" style="margin:0"></span>
+</div>
+<div class="jumps" id="jumps"></div>
+<div class="why"><p class="lbl">What happens</p><p id="msg"></p><p class="rule" id="rule"></p></div>
+
+<style>
+.ans{margin-top:26px;border-top:2px solid var(--ink);padding-top:16px}
+.ans h2,.try h2{font-size:20px;margin:0 0 8px}
+.ans table{border-collapse:collapse;font-size:15px;width:100%}
+.ans th,.ans td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.ans td.m{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.ans ul{margin:12px 0 0;padding-left:20px;font-size:15px}
+</style>
+<section class="ans">
+  <h2>Answers</h2>
+  <table>
+    <tr><th>Part</th><th>A</th><th>B</th><th>C</th><th>Answer</th></tr>
+    <tr><td>a</td><td class="m">6 3 2</td><td class="m">6 −2 1</td><td class="m">6 −5 3</td><td class="m">−12</td></tr>
+    <tr><td>b</td><td class="m">1 2 3 4</td><td class="m">−13 5</td><td class="m">−13 4</td><td class="m">19</td></tr>
+    <tr><td>c</td><td colspan="3">Final <span class="m">−</span> has only 24 on the stack</td><td class="m">Invalid</td></tr>
+    <tr><td>d</td><td colspan="3">First <span class="m">*</span> has only 0 on the stack</td><td class="m">Invalid</td></tr>
+  </table>
+  <p class="lbl" style="margin-top:8px">Stacks are listed bottom → top. In the exam boxes, write the top at the top.</p>
+  <ul>
+    <li>Pop the right operand first: for <span class="m">x y −</span> it is x − y, not y − x.</li>
+    <li>Negatives are allowed in the boxes: 5 − 7 = −2 in part a.</li>
+    <li>Invalid means the stack ran short for an operator, or held more than one value at the end.</li>
+  </ul>
+</section>
+
+<style>
+.try{margin-top:26px;border-top:2px solid var(--ink);padding-top:16px}
+.try input{width:100%;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:"IBM Plex Mono",monospace}
+.err{color:var(--j);font-size:14px;min-height:20px;margin:6px 0 0}
+</style>
+<section class="try">
+  <h2>Try your own</h2>
+  <form id="f"><label class="lbl" for="fx">Digits, + − * /, spaces. Add A, B, C… as checkpoints.</label><input id="fx" value="9 3 / A 4 2 - * B 1 +" autocomplete="off"></form>
+  <div class="ctl"><button id="load" class="main">Trace it</button></div>
+  <p class="err" id="err"></p>
+</section>
+</div>
+
+<script>
+{
+const P={a:"6 4 1 - 2 A + 7 - 1 B + 5 * 3 C + *",b:"1 2 3 4 A + * - 5 B 6 + 7 - C 8 * +",c:"4 3 + 5 2 - * 6 2 / + -",d:"3 2 5 - + * 6 2 1 + *"};
+const $=id=>document.getElementById(id);
+const OPS={'+':(x,y)=>x+y,'-':(x,y)=>x-y,'*':(x,y)=>x*y,'/':(x,y)=>Math.trunc(x/y)};
+const show=v=>v<0?'−'+(-v):''+v;
+let T=[],S=[],k=0,marks=[];
+
+function parse(str){
+  const raw=str.replace(/−/g,'-').replace(/×/g,'*').trim().split(/\s+/).filter(Boolean),toks=[];
+  for(const r of raw){
+    if(/^\d$/.test(r)||r in OPS)toks.push({t:r});
+    else if(/^[A-Z]$/i.test(r)&&toks.length)toks[toks.length-1].m=r.toUpperCase();
+    else return null;
+  }
+  return toks;
+}
+function sim(toks){
+  const st=[],out=[],rec={};
+  marks=toks.filter(x=>x.m).map(x=>x.m);
+  const snap=(at,msg,rule,o={})=>out.push({at,msg,rule,st:st.slice(),rec:{...rec},neu:o.neu||0,gone:o.gone||[],tag:o.tag||'',end:o.end});
+  snap(-1,'The stack starts empty. Read left to right.','Digit: push it. Operator: pop the right operand, pop the left operand, push left op right.',{tag:'Start'});
+  for(let q=0;q<toks.length;q++){
+    const {t,m}=toks[q];
+    if(/\d/.test(t)){st.push(+t);snap(q,`Read ${t}: a digit, so push it.`,'Digits always go on top.',{neu:1})}
+    else{
+      if(st.length<2){snap(q,`Read ${t}: it needs two values but the stack has ${st.length}. The string is invalid.`,'An operator with fewer than two values underneath is an error, so stop here.',{tag:'Answer',end:'Invalid'});return out}
+      const y=st.pop(),x=st.pop();
+      if(t==='/'&&y===0){snap(q,`Read /: dividing by 0. Stop.`,'Division by zero has no value.',{tag:'Answer',end:'Invalid'});return out}
+      const r=OPS[t](x,y);st.push(r);
+      snap(q,`Read ${t}: pop ${show(y)} (right), pop ${show(x)} (left). ${show(x)} ${t==='-'?'−':t} ${show(y)} = ${show(r)}. Push ${show(r)}.`,t==='-'||t==='/'?'Order matters: the value popped second goes on the left.':'Pop two, apply, push the result.',{neu:1,gone:[x,y]})
+    }
+    if(m){rec[m]=st.slice();snap(q,`Point ${m}: copy the stack as it is now into box ${m}.`,'Checkpoints are read after the token they sit on.',{tag:m})}
+  }
+  if(st.length===1)snap(toks.length,`End of string. One value left: ${show(st[0])}. That is the answer.`,'Valid: exactly one value remains.',{tag:'Answer',end:show(st[0])});
+  else snap(toks.length,`End of string with ${st.length} values on the stack. Invalid.`,'A valid string leaves exactly one value.',{tag:'Answer',end:'Invalid'});
+  return out;
+}
+function col(vals,name,cls,neu,gone){
+  const n=Math.max(4,vals.length+(gone?gone.length:0));
+  let cells=[];
+  for(let q=0;q<vals.length;q++)cells.push(`<div class="cell${neu&&q===vals.length-1?' new':''}">${show(vals[q])}</div>`);
+  if(gone)for(const g of gone.slice().reverse())cells.push(`<div class="cell gone">${show(g)}</div>`);
+  while(cells.length<n)cells.push('<div class="cell"></div>');
+  return `<div class="col ${cls}">${cells.reverse().join('')}<div class="name">${name}</div></div>`;
+}
+function render(){
+  const s=S[k];
+  $('toks').innerHTML=T.map((x,q)=>`<span class="${q===s.at?'on':q<s.at||(s.at>=T.length)?'done':''}">${x.t==='-'?'−':x.t}${x.m?`<sup>${x.m}</sup>`:''}</span>`).join('');
+  let h=col(s.st,'Stack','live',s.neu,s.gone);
+  if(marks.length)h+='<span class="side">→</span>'+marks.map(m=>s.rec[m]?col(s.rec[m],m,''):col([],m,'wait')).join('');
+  $('sheet').innerHTML=h;
+  $('msg').innerHTML='';$('msg').textContent=s.msg;
+  if(s.end){const b=document.createElement('span');b.className='verdict';b.textContent=' Answer: '+s.end;$('msg').append(b)}
+  $('rule').textContent=s.rule;
+  $('stepno').textContent=`Step ${k+1} of ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  let cur='';for(let q=0;q<=k;q++)if(S[q].tag)cur=S[q].tag;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===cur));
+}
+function load(str){
+  const t=parse(str);if(!t||!t.length)return false;
+  T=t;S=sim(T);k=0;
+  $('jumps').innerHTML=S.map((s,q)=>s.tag?`<button data-q="${q}" data-t="${s.tag}">${s.tag==='Start'||s.tag==='Answer'?s.tag:'Point '+s.tag}</button>`:'').join('');
+  render();return true;
+}
+const go=q=>{k=Math.max(0,Math.min(S.length-1,q));render()};
+$('tabs').innerHTML=Object.keys(P).map(p=>`<button data-p="${p}">${p})</button>`).join('');
+const pick=p=>{$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));load(P[p])};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.p)};
+$('next').onclick=()=>go(k+1);$('back').onclick=()=>go(k-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.q)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1)});
+const mine=()=>{if(load($('fx').value)){$('err').textContent='';$('tabs').querySelectorAll('button').forEach(b=>b.classList.remove('on'));window.scrollTo({top:0})}else $('err').textContent='Use single digits, + - * /, and capital letters for checkpoints, separated by spaces.'};
+$('f').addEventListener('submit',e=>{e.preventDefault();mine()});$('load').onclick=mine;
+pick('a');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,344 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Linked List Mystery Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: exam code + step explanation on the left, call stack and live list drawing on the right; stacks on phones. */
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --fg:#1b2130; --muted:#5d6577; --line:#d9dde7;
+  --ink:#c8322b; --ink-soft:#fbe9e7; --node:#1d7486; --node-soft:#e3f2f5;
+  --hl:#fff4c2; --ok:#257a3e; --ok-soft:#e4f4e8; --ghost:#9aa1b0;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --node:#5cc3d6; --node-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; --ghost:#5e6575; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --node:#5cc3d6; --node-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; --ghost:#5e6575; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.label{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--node);outline-offset:2px}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-family:var(--mono);font-size:.78rem;padding:3px 9px;border-radius:99px}
+.chip.on{background:var(--ink-soft);border-color:var(--ink);color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+
+.code{font-family:var(--mono);font-size:.82rem;overflow-x:auto;margin-top:8px}
+.blk{padding:2px 8px;border-left:3px solid transparent;border-radius:4px;white-space:pre}
+.blk.cur{background:var(--hl);border-left-color:var(--ink)}
+.step-title{font-weight:700;font-size:1.05rem;margin:4px 0 2px;font-family:var(--mono)}
+.why{margin:0}
+
+.sec{display:flex;flex-direction:column;gap:6px}
+.right{display:flex;flex-direction:column;gap:16px;margin-top:8px}
+/* call stack */
+.stack{display:flex;flex-direction:column;gap:4px}
+.frame{font-family:var(--mono);font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--muted)}
+.frame.act{border:2px solid var(--fg);color:var(--fg);background:var(--bg)}
+.frame b{font-weight:600}
+.vars{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px}
+/* chain */
+.chain{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 2px;padding-top:2px}
+.nd{display:flex;flex-direction:column;align-items:center;gap:2px}
+.tags{display:flex;flex-direction:column;align-items:center;min-height:16px;font-family:var(--mono);font-size:.68rem;color:var(--ink);font-weight:600;line-height:1.15}
+.box{font-family:var(--mono);font-weight:600;font-size:1rem;width:40px;height:36px;display:grid;place-items:center;border:2px solid var(--node);background:var(--node-soft);border-radius:6px}
+.box.chg{outline:3px solid var(--ink);outline-offset:1px}
+.ar{font-family:var(--mono);color:var(--muted);padding:0 3px 8px}
+.end{font-family:var(--mono);font-size:.8rem;color:var(--muted);padding-bottom:9px}
+.loop{font-family:var(--mono);font-size:.8rem;color:var(--ink);font-weight:600;padding-bottom:9px}
+.detached .box{border-style:dashed}
+.note{font-size:.8rem;color:var(--muted)}
+/* pool */
+.pool{display:flex;flex-wrap:wrap;gap:6px}
+.pn{font-family:var(--mono);font-size:.78rem;border:1px solid var(--line);border-radius:5px;display:flex;overflow:hidden}
+.pn span{padding:3px 7px}
+.pn span:first-child{font-weight:600;border-right:1px solid var(--line)}
+.pn.chg span:last-child{background:var(--hl);font-weight:600}
+/* slots */
+.slots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-family:var(--mono)}
+.slot{width:38px;height:34px;border:2px solid var(--line);border-radius:5px;display:grid;place-items:center;font-weight:700;color:var(--ink)}
+.slot.f{border-color:var(--ink);background:var(--ink-soft)}
+
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+input{font:inherit;font-family:var(--mono);font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.err{color:var(--ink);font-size:.85rem;margin:6px 0 0}
+.check{font-family:var(--mono);font-size:.82rem;margin:8px 0 0}
+.check .okk{color:var(--ok);font-weight:600}
+.rule{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;padding-left:18px}
+.rule b{color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){.blk,.box,.pn span{transition:background .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>mystery(head): trace the recursion</h1>
+    <p class="sub">Spring 2026 · Section A Q2 (ALG, 5 pts). head → 1 → 2 → 3 → 4 → 5. Answer: 1 → 3 → 5 → 4 → 2.</p>
+  </header>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chips" style="margin-top:10px"><span class="label">Enter call</span><span id="callChips" class="chips"></span></div>
+    <div class="chips" style="margin-top:6px"><span class="label">Call returns</span><span id="retChips" class="chips"></span></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Exam code</div>
+      <div class="code" id="code"></div>
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="label" id="stepLabel">Step</div>
+        <div class="step-title" id="title"></div>
+        <p class="why" id="why"></p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="right">
+        <div class="sec"><div class="label">Call stack (bold = running now)</div><div class="stack" id="stack"></div></div>
+        <div class="sec"><div class="label" id="chainLabel">List seen by this call</div><div id="chains"></div></div>
+        <div class="sec"><div class="label">Every node's next field</div><div class="pool" id="pool"></div></div>
+        <div class="sec"><div class="label">Answer slots</div><div class="slots" id="slots"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="label">Fast way on the exam</div>
+    <ul class="rule">
+      <li>Each call pulls out the <b>2nd node</b>, fixes the rest recursively, then puts that 2nd node at the <b>end</b>.</li>
+      <li>The deepest call appends first, the outer calls append last. So the result is <b>odd positions in order, then even positions reversed</b>.</li>
+      <li>1 2 3 4 5 → odds 1 3 5, evens 2 4 reversed 4 2 → <b>1 3 5 4 2</b>.</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <div class="label">Try your own</div>
+    <form id="own">
+      <label for="fList">list values, head first (1–10 numbers)<input id="fList" value="10, 20, 30, 40, 50, 60"></label>
+      <button class="primary" type="submit">Run</button>
+    </form>
+    <p class="err" id="err" hidden></p>
+    <p class="check" id="check"></p>
+  </div>
+</div>
+
+<script>
+var CODE = [
+  ['sig',    'node_t *mystery(node_t *head) {'],
+  ['decl',   '    node_t *second, *rest, *tail;'],
+  ['if',     '    if(head == NULL || head-&gt;next == NULL)'],
+  ['retbase','        return head;'],
+  ['second', '    second = head-&gt;next;'],
+  ['rest',   '    rest = mystery(second-&gt;next);'],
+  ['hnext',  '    head-&gt;next = rest;'],
+  ['tail',   '    tail = head;'],
+  ['while',  '    while(tail-&gt;next != NULL)'],
+  ['tmove',  '        tail = tail-&gt;next;'],
+  ['tnext',  '    tail-&gt;next = second;'],
+  ['snext',  '    second-&gt;next = NULL;'],
+  ['ret',    '    return head;'],
+  ['end',    '}']
+];
+var vals = [], nx = [], frames = [], steps = [], cur = 0, callChips = [], retChips = [];
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function lbl(id){ return (id === null || id === undefined) ? 'NULL' : String(vals[id]); }
+function chainText(start, arr){
+  arr = arr || nx;
+  if (start === null) return 'NULL';
+  var seen = {}, out = [], p = start;
+  while (p !== null){
+    if (seen[p]){ out.push('↺' + vals[p]); return out.join(' → '); }
+    seen[p] = 1; out.push(vals[p]); p = arr[p];
+  }
+  return out.concat('NULL').join(' → ');
+}
+
+function build(v){
+  vals = v; nx = v.map(function(_, i){ return i + 1 < v.length ? i + 1 : null; });
+  frames = []; steps = []; callChips = []; retChips = [];
+  function push(o){ o.nx = nx.slice(); o.frames = frames.map(function(f){ return Object.assign({}, f); }); steps.push(o); }
+  var h0 = v.length ? 0 : null;
+  push({hl:null, callerHead:h0, title:'head = mystery(head)', why:'Start: head → ' + chainText(h0) + '. Call 1 gets the whole list.'});
+
+  function mystery(h, d){
+    var k = d + 1, f = {k:k, head:h};
+    frames.push(f);
+    callChips.push({idx:steps.length, label:'call ' + k + ' (' + lbl(h) + ')'});
+    push({hl:'sig', title:'Call ' + k + ': mystery(' + lbl(h) + ')',
+      why: h === null ? 'head is NULL: an empty sublist.' : 'Call ' + k + ' works on the sublist ' + chainText(h) + '.'});
+    if (h === null || nx[h] === null){
+      push({hl:'if', title:'Base case? YES',
+        why: h === null ? 'head == NULL is TRUE.' : 'head->next == NULL is TRUE: only node ' + lbl(h) + ' is left.'});
+      retChips.push({idx:steps.length, label:'call ' + k + ' → ' + chainText(h).replace(' → NULL','')});
+      push({hl:'retbase', ret:true, title:'return ' + lbl(h), why:'Return head unchanged. Nothing to rearrange.'});
+      frames.pop(); return h;
+    }
+    push({hl:'if', title:'Base case? NO', why:'head (' + lbl(h) + ') and head->next (' + lbl(nx[h]) + ') are both non-NULL, so keep going.'});
+    f.second = nx[h];
+    push({hl:'second', title:'second = ' + lbl(f.second),
+      why:'second = head->next. This is the node that will end up at the END of call ' + k + "'s list."});
+    push({hl:'rest', title:'rest = mystery(' + lbl(nx[f.second]) + ')',
+      why:'Recurse on second->next (' + lbl(nx[f.second]) + '). Call ' + k + ' pauses here until call ' + (k+1) + ' returns.'});
+    var r = mystery(nx[f.second], d + 1);
+    f.rest = r;
+    push({hl:'rest', title:'rest = ' + lbl(r) + '  (back in call ' + k + ')',
+      why:'Call ' + (k+1) + ' returned ' + lbl(r) + '. rest reads ' + chainText(r) + '.'});
+    nx[h] = r;
+    push({hl:'hnext', chg:[h], title:lbl(h) + '->next = rest (' + lbl(r) + ')',
+      why:lbl(h) + ' now skips ' + lbl(f.second) + '. Node ' + lbl(f.second) + ' is cut out of the chain (it still points to ' + lbl(nx[f.second]) + ').'});
+    f.tail = h;
+    push({hl:'tail', title:'tail = head (' + lbl(h) + ')', why:'Walk tail to the last node of the list.'});
+    while (nx[f.tail] !== null){
+      f.tail = nx[f.tail];
+      push({hl:'tmove', title:'tail = ' + lbl(f.tail), why:'tail->next was not NULL, so move tail forward to ' + lbl(f.tail) + '.'});
+    }
+    push({hl:'while', title:'while stops at ' + lbl(f.tail), why:'tail->next == NULL, so ' + lbl(f.tail) + ' is the last node.'});
+    nx[f.tail] = f.second;
+    push({hl:'tnext', chg:[f.tail], title:lbl(f.tail) + '->next = second (' + lbl(f.second) + ')',
+      why:'Attach ' + lbl(f.second) + ' at the end.' + (nx[f.second] !== null ?
+        ' Careful: ' + lbl(f.second) + '->next still points to ' + lbl(nx[f.second]) + ', so right now the list loops forever.' : '')});
+    var was = nx[f.second];
+    nx[f.second] = null;
+    push({hl:'snext', chg:[f.second], title:lbl(f.second) + '->next = NULL',
+      why: was !== null ? lbl(f.second) + ' is now the last node. The loop is broken.' : lbl(f.second) + '->next was already NULL; it stays the last node.'});
+    retChips.push({idx:steps.length, label:'call ' + k + ' → ' + chainText(h).replace(' → NULL','')});
+    push({hl:'ret', ret:true, title:'return ' + lbl(h),
+      why:'Call ' + k + "'s sublist now reads " + chainText(h) + '.'});
+    frames.pop(); return h;
+  }
+  var res = mystery(h0, 0);
+  push({hl:null, callerHead:res, final:true, title:'head = ' + lbl(res),
+    why:'Final list: head → ' + chainText(res) + '.'});
+  return res;
+}
+
+function renderCode(hl){
+  document.getElementById('code').innerHTML = CODE.map(function(b){
+    return '<div class="blk' + (b[0] === hl ? ' cur' : '') + '">' + b[1] + '</div>';
+  }).join('');
+}
+
+function chainHtml(start, arr, f, chg, shown, detached){
+  if (start === null) return '<div class="chain"><span class="end">NULL</span></div>';
+  var h = '<div class="chain' + (detached ? ' detached' : '') + '">', seen = {}, p = start, first = true;
+  while (p !== null){
+    if (seen[p] || (!first && shown[p] && detached)){
+      h += '<span class="' + (seen[p] ? 'loop' : 'end') + '">' + (seen[p] ? '↺ back to ' : '(') + esc(vals[p]) + (seen[p] ? '' : ' above)') + '</span>';
+      return h + '</div>';
+    }
+    seen[p] = 1; shown[p] = 1; first = false;
+    var tags = [];
+    if (f){ ['head','second','rest','tail'].forEach(function(n){ if (f[n] === p && f[n] !== undefined) tags.push(n); }); }
+    h += '<div class="nd"><div class="tags">' + tags.map(function(t){ return '<span>' + t + '</span>'; }).join('') + '</div>' +
+         '<div class="box' + (chg.indexOf(p) >= 0 ? ' chg' : '') + '">' + esc(vals[p]) + '</div></div>';
+    p = arr[p];
+    h += '<span class="ar">→</span>';
+  }
+  return h + '<span class="end">NULL</span></div>';
+}
+
+function render(){
+  var s = steps[cur], chg = s.chg || [];
+  renderCode(s.hl);
+  var f = s.frames.length ? s.frames[s.frames.length - 1] : null;
+
+  document.getElementById('stack').innerHTML = s.frames.length ? s.frames.map(function(fr, i){
+    var act = i === s.frames.length - 1;
+    var vs = ['second','rest','tail'].map(function(n){ return n + '=' + (fr[n] === undefined ? '—' : lbl(fr[n])); }).join('</span><span>');
+    return '<div class="frame' + (act ? ' act' : '') + '"><b>call ' + fr.k + '</b>: mystery(head=' + lbl(fr.head) + ')' +
+      (act ? '' : '  · paused at rest = mystery(...)') + '<div class="vars"><span>' + vs + '</span></div></div>';
+  }).join('') : '<div class="frame act"><b>main</b>: head = mystery(head)</div>';
+
+  var start = f ? f.head : s.callerHead, shown = {};
+  document.getElementById('chainLabel').textContent = f ? 'Following next from call ' + f.k + "'s head" : 'Following next from head';
+  var html = chainHtml(start, s.nx, f || {head:s.callerHead}, chg, shown, false);
+  if (f && f.second !== undefined && !shown[f.second]){
+    html += '<div class="note" style="margin-top:8px">Cut out, still held by second:</div>' + chainHtml(f.second, s.nx, f, chg, shown, true);
+  }
+  document.getElementById('chains').innerHTML = html;
+
+  document.getElementById('pool').innerHTML = vals.map(function(v, i){
+    return '<div class="pn' + (chg.indexOf(i) >= 0 ? ' chg' : '') + '"><span>' + esc(v) + '</span><span>next → ' + lbl(s.nx[i]) + '</span></div>';
+  }).join('') || '<span class="note">No nodes.</span>';
+
+  var fin = [];
+  if (s.final){ var p = s.callerHead; while (p !== null && fin.length <= vals.length){ fin.push(vals[p]); p = s.nx[p]; } }
+  document.getElementById('slots').innerHTML = '<span>head</span>' + vals.map(function(_, i){
+    return '<span>→</span><div class="slot' + (s.final ? ' f' : '') + '">' + (s.final ? esc(fin[i]) : '') + '</div>';
+  }).join('');
+
+  function chips(list, id){
+    document.getElementById(id).innerHTML = list.map(function(c){
+      return '<button class="chip' + (c.idx === cur ? ' on' : '') + '" data-i="' + c.idx + '">' + esc(c.label) + '</button>';
+    }).join('');
+  }
+  chips(callChips, 'callChips'); chips(retChips, 'retChips');
+
+  document.getElementById('count').textContent = 'step ' + (cur + 1) + ' / ' + steps.length;
+  document.getElementById('stepLabel').textContent = f ? 'Inside call ' + f.k : 'In main';
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('why').textContent = s.why;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+}
+function go(i){ cur = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+document.getElementById('back').onclick = function(){ go(cur - 1); };
+document.getElementById('next').onclick = function(){ go(cur + 1); };
+document.getElementById('reset').onclick = function(){ go(0); };
+['callChips','retChips'].forEach(function(id){
+  document.getElementById(id).onclick = function(e){ var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i !== null && i !== undefined) go(+i); };
+});
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+
+function shortcut(v){
+  var odd = v.filter(function(_, i){ return i % 2 === 0; }), even = v.filter(function(_, i){ return i % 2 === 1; }).reverse();
+  return odd.concat(even);
+}
+function runList(v){
+  var res = build(v), out = [], p = res;
+  while (p !== null && out.length <= v.length){ out.push(vals[p]); p = nx[p]; }
+  var sc = shortcut(v);
+  document.getElementById('check').innerHTML = 'Trace: ' + esc(out.join(' → ') || 'NULL') + '<br>Shortcut (odds, then evens reversed): ' +
+    esc(sc.join(' → ') || 'NULL') + (sc.join() === out.join() ? '  <span class="okk">match</span>' : '');
+  go(0);
+}
+document.getElementById('own').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('err');
+  var parts = document.getElementById('fList').value.split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+  var bad = parts.some(function(x){ return !/^-?\d+$/.test(x); });
+  if (bad || parts.length < 1 || parts.length > 10){ err.textContent = 'Enter 1 to 10 whole numbers separated by commas.'; err.hidden = false; return; }
+  err.hidden = true;
+  runList(parts.map(Number));
+});
+runList([1, 2, 3, 4, 5]);
+</script>
+
+</body></html>

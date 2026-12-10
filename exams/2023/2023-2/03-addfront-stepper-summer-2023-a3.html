@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>addFront stepper (Summer 2023 A3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f2f0; --panel:#ffffff; --ink:#1d2622; --muted:#5d6a63; --line:#ccd5cf;
+  --code:#f5f7f5; --hl:#ffeb9c; --hl-ink:#3a2e00;
+  --F:#2459b8; --F-bg:#e2eafb; --K:#9a4a12; --K-bg:#fbeadc; --T:#1d7f6c; --T-bg:#daf1eb;
+  --ok:#1e7a4c; --ok-bg:#dff2e7; --bad:#bb3326; --bad-bg:#fbe5e2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131915; --panel:#1b231e; --ink:#e1e9e4; --muted:#9aa8a0; --line:#304038;
+    --code:#17201b; --hl:#55470f; --hl-ink:#fff1c0;
+    --F:#90b3f3; --F-bg:#1d2a44; --K:#f0ad78; --K-bg:#3a2717; --T:#6fd3bd; --T-bg:#163430;
+    --ok:#68d29c; --ok-bg:#163327; --bad:#ff8c7e; --bad-bg:#3a1f1d;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131915; --panel:#1b231e; --ink:#e1e9e4; --muted:#9aa8a0; --line:#304038;
+  --code:#17201b; --hl:#55470f; --hl-ink:#fff1c0;
+  --F:#90b3f3; --F-bg:#1d2a44; --K:#f0ad78; --K-bg:#3a2717; --T:#6fd3bd; --T-bg:#163430;
+  --ok:#68d29c; --ok-bg:#163327; --bad:#ff8c7e; --bad-bg:#3a1f1d;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.codebox{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.5rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--F);border-color:var(--F);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--F);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.9rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input,.opts select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel)}
+#listIn{width:10em}#valIn{width:5em}
+.msg{color:var(--bad);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.2rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.rule{border-left:4px solid var(--F);background:var(--F-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--bad);background:var(--bad-bg)}
+.pts{font-size:.8rem;font-weight:600;background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:.9rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.ln.cur.bad{background:var(--bad-bg);color:var(--bad)}
+.ln .g{color:var(--ok);font-weight:600}
+.heap{overflow-x:auto;padding:4px 0}
+.dq{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-bottom:14px;font-family:"JetBrains Mono",monospace}
+.dq div{padding:6px 12px}
+.dq .f{background:var(--F-bg);color:var(--F);font-weight:600}
+.dq .b{background:var(--K-bg);color:var(--K);font-weight:600;border-left:2px solid var(--ink)}
+.chain{display:flex;align-items:flex-start;min-width:max-content;padding-top:28px}
+.nw{position:relative;display:flex;flex-direction:column;align-items:center}
+.ptrs{position:absolute;top:-26px;display:flex;gap:3px;white-space:nowrap}
+.p{font-size:.76rem;font-weight:700;border-radius:4px;padding:0 5px;font-family:"JetBrains Mono",monospace;color:var(--panel)}
+.pF{background:var(--F)}.pK{background:var(--K)}.pT{background:var(--T)}
+.node{display:flex;border:2px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.node div{padding:6px 9px;font-family:"JetBrains Mono",monospace;min-width:36px;text-align:center}
+.node .nx{border-left:2px solid var(--line);color:var(--muted)}
+.node.new{border-color:var(--T);background:var(--T-bg)}
+.node.new .nx{border-color:var(--T)}
+.node.lost{border-color:var(--bad);border-style:dashed;background:var(--bad-bg);color:var(--bad)}
+.node.loop{border-color:var(--bad);background:var(--bad-bg)}
+.node.loop .nx{color:var(--bad);font-weight:700}
+.arrow{padding:6px 5px 0;color:var(--muted);font-family:"JetBrains Mono",monospace}
+.nullc{padding:6px 0 0 2px;font-family:"JetBrains Mono",monospace;color:var(--muted)}
+.gap{width:28px}
+.tag{font-size:.76rem;margin-top:3px;color:var(--muted);height:1.1em;white-space:nowrap}
+.tag.bad{color:var(--bad);font-weight:600}
+.cases{display:grid;gap:10px}
+.case{border:1px dashed var(--line);border-radius:6px;padding:8px 10px}
+.case b{display:block;margin-bottom:2px}
+.slot{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:5px 0}
+.slot .lbl{color:var(--muted)}
+.slot .val{font-weight:600;font-family:"JetBrains Mono",monospace}
+.slot.done .val{color:var(--ok)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>addFront: push onto the front of a deque</h1>
+  <p>Summer 2023, Section A, Q3 (10 pts). Watch the deque’s front and back pointers as the new node goes in, for an empty and a non-empty deque.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="key">Answer key</option>
+      <option value="swap">Trap: last two lines swapped</option>
+      <option value="noback">Trap: forgot back on empty</option>
+    </select></label>
+    <label>Deque <input id="listIn" value="20, 30" aria-label="Deque values front to back, comma separated, blank for empty"></label>
+    <label>val <input id="valIn" value="10" aria-label="Value to add"></label>
+    <button id="apply">Load</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel full">
+    <h2>Memory</h2>
+    <div class="heap" id="heap"></div>
+  </section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Where the 10 points are</h2>
+    <div id="slots"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function codeFor(mode){
+  const L=[
+    {id:'sig',t:'void addFront(deque* myDeque, int val) {'},
+    {id:'mk',t:'    node* tmp = makeNode(val);',g:'2'},
+    {id:'if',t:'    if (myDeque->front == NULL) {',g:'1'},
+    {id:'ef',t:'        myDeque->front = tmp;',g:'1'},
+    {id:'eb',t:'        myDeque->back = tmp;',g:'1'},
+    {id:'er',t:'        return;',g:'1'},
+    {id:'ci',t:'    }'},
+    {id:'ln',t:'    tmp->next = myDeque->front;',g:'2'},
+    {id:'fr',t:'    myDeque->front = tmp;',g:'2'},
+    {id:'end',t:'}'}];
+  if(mode==='noback') return L.filter(l=>l.id!=='eb').map(l=>l.id==='eb'?l:l);
+  if(mode==='swap'){const i=L.findIndex(l=>l.id==='ln');[L[i],L[i+1]]=[L[i+1],L[i]];}
+  return L;
+}
+const SLOTS=[
+  {k:'mk',l:'Make the node',p:2},
+  {k:'if',l:'Empty check',p:1},
+  {k:'ef',l:'Empty: front = tmp',p:1},
+  {k:'eb',l:'Empty: back = tmp',p:1},
+  {k:'er',l:'Empty: return',p:1},
+  {k:'ln',l:'tmp->next = old front',p:2},
+  {k:'fr',l:'front = tmp',p:2}];
+const JUMPS=[
+  {label:'Make node',cp:'mk'},{label:'Empty case',cp:'empty'},{label:'Link',cp:'ln'},
+  {label:'Move front',cp:'fr'},{label:'Trap',cp:'trap'},{label:'Done',cp:'done'}];
+
+let vals=[20,30], val=10, mode='key', S=[], k=0;
+
+// state: list = array of {v, st}, front idx, back idx, tmp idx, tmpNext (idx | -1 NULL | 'self')
+function build(){
+  const out=[]; const got={};
+  let nodes=vals.map(v=>({v,st:'',next:null}));
+  nodes.forEach((n,i)=>n.next=i<nodes.length-1?i+1:-1);
+  let front=nodes.length?0:-1, back=nodes.length?nodes.length-1:-1, tmp=null;
+  const push=o=>out.push(Object.assign({cp:null,trap:false,pts:''},o,{nodes:nodes.map(n=>Object.assign({},n)),front,back,tmp,got:Object.assign({},got)}));
+  const empty=nodes.length===0;
+  push({line:'sig',title:`Call addFront(myDeque, ${val})`,text:empty?'The deque exists but is empty: front and back are both NULL.':`The deque holds ${vals.join(', ')}. front points at ${vals[0]}, back at ${vals[vals.length-1]}.`,rule:'The question says myDeque exists, so no NULL check on myDeque itself.'});
+  nodes.push({v:val,st:'new',next:-1}); tmp=nodes.length-1; got.mk=true;
+  push({line:'mk',cp:'mk',pts:'2 pts',title:`node* tmp = makeNode(${val})`,text:`makeNode mallocs the node, sets data = ${val} and next = NULL. Use the given helper; don’t rewrite malloc.`,rule:'If the question gives a helper, call it.'});
+  if(empty){
+    got.if=true;
+    push({line:'if',cp:'empty',pts:'1 pt',title:'front == NULL: the deque is empty',text:'This is the special case. The new node becomes the whole deque.',rule:'Linked structure with front and back: the empty case touches both.'});
+    front=tmp; got.ef=true;
+    push({line:'ef',pts:'1 pt',title:'myDeque->front = tmp',text:`front now points at ${val}.`,rule:'Empty deque: the only node is the front.'});
+    if(mode==='noback'){
+      push({line:'er',trap:true,cp:'trap',title:'Trap: back is still NULL',text:`front points at ${val} but back is NULL. The deque is now inconsistent: a later addBack or removeBack would follow back and crash or skip this node. This costs the 1 pt for back.`,rule:'One node means front and back point to the same node.'});
+      got.er=true;
+      push({line:'end',cp:'done',title:'Done (broken)',text:'Switch to the answer key to see back set correctly.',rule:'Always check both pointers in the empty case.'});
+      return out;
+    }
+    back=tmp; got.eb=true;
+    push({line:'eb',pts:'1 pt',title:'myDeque->back = tmp',text:`back also points at ${val}: one node is both the front and the back.`,rule:'One node means front and back point to the same node.'});
+    got.er=true;
+    push({line:'er',pts:'1 pt',title:'return',text:'Stop here. Without the return, the code below would run and set tmp->next = front, which is tmp itself: a node pointing to itself.',rule:'Special case done → return, so the general case doesn’t run on top of it.'});
+    push({line:'end',cp:'done',title:'Done',text:`Deque: ${val}. front and back both on ${val}.`,rule:'Empty case: front = back = tmp, then return.'});
+    return out;
+  }
+  got.if=true;got.ef=true;got.eb=true;got.er=true;
+  push({line:'if',cp:'empty',pts:'4 pts',title:'front != NULL: skip the empty case',text:'The deque has nodes, so the if body is skipped. The 4 empty-case points come from writing that block correctly; trace an empty deque to see it run.',rule:'Linked structure with front and back: the empty case touches both.'});
+  const oldFront=front;
+  if(mode==='swap'){
+    front=tmp;
+    push({line:'fr',trap:true,title:'Trap: front = tmp first',text:`front now points at ${val}. The only pointer to the old first node (${vals[0]}) was myDeque->front, and it was just overwritten.`,rule:'Before overwriting a pointer, make sure something else still points where it pointed.'});
+    nodes[tmp].next=tmp;
+    nodes.forEach((n,i)=>{if(i!==tmp)n.st='lost';});
+    push({line:'ln',trap:true,cp:'trap',title:'tmp->next = myDeque->front = tmp itself',text:`front is already tmp, so tmp points to itself. ${vals.join(', ')} are unreachable (leaked), and back still points into them. That loses all 4 points for these two lines.`,rule:'Link the new node first, then move front.'});
+    push({line:'end',cp:'done',title:'Done (broken)',text:'Switch to the answer key for the right order.',rule:'Order: tmp->next = front; then front = tmp.'});
+    return out;
+  }
+  nodes[tmp].next=oldFront; got.ln=true;
+  push({line:'ln',cp:'ln',pts:'2 pts',title:'tmp->next = myDeque->front',text:`The new node points at the old front (${vals[0]}). Nothing is lost: front still points there too.`,rule:'Link the new node first, then move front.'});
+  front=tmp; got.fr=true;
+  push({line:'fr',cp:'fr',pts:'2 pts',title:'myDeque->front = tmp',text:`front moves to ${val}. back doesn’t change: adding to the front never moves the back of a non-empty deque.`,rule:'Order: tmp->next = front; then front = tmp.'});
+  push({line:'end',cp:'done',title:'Done',text:`Deque: ${[val,...vals].join(', ')}. front on ${val}, back on ${vals[vals.length-1]}.`,rule:'addFront = insert at head: link, then move the head pointer.'});
+  return out;
+}
+
+function render(){
+  const s=S[k], code=codeFor(mode);
+  $('explain').className='panel explain full'+(s.trap?' trap':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=code.map(l=>`<div class="ln${l.id===s.line?' cur'+(s.trap?' bad':''):''}">${esc(l.t)}</div>`).join('');
+  // memory
+  const N=s.nodes, name=i=>i===-1?'NULL':N[i].v;
+  let h=`<div class="dq"><div>myDeque</div><div class="f">front → ${s.front===-1?'NULL':N[s.front].v}</div><div class="b">back → ${s.back===-1?'NULL':N[s.back].v}</div></div>`;
+  // order: chain from front following next; then nodes not reached
+  const order=[],seen=new Set();
+  let cur=s.front;
+  while(cur!==-1&&cur!==undefined&&!seen.has(cur)){order.push(cur);seen.add(cur);cur=N[cur].next;}
+  const rest=N.map((_,i)=>i).filter(i=>!seen.has(i));
+  const draw=(i,last)=>{
+    const tags=[];if(s.front===i)tags.push('<span class="p pF">front</span>');if(s.back===i)tags.push('<span class="p pK">back</span>');if(s.tmp===i)tags.push('<span class="p pT">tmp</span>');
+    const n=N[i], self=n.next===i;
+    const cls=self?'loop':n.st;
+    const nx=n.next===-1?'NULL':self?'↺':'•';
+    const tag=self?'points to itself':n.st==='lost'?'unreachable':'';
+    return `<div class="nw"><div class="ptrs">${tags.join('')}</div><div class="node ${cls}"><div>${n.v}</div><div class="nx">${nx}</div></div><div class="tag${tag?' bad':''}">${tag}</div></div>`;
+  };
+  h+='<div class="chain">';
+  if(!order.length&&!rest.length) h+='<div class="nullc">(no nodes)</div>';
+  order.forEach((i,j)=>{h+=draw(i);const nx=N[i].next;if(nx!==-1&&nx!==i&&j<order.length-1)h+='<div class="arrow">→</div>';});
+  if(rest.length){
+    if(order.length) h+='<div class="gap"></div>';
+    rest.forEach((i,j)=>{h+=draw(i);if(N[i].next!==-1&&N[i].next!==i&&j<rest.length-1)h+='<div class="arrow">→</div>';});
+  }
+  h+='</div>';
+  $('heap').innerHTML=h;
+  $('slots').innerHTML=SLOTS.filter(sl=>!(mode==='noback'&&sl.k==='eb')).map(sl=>`<div class="slot${s.got[sl.k]?' done':''}"><span class="lbl">${sl.l}</span><span class="val">${s.got[sl.k]?sl.p+'/'+sl.p:'–/'+sl.p}</span></div>`).join('')+(mode==='noback'?'<div class="slot"><span class="lbl">Empty: back = tmp (missing)</span><span class="val" style="color:var(--bad)">0/1</span></div>':'');
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',s.cp===JUMPS[+b.dataset.i].cp));
+}
+function renderJumps(){
+  $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-i="${i}">${j.label}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>{
+    const j=JUMPS[+b.dataset.i];
+    b.disabled=!S.some(s=>s.cp===j.cp);
+    b.onclick=()=>{k=S.findIndex(s=>s.cp===j.cp);render();};
+  });
+}
+function rebuild(){S=build();k=0;renderJumps();render();}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+$('mode').onchange=e=>{mode=e.target.value;
+  if(mode==='noback'&&vals.length){$('msg').textContent='This trap only shows on an empty deque: clear the Deque box and Load.';}
+  else if(mode==='swap'&&!vals.length){$('msg').textContent='This trap only shows on a non-empty deque: enter values and Load.';}
+  else $('msg').textContent='';
+  rebuild();};
+function load(){
+  const raw=$('listIn').value.trim();
+  const nums=raw===''?[]:raw.split(/[,\s]+/).filter(Boolean).map(Number);
+  const v=Number($('valIn').value);
+  if(nums.some(x=>!Number.isInteger(x))||!Number.isInteger(v)||$('valIn').value.trim()===''){$('msg').textContent='Use whole numbers. Leave Deque blank for an empty deque.';return;}
+  if(nums.length>7){$('msg').textContent='Use at most 7 values.';return;}
+  $('msg').textContent='';vals=nums;val=v;rebuild();
+}
+$('apply').onclick=load;
+['listIn','valIn'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')load();}));
+rebuild();
+</script>
+</body>
+</html>

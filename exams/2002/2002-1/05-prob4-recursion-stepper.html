@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>prob4 recursion stepper</title>
+<meta name="claude:search" content="An interactive call-stack step-through for a recursive procedure prob4(m, s) that sums only the odd integers in the first m positions of a global array X. Step forward and back through each call, the odd check, the add, the base case and the returns, watching the array boxes, the stack of frames and the running sum. A toggle shows why passing s by value in C loses the sum, and you can enter your own array and m.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one call at a time
+   IDEA: the call stack drawn as a pile of frames beside the exam's array boxes
+   PICTURE: array X with the m window shaded, frames stacking up then popping off
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: what to write; array; stack | code; explanation + controls; own input */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+.write{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.write div{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.write h2{font-size:15px;color:var(--coT);margin-bottom:6px}
+.write pre{margin:0;font:13.5px/1.55 "JetBrains Mono",monospace;overflow-x:auto}
+.write p{margin:8px 0 0;font-size:14px;color:var(--mut)}
+</style>
+<header class="strip"><div class="wrap"><h1>FE Q4 — recursive prob4(m, s)</h1><p>Sum the odd values in X[1..m]. Step one action at a time; yellow = changed this step.</p></div></header>
+<main class="wrap">
+<section class="write">
+<div><h2>What to write (pseudocode, full marks)</h2><pre>procedure prob4(int m, int s)
+{
+  if m &gt; 0
+  { if odd(X[m])
+        s = s + X[m];
+    prob4(m-1, s);
+  }
+}</pre><p>Base case m = 0 does nothing. Each call handles X[m], then recurses on m−1.</p></div>
+<div><h2>If you write it in real C</h2><pre>void prob4(int m, int *s)
+{
+  if (m &gt; 0) {
+    if (odd(X[m]))
+      *s = *s + X[m];
+    prob4(m-1, s);
+  }
+}</pre><p>In C, <b>int s</b> is a copy, so the sum is lost. Pass a pointer (call prob4(m, &amp;s)). The toggle below shows the difference.</p></div>
+</section>
+
+<style>
+.card{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:14px}
+.lbl{font-size:13px;color:var(--mut);margin:0 0 6px}
+.arr{display:grid;border:2px solid var(--ink);max-width:560px}
+.arr div{display:flex;align-items:center;justify-content:center;border-left:1px solid var(--ink);padding:4px 2px}
+.arr .h{border-left:0;font:600 14px "JetBrains Mono",monospace;padding:4px 8px}
+.arr .v{font:600 clamp(18px,3.6vw,24px)/1.3 "JetBrains Mono",monospace;transition:background .25s}
+.arr .p{font-size:13px;color:var(--mut);border-top:1px solid var(--ink)}
+.arr .out{color:var(--mut);background:repeating-linear-gradient(135deg,transparent 0 6px,var(--zone) 6px 12px)}
+.arr .cur{outline:3px solid var(--co);outline-offset:-4px}
+.arr .add{background:var(--hot)}
+.arr .odd{text-decoration:underline;text-decoration-color:var(--coT);text-decoration-thickness:2px;text-underline-offset:4px}
+.toggle{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.toggle button{font-size:14px}.toggle button.on{border-color:var(--coT);color:var(--coT);font-weight:600;box-shadow:inset 0 0 0 1px var(--coT)}
+</style>
+<section class="card">
+  <p class="lbl">Array X (sample values). Shaded = outside the first m. Underlined = odd.</p>
+  <div class="arr" id="arr"></div>
+  <div class="toggle"><button id="mRef" class="on">s shared (pseudocode / C pointer)</button><button id="mVal">s copied (C with int s — bug)</button></div>
+</section>
+
+<style>
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media(max-width:760px){.duo{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:6px}
+.fr{display:flex;align-items:center;justify-content:space-between;gap:10px;border:2px solid var(--ink);border-radius:6px;padding:6px 10px;font:600 15px "JetBrains Mono",monospace;transition:background .25s}
+.fr.top{background:var(--zone);border-color:var(--co)}
+.fr.ret{background:var(--hot)}
+.fr small{font:13px Inter,sans-serif;color:var(--mut)}
+.fr.main{border-style:dashed}
+.sv{padding:0 6px;border-radius:4px}.sv.chg{background:var(--hot)}
+.code{margin:0;background:var(--zone);border-radius:10px;padding:10px 0;font:13.5px/1.65 "JetBrains Mono",monospace;overflow-x:auto}
+.code span{display:block;padding:0 14px;white-space:pre;border-left:4px solid transparent}
+.code span.on{background:var(--hot);border-left-color:var(--co);font-weight:600}
+</style>
+<section class="duo">
+  <div><p class="lbl">Call stack (newest on top)</p><div class="stack" id="stack"></div></div>
+  <div><p class="lbl">Code</p><pre class="code" id="code"></pre></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.nav{background:var(--co)!important;color:#fff!important;border-color:var(--co)!important;font-weight:600;min-width:96px}
+.nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:21px;margin-bottom:6px}.why p{margin:0;max-width:70ch}
+.key{margin-top:8px;font-weight:600}.key.ok{color:var(--ok)}.key.no{color:var(--rd)}
+</style>
+<section>
+  <div class="ctl"><button class="nav" id="back">◀ Back</button><button class="nav" id="next">Next ▶</button><span class="count" id="count"></span></div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p><div class="key" id="key"></div></div>
+</section>
+
+<style>
+.own{margin:28px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own p{margin:4px 0 12px;color:var(--mut);font-size:15px}
+.fields{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:10px}
+@media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own">
+  <h3>Try your own</h3>
+  <p>The exam gives no data, so the page starts with sample values. Enter X[1..n] (up to 10 integers) and m ≤ n.</p>
+  <form id="f" class="fields"><label>X values<input id="xv" value="7, 4, 9, 2, 5, 8, 3"></label><label>m<input id="mv" value="5" inputmode="numeric"></label></form>
+  <div class="ctl"><button class="nav" type="submit" form="f">Trace it</button><span id="err"></span></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=['procedure prob4(int m, int s)','{','  if m > 0','  { if odd(X[m])','        s = s + X[m];','    prob4(m-1, s);','  } //endif','}//end procedure prob4'];
+const odd=v=>Math.abs(v)%2===1;
+let X=[7,4,9,2,5,8,3],M=5,byRef=true,S=[],cur=0;
+
+function trace(){
+  const T=[],fr=[];let mainS=0;
+  const snap=o=>T.push(Object.assign({fr:fr.map(f=>({...f})),mainS,ln:[],hl:null,add:null,chg:false},o));
+  snap({t:'Start',r:`main sets s = 0, then calls prob4(${M}, s). Only X[1..${M}] counts.`});
+  function call(m,sIn,depth){
+    fr.push({m,s:sIn});const f=fr[fr.length-1];
+    snap({ln:[0],t:`Call prob4(${m}, s)`,r:`A new frame is pushed for m = ${m}.`+(byRef?' s refers to main\'s s; there is only one s.':` It gets its own copy: s = ${sIn}.`),cp:`m=${m}`});
+    if(m>0){
+      snap({ln:[2],hl:m,t:`m = ${m} > 0 → true`,r:`Not the base case yet. Look at X[${m}], the last position still in range.`});
+      const v=X[m-1];
+      if(odd(v)){const old=byRef?mainS:f.s;if(byRef)mainS+=v;else f.s+=v;
+        snap({ln:[3,4],hl:m,add:m,chg:true,t:`X[${m}] = ${v} is odd → add it`,r:`s = ${old} + ${v} = ${old+v}.`+(byRef?'':' Only this frame\'s copy changes.')});}
+      else snap({ln:[3],hl:m,t:`X[${m}] = ${v} is even → skip`,r:`odd(${v}) is false, so s is unchanged.`});
+      snap({ln:[5],t:`Recurse: prob4(${m-1}, s)`,r:`Same job on one fewer position. This frame waits here until the call comes back.`});
+      call(m-1,byRef?null:f.s,depth+1);
+      snap({ln:[6,7],ret:true,t:`prob4(${m}) returns`,r:`Nothing runs after the recursive call, so this frame just pops.`});
+    }else{
+      snap({ln:[2,6,7],ret:true,t:'m = 0 → base case',r:'The if fails, nothing happens, and the call returns. This is what stops the recursion.',cp:'Base case'});
+    }
+    fr.pop();
+  }
+  call(M,byRef?null:0,0);
+  const want=X.slice(0,M).filter(odd).reduce((a,b)=>a+b,0);
+  const odds=X.slice(0,M).filter(odd);
+  if(byRef) snap({t:`Done: s = ${mainS}`,r:`Sum of the odd values in X[1..${M}]: ${odds.join(' + ')||'none'} = ${want}.`,cp:'Final',key:mainS===want?['ok',`✓ Equals the direct sum of odd X[1..${M}] = ${want}.`]:['no','✗ Wrong sum']});
+  else snap({t:`Done: main's s is still ${mainS}`,r:`Every frame added to its own copy and the copies were thrown away on return. That is why real C needs int *s (or a return value).`,cp:'Final',key:['no',`✗ The right answer is ${want}, but main never sees it.`]});
+  return T;
+}
+
+function render(){
+  const s=S[cur],n=X.length;
+  const ar=$('arr');ar.style.gridTemplateColumns=`auto repeat(${n},minmax(0,1fr))`;
+  ar.innerHTML='<div class="h">X</div>'+X.map((v,i)=>{const p=i+1,c=['v'];if(p>M)c.push('out');if(odd(v))c.push('odd');if(s.hl===p)c.push('cur');if(s.add===p)c.push('add');return`<div class="${c.join(' ')}">${v}</div>`}).join('')+'<div class="h p">pos</div>'+X.map((_,i)=>`<div class="p">${i+1}</div>`).join('');
+  const fr=s.fr.slice().reverse();
+  $('stack').innerHTML=fr.map((f,i)=>{const top=i===0,cls='fr'+(top?(s.ret?' ret':' top'):'');const sv=byRef?`s → main's s`:`s = <span class="sv${top&&s.chg?' chg':''}">${f.s}</span>`;return`<div class="${cls}"><span>prob4(m = ${f.m})</span><small>${sv}</small></div>`}).join('')+`<div class="fr main"><span>main</span><small>s = <span class="sv${byRef&&s.chg?' chg':''}">${s.mainS}</span></small></div>`;
+  $('code').innerHTML=CODE.map((l,i)=>`<span class="${s.ln.includes(i)?'on':''}">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>`).join('');
+  $('wt').textContent=s.t;$('wr').textContent=s.r;
+  const k=$('key');if(s.key){k.className='key '+s.key[0];k.textContent=s.key[1]}else{k.className='key';k.textContent=''}
+  $('count').textContent=`Step ${cur+1} / ${S.length}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===S.length-1;
+  const M2=S.map((t,i)=>t.cp?[t.cp,i]:null).filter(Boolean),on=M2.filter(m=>m[1]<=cur).at(-1);
+  $('jumps').innerHTML=M2.map(m=>`<button data-j="${m[1]}"${m===on?' class="on"':''}>${m[0]}</button>`).join('');
+}
+function load(){S=trace();cur=0;render()}
+$('next').onclick=()=>{if(cur<S.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.j;render()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('mRef').onclick=()=>{byRef=true;$('mRef').className='on';$('mVal').className='';load()};
+$('mVal').onclick=()=>{byRef=false;$('mVal').className='on';$('mRef').className='';load()};
+$('f').onsubmit=e=>{e.preventDefault();
+  const xs=$('xv').value.split(/[\s,]+/).filter(Boolean).map(Number),m=+$('mv').value;
+  if(!xs.length||xs.length>10||xs.some(v=>!Number.isInteger(v))){$('err').textContent='Enter 1 to 10 whole numbers.';return}
+  if(!Number.isInteger(m)||m<0||m>xs.length){$('err').textContent=`m must be a whole number from 0 to ${xs.length}.`;return}
+  $('err').textContent='';X=xs;M=m;load();try{window.scrollTo({top:0,behavior:'smooth'})}catch(_){}};
+load();
+}
+</script>
+</body>
+</html>

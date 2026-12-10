@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heap Insert Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool, like a marked exam page
+   IDEA: the new value enters at the next open spot and bubbles up, swap by swap; each finished heap gets boxed like the exam
+   PICTURE: big live tree + array row, then a gallery of ten boxed answer heaps
+   COLOUR and TYPE: aluminium, black ink, one orange pointer; Geist + Geist Mono
+   LAYOUT: tree + step card on top, array row, answer-box gallery; one column under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#62666d,#9aa0a8);--line:light-dark(#cfd2d6,#2e3136);--or:#ff4f00;--orT:light-dark(rgba(255,79,0,.10),rgba(255,79,0,.18))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.fig{position:relative;height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cells{display:flex;overflow-x:auto;margin-top:10px}
+.cell{flex:none;width:38px;text-align:center}
+.cell .v{height:38px;border:1.5px solid var(--ink);margin-left:-1.5px;display:flex;align-items:center;justify-content:center;font:600 15px 'Geist Mono',monospace}
+.cell:first-child .v{margin-left:0}
+.cell .i{font:12px 'Geist Mono',monospace;color:var(--mut)}
+.cell.hl .v{background:var(--or);color:#fff;border-color:var(--or)}
+.cell.pa .v{background:var(--orT);border-color:var(--or)}
+.msg{font-size:17px;font-weight:500;min-height:4.6em;margin:0}.msg b{color:var(--or)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.j{min-height:36px;font-size:13px;padding:0 10px}
+button.j.on{border-color:var(--or);color:var(--or)}
+button:disabled{opacity:.4;cursor:default}
+.c{font:14px 'Geist Mono',monospace;color:var(--mut);margin-left:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bx{border:1.5px solid var(--ink);border-radius:4px;padding:6px;cursor:pointer;background:var(--card);text-align:left;min-height:0;font:inherit;color:inherit}
+.bx.pend{border-style:dashed;border-color:var(--line);color:var(--mut);cursor:default}
+.bx.on{border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+.bx .t{font-size:13px;font-weight:600}.bx .t span{color:var(--or)}
+.bx svg{width:100%;height:96px;display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button.on{background:var(--ink);color:var(--bg)}
+input[type=text]{font:16px 'Geist Mono',monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);flex:1 1 240px}
+.err{color:var(--or);font-size:14px;min-height:1.4em;margin:6px 0 0}
+.ok{font-size:14px;color:var(--mut);margin:8px 0 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="band">
+<h1>Min-heap inserts, one swap at a time</h1>
+<p class="sub">Fall 2013 Part B, Q4. Each new item goes in the <b>next open spot</b> (bottom level, left to right), then <b>percolates up</b>: swap with its parent while it is smaller. 1 pt per heap, structure must be exact.</p>
+<div class="grid">
+ <div class="card"><h2 id="tt">Heap</h2><div class="fig" id="fig"><svg id="svg"></svg></div>
+  <h2 style="margin-top:6px">Array (1-indexed: parent of i is i / 2)</h2><div class="cells" id="arr"></div></div>
+ <div class="card"><h2>What happens this step</h2><p class="msg" id="msg"></p>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span class="c" id="cnt"></span></div>
+  <h2 style="margin-top:14px">Jump to insert</h2><div class="row" id="jumps"></div></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Answer boxes (tap one to jump there)</h2><div class="gal" id="gal"></div><p class="ok" id="ok"></p></div>
+<div class="card" style="margin-top:16px"><h2>Try your own sequence</h2>
+ <div class="row"><input type="text" id="inp" value="10 3 8 1 7 6 5 4 2 9" aria-label="Values to insert"><div class="seg"><button id="tMin" class="on">Min-heap</button><button id="tMax">Max-heap</button></div><button id="load" class="pri">Load</button></div>
+ <p class="err" id="err"></p></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY=[[10],[3,10],[3,10,8],[1,3,8,10],[1,3,8,10,7],[1,3,6,10,7,8],[1,3,5,10,7,8,6],[1,3,5,4,7,8,6,10],[1,2,5,3,7,8,6,10,4],[1,2,5,3,7,8,6,10,4,9]];
+const EX="10 3 8 1 7 6 5 4 2 9";
+let vals=[],isMin=true,steps=[],cur=0,finals=[];
+const ord=n=>n+(["th","st","nd","rd"][(n%100>10&&n%100<14)?0:n%10]||"th");
+function sim(){
+ steps=[];finals=[];const h=[];const better=(a,b)=>isMin?a<b:a>b,w=isMin?"smaller":"bigger";
+ const snap=o=>steps.push({h:h.slice(),...o});
+ snap({msg:`Empty ${isMin?"min":"max"}-heap. Insert ${vals.join(", ")} in that order.`,k:0});
+ vals.forEach((v,k)=>{h.push(v);let i=h.length-1;
+  snap({k:k+1,hl:i,msg:`${ord(k+1)} insert: put <b>${v}</b> in the next open spot, array index ${i+1}${i?` (child of index ${Math.floor((i+1)/2)})`:""}.`});
+  while(i>0){const p=(i-1)>>1;
+   if(better(h[i],h[p])){snap({k:k+1,hl:i,pa:p,msg:`${h[i]} is ${w} than its parent ${h[p]}, so <b>swap</b>.`});[h[i],h[p]]=[h[p],h[i]];i=p;snap({k:k+1,hl:i,msg:`Swapped. ${v} is now at index ${i+1}.`})}
+   else{snap({k:k+1,hl:i,pa:p,msg:`${h[i]} is not ${w} than its parent ${h[p]}, so <b>stop</b>.`});break}}
+  if(i===0&&h.length>1)snap({k:k+1,hl:0,msg:`${v} reached the root, so stop.`});
+  snap({k:k+1,fin:true,msg:`Heap after the ${ord(k+1)} insert. Draw this and box it.`});finals.push({i:steps.length-1,h:h.slice()})});
+ const ex=vals.join(" ")===EX&&isMin;
+ $("ok").textContent=ex?(finals.every((f,i)=>f.h.join()===KEY[i].join())?"All 10 heaps match the answer key ✓":"Mismatch with the answer key ✗"):"";
+ $("jumps").innerHTML=finals.map((f,i)=>`<button class="j">${ord(i+1)}</button>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.onclick=()=>{cur=finals[i].i;render()});
+}
+function tree(h,W,H,R,hl,pa){
+ if(!h.length)return"";const rows=Math.floor(Math.log2(h.length))+1,gy=(H-2*R)/Math.max(rows-1,1);let o="";
+ const P=i=>{const d=Math.floor(Math.log2(i+1)),k=i-(2**d-1),n=2**d;return[W*(k+.5)/n,R+(rows>1?gy*d:H/2-R)]};
+ for(let i=1;i<h.length;i++){const[a,b]=P(i),[c,e]=P((i-1)>>1);o+=`<line x1="${c}" y1="${e}" x2="${a}" y2="${b}" stroke="var(--line)" stroke-width="1.5"/>`}
+ h.forEach((v,i)=>{const[x,y]=P(i),on=i===hl,p=i===pa;o+=`<circle cx="${x}" cy="${y}" r="${R}" fill="${on?"var(--or)":p?"var(--orT)":"var(--card)"}" stroke="${on||p?"var(--or)":"var(--ink)"}" stroke-width="1.5"/><text x="${x}" y="${y+R*.36}" text-anchor="middle" font-size="${R*.95}" font-weight="600" fill="${on?"#fff":"var(--ink)"}">${v}</text>`});
+ return o}
+function render(){
+ const s=steps[cur];$("msg").innerHTML=s.msg;$("cnt").textContent="Step "+(cur+1)+" / "+steps.length;
+ $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;$("tt").textContent=s.k?`Heap during the ${ord(s.k)} insert`:"Heap";
+ const sv=$("svg"),rows=s.h.length?Math.floor(Math.log2(s.h.length))+1:1;$("fig").style.height=Math.max(140,rows*64+20)+"px";
+ sv.innerHTML=tree(s.h,sv.clientWidth||600,sv.clientHeight||260,18,s.hl,s.pa);
+ $("arr").innerHTML=s.h.map((v,i)=>`<div class="cell${i===s.hl?" hl":i===s.pa?" pa":""}"><div class="v">${v}</div><div class="i">${i+1}</div></div>`).join("")||'<span style="color:var(--mut)">empty</span>';
+ $("gal").innerHTML=finals.map((f,i)=>{const done=f.i<=cur;return`<button class="bx${done?"":" pend"}${s.k===i+1?" on":""}" data-i="${i}" ${done?"":'tabindex="-1"'}><div class="t">${ord(i+1)} insert: <span>${vals[i]}</span></div><svg viewBox="0 0 150 96">${done?tree(f.h,150,96,9):""}</svg></button>`}).join("");
+ $("gal").querySelectorAll(".bx:not(.pend)").forEach(b=>b.onclick=()=>{cur=finals[+b.dataset.i].i;render()});
+ [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",finals[i].i===cur));
+}
+function load(){const t=$("inp").value.split(/[\s,]+/).filter(Boolean);
+ if(!t.length||t.length>15||t.some(x=>!/^-?\d+$/.test(x))){$("err").textContent="Enter 1 to 15 whole numbers";return}
+ $("err").textContent="";vals=t.map(Number);sim();cur=0;render()}
+const setT=m=>{isMin=m;$("tMin").classList.toggle("on",m);$("tMax").classList.toggle("on",!m);load()};
+$("tMin").onclick=()=>setT(true);$("tMax").onclick=()=>setT(false);
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("load").onclick=load;$("inp").addEventListener("keydown",e=>{if(e.key==="Enter")load()});
+new ResizeObserver(()=>{if(steps.length)render()}).observe($("fig"));
+load();
+}
+</script>
+</body></html>

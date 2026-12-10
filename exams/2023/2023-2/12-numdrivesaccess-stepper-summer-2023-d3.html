@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>numDrivesAccess stepper (Summer 2023 D3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef0f3; --panel:#ffffff; --ink:#1b2129; --muted:#5c6572; --line:#ccd2da;
+  --code:#f5f6f8; --hl:#ffe88a; --hl-ink:#3a2e00;
+  --E:#2a60b8; --E-bg:#e1eafa; --D:#b8631b; --D-bg:#fbeddd; --AND:#1e7a4c; --AND-bg:#dcf2e5;
+  --bad:#b5382b; --bad-bg:#fbe5e2; --zero:#e9ecf0;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151a; --panel:#1a1e25; --ink:#e2e6ec; --muted:#9aa3b0; --line:#2e3540;
+    --code:#161a20; --hl:#57490f; --hl-ink:#fff1c0;
+    --E:#92b4f4; --E-bg:#1e2a44; --D:#f3b26f; --D-bg:#3a2a16; --AND:#69d39d; --AND-bg:#163327;
+    --bad:#ff8b7d; --bad-bg:#3b1f1c; --zero:#232831;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151a; --panel:#1a1e25; --ink:#e2e6ec; --muted:#9aa3b0; --line:#2e3540;
+  --code:#161a20; --hl:#57490f; --hl-ink:#fff1c0;
+  --E:#92b4f4; --E-bg:#1e2a44; --D:#f3b26f; --D-bg:#3a2a16; --AND:#69d39d; --AND-bg:#163327;
+  --bad:#ff8b7d; --bad-bg:#3b1f1c; --zero:#232831;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.codebox{font-family:"Source Code Pro",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.45rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--E);border-color:var(--E);color:var(--panel);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--E);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.85rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.88rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input,.opts select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel)}
+#empIn{width:9em}#drvIn{width:22em;max-width:100%}
+.hint{color:var(--muted);font-size:.85rem;width:100%}
+.msg{color:var(--bad);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.15rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.rule{border-left:4px solid var(--E);background:var(--E-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--bad);background:var(--bad-bg)}
+.explain.yes .rule{border-color:var(--AND);background:var(--AND-bg)}
+.pts{font-size:.8rem;font-weight:700;background:var(--AND-bg);color:var(--AND);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:.88rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.ln.cur.bad{background:var(--bad-bg);color:var(--bad)}
+.ln .g{color:var(--AND);font-weight:600}
+.bitsw{overflow-x:auto}
+.bits{display:grid;grid-template-columns:5.2em repeat(30,22px) auto;gap:2px;min-width:max-content;align-items:center;font-family:"Source Code Pro",monospace;font-size:.8rem}
+.bits .lab{font-weight:600;padding-right:6px;font-family:"Public Sans",sans-serif;font-size:.85rem}
+.bits .idx{color:var(--muted);text-align:center;font-size:.68rem}
+.b{height:24px;display:flex;align-items:center;justify-content:center;border-radius:3px;background:var(--zero);color:var(--muted)}
+.b.e1{background:var(--E);color:var(--panel);font-weight:700}
+.b.d1{background:var(--D);color:var(--panel);font-weight:700}
+.b.a1{background:var(--AND);color:var(--panel);font-weight:700}
+.bits .dec{padding-left:10px;white-space:nowrap}
+.bits .rowE .lab{color:var(--E)}
+.sets{margin-top:12px;display:flex;flex-direction:column;gap:4px;font-size:.95rem}
+.sets b{font-family:"Source Code Pro",monospace}
+.chip{display:inline-block;border-radius:999px;padding:0 8px;font-family:"Source Code Pro",monospace;font-size:.85rem;margin:1px}
+.chip.E{background:var(--E-bg);color:var(--E)}.chip.D{background:var(--D-bg);color:var(--D)}.chip.A{background:var(--AND-bg);color:var(--AND);font-weight:700}
+.drives{display:flex;flex-direction:column;gap:4px;font-size:.92rem}
+.dr{display:grid;grid-template-columns:2.4em 1fr auto;gap:8px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;align-items:center}
+.dr.cur{border-color:var(--ink);background:var(--hl);color:var(--hl-ink)}
+.dr .v{font-weight:700;white-space:nowrap}
+.dr .v.y{color:var(--AND)}.dr .v.n{color:var(--muted)}
+.dr.cur .v{color:var(--hl-ink)}
+.res{margin-top:10px;font-family:"Source Code Pro",monospace;font-size:1.05rem}
+.res b{color:var(--AND)}
+.cmpres{margin-top:6px;font-size:.9rem}
+.cmpres.bad{color:var(--bad);font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>numDrivesAccess: AND finds shared groups</h1>
+  <p>Summer 2023, Section D, Q3 (10 pts). Bit i set means “in group i”. empCode &amp; driveCode keeps only the groups both have. Nonzero means at least one shared group: access.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="key">Answer key</option>
+      <option value="noparen">Trap: no parentheses</option>
+      <option value="logical">Trap: &amp;&amp; instead of &amp;</option>
+      <option value="all">Trap: (e &amp; d) == d</option>
+    </select></label>
+    <label>Employee groups <input id="empIn" value="0 3 13 18" aria-label="Employee groups"></label>
+    <label>Drives <input id="drvIn" value="2 3 6; 2 6; 18 20; 1 29; 5 13" aria-label="Drive groups, drives separated by semicolons"></label>
+    <button id="apply">Load</button>
+    <span class="msg" id="msg"></span>
+    <span class="hint">Groups 0 to 29. Separate drives with semicolons. Drive 0 is the exam’s example (76).</span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel full">
+    <h2>Bits (group number on top, bit 29 on the left)</h2>
+    <div class="bitsw"><div class="bits" id="bits"></div></div>
+    <div class="sets" id="sets"></div>
+  </section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Drives checked</h2>
+    <div class="drives" id="drives"></div>
+    <div class="res" id="res"></div>
+    <div class="cmpres" id="cmpres"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CHECK={
+  key:'        if ( (empCode & driveCodes[i]) != 0)',
+  noparen:'        if ( empCode & driveCodes[i] != 0)',
+  logical:'        if ( empCode && driveCodes[i] )',
+  all:'        if ( (empCode & driveCodes[i]) == driveCodes[i])'};
+function codeFor(mode){return [
+  {id:'sig',t:'int numDrivesAccess(int empCode, int* driveCodes, int numDrives) {'},
+  {id:'r0',t:'    int res = 0;',g:mode==='key'?'1 pt':''},
+  {id:'for',t:'    for (int i=0; i<numDrives; i++)',g:mode==='key'?'2 pts':''},
+  {id:'if',t:CHECK[mode],g:mode==='key'?'5 pts':''},
+  {id:'inc',t:'            res++;',g:mode==='key'?'1 pt':''},
+  {id:'ret',t:'    return res;',g:mode==='key'?'1 pt':''},
+  {id:'end',t:'}'}];}
+const toCode=gs=>gs.reduce((a,g)=>a|(1<<g),0)>>>0;
+const groupsOf=c=>{const r=[];for(let i=0;i<30;i++)if((c>>>i)&1)r.push(i);return r;};
+let emp=[0,3,13,18], drives=[[2,3,6],[2,6],[18,20],[1,29],[5,13]], mode='key', S=[], k=0;
+
+function test(e,d,m){
+  if(m==='key')return (e&d)!==0;
+  if(m==='noparen')return (e&(d!==0?1:0))!==0;
+  if(m==='logical')return e!==0&&d!==0;
+  if(m==='all')return ((e&d)>>>0)===d;
+}
+function build(){
+  const e=toCode(emp), out=[]; let res=0;
+  const ds=drives.map(toCode);
+  const push=o=>out.push(Object.assign({cp:null,kind:'',pts:'',i:-1,res},o));
+  push({line:'sig',cp:'start',title:`empCode = ${e.toLocaleString('en-US')}`,text:`Employee groups ${emp.join(', ')} → ${emp.map(g=>'2^'+g).join(' + ')} = ${e.toLocaleString('en-US')}. Each drive’s code is built the same way.`,rule:'Group g ↔ bit g ↔ value 2^g (1 << g).'});
+  push({line:'r0',pts:mode==='key'?'1 pt':'',title:'res = 0',text:'Counter for drives the employee can reach.',rule:'Initialize every counter before the loop.'});
+  let firstInc=true;
+  ds.forEach((d,i)=>{
+    push({line:'for',i,cp:i===0?'loop':null,pts:mode==='key'&&i===0?'2 pts':'',title:`Drive ${i}: code ${d.toLocaleString('en-US')}`,text:`Drive ${i} is open to groups ${groupsOf(d).join(', ')||'(none)'}.`,rule:'Loop over every index 0 … numDrives − 1.'});
+    const and=(e&d)>>>0, shared=groupsOf(and), right=(and!==0), got=test(e,d,mode);
+    let text, kind=got?'yes':'', title;
+    if(mode==='key'){
+      title=`${e.toLocaleString('en-US')} & ${d.toLocaleString('en-US')} = ${and.toLocaleString('en-US')} → ${got?'access':'no access'}`;
+      text=got?`Shared group${shared.length>1?'s':''}: ${shared.join(', ')}. Any 1 bit left means nonzero, so the employee gets in.`:`No bit is 1 in both, so the AND is 0: no shared group.`;
+    } else {
+      const mis=got!==right;
+      kind=mis?'trap':kind;
+      if(mode==='noparen') title=`!= binds tighter: empCode & (${d} != 0) = empCode & 1 → ${got?'counted':'not counted'}`;
+      if(mode==='logical') title=`&& only asks “both nonzero?” → ${got?'counted':'not counted'}`;
+      if(mode==='all') title=`Employee in all of drive’s groups? → ${got?'counted':'not counted'}`;
+      text=(mode==='noparen'?`Without parentheses this tests only whether the employee is in group 0. `:mode==='logical'?`&& turns each side into true/false and ignores which groups match. `:`This checks that the employee has every group of the drive, but the question says either group is enough. `)+(mis?`Here that’s wrong: the right answer is ${right?'access':'no access'} (AND = ${and}).`:`Here it happens to match the right answer (${right?'access':'no access'}), by luck.`);
+    }
+    push({line:'if',i,kind,cp:i===0?'and':null,pts:mode==='key'&&i===0?'5 pts':'',title,text,rule:mode==='key'?'Set meaning: & = intersection. Nonzero = the sets overlap.':mode==='noparen'?'Always wrap a bitwise expression in parentheses before comparing: (a & b) != 0.':mode==='logical'?'& works bit by bit; && works on whole values as true/false.':'“Either group” = overlap, not subset: test != 0.',and,d});
+    if(got){res++;const fi=firstInc;firstInc=false;push({line:'inc',i,kind:'yes',cp:fi?'inc':null,pts:mode==='key'&&fi?'1 pt':'',title:`res++ → ${res}`,text:`Drive ${i} counted.`,rule:'Count, don’t return early: the question wants how many.',and,d});}
+  });
+  push({line:'ret',cp:'ret',pts:mode==='key'?'1 pt':'',title:`return ${res}`,text:mode==='key'?`The employee can reach ${res} drive${res===1?'':'s'}.`:`This version returns ${res}. The answer key returns ${ds.filter(d=>(e&d)!==0).length}.`,rule:'Return the count after the loop ends.'});
+  return out;
+}
+function render(){
+  const s=S[k], e=toCode(emp), ds=drives.map(toCode);
+  $('explain').className='panel explain full'+(s.kind?' '+s.kind:'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=codeFor(mode).map(l=>`<div class="ln${l.id===s.line?' cur'+(s.kind==='trap'?' bad':''):''}">${l.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}${l.g?`   <span class="g">// ${l.g}</span>`:''}</div>`).join('');
+  const row=(lab,c,cls,dec)=>`<span class="lab">${lab}</span>`+[...Array(30)].map((_,j)=>{const b=29-j;const on=(c>>>b)&1;return `<span class="b${on?' '+cls:''}">${on}</span>`;}).join('')+`<span class="dec">${dec}</span>`;
+  let h='<span></span>'+[...Array(30)].map((_,j)=>`<span class="idx">${29-j}</span>`).join('')+'<span></span>';
+  h+=row('empCode',e,'e1',e.toLocaleString('en-US'));
+  const di=s.i>=0?s.i:null;
+  if(di!==null){
+    const d=ds[di], a=(e&d)>>>0;
+    h+=row(`drive ${di}`,d,'d1',d.toLocaleString('en-US'));
+    h+=row('AND',a,'a1',`${a.toLocaleString('en-US')} ${a?'≠ 0':'= 0'}`);
+  }
+  $('bits').innerHTML=h;
+  const chips=(gs,c)=>gs.length?gs.map(g=>`<span class="chip ${c}">${g}</span>`).join(''):'<span class="chip">∅</span>';
+  $('sets').innerHTML=`<div>Employee: ${chips(emp,'E')}</div>`+(di!==null?`<div>Drive ${di}: ${chips(groupsOf(ds[di]),'D')}</div><div>Both (AND): ${chips(groupsOf((e&ds[di])>>>0),'A')}</div>`:'');
+  // drives list
+  const seen=new Map();
+  for(let j=0;j<=k;j++){const t=S[j];if(t.line==='if')seen.set(t.i,test(e,ds[t.i],mode));}
+  $('drives').innerHTML=ds.map((d,i)=>{const v=seen.has(i)?seen.get(i):null;return `<div class="dr${i===di?' cur':''}"><span class="mono">[${i}]</span><span class="mono">${d.toLocaleString('en-US')} = {${groupsOf(d).join(', ')}}</span><span class="v ${v===null?'':v?'y':'n'}">${v===null?'…':v?'counted':'no'}</span></div>`;}).join('');
+  $('res').innerHTML=`res = <b>${s.res}</b>`;
+  const correct=ds.filter(d=>(e&d)!==0).length;
+  $('cmpres').className='cmpres'+(k===S.length-1&&mode!=='key'&&s.res!==correct?' bad':'');
+  $('cmpres').textContent=k===S.length-1?(mode==='key'?`Correct count: ${correct}.`:s.res===correct?`Same as the key on this input (${correct}); try other drives to expose it.`:`Wrong: key gives ${correct}.`):'';
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+function renderJumps(){
+  const names={start:'Codes',loop:'Loop',and:'First AND',inc:'First count',ret:'Return'};
+  $('jumps').innerHTML=S.map((s,i)=>s.cp?`<button data-i="${i}">${names[s.cp]}</button>`:'').join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=+b.dataset.i;render();});
+}
+function parseGroups(str){
+  const g=str.trim()===''?[]:str.trim().split(/[\s,]+/).map(Number);
+  if(g.some(x=>!Number.isInteger(x)||x<0||x>29))throw 'Groups must be whole numbers 0 to 29.';
+  return [...new Set(g)].sort((a,b)=>a-b);
+}
+function load(){
+  try{
+    const e=parseGroups($('empIn').value);
+    const d=$('drvIn').value.split(';').map(s=>s.trim()).filter(s=>s!=='').map(parseGroups);
+    if(!d.length)throw 'Enter at least one drive.';
+    if(d.length>10)throw 'Use at most 10 drives.';
+    emp=e;drives=d;
+  }catch(err){$('msg').textContent=err;return;}
+  $('msg').textContent='';mode=$('mode').value;S=build();k=0;renderJumps();render();
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName))return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+$('apply').onclick=load;$('mode').onchange=load;
+['empIn','drvIn'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')load();}));
+load();
+</script>
+</body>
+</html>

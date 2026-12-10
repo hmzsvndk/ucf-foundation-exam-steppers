@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summation Stepper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="katex.min.css">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the exam's answer box, rewritten one legal move at a time, with a number check underneath
+   PICTURE: the current expression set large in the answer box + the j-range strip
+   COLOUR and TYPE: land #fbfbf2, sea panels, contour-brown for traps, magenta for what changed; Overpass + KaTeX
+   LAYOUT: answer box on top, controls, rule, then terms table | j strip, then try-your-own n */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c);
+ --ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.box{background:var(--sea);border-radius:14px;padding:18px clamp(12px,3vw,28px);margin-top:16px}
+.boxhead{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;font-weight:600;font-size:14px}
+.pts{background:var(--ink);color:var(--bg);border-radius:999px;padding:2px 10px;font-size:13px}
+.expr{background:var(--node);border-radius:10px;margin-top:10px;padding:14px 10px;min-height:150px;display:grid;place-items:center;overflow-x:auto;font-size:clamp(15px,2.4vw,21px)}
+.expr .chg{color:var(--mag)}
+.prev{margin-top:8px;font-size:14px;color:var(--mute);overflow-x:auto;white-space:nowrap}
+.checkline{margin-top:10px;font:600 15px 'Overpass Mono',monospace}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--brown);font-weight:600}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line)}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:900px}
+.trap{margin-top:8px;background:color-mix(in srgb,var(--brown) 14%,transparent);border-left:4px solid var(--brown);border-radius:8px;padding:10px 16px;font-size:15px;max-width:900px}
+.trap:empty{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;margin-top:22px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:19px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--node);border-radius:10px;overflow:hidden}
+td,th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;font-family:'Overpass Mono',monospace}
+th{font-family:Overpass,sans-serif;font-size:14px;color:var(--mute);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.tot td{font-weight:600;border-bottom:0}
+.strip{display:grid;gap:3px;margin-top:4px}
+.cell{border-radius:5px;text-align:center;font:600 13px/34px 'Overpass Mono',monospace;background:var(--node);border:1.5px solid var(--line)}
+.cell.in{background:var(--sea);border-color:var(--ink)}
+.cell.sub{background:color-mix(in srgb,var(--brown) 22%,var(--node));border-color:var(--brown);text-decoration:line-through}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1.5px solid var(--ink)}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}
+label{font-size:14px;font-weight:600;display:grid;gap:4px}
+input{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);width:110px}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:no-preference){.expr{transition:background .2s}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Summations: closed form, step by step</h1>
+  <p class="sub">Fall 2011, Part A Q2 (10 pts). Every step below is checked with real numbers: the expression must give the same value as the brute-force sum.</p>
+
+  <div class="box">
+    <div class="boxhead"><span id="phase"></span><span class="pts" id="pts"></span></div>
+    <div class="expr" id="expr"></div>
+    <div class="prev" id="prev"></div>
+    <div class="checkline" id="checkline"></div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="trap" id="trap"></div>
+
+  <div class="grid">
+    <div>
+      <h2 id="termsTitle">What's being added</h2>
+      <div class="scroll"><table id="terms"></table></div>
+    </div>
+    <div>
+      <h2>The range of j</h2>
+      <div class="strip" id="strip"></div>
+      <div class="legend" id="legend"></div>
+      <p class="note" id="stripnote"></p>
+    </div>
+  </div>
+
+  <h2 style="margin-top:26px">Try your own n</h2>
+  <div class="try">
+    <label>n (1 to 20)<input id="nin" type="number" min="1" max="20" value="3"></label>
+    <button id="load" class="pri">Check</button>
+  </div>
+  <div class="scroll" style="margin-top:12px"><table id="check"></table></div>
+</div>
+
+<script src="katex.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const H=s=>`\\htmlClass{chg}{${s}}`;
+const S=(a,b)=>{let t=0;for(let j=a;j<=b;j++)t+=j;return t;};
+const brute=n=>{let t=0;for(let j=n;j<=2*n;j++){let in_=0;for(let i=1;i<=n;i++)in_+=2*i*j;t+=2*in_;}return t;};
+const STEPS=[
+ {ph:'Start',pts:'',tex:`\\sum_{j=n}^{2n}\\left(2\\sum_{i=1}^{n}2ij\\right)`,
+  why:'Work from the inside out. The inner sum runs over i, so for it, j is just a constant.',
+  f:n=>brute(n)},
+ {ph:'Inner summation',pts:'4 pts',tex:`\\sum_{j=n}^{2n}\\left(${H('4j')}\\sum_{i=1}^{n}i\\right)`,
+  why:'Pull out everything that does not contain i: 2 · 2j = 4j moves in front of the inner sum.',
+  f:n=>{let t=0;for(let j=n;j<=2*n;j++)t+=4*j*S(1,n);return t;}},
+ {ph:'Inner summation',pts:'4 pts',tex:`\\sum_{j=n}^{2n}${H('2j\\,n(n+1)')}`,
+  why:'Use Σ i from 1 to n = n(n+1)/2. So 4j · n(n+1)/2 = 2j·n(n+1). Inner sum done.',
+  f:n=>{let t=0;for(let j=n;j<=2*n;j++)t+=2*j*n*(n+1);return t;}},
+ {ph:'Change limits',pts:'2 pts',tex:`${H('2n(n+1)')}\\sum_{j=n}^{2n}j`,
+  why:'2n(n+1) has no j in it, so it is a constant for the outer sum: pull it out front.',
+  f:n=>2*n*(n+1)*S(n,2*n)},
+ {ph:'Change limits',pts:'2 pts',tex:`2n(n+1)\\left(${H('\\sum_{j=1}^{2n}j-\\sum_{j=1}^{n-1}j')}\\right)`,
+  why:'The formula only works from 1. So: (1 to 2n) minus (1 to n−1). What is left is exactly n to 2n.',
+  trap:'Subtract up to n − 1, not n. Subtracting up to n would also remove j = n, which is part of the sum.',
+  f:n=>2*n*(n+1)*(S(1,2*n)-S(1,n-1))},
+ {ph:'Apply sum formula',pts:'2 pts',tex:`2n(n+1)\\left(${H('\\frac{2n(2n+1)}{2}')}-${H('\\frac{(n-1)n}{2}')}\\right)`,
+  why:'Σ j from 1 to k = k(k+1)/2. Plug in k = 2n and k = n − 1.',
+  trap:'For k = n − 1: k(k+1)/2 = (n−1)n/2. Writing n(n+1)/2 here is the most common lost point.',
+  f:n=>2*n*(n+1)*(2*n*(2*n+1)/2-(n-1)*n/2)},
+ {ph:'Simplify',pts:'2 pts',tex:`${H('n(n+1)')}\\left((4n^2+2n)-(n^2-n)\\right)`,
+  why:'Cancel the /2 against the 2 in front: 2n(n+1) · ½ = n(n+1). Expand both products.',
+  f:n=>n*(n+1)*((4*n*n+2*n)-(n*n-n))},
+ {ph:'Simplify',pts:'2 pts',tex:`n(n+1)${H('(3n^2+3n)')}`,
+  why:'Careful with the minus: −(n² − n) = −n² + n. So 4n² + 2n − n² + n = 3n² + 3n.',
+  f:n=>n*(n+1)*(3*n*n+3*n)},
+ {ph:'Simplify',pts:'2 pts',tex:`n(n+1)\\cdot 3n(n+1)=${H('3n^2(n+1)^2')}`,
+  why:'Factor 3n out of 3n² + 3n to get 3n(n+1). Combine with n(n+1).',
+  trap:'The answer key prints 3n²(n+1) here. That is a typo: it is missing the square. Its next line, 3n⁴+6n³+3n², is correct.',
+  f:n=>3*n*n*(n+1)**2},
+ {ph:'Final answer',pts:'',tex:`${H('3n^4+6n^3+3n^2')}`,
+  why:'Expand (n+1)² = n² + 2n + 1 and multiply by 3n². Either 3n²(n+1)² or this expanded form is a simplified closed form.',
+  f:n=>3*n**4+6*n**3+3*n*n}
+];
+const MARKS=[['Start',0],['Inner sum · 4',1],['Change limits · 2',3],['Sum formula · 2',5],['Simplify · 2',6],['Final',9]];
+let i=0,n=3;
+const tex=(s,el,d=true)=>{try{katex.render(s,el,{displayMode:d,trust:true,strict:false,throwOnError:false});}catch(e){el.textContent=s;}};
+
+function render(){
+  const s=STEPS[i];
+  $('phase').textContent=`${s.ph}`;$('pts').textContent=s.pts||'—';$('pts').style.visibility=s.pts?'visible':'hidden';
+  tex((i?'=':'')+s.tex,$('expr'));
+  const pv=$('prev');if(i){pv.innerHTML='';const sp=document.createElement('span');pv.append('Previous: ');pv.append(sp);tex(STEPS[i-1].tex,sp,false);}else pv.textContent='';
+  const v=s.f(n),b=brute(n);
+  $('checkline').innerHTML=`At n = ${n}: this line = ${v.toLocaleString()} · brute force = ${b.toLocaleString()} <span class="${v===b?'ok':'bad'}">${v===b?'✓ equal':'✗'}</span>`;
+  $('explain').textContent=s.why;$('trap').textContent=s.trap||'';
+  $('count').textContent=`Step ${i+1} / ${STEPS.length}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===STEPS.length-1;
+  const cur=MARKS.reduce((a,m)=>m[1]<=i?m[1]:a,0);
+  $('jumps').innerHTML=MARKS.map(([l,k])=>`<button data-j="${k}" class="${k===cur?'cur':''}">${l}</button>`).join('');
+  terms();strip();
+}
+function terms(){
+  const inner=i>=2;
+  $('termsTitle').textContent=`What's being added (n = ${n})`;
+  let rows='',tot=0;
+  for(let j=n;j<=2*n;j++){const t=2*j*n*(n+1);tot+=t;rows+=`<tr><td>j = ${j}</td><td>${inner?`2·${j}·${n}·${n+1}`:`2·Σ 2i·${j}`}</td><td>${t.toLocaleString()}</td></tr>`;}
+  $('terms').innerHTML=`<tr><th>outer j</th><th>${inner?'2j·n(n+1)':'inner part'}</th><th>value</th></tr>${rows}<tr class="tot"><td>sum</td><td></td><td>${tot.toLocaleString()}</td></tr>`;
+}
+function strip(){
+  const m=2*n,cols=Math.min(m,10),sub=i>=4;
+  $('strip').style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  let h='';for(let j=1;j<=m;j++){const cl=j>=n?'in':sub?'sub':'';h+=`<div class="cell ${cl}">${j}</div>`;}
+  $('strip').innerHTML=h;
+  $('legend').innerHTML=`<span><i style="background:var(--sea)"></i>kept: j = ${n} … ${2*n}</span>`+(sub?`<span><i style="background:color-mix(in srgb,var(--brown) 22%,var(--node));border-color:var(--brown)"></i>subtracted: j = 1 … ${n-1}</span>`:'');
+  $('stripnote').textContent=sub?`Σ(1..${2*n}) = ${S(1,2*n)} minus Σ(1..${n-1}) = ${S(1,n-1)} gives ${S(n,2*n)} = Σ(${n}..${2*n}). Note: the outer sum has n + 1 = ${n+1} terms, not n.`:`The outer sum starts at j = n, not 1, so the 1-to-k formula can't be used directly yet.`;
+}
+function check(){
+  let r=`<tr><th>n</th><th>brute force</th><th>3n⁴+6n³+3n²</th><th>key typo 3n²(n+1)</th></tr>`;
+  const ns=[...new Set([1,2,3,4,5,n])].sort((a,b)=>a-b);
+  for(const k of ns){const b=brute(k),f=3*k**4+6*k**3+3*k*k,t=3*k*k*(k+1);
+    r+=`<tr${k===n?' style="font-weight:600"':''}><td>${k}</td><td>${b.toLocaleString()}</td><td>${f.toLocaleString()} <span class="${f===b?'ok':'bad'}">${f===b?'✓':'✗'}</span></td><td>${t.toLocaleString()} <span class="${t===b?'ok':'bad'}">${t===b?'✓':'✗'}</span></td></tr>`;}
+  $('check').innerHTML=r;
+}
+function load(){let v=Math.round(+$('nin').value);if(!Number.isFinite(v)||v<1)v=1;if(v>20)v=20;$('nin').value=v;n=v;render();check();}
+$('nextb').onclick=()=>{if(i<STEPS.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('load').onclick=load;
+$('nin').onkeydown=e=>{if(e.key==='Enter')load();};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+load();
+}
+</script>
+</body>
+</html>

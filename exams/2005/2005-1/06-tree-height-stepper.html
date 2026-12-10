@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tree height stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,.code,.tn,.lvl,.fr,.ob,.yn,.own input{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.treebox{display:grid;grid-template-columns:22px 1fr;gap:4px}
+.lvls{position:relative}
+.lvl{position:absolute;left:0;font-size:.72rem;font-weight:600;width:20px;height:20px;border-radius:4px;display:grid;place-items:center}
+.lvl.A{background:var(--ptr-bg);color:var(--ptr)} .lvl.B{background:var(--teal-bg);color:var(--teal)}
+.tree{position:relative;width:100%}
+.tree svg{position:absolute;inset:0}
+.tree line{stroke:var(--garb);stroke-width:1.5}
+.tn{position:absolute;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink);background:var(--sheet);display:grid;place-items:center;font-size:.72rem;transition:background .2s}
+.tn.stk{border-color:var(--ptr);border-width:2.5px}
+.tn.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.tn.hit{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.tn.bad{background:var(--no-bg);color:var(--no);border-color:var(--no);font-weight:600}
+@media (prefers-reduced-motion: reduce){.tn{transition:none}}
+.legend{font-size:.78rem;color:var(--muted);margin:8px 0 0}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:start}
+@media (max-width:460px){.duo{grid-template-columns:minmax(0,1fr)}}
+.code{font-size:.76rem;line-height:1.6;overflow-x:auto}
+.code div{white-space:pre;padding:0 6px;border-radius:4px}
+.code div.on{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.code .gap{height:8px}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none;width:150px}
+.fr{height:26px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.78rem}
+.fr.top{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.fr.e{color:transparent}
+.sname{font-size:.78rem;color:var(--muted);margin-top:4px;text-align:center;width:150px}
+.ht{position:absolute;font-family:"JetBrains Mono",monospace;font-size:.66rem;font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:6px;padding:0 4px;line-height:1.4;transform:translateX(-50%)}
+.ht.fresh{background:var(--amber);color:var(--amber-ink)}
+.ans{display:inline-grid;place-items:center;min-width:120px;height:40px;padding:0 12px;border:1.5px solid var(--ink);font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--garb)}
+.ans.got{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.out{display:flex;flex-wrap:wrap}
+.ob{min-width:38px;height:34px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.85rem;font-weight:600;padding:0 3px}
+.ob.e{color:transparent}
+.ob.new{background:var(--amber);color:var(--amber-ink)}
+.yn{display:flex;gap:14px;align-items:center;font-size:.95rem}
+.yn span{padding:4px 14px;border:1.5px solid transparent;border-radius:50%}
+.yn span.circ{border-color:var(--ink);font-weight:600}
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row2{display:flex;gap:8px;flex-wrap:wrap}
+.own input{flex:1 1 240px;font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tree height, one recursive call at a time</h1>
+  <p class="sub">Write height(): empty tree = 0, one node = 1. Each node asks both children for their height, takes the bigger one, and adds 1 for itself. Uses the tree from problem #1.</p>
+
+  <section class="sheet">
+    <div class="duo">
+      <div><p class="lbl">The solution (yellow = line running now)</p><div class="code" id="code"></div></div>
+      <div><p class="lbl">Call stack</p><div class="stack" id="stack"></div><div class="sname">top = running</div></div>
+    </div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The tree (green tag = height this call returned)</p>
+    <div class="tree" id="tree"></div>
+    <p class="legend">Yellow = current call. Blue ring = waiting for a child to answer. Grey = not reached yet.</p>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">height(root) returns</p>
+    <span class="ans" id="ans">?</span>
+  </section>
+
+  <section class="sheet own">
+    <label for="exIn">Try your own tree, level by level, “-” for an empty child (each node lists its left then right child)</label>
+    <div class="row2">
+      <input id="exIn" value="60 30 90 10 40 75 - - 18 35 - 70 80 - 20 - - 64 83 78" autocomplete="off">
+      <button id="load">Load</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const EXAM = '60 30 90 10 40 75 - - 18 35 - 70 80 - 20 - - 64 83 78';
+  const CODE = [
+    ['H0','int height (struct treeNode *ptr)'], ['','{'],
+    ['','    int leftheight, rightheight;'],
+    ['H1','    if (ptr == NULL)'],
+    ['H2','        return 0;'],
+    ['','    else'], ['','    {'],
+    ['H3','        leftheight = height(ptr->left);'],
+    ['H4','        rightheight = height(ptr->right);'],
+    ['H5','        if (leftheight > rightheight)'],
+    ['H6','            return(leftheight + 1);'],
+    ['','        else'],
+    ['H7','            return(rightheight + 1);'],
+    ['','    }'], ['','}']
+  ];
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('code').innerHTML = CODE.map(([id, t]) => `<div data-id="${id}">${esc(t)}</div>`).join('');
+
+  let N = [], S = [], cur = 0, isExam = true, keyOK = true, maxStack = 1, answer = 0;
+
+  function parse(str){
+    const t = str.trim().split(/[\s,]+/).filter(Boolean).map(x => x.toLowerCase());
+    if (!t.length || t[0] === '-' || t[0] === 'null') throw new Error('Start with the root’s number.');
+    if (t.some(x => x !== '-' && x !== 'null' && !/^-?\d{1,3}$/.test(x))) throw new Error('Use numbers up to 3 digits, and “-” for an empty child.');
+    const nodes = [{v:+t[0], l:-1, r:-1}], q = [0]; let i = 1;
+    while (q.length && i < t.length){
+      const p = q.shift();
+      for (const side of ['l', 'r']){
+        if (i >= t.length) break;
+        const x = t[i++];
+        if (x !== '-' && x !== 'null'){ nodes.push({v:+x, l:-1, r:-1}); nodes[p][side] = nodes.length - 1; q.push(nodes.length - 1); }
+      }
+    }
+    if (i < t.length) throw new Error('Some values have no parent to hang on. Check the “-” markers.');
+    if (nodes.length > 20) throw new Error('Keep it to 20 nodes so it fits on screen.');
+    return nodes;
+  }
+
+  function layout(){
+    let r = 0;
+    const walk = (i, d) => { if (i < 0) return; walk(N[i].l, d + 1); N[i].rank = r++; N[i].d = d; walk(N[i].r, d + 1); };
+    walk(0, 0);
+  }
+
+  function build(str, exam){
+    N = parse(str); layout(); isExam = exam;
+    S = []; const jumps = [['Start', 0]]; const hs = {}; const stack = [];
+    const frames = () => stack.map(f => `h(${N[f.i].v}) L=${f.L ?? '?'} R=${f.R ?? '?'}`);
+    const snap = o => S.push(Object.assign({hs:Object.assign({}, hs), stack:frames(), stk:stack.slice(0, -1).map(f => f.i)}, o));
+
+    snap({line:null, msg:'Call <code>height(root)</code> on the root, 60.',
+      rule:'Recursive idea: height(tree) = 1 + the bigger of height(left subtree) and height(right subtree). An empty tree is 0.'});
+
+    const rec = (i, who) => {
+      if (i < 0){
+        S.push({hs:Object.assign({}, hs), stack:[...frames(), 'h(NULL)'], stk:stack.map(f => f.i), line:'H2',
+          msg:`${who}: <code>height(NULL)</code> → returns <b>0</b>.`, rule:'Base case: an empty tree has height 0. This is what stops the recursion.'});
+        maxStack = Math.max(maxStack, stack.length + 1);
+        return 0;
+      }
+      const f = {i}; stack.push(f);
+      maxStack = Math.max(maxStack, stack.length);
+      const v = N[i].v;
+      snap({line:'H1', now:i, msg:`${who ? who + ' → ' : ''}<code>height(${v})</code>: ptr is not NULL, so go to the else.`,
+        rule:'Before this node can answer, it must ask its left child, then its right child.'});
+      f.L = rec(N[i].l, `height(${v}) asks left`);
+      snap({line:'H3', now:i, msg:`Back in <code>height(${v})</code>: leftheight = <b>${f.L}</b>.`, rule:'The left call is finished; now the right child is asked.'});
+      if (i === 0) jumps.push([`Left = ${f.L}`, S.length - 1]);
+      f.R = rec(N[i].r, `height(${v}) asks right`);
+      const h = Math.max(f.L, f.R) + 1, big = f.L > f.R;
+      hs[i] = h;
+      snap({line:big ? 'H6' : 'H7', now:i, fresh:i, msg:`<code>height(${v})</code>: rightheight = <b>${f.R}</b>. ${f.L} &gt; ${f.R} is ${big ? 'true' : 'false'} → return ${big ? 'leftheight' : 'rightheight'} + 1 = <b>${h}</b>.`,
+        rule: f.L === f.R ? 'On a tie, the else branch returns rightheight + 1. Same number either way.' : 'Take the TALLER side, then +1 for this node itself.'});
+      stack.pop();
+      return h;
+    };
+    answer = rec(0, '');
+    snap({line:null, fin:true, msg:`<code>height(root)</code> = <b>${answer}</b>.`,
+      rule:'Common mistakes: forgetting the +1 (everything comes out 0), returning 1 for NULL (a single node gives 2), or adding left + right (that counts nodes, not height).'});
+    jumps.push(['Answer', S.length - 1]);
+
+    // independent check: height = number of levels (deepest depth + 1)
+    const levels = Math.max(...N.map(n => n.d)) + 1;
+    keyOK = answer === levels && (!exam || answer === 5);
+    $('keynote').textContent = exam
+      ? (keyOK ? 'Loaded with problem #1’s tree. The answer key’s code returns 5, which matches counting the levels (60 → 90 → 75 → 70 → 64).' : 'Warning: the result does not match the level count.')
+      : `Your own tree: ${N.length} nodes, ${levels} levels.`;
+    $('jumps').innerHTML = jumps.map(([t, k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    const D = Math.max(...N.map(n => n.d)) + 1, H = D * 58, R = N.length;
+    const X = n => (n.rank + 0.5) / R * 100, Y = n => n.d * 58 + 20;
+    let lines = '';
+    N.forEach(n => [n.l, n.r].forEach(c => { if (c >= 0) lines += `<line x1="${X(n)}%" y1="${Y(n)}" x2="${X(N[c])}%" y2="${Y(N[c])}"/>`; }));
+    const cls = i => i === s.now ? 'now' : (s.stk && s.stk.includes(i)) ? 'stk' : s.hs[i] !== undefined ? 'hit' : '';
+    $('tree').style.height = H + 'px';
+    $('tree').innerHTML = `<svg width="100%" height="${H}">${lines}</svg>` +
+      N.map((n, i) => `<span class="tn ${cls(i)}" style="left:calc(${X(n)}% - 16px);top:${Y(n) - 16}px">${n.v}</span>` +
+        (s.hs[i] !== undefined ? `<span class="ht${s.fresh === i ? ' fresh' : ''}" style="left:${X(n)}%;top:${Y(n) + 17}px">h=${s.hs[i]}</span>` : '')).join('');
+
+    document.querySelectorAll('#code div[data-id]').forEach(d => d.classList.toggle('on', d.dataset.id !== '' && d.dataset.id === s.line));
+    const rows = Math.max(4, maxStack + 1);
+    let sh = '';
+    for (let k = 0; k < rows; k++){
+      const f = s.stack[k];
+      sh += `<div class="fr${f === undefined ? ' e' : ''}${k === s.stack.length - 1 ? ' top' : ''}">${f === undefined ? '.' : f}</div>`;
+    }
+    $('stack').innerHTML = sh;
+    const a = $('ans');
+    a.textContent = s.fin ? String(answer) : '?';
+    a.classList.toggle('got', !!s.fin);
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (s.fin && keyOK){ bd.textContent = `Height ${answer} = the number of levels in the tree ✓`; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+    $('count').textContent = `Step ${cur + 1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length - 1;
+    $('jumps').querySelectorAll('button').forEach(b => b.classList.toggle('here', +b.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length - 1, k)); render(); }
+  $('back').onclick = () => go(cur - 1);
+  $('next').onclick = () => go(cur + 1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur + 1);
+    if (e.key === 'ArrowLeft') go(cur - 1);
+  });
+
+  function load(){
+    const v = $('exIn').value;
+    try {
+      const norm = x => x.trim().split(/[\s,]+/).join(' ').toLowerCase();
+      maxStack = 1;
+      build(v, norm(v) === EXAM);
+      $('err').textContent = '';
+    } catch (e){ $('err').textContent = e.message; }
+  }
+  $('load').onclick = load;
+  $('exIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+
+  build(EXAM, true);
+}
+</script>
+</body>
+</html>

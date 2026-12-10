@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>flipHalf stepper (Fall 2024 A2)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8; --tmp:#8a4fbf; --ret:#b06a00;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --tmp:#c39af0; --ret:#f0b45c; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --tmp:#c39af0; --ret:#f0b45c; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+pre.code{margin:0;font:12.5px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent;}
+.ln.given{color:var(--muted);}
+.ln.trapline{color:var(--trap);}
+.ln.on{background:var(--hl);border-left-color:var(--ink);color:var(--ink);}
+.step-title{font-weight:600;margin:0 0 4px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+.vars{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+.var{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82rem;border:1px solid var(--line);border-radius:6px;padding:2px 8px;}
+.var.changed{background:var(--hl);border-color:var(--ink);}
+.pic{overflow-x:auto;}
+.pic svg{display:block;max-width:100%;height:auto;}
+.chains{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82rem;margin-top:6px;display:grid;gap:2px;}
+.chains .cyc{color:var(--trap);font-weight:600;}
+.verdict{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.9rem;}
+.verdict.ok{background:var(--ok-bg);}
+.verdict.bad{background:var(--trap-bg);}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap;}
+ul.rub li.lost .pts,ul.rub li.lost .mk{color:var(--trap);}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+input[type=text]{width:100%;font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;}
+.load{margin-top:8px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 6px;}
+@media (prefers-reduced-motion: no-preference){ .ln,.var{transition:background-color .15s;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>flipHalf: move the first half to the back</h1>
+  <p class="sub">Fall 2024, Section A Q2 (10 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="ok">Correct</button>
+    <button class="chip trap" data-mode="off">Trap: i&lt;n/2</button>
+    <button class="chip trap" data-mode="order">Trap: cut before save</button>
+    <button class="chip trap" data-mode="nonull">Trap: no NULL</button>
+    <button class="chip trap" data-mode="whilenull">Trap: while (tmp != NULL)</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2>List</h2>
+    <div class="vars" id="vars"></div>
+    <div class="pic" id="pic"></div>
+    <div class="chains" id="chains"></div>
+    <div id="verdict"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Code</h2>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own list</h2>
+    <p class="hint">Node values separated by commas. Even count, 2 to 10 nodes.</p>
+    <input type="text" id="input" spellcheck="false" aria-label="Your list">
+    <button class="load" id="loadBtn">Load my list</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RUBRIC = [
+    {k:"ends", t:"find start and end of the new list", p:5},
+    {k:"null", t:"end->next = NULL", p:1},
+    {k:"iter", t:"walk to the end of the original list", p:2},
+    {k:"link", t:"tmp->next = head", p:1},
+    {k:"ret",  t:"return newfront", p:1}
+  ];
+  const LOST = {ok:[], off:["ends"], order:["ends"], nonull:["null"], whilenull:["iter"]};
+  const PTRS = [["head","--ink"],["end","--ptr"],["newfront","--ok"],["tmp","--tmp"],["returned","--ret"]];
+  let vals = [1,2,3,4], mode = "ok", steps = [], cur = 0;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function codeLines(){
+    const L = [["H","node_t* flipHalf(node_t* head, int n) {","g"],
+               ["L1","  node_t* end = head;",""]];
+    L.push(mode === "off" ? ["L2","  for (int i=0; i<n/2; i++)","t"] : ["L2","  for (int i=0; i<n/2-1; i++)",""]);
+    L.push(["L3","      end = end->next;",""]);
+    if (mode === "order") {
+      L.push(["L5","  end->next = NULL;","t"], ["L4","  node_t* newfront = end->next;","t"]);
+    } else if (mode === "nonull") {
+      L.push(["L4","  node_t* newfront = end->next;",""], ["L5","  // end->next = NULL;  (missing)","t"]);
+    } else {
+      L.push(["L4","  node_t* newfront = end->next;",""], ["L5","  end->next = NULL;",""]);
+    }
+    L.push(["L6","  node_t* tmp = newfront;",""]);
+    L.push(mode === "whilenull" ? ["L7","  while (tmp != NULL)","t"] : ["L7","  while (tmp->next != NULL)",""]);
+    L.push(["L8","      tmp = tmp->next;",""], ["L9","  tmp->next = head;",""], ["L10","  return newfront;",""], ["H","}","g"]);
+    return L;
+  }
+
+  function chain(start, nx){
+    if (start === -1) return {txt:"NULL", cyc:false, seq:[]};
+    const seen = new Set(), seq = []; let p = start, parts = [];
+    while (p !== -1) {
+      if (seen.has(p)) { parts.push(String(vals[p])); return {txt:parts.join(" → ") + " → … (cycle!)", cyc:true, seq}; }
+      seen.add(p); seq.push(vals[p]); parts.push(String(vals[p])); p = nx[p];
+    }
+    return {txt:parts.join(" → ") + " → NULL", cyc:false, seq};
+  }
+
+  function build(){
+    const n = vals.length, half = n/2;
+    const nx = vals.map((_, k) => k < n-1 ? k+1 : -1);
+    const P = {head:0, end:null, newfront:null, tmp:null, returned:null, i:null};
+    const out = [];
+    const nm = k => k === -1 ? "NULL" : `node ${vals[k]}`;
+    const push = (line, title, what, rule, o) => {
+      o = o || {};
+      out.push({line, title, what, rule, bad:!!o.bad, earn:o.earn || [], changed:o.changed === undefined ? null : o.changed, crash:!!o.crash, done:!!o.done, snap:{nx:nx.slice(), P:{...P}}});
+    };
+    const crash = (line, who) => push(line, "Segfault", `${who} is NULL, so ${who}->next dereferences NULL. The program crashes here.`,
+      "Before writing p->next, make sure p can’t be NULL at that point.", {bad:true, crash:true});
+
+    push("H", "Start", `head points to ${vals[0]}. n = ${n}. First half: ${vals.slice(0,half).join(", ")}. Second half: ${vals.slice(half).join(", ")}.`,
+      "Goal: second half first, then first half. You only relink pointers: no malloc, no free, no swapping data.");
+
+    P.end = 0;
+    push("L1", "end = head", "end starts on the first node. It has to stop on the last node of the first half.",
+      `That is node number n/2 = ${half}, which is n/2 − 1 = ${half-1} move${half-1 === 1 ? "" : "s"} from head.`);
+
+    const lim = mode === "off" ? half : half - 1, limExpr = mode === "off" ? "n/2" : "n/2-1";
+    for (let i = 0; ; i++) {
+      P.i = i;
+      const c = i < lim;
+      push("L2", `i = ${i}: ${i} < ${limExpr} (= ${lim}) → ${c}`,
+        c ? "Move end one node forward." : `Loop ends after ${lim} move${lim === 1 ? "" : "s"}. end is on ${nm(P.end)}.`,
+        mode === "off"
+          ? "i<n/2 makes one move too many: end lands on the first node of the second half, not the last of the first."
+          : "Counting moves: starting on node 1, n/2-1 moves puts you on node n/2.",
+        {bad: mode === "off" && !c});
+      if (!c) break;
+      if (P.end === -1) { crash("L3", "end"); return out; }
+      P.end = nx[P.end];
+      push("L3", `end = end->next → ${nm(P.end)}`, "end moves one node.", "Each loop pass is one move.");
+    }
+    P.i = null;
+
+    const doSave = () => {
+      if (P.end === -1) { crash("L4", "end"); return false; }
+      P.newfront = nx[P.end];
+      if (mode === "order") {
+        push("L4", `newfront = end->next → NULL`, "end->next was already set to NULL, so newfront is NULL. The second half is lost: nothing points to it anymore.",
+          "Save end->next first, then cut. Order matters.", {bad:true, earn:["ends"]});
+      } else if (mode === "off") {
+        push("L4", `newfront = end->next → ${nm(P.newfront)}`, `end went one node too far, so newfront is ${nm(P.newfront)} instead of node ${vals[half]}.`,
+          "Wrong split point. The returned list will be in the wrong order.", {bad:true, earn:["ends"]});
+      } else {
+        push("L4", `newfront = end->next → ${nm(P.newfront)}`, "Save the first node of the second half. This is the node you will return.",
+          "Save end->next BEFORE you set end->next = NULL. 5 pts for end + newfront.", {earn:["ends"]});
+      }
+      return true;
+    };
+    const doCut = () => {
+      if (P.end === -1) { crash("L5", "end"); return false; }
+      nx[P.end] = -1;
+      push("L5", `end->next = NULL`, `${nm(P.end)} is now the last node of the answer. The list is split in two.`,
+        mode === "order" ? "Cutting first destroys your only link to the second half." : "1 pt. Without it the result has a cycle.",
+        {changed:P.end, earn:["null"], bad: mode === "order"});
+      return true;
+    };
+    if (mode === "order") { if (!doCut() || !doSave()) return out; }
+    else if (mode === "nonull") {
+      if (!doSave()) return out;
+      push("L5", "end->next = NULL is missing", `${nm(P.end)} still points into the second half.`,
+        "Loses the NULL point, and the final list will loop forever.", {bad:true, earn:["null"]});
+    } else { if (!doSave() || !doCut()) return out; }
+
+    P.tmp = P.newfront;
+    push("L6", `tmp = newfront → ${nm(P.tmp)}`, "tmp walks to the last node of the original list.",
+      "Use a separate walker. newfront must stay put because you return it.");
+
+    for (let g = 0; g < 50; g++) {
+      let c, title;
+      if (mode === "whilenull") {
+        c = P.tmp !== -1;
+        title = `tmp != NULL: ${nm(P.tmp)} → ${c}`;
+      } else {
+        if (P.tmp === -1) { crash("L7", "tmp"); return out; }
+        c = nx[P.tmp] !== -1;
+        title = `tmp->next != NULL: ${nm(nx[P.tmp])} → ${c}`;
+      }
+      if (c) {
+        push("L7", title, "Not at the end yet.", mode === "whilenull" ? "This condition runs tmp off the end of the list." : "Stop ON the last node, not after it.");
+        P.tmp = nx[P.tmp];
+        push("L8", `tmp = tmp->next → ${nm(P.tmp)}`, "tmp moves one node.", "One step per pass.");
+      } else {
+        push("L7", title,
+          mode === "whilenull" ? "tmp walked past the last node and is now NULL. You needed it ON the last node." : `tmp is on ${nm(P.tmp)}, the last node of the original list.`,
+          mode === "whilenull" ? "while (tmp != NULL) leaves tmp NULL. Use while (tmp->next != NULL)." : "2 pts for this walk.",
+          {earn:["iter"], bad: mode === "whilenull"});
+        break;
+      }
+    }
+
+    if (P.tmp === -1) { crash("L9", "tmp"); return out; }
+    nx[P.tmp] = P.head;
+    push("L9", `tmp->next = head → node ${vals[P.head]}`, `${nm(P.tmp)} now points to the old first node, so the first half follows the second half.`,
+      "1 pt. Link to head, not to newfront.", {changed:P.tmp, earn:["link"]});
+
+    P.returned = P.newfront;
+    const res = chain(P.returned, nx);
+    const exp = vals.slice(half).concat(vals.slice(0, half));
+    const good = !res.cyc && res.seq.length === exp.length && res.seq.every((v, k) => v === exp[k]);
+    push("L10", "return newfront", good ? "The caller now sees the flipped list." : "The returned list doesn’t match the answer key.",
+      good ? "1 pt. Return newfront, not head." : "Return is right, but the list behind it is wrong.",
+      {earn:["ret"], done:true, bad:!good});
+    return out;
+  }
+
+  function svg(sn, changed){
+    const n = vals.length, gap = 92, bw = 66, bh = 34, dw = 32, y = 74, W = 24 + n*gap - (gap - bw), H = 182;
+    const X = k => 12 + k*gap;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Linked list diagram">`;
+    s += `<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--ink)"/></marker>`;
+    s += `<marker id="ahh" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--ptr)"/></marker></defs>`;
+    sn.nx.forEach((t, k) => {
+      if (t === -1) return;
+      const hot = changed === k, cx = X(k) + dw + (bw - dw)/2, cy = y + bh/2;
+      const st = `style="fill:none;stroke:var(${hot ? "--ptr" : "--ink"});stroke-width:${hot ? 2.2 : 1.4}" marker-end="url(#${hot ? "ahh" : "ah"})"`;
+      if (t === k + 1) s += `<path d="M${cx},${cy} L${X(t)-1},${cy}" ${st}/>`;
+      else {
+        const d = Math.abs(t - k), h = Math.min(66, 30 + 10*(d - 1)), tx = X(t) + dw/2;
+        s += `<path d="M${cx},${y} C${cx},${y-h} ${tx},${y-h} ${tx},${y-2}" ${st}/>`;
+      }
+    });
+    sn.nx.forEach((t, k) => {
+      const x = X(k), hot = changed === k;
+      s += `<rect x="${x}" y="${y}" width="${dw}" height="${bh}" style="fill:var(--panel);stroke:var(--ink)"/>`;
+      s += `<rect x="${x+dw}" y="${y}" width="${bw-dw}" height="${bh}" style="fill:var(${hot ? "--hl" : "--panel"});stroke:var(--ink)"/>`;
+      s += `<text x="${x+dw/2}" y="${y+bh/2+5}" text-anchor="middle" style="fill:var(--ink);font:600 14px 'IBM Plex Mono',monospace">${esc(vals[k])}</text>`;
+      if (t === -1) s += `<line x1="${x+dw+3}" y1="${y+bh-3}" x2="${x+bw-3}" y2="${y+3}" style="stroke:var(--ink);stroke-width:1.4"/>`;
+      else s += `<circle cx="${x+dw+(bw-dw)/2}" cy="${y+bh/2}" r="3" style="fill:var(--ink)"/>`;
+      let j = 0;
+      PTRS.forEach(([p, col]) => {
+        if (sn.P[p] === k) {
+          s += `<text x="${x+bw/2}" y="${y+bh+17+j*15}" text-anchor="middle" style="fill:var(${col});font:600 12px 'IBM Plex Sans',sans-serif">${p}</text>`;
+          j++;
+        }
+      });
+    });
+    return s + `</svg>`;
+  }
+
+  function render(){
+    const s = steps[cur], sn = s.snap, prev = cur > 0 ? steps[cur-1].snap : null;
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = s.title;
+    $("what").textContent = s.what;
+    const r = $("rule"); r.textContent = s.rule; r.className = "rule" + (s.bad ? " bad" : "");
+
+    $("code").innerHTML = codeLines().map(([id, txt, cls]) => {
+      let c = "ln";
+      if (cls === "g") c += " given";
+      if (cls === "t") c += " trapline";
+      if (id === s.line) c += " on";
+      return `<span class="${c}">${esc(txt)}</span>`;
+    }).join("");
+
+    const show = v => v === null ? "–" : v === -1 ? "NULL" : `node ${vals[v]}`;
+    const vs = [["i", sn.P.i, prev && prev.P.i], ["head", show(sn.P.head)], ["end", show(sn.P.end), prev && show(prev.P.end)],
+      ["newfront", show(sn.P.newfront), prev && show(prev.P.newfront)], ["tmp", show(sn.P.tmp), prev && show(prev.P.tmp)]];
+    $("vars").innerHTML = vs.filter(v => !(v[0] === "i" && v[1] === null)).map(([k, v, pv]) =>
+      `<span class="var${prev && k !== "head" && pv !== v ? " changed" : ""}">${k} = ${esc(v)}</span>`).join("");
+
+    $("pic").innerHTML = svg(sn, s.changed);
+
+    const lines = [];
+    const add = (label, p) => { if (p === null) return; const c = chain(p, sn.nx); lines.push(`<div>from ${label}: <span class="${c.cyc ? "cyc" : ""}">${esc(c.txt)}</span></div>`); };
+    add("head", sn.P.head);
+    if (sn.P.newfront !== null) add("newfront", sn.P.newfront);
+    $("chains").innerHTML = lines.join("");
+
+    const v = $("verdict");
+    if (s.done) {
+      const exp = vals.slice(vals.length/2).concat(vals.slice(0, vals.length/2));
+      v.className = "verdict " + (s.bad ? "bad" : "ok");
+      v.textContent = (s.bad ? "✗ Doesn’t match the answer key: " : "✓ Matches the answer key: ") + exp.join(" → ") + " → NULL";
+    } else if (s.crash) {
+      v.className = "verdict bad"; v.textContent = "✗ Crash: no list is returned.";
+    } else { v.className = ""; v.textContent = ""; }
+
+    const got = new Set();
+    for (let j = 0; j <= cur; j++) steps[j].earn.forEach(k => got.add(k));
+    let sum = 0;
+    $("rub").innerHTML = RUBRIC.map(r => {
+      const has = got.has(r.k), lost = has && LOST[mode].includes(r.k);
+      if (has && !lost) sum += r.p;
+      return `<li class="${has ? "got" : ""}${lost ? " lost" : ""}"><span class="mk">${has ? (lost ? "✗" : "✓") : ""}</span><span>${esc(r.t)}</span><span class="pts">${!has ? "–/" + r.p : lost ? "loses pts" : r.p + "/" + r.p}</span></li>`;
+    }).join("");
+    $("total").textContent = mode === "ok" ? `${sum} / 10 so far` : `${sum} / 10 so far, plus partial credit at the grader’s call`;
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    [["for loop","L2"],["newfront","L4"],["end->next = NULL","L5"],["while loop","L7"],["tmp->next = head","L9"],["return","L10"]].forEach(([label, line]) => {
+      const idx = steps.findIndex(s => s.line === line);
+      if (idx < 0) return;
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = label;
+      b.addEventListener("click", () => { cur = idx; render(); });
+      wrap.appendChild(b);
+    });
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    buildJumps();
+    render();
+  }
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+
+  $("input").value = vals.join(", ");
+  $("loadBtn").addEventListener("click", () => {
+    const err = $("err"); err.textContent = "";
+    const parts = $("input").value.split(",").map(x => x.trim()).filter(Boolean);
+    if (parts.some(x => !/^-?\d{1,4}$/.test(x))) { err.textContent = "Use whole numbers (up to 4 digits) separated by commas."; return; }
+    if (parts.length < 2 || parts.length > 10) { err.textContent = "Use 2 to 10 nodes."; return; }
+    if (parts.length % 2) { err.textContent = "The exam assumes an even number of nodes. Add or remove one."; return; }
+    vals = parts.map(Number);
+    rebuild(false);
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

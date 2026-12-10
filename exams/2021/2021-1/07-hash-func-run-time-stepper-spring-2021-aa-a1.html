@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hash_func run-time stepper (Spring 2021 AA-A1)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --blue:#2f6fd6; --bluebg:#e8f0fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --bluebg:#1c2a42; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.rt{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
+.src{font:13px/1.6 ui-monospace,Menlo,monospace;background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto}
+.ln{display:flex;white-space:pre;padding:0 8px 0 0;border-left:3px solid transparent}
+.ln .g{width:22px;flex:none;text-align:center;color:var(--mute)}
+.ln.cur{background:var(--hlbg);border-left-color:var(--hl)}
+.grid{display:flex;flex-direction:column;gap:3px}
+.gr{display:flex;align-items:center;gap:3px;font:12px ui-monospace,Menlo,monospace}
+.gr .lab{width:92px;flex:none;color:var(--mute);white-space:nowrap}
+.gr.on .lab{color:var(--ink);font-weight:700}
+.gc{width:24px;height:24px;border:1.5px solid var(--line);border-radius:4px;display:grid;place-items:center;font:700 12px ui-monospace,Menlo,monospace}
+.gc.f{background:var(--okbg);border-color:var(--ok)}
+.gr.on .gc.f{background:var(--hlbg);border-color:var(--hl)}
+.gr .n{margin-left:6px;color:var(--mute)}
+.gr .z{color:var(--mute);font-style:italic}
+.total{margin-top:8px;font-size:14px}
+.rec{font:14px/1.9 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
+.rec div.new{background:var(--hlbg);border-radius:4px;padding:0 4px;margin:0 -4px}
+.rec .c{color:var(--mute)}
+.empty{font-size:13px;color:var(--mute);font-style:italic}
+.rb{display:flex;align-items:flex-start;gap:8px;padding:4px 0;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.rb:last-child{border-bottom:none}
+.rb .ic{width:18px;flex:none;text-align:center}
+.rb .p{margin-left:auto;font-weight:700;white-space:nowrap}
+.rb.got{color:var(--ink)}
+.rb.got .ic,.rb.got .p{color:var(--ok)}
+.rb.now{background:var(--okbg);border-radius:5px;padding:4px 6px;margin:0 -6px}
+table.gw{border-collapse:collapse;font-size:13px}
+table.gw td,table.gw th{border:1px solid var(--line);padding:3px 10px;text-align:right}
+table.gw th{color:var(--mute);font-weight:600}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+.explain ol{margin:6px 0;padding-left:22px}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.rule{background:var(--bluebg);border-left:3px solid var(--blue);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>hash_func run time: O(n²)</h1>
+  <div class="sub">Spring 2021 · Algorithms &amp; Analysis Tools · Part A · Q1 (10 pts). Points come from the proof: O(n²) with no justification gets only 1 pt.</div>
+
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Code</h2>
+    <div class="src" id="src"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Loop iterations per call <span class="rt" id="str"></span></h2>
+    <div class="grid" id="grid"></div>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Proof so far</h2>
+    <div class="rec" id="rec"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Grading rubric <span class="rt" id="score"></span></h2>
+    <div id="rubric"></div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">End</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Try your own string</h2>
+    <div class="row">
+      <label>str (1 to 12 chars)<input id="inS" value="CAT" maxlength="12" style="width:200px"></label>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+    <table class="gw" style="margin-top:8px">
+      <tr><th>n</th><th>iterations n(n+1)/2</th><th>× previous</th></tr>
+      <tr><td>10</td><td>55</td><td></td></tr>
+      <tr><td>20</td><td>210</td><td>3.8×</td></tr>
+      <tr><td>40</td><td>820</td><td>3.9×</td></tr>
+      <tr><td>80</td><td>3,240</td><td>4.0×</td></tr>
+    </table>
+    <div class="rule">Double n → about 4× the work. That's the fingerprint of O(n²).</div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "int hash_func(char* str) {",
+  "    return hash_func_rec(str, strlen(str));",
+  "}",
+  "int hash_func_rec(char* str, int k) {",
+  "    if (k == -1) return 0;",
+  "    int sum = 0;",
+  "    for (int i=k-1; i>=0; i--)",
+  "        sum = (BASE*sum + str[i])%MOD;",
+  "    return (sum + hash_func_rec(str, k-1))%MOD;",
+  "}"
+];
+const RUBRIC = [
+  {id:'r1', p:2, t:'The initial recursive call does O(n) work'},
+  {id:'r2', p:2, t:'The recursive call has input size n − 1'},
+  {id:'r3', p:2, t:'Set up the recurrence relation (or the summation)'},
+  {id:'r4', p:4, t:'Solve it: Σ i = n(n+1)/2 → O(n²)'}
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+let steps = [], cur = 0, S = '';
+
+function build(str){
+  S = str; const n = str.length, tri = n*(n+1)/2; steps = [];
+  let reached = n + 1, rec = [];
+  const snap = o => steps.push(Object.assign({reached, rec:[...rec]}, o));
+
+  snap({lines:[0,1,2], cp:'Start', title:`hash_func("${esc(str)}"), n = ${n}`,
+    html:`<p>The wrapper calls <code>strlen</code> once (O(n)) and then <code>hash_func_rec(str, n)</code>. All the real work is in the recursive function.</p>
+    <div class="rule">Recursive function → <b>set up a recurrence</b> for its run time, then solve it.</div>`});
+  rec.push(`<span class="c">Let T(k) = run time of hash_func_rec(str, k).</span>`);
+  snap({lines:[3], newRec:true, title:'Name the run time T(k)',
+    html:`<p>k is the size that shrinks each call, so the run time is a function of k. hash_func's run time is T(n) (plus O(n) for strlen).</p>`});
+
+  for (let k = n; k >= -1; k--){
+    reached = k;
+    const r2 = k === n-1 ? `<div class="ok">Rubric, 2 pts: the recursive call's input size is <b>n − 1</b> when the previous call's was n.</div>` : '';
+    if (k > 0){
+      const is = Array.from({length:k}, (_,j) => k-1-j).join(', ');
+      snap({lines:[4,5,6,7], on:k, cp: k === n ? 'Calls' : undefined, earn: k === n ? 'r1' : k === n-1 ? 'r2' : undefined,
+        title:`Call k = ${k}: loop runs ${k} time${k > 1 ? 's' : ''}`,
+        html:`<p>i = ${is}. Each iteration is O(1), so this call does <b>O(${k})</b> work, then calls itself with k − 1 = ${k-1}.</p>` +
+          (k === n ? `<div class="trap">The loop counts <b>down from k−1 to 0</b>, so it runs exactly k times. It shrinks by one each call.</div>
+            <div class="ok">Rubric, 2 pts: the <b>initial</b> recursive call (k = n) does <b>O(n)</b> work.</div>` : '') + r2});
+    } else if (k === 0){
+      snap({lines:[4,5,6,8], on:0, earn: k === n-1 ? 'r2' : undefined, title:'Call k = 0: loop runs 0 times',
+        html:`<p>Only constant work, then one call with k = −1. So <b>T(0) = O(1)</b>, call it 1.</p>` + r2});
+    } else {
+      snap({lines:[4], cp:'Base case', title:'Call k = −1: return 0 right away',
+        html:`<p>The recursion stops. Every call then returns with O(1) extra work (line 8).</p>`});
+    }
+  }
+
+  rec.push(`T(k) = O(k) + T(k−1),  T(0) = 1`);
+  snap({lines:[6,7,8], newRec:true, cp:'Recurrence', earn:'r3', title:'Write the recurrence',
+    html:`<p>Each call: <b>O(k)</b> for the loop + <b>T(k−1)</b> for the recursive call. Write O(k) as ck to iterate.</p>
+    <div class="rule">General rule from the key: <b>T(n) = T(n−1) + f(n)</b>, with T(small) = c, solves to <b>T(n) = Σ<sub>i=1..n</sub> f(i) + c</b>. Here f(i) = ci.</div>
+    <div class="ok">Rubric, 2 pts: set up the recurrence <b>or</b> the summation.</div>`});
+  rec.push(`T(n) = cn + T(n−1)`);
+  snap({lines:[], newRec:true, cp:'Iterate', title:'Iterate: plug in once', html:`<p>Apply the recurrence with k = n.</p>`});
+  rec.push(`     = cn + c(n−1) + T(n−2)`);
+  snap({lines:[], newRec:true, title:'Iterate again', html:`<p>Replace T(n−1) with c(n−1) + T(n−2).</p>`});
+  rec.push(`     = cn + c(n−1) + c(n−2) + T(n−3)`);
+  snap({lines:[], newRec:true, title:'And again: see the pattern', html:`<p>Each step adds the next smaller term c(n−i) and lowers the T argument by 1.</p>`});
+  rec.push(`     = c[n + (n−1) + … + 1] + T(0)`);
+  snap({lines:[], newRec:true, cp:'Sum', title:'Go all the way down to T(0)',
+    html:`<p>After n steps the argument hits 0. The terms are exactly the rows of the grid: n, n−1, …, 1.</p>
+    <div class="rule"><b>Other accepted proof (unrolling):</b> the recursion is really a set of loops run one after another. The first runs n times, the next n−1, …, the last once. That's the grid above, and it gives the same sum.</div>`});
+  rec.push(`     = c·n(n+1)/2 + 1  ∈  <b>O(n²)</b>`);
+  snap({lines:[], newRec:true, cp:'Answer', earn:'r4', title:'Answer: O(n²)',
+    html:`<p>For "${esc(str)}": 1 + 2 + … + ${n} = ${n}·${n+1}/2 = <b>${tri}</b> iterations, the same as the grid total.</p>
+    <p><b>What to write, with the points each line earns:</b></p>
+    <ol>
+      <li>The first call, hash_func_rec(str, n), runs its loop n times: <b>O(n)</b> work. <b>(2)</b></li>
+      <li>It then calls itself with <b>n − 1</b>, so each call shrinks the size by 1. <b>(2)</b></li>
+      <li>Let T(k) be the run time for size k: <b>T(k) = O(k) + T(k−1)</b>, <b>T(0) = 1</b>. <b>(2)</b></li>
+      <li>Iterate: T(n) = Σ<sub>i=1..n</sub> O(i) + 1 ≤ c·n(n+1)/2 + 1, so the run time is <b>O(n²)</b>. <b>(4)</b></li>
+    </ol>
+    <div class="trap">Writing just "O(n²)" with no work earns only <b>1 pt</b>.</div>
+    <div class="ok">✓ Matches the answer key. 10/10</div>`});
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur], n = S.length;
+  $('src').innerHTML = CODE.map((t,k) => `<div class="ln${s.lines.includes(k) ? ' cur' : ''}"><span class="g">${s.lines[0] === k ? '▶' : ''}</span>${esc(t)}</div>`).join('');
+  let g = '', done = 0;
+  for (let k = n; k >= 0; k--){
+    const hit = k >= s.reached;
+    if (hit) done += k;
+    const cells = k ? Array.from({length:k}, (_,j) => `<span class="gc${hit ? ' f' : ''}">${hit ? esc(S[k-1-j]) : ''}</span>`).join('') : `<span class="z">0 iterations</span>`;
+    g += `<div class="gr${s.on === k ? ' on' : ''}"><span class="lab">rec(k = ${k})</span>${cells}${k ? `<span class="n">${k}</span>` : ''}</div>`;
+  }
+  $('grid').innerHTML = g;
+  $('str').textContent = `"${S}", n = ${n}`;
+  $('total').innerHTML = `Iterations so far: <b>${done}</b> of n(n+1)/2 = ${n*(n+1)/2}. The shape is a triangle, about half of an n × n square.`;
+  $('rec').innerHTML = s.rec.length ? s.rec.map((r,k) => `<div class="${s.newRec && k === s.rec.length-1 ? 'new' : ''}">${r}</div>`).join('') : '<span class="empty">builds up as you step</span>';
+  const got = new Set(steps.slice(0, cur+1).map(x => x.earn).filter(Boolean));
+  const score = RUBRIC.reduce((a,r) => a + (got.has(r.id) ? r.p : 0), 0);
+  $('rubric').innerHTML = RUBRIC.map(r => `<div class="rb${got.has(r.id) ? ' got' : ''}${s.earn === r.id ? ' now' : ''}"><span class="ic">${got.has(r.id) ? '✓' : '○'}</span><span>${r.t}</span><span class="p">${r.p} pts</span></div>`).join('');
+  $('score').textContent = `${score} / 10`;
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+$('run').onclick = () => {
+  const v = $('inS').value;
+  if (!v.length || v.length > 12){ $('err').textContent = 'Use 1 to 12 characters.'; return; }
+  $('err').textContent = '';
+  build(v);
+};
+$('inS').addEventListener('keydown', e => { if (e.key === 'Enter') $('run').click(); });
+
+build('CAT');
+</script>
+</body>
+</html>

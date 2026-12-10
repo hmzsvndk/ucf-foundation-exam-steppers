@@ -1,0 +1,387 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trie Prefix Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --pop:#C2561A; --pop-soft:#FBE6D6;
+  --hl:#FFE9A8; --bad:#9A2F2F; --bad-soft:#F6DCDC; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --pop:#F2A365; --pop-soft:#3A2617;
+    --hl:#3D3616; --bad:#FF8A8A; --bad-soft:#3A1C1C; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --pop:#F2A365; --pop-soft:#3A2617;
+  --hl:#3D3616; --bad:#FF8A8A; --bad-soft:#3A1C1C; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+code{background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:100px;text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.chunk .pips{display:flex;gap:3px;margin-top:4px}
+.chunk .pip{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk[aria-current="step"]{border-color:var(--ink)}
+.chunk:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+.strrow{display:flex;gap:0;margin-top:12px;overflow-x:auto;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;align-items:flex-end}
+.strrow .lbl{font:600 .85rem "JetBrains Mono",ui-monospace,monospace;margin-right:10px;align-self:center}
+.ch{display:flex;flex-direction:column;align-items:center;min-width:32px}
+.ch b{display:block;width:100%;text-align:center;border:1.5px solid var(--ink);border-left-width:0;padding:4px 0;font:600 1rem "JetBrains Mono",ui-monospace,monospace}
+.ch.first b{border-left-width:1.5px}
+.ch small{color:var(--na);font-size:.72rem}
+.ch.ok b{background:var(--heap-soft);color:var(--heap)}
+.ch.now b{background:var(--hl)}
+.ch.fail b{background:var(--bad-soft);color:var(--bad)}
+.ch.nul b{color:var(--na);font-size:.8rem}
+
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"explain" "trie" "code"}
+@media (min-width:880px){
+  .grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"explain trie" "code trie";align-items:start}
+  .trie{position:sticky;top:150px}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel > h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.explain{grid-area:explain}.trie{grid-area:trie}.code{grid-area:code}
+.explain h2{font-size:1.05rem}
+.explain .what{margin:0 0 10px}
+.calc{font:600 .95rem "JetBrains Mono",ui-monospace,monospace;background:var(--bg);border-radius:6px;padding:6px 10px;margin:0 0 10px;overflow-x:auto;white-space:nowrap}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+.gain{display:inline-block;margin-top:10px;font-weight:600;color:var(--heap);font-size:.9rem}
+.vars{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.88rem}
+.vars span{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600}
+.vars .null{color:var(--bad)}
+
+.scroll{overflow-x:auto}
+.src{margin:0;font-size:12.5px;line-height:1.7}
+.src .ln{display:block;padding:0 8px 0 0;white-space:pre;border-radius:4px}
+.src .ln.on{background:var(--hl)}
+.src .no{display:inline-block;width:2.2em;color:var(--na);user-select:none}
+
+svg.t{display:block;width:100%;height:auto;max-height:520px}
+svg text{font-family:"JetBrains Mono",ui-monospace,monospace}
+.edge{stroke:var(--line);stroke-width:2}
+.edge.path{stroke:var(--heap);stroke-width:3.5}
+.elbl{fill:var(--muted);font-size:13px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.elbl.path{fill:var(--heap)}
+.nd circle{fill:var(--panel);stroke:var(--ink);stroke-width:1.8}
+.nd .ring{fill:none;stroke:var(--ink);stroke-width:1.4}
+.nd.path circle{stroke:var(--heap);fill:var(--heap-soft)}
+.nd.path .ring{stroke:var(--heap)}
+.nd.cur circle{stroke:var(--pop);stroke-width:3;fill:var(--pop-soft)}
+.nd.cur .ring{stroke:var(--pop)}
+.rootlbl{fill:var(--muted);font-size:11px;text-anchor:middle;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.ghost line{stroke:var(--bad);stroke-width:2.5;stroke-dasharray:5 4}
+.ghost text{fill:var(--bad);font-size:13px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.key{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+.check{display:block;margin-top:8px;font-size:.88rem;color:var(--heap);font-weight:600}
+
+.own{margin-top:16px}
+.own .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.own label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:4px;flex:1 1 220px}
+.own input{font:14px "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.err{color:var(--bad);font-weight:600;margin:8px 0 0;min-height:1.2em}
+.ok{color:var(--heap);font-weight:600;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>maxPrefixMatch: longest prefix of str that’s in the trie</h1>
+    <p>Foundation Exam, DSN question 3 (10 pts). Use Next/Back or the arrow keys. Tap a rubric block to jump to it.</p>
+  </header>
+
+  <div class="strrow" id="strrow" aria-label="str"></div>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel explain" aria-live="polite">
+      <h2 id="title"></h2>
+      <div class="calc" id="calc"></div>
+      <p class="what" id="what"></p>
+      <div class="rule" id="rule"></div>
+      <div class="vars" id="vars"></div>
+      <div class="gain" id="gain"></div>
+    </section>
+
+    <section class="panel trie">
+      <h2>The trie</h2>
+      <div class="scroll" id="draw"></div>
+      <p class="key">Letters sit on the links (the child slot used). Double circle: flag = 1, a word ends there. Green: path matched so far. Orange: where <code>root</code> points now. Red dashed: the child slot that is NULL.</p>
+      <div id="check"></div>
+    </section>
+
+    <section class="panel code">
+      <h2>Answer-key code</h2>
+      <div class="scroll"><pre class="src" id="src"></pre></div>
+    </section>
+  </div>
+
+  <section class="panel own">
+    <h2>Try your own trie and string</h2>
+    <div class="row">
+      <label>Words in the trie (lowercase, spaces between)<input id="words" spellcheck="false"></label>
+      <label>str<input id="str" spellcheck="false"></label>
+      <button class="btn" id="loadBtn">Load</button>
+      <button class="btn ghost" id="resetBtn">Back to exam question</button>
+    </div>
+    <p class="err" id="msg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const SAMPLE_WORDS = ["actor","bank","cat","capitol","caption"], SAMPLE_STR = "capitulate", KEY = 5;
+const CODE = [
+  "int maxPrefixMatch(TrieNode* root, char* str) {",
+  "    int len = strlen(str);",
+  "    for (int i=0; i<len; i++) {",
+  "        root = root->children[str[i]-'a'];",
+  "        if (root == NULL) return i;",
+  "    }",
+  "    return len;",
+  "}"
+];
+const CHUNKS = [
+  {id:"len", label:"strlen once", pts:2},
+  {id:"loop", label:"for loop", pts:2},
+  {id:"move", label:"Move to child", pts:3},
+  {id:"check", label:"NULL check + return i", pts:2},
+  {id:"ret", label:"return len", pts:1}
+];
+
+let words = [], str = "", steps = [], cur = 0, trie = null, isSample = true;
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function buildTrie(ws){
+  let id = 0;
+  const mk = (ch, pre) => ({id:id++, ch, pre, kids:{}, flag:0});
+  const root = mk("", "");
+  ws.forEach(w => { let n = root; for(const c of w){ if(!n.kids[c]) n.kids[c] = mk(c, n.pre+c); n = n.kids[c]; } n.flag = 1; });
+  // layout
+  let leaf = 0, maxD = 0;
+  const place = (n,d) => {
+    n.d = d; maxD = Math.max(maxD,d);
+    const ks = Object.keys(n.kids).sort();
+    if(!ks.length){ n.x = leaf++; return; }
+    ks.forEach(k => place(n.kids[k], d+1));
+    n.x = (n.kids[ks[0]].x + n.kids[ks[ks.length-1]].x)/2;
+  };
+  place(root,0);
+  root.leaves = leaf; root.maxD = maxD;
+  return root;
+}
+
+function build(){
+  const out = [], len = str.length;
+  const push = o => out.push(Object.assign({i:null, node:trie, matched:0, fail:null, earned:[], ghost:null}, o));
+  const earned = [];
+  push({lines:[0], title:"Start: root points to the trie’s root",
+    what:"We walk down the trie one letter of <code>str</code> at a time. Each step either moves to a child or hits NULL.",
+    rule:"Answer = how many letters of str you can follow before a child pointer is NULL.", calc:""});
+  earned.push("len");
+  push({lines:[1], cp:"len", gain:"+2 pts", earned:earned.slice(), title:"len = strlen(str) = "+len,
+    what:"Compute the length once and save it. Writing <code>i &lt; strlen(str)</code> in the loop condition would re-scan the whole string every iteration.",
+    rule:"Call strlen once, before the loop (calling it repeatedly costs 1 pt).", calc:"len = strlen(\""+esc(str)+"\") = "+len});
+  let node = trie;
+  for(let i=0;i<len;i++){
+    const c = str[i], idx = c.charCodeAt(0)-97;
+    const first = i===0;
+    if(first){ earned.push("loop"); earned.push("move"); }
+    const next = node.kids[c] || null;
+    if(next){
+      node = next;
+      push({lines:[2,3,4], cp:first?"move":null, gain:first?"+2 pts (loop) +3 pts (move before check)":"", earned:earned.slice(), i, node, matched:i+1,
+        title:"i = "+i+": str["+i+"] = '"+c+"', child exists",
+        what:"<code>root</code> moves to the '"+c+"' child, which is the node for prefix “"+esc(node.pre)+"”. Not NULL, so keep going.",
+        rule:"Move first, then check. The index comes from the letter: <code>str[i]-'a'</code>.",
+        calc:"str["+i+"]-'a' = '"+c+"'-'a' = "+idx+"  →  root = root->children["+idx+"]"});
+    } else {
+      push({lines:[2,3], i, node:null, from:node, matched:i, fail:i, ghost:{from:node, c}, earned:earned.slice(),
+        title:"i = "+i+": str["+i+"] = '"+c+"', child is NULL",
+        what:"The node for “"+esc(node.pre)+"” has no '"+c+"' child, so <code>root</code> becomes NULL. No word in the trie starts with “"+esc(str.slice(0,i+1))+"”.",
+        rule:"A NULL child means the prefix stops here.",
+        calc:"str["+i+"]-'a' = '"+c+"'-'a' = "+idx+"  →  root = root->children["+idx+"] = NULL"});
+      earned.push("check");
+      push({lines:[4], cp:"check", gain:"+2 pts (check 1, return 1)", i, node:null, from:node, matched:i, fail:i, ghost:{from:node, c}, earned:earned.slice(), result:i,
+        title:"root == NULL: return i = "+i,
+        what:"The first "+i+" letters (“"+esc(str.slice(0,i))+"”) matched; letter "+i+" didn’t. Since letters are numbered from 0, <code>i</code> is exactly the count of matched letters.",
+        rule:"Return <code>i</code>, not i+1 and not i−1: i letters (0 to i−1) matched.", calc:"return "+i});
+      earned.push("ret");
+      push({lines:[6], cp:"ret", gain:"+1 pt", earned:earned.slice(), i, node:null, from:node, matched:i, fail:i, ghost:{from:node, c}, result:i, final:true,
+        title:"About return len",
+        what:"For this str, <code>return len</code> never runs because the loop exited early. You still need it: if every letter matches (e.g. str = “"+esc(str.slice(0,i))+"”), the loop finishes and the answer is the whole length.",
+        rule:"Every path out of the function needs a return: inside the loop for a mismatch, after it for a full match.", calc:"answer = "+i});
+      return out;
+    }
+  }
+  earned.push("check"); earned.push("ret");
+  push({lines:[5,6], cp:"ret", gain:"+3 pts (check and return len)", earned:earned.slice(), node, matched:len, result:len, final:true,
+    title:"Loop finished: return len = "+len,
+    what:"Every letter of str matched a child, so the whole string is a prefix of some word. The NULL check was written but never fired.",
+    rule:"Full match → return len.", calc:"return "+len});
+  return out;
+}
+
+function drawSVG(s){
+  const DX = 40, DY = 50, PAD = 26, R = 13;
+  const W = Math.max(PAD*2 + (trie.leaves-1)*DX + (s.ghost?DX:0), 280), H = PAD*2 + trie.maxD*DY + (s.ghost?DY:0);
+  const X = n => PAD + n.x*DX, Y = n => PAD + n.d*DY;
+  const onPath = new Set();
+  { let n = trie; onPath.add(n.id); for(let k=0;k<s.matched;k++){ n = n.kids[str[k]]; onPath.add(n.id); } }
+  let edges = "", nodes = "";
+  const walk = n => {
+    Object.keys(n.kids).sort().forEach(k => {
+      const c = n.kids[k], p = onPath.has(c.id) && onPath.has(n.id);
+      edges += '<line class="edge'+(p?' path':'')+'" x1="'+X(n)+'" y1="'+Y(n)+'" x2="'+X(c)+'" y2="'+Y(c)+'"/>';
+      const mx = (X(n)+X(c))/2, my = (Y(n)+Y(c))/2;
+      const off = X(c) < X(n) ? -9 : X(c) > X(n) ? 9 : 10;
+      edges += '<text class="elbl'+(p?' path':'')+'" x="'+(mx+off)+'" y="'+(my-3)+'">'+k+'</text>';
+      walk(c);
+    });
+    const curN = s.node && s.node.id===n.id && !s.final ? " cur" : "";
+    nodes += '<g class="nd'+(onPath.has(n.id)?' path':'')+curN+'"><circle cx="'+X(n)+'" cy="'+Y(n)+'" r="'+R+'"/>'+
+      (n.flag?'<circle class="ring" cx="'+X(n)+'" cy="'+Y(n)+'" r="'+(R-4)+'"/>':'')+'</g>';
+  };
+  walk(trie);
+  let g = "";
+  if(s.ghost){
+    const f = s.ghost.from;
+    const fx = X(f), fy = Y(f), gx = fx + DX*0.9, gy = fy + DY;
+    g = '<g class="ghost"><line x1="'+fx+'" y1="'+fy+'" x2="'+gx+'" y2="'+(gy-10)+'"/><text x="'+(gx+16)+'" y="'+(gy-26)+'">'+s.ghost.c+'</text><text x="'+gx+'" y="'+(gy+2)+'">NULL</text></g>';
+  }
+  return '<svg class="t" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Trie drawing">'+edges+g+nodes+
+    '<text class="rootlbl" x="'+X(trie)+'" y="'+(Y(trie)-18)+'">root</text></svg>';
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("what").innerHTML = s.what;
+  document.getElementById("rule").innerHTML = "<strong>Rule:</strong> "+s.rule;
+  const calc = document.getElementById("calc");
+  calc.textContent = s.calc; calc.style.display = s.calc ? "block" : "none";
+  document.getElementById("gain").textContent = s.gain || "";
+  const rootTxt = s.node===null ? '<span class="null">NULL</span>' : '<span>node “'+esc(s.node.pre)+'”</span>';
+  document.getElementById("vars").innerHTML = 'i = <span>'+(s.i===null?'–':s.i)+'</span> len = <span>'+(cur>=1?str.length:'–')+'</span> root → '+rootTxt;
+
+  let h = '<span class="lbl">str</span>';
+  str.split("").forEach((c,i) => {
+    const cls = s.fail===i ? "fail" : i===s.i && s.node ? "now ok" : i < s.matched ? "ok" : "";
+    h += '<div class="ch '+(i===0?'first ':'')+cls+'"><b>'+esc(c)+'</b><small>'+i+'</small></div>';
+  });
+  h += '<div class="ch nul"><b>\\0</b><small>'+str.length+'</small></div>';
+  document.getElementById("strrow").innerHTML = h;
+
+  document.getElementById("src").innerHTML = CODE.map((l,i) =>
+    '<span class="ln'+(s.lines.includes(i)?' on':'')+'"><span class="no">'+(i+1)+'</span>'+esc(l)+'</span>').join("");
+  document.getElementById("draw").innerHTML = drawSVG(s);
+  document.getElementById("check").innerHTML = (s.final && isSample) ? '<span class="check">'+(s.result===KEY?"Matches the answer key: returns 5 (“capit”).":"Doesn’t match the answer key.")+'</span>' : "";
+
+  const r = document.getElementById("rubric");
+  r.innerHTML = CHUNKS.map(c => '<button class="chunk'+(s.earned.includes(c.id)?' earned':'')+'" data-cp="'+c.id+'"'+(s.cp===c.id?' aria-current="step"':'')+
+    ' aria-label="Jump to '+esc(c.label)+', '+c.pts+' points">'+esc(c.label)+'<span class="pips">'+Array.from({length:c.pts},()=>'<span class="pip"></span>').join("")+'</span></button>').join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => {
+    const id = b.dataset.cp;
+    let idx = steps.findIndex(x => x.cp === id);
+    if(idx < 0) idx = steps.findIndex(x => x.earned.includes(id));
+    if(idx >= 0){ cur = idx; render(); }
+  });
+  const pts = CHUNKS.filter(c => s.earned.includes(c.id)).reduce((a,c) => a+c.pts, 0);
+  document.getElementById("score").textContent = pts+" / 10 pts";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+steps.length;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===steps.length-1;
+}
+
+function load(ws, s){
+  words = ws; str = s; trie = buildTrie(ws); steps = build(); cur = 0;
+  isSample = ws.join(" ")===SAMPLE_WORDS.join(" ") && s===SAMPLE_STR;
+  render();
+}
+function loadFromInputs(){
+  const msg = document.getElementById("msg");
+  const ws = document.getElementById("words").value.trim().split(/[\s,]+/).filter(Boolean);
+  const s = document.getElementById("str").value.trim();
+  if(!ws.length){ msg.className="err"; msg.textContent="Add at least one word (the question promises the trie isn’t empty)."; return; }
+  if(ws.length > 8){ msg.className="err"; msg.textContent="Use 8 words or fewer so the trie fits."; return; }
+  if(!ws.every(w => /^[a-z]{1,10}$/.test(w))){ msg.className="err"; msg.textContent="Words must be lowercase a–z only, up to 10 letters (children[26] only covers a–z)."; return; }
+  if(!/^[a-z]{1,14}$/.test(s)){ msg.className="err"; msg.textContent="str must be 1–14 lowercase letters a–z."; return; }
+  msg.className="ok"; msg.textContent = "Loaded. Stepping through from the start.";
+  load(ws, s);
+}
+
+document.getElementById("nextBtn").onclick = () => {if(cur<steps.length-1){cur++; render();}};
+document.getElementById("backBtn").onclick = () => {if(cur>0){cur--; render();}};
+document.getElementById("startBtn").onclick = () => {cur=0; render();};
+document.getElementById("loadBtn").onclick = loadFromInputs;
+document.querySelectorAll(".own input").forEach(x => x.addEventListener("keydown", e => { if(e.key==="Enter") loadFromInputs(); }));
+document.getElementById("resetBtn").onclick = () => {
+  document.getElementById("words").value = SAMPLE_WORDS.join(" "); document.getElementById("str").value = SAMPLE_STR;
+  document.getElementById("msg").textContent = ""; load(SAMPLE_WORDS, SAMPLE_STR);
+};
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight") document.getElementById("nextBtn").click();
+  if(e.key==="ArrowLeft") document.getElementById("backBtn").click();
+});
+document.getElementById("words").value = SAMPLE_WORDS.join(" ");
+document.getElementById("str").value = SAMPLE_STR;
+load(SAMPLE_WORDS, SAMPLE_STR);
+</script>
+</body>
+</html>
+
+</body></html>

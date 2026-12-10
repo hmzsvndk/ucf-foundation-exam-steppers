@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insert In Order Stepper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the list drawn like the exam's node boxes, with the new node hovering above until it is spliced in
+   PICTURE: list row [data|next] with arrows, temp node above, head/iter pointers below
+   COLOUR and TYPE: land #fbfbf2, sea panel, magenta pointer arrows, green new node, brown for the arrow being replaced; Overpass + Overpass Mono
+   LAYOUT: picture on top, controls + rule, then code | cases, then try your own */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c);--ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.map{background:var(--sea);border-radius:14px;padding:12px;margin-top:16px}
+.bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-weight:600;font-size:14px;padding:0 4px 4px}
+.pill{background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 10px;font-size:13px}
+.scroll{overflow-x:auto}
+svg text{font-family:Overpass,sans-serif}
+.nbox{fill:var(--node);stroke:var(--ink);stroke-width:1.6}
+.nbox.t{stroke:var(--ok);stroke-width:2.6;fill:color-mix(in srgb,var(--ok) 12%,var(--node))}
+.nval{fill:var(--ink);font:600 16px 'Overpass Mono',monospace}
+.route{stroke:var(--ink);stroke-width:1.8;fill:none}
+.route.m{stroke:var(--mag);stroke-width:2.6}
+.route.old{stroke:var(--brown);stroke-dasharray:5 4;opacity:.8}
+.ptr{fill:var(--ink);font-weight:700;font-size:14px}.ptr.i{fill:var(--mag)}
+.cmp{fill:var(--mag);font-weight:600;font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line)}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:920px}
+.trap{margin-top:8px;background:color-mix(in srgb,var(--brown) 14%,transparent);border-left:4px solid var(--brown);border-radius:8px;padding:10px 16px;font-size:15px;max-width:920px}
+.trap:empty{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;margin-top:20px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:19px;margin:0 0 8px}
+.code{background:var(--node);border:1px solid var(--line);border-radius:10px;padding:8px 0;font:13.5px/1.55 'Overpass Mono',monospace;overflow-x:auto}
+.cl{display:grid;grid-template-columns:max-content minmax(70px,1fr);gap:14px;padding:1px 12px;white-space:pre}
+.cl .p{color:var(--mute);text-align:right;font:12px/1.9 Overpass,sans-serif;white-space:nowrap}
+.cl.on{background:color-mix(in srgb,var(--mag) 16%,transparent);box-shadow:inset 4px 0 var(--mag)}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.cases{display:grid;gap:8px}
+.case{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--node)}
+.case b{display:block}.case span{font-size:14px;color:var(--mute)}
+label{font-size:14px;font-weight:600;display:grid;gap:4px}
+input{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:end}
+.row label{flex:1 1 160px}
+.out{margin-top:8px}.ok{color:var(--ok);font-weight:600}.bad{color:var(--brown);font-weight:600}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Linked list: insert in order</h1>
+  <p class="sub">Fall 2011, Part B Q3 (10 pts). Three cases: empty list, new node goes first, or walk iter to the node just before where it belongs.</p>
+
+  <div class="map">
+    <div class="bar"><span id="caseName"></span><span class="pill" id="pts"></span></div>
+    <div class="scroll"><svg id="pic" height="215" role="img" aria-label="Linked list"></svg></div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="trap" id="trap"></div>
+
+  <div class="grid">
+    <div>
+      <h2>Code (grading per section)</h2>
+      <div class="code" id="code"></div>
+      <p class="note">The answer key writes <code>front</code> and <code>num</code>, but the prototype names them <code>head</code> and <code>newvalue</code>. Use the prototype's names, as above.</p>
+    </div>
+    <div>
+      <h2>Load a case</h2>
+      <div class="cases" id="cases"></div>
+    </div>
+  </div>
+
+  <h2 style="margin-top:22px">Try your own</h2>
+  <div class="row">
+    <label>Sorted list (up to 8 values, blank = empty)<input id="lst" value="3 8 12 20"></label>
+    <label>newvalue<input id="nv" value="10" inputmode="numeric"></label>
+    <button id="load" class="pri">Insert</button>
+  </div>
+  <div class="out" id="out"></div>
+</div>
+
+<script>
+{
+/*LOGIC*/
+function sim(L,v){
+  const S=[],marks={};
+  const snap=(o)=>{S.push({temp:false,tNext:undefined,iter:null,linked:false,headT:false,final:null,cmp:null,...o});if(o.mark&&!(o.mark in marks))marks[o.mark]=S.length-1;};
+  snap({line:-1,text:`Start: the list is ${L.length?L.join(' → '):'empty'} and we insert ${v}.`,ph:'Start',pts:''});
+  snap({line:2,temp:true,tNext:'NULL',text:`malloc a new node: temp->data = ${v}, temp->next = NULL. It isn't linked to anything yet.`,ph:'Create node',pts:'2 pts',mark:'make'});
+  if(!L.length){
+    snap({line:6,temp:true,tNext:'NULL',text:'head == NULL: the list is empty, so the new node IS the whole list. return temp.',ph:'Empty list',pts:'2 pts',mark:'empty',trap:'Check head == NULL before ever reading head->data, or you dereference NULL and crash.'});
+    snap({line:-1,final:{L:[v],at:0},text:`Done. The function returns temp: ${v}.`,ph:'Result',pts:'',mark:'end'});
+    return{S,marks,out:[v]};
+  }
+  snap({line:6,temp:true,tNext:'NULL',text:`head != NULL, so the list isn't empty. Keep going.`,ph:'Empty list?',pts:''});
+  if(v<L[0]){
+    snap({line:9,temp:true,tNext:'NULL',cmp:{at:0,t:`${v} < ${L[0]}`},text:`${v} < head->data (${L[0]}), so the new node goes FIRST.`,ph:'Goes first',pts:'2 pts',mark:'first'});
+    snap({line:10,temp:true,tNext:0,text:`temp->next = head: the new node points at the old first node ${L[0]}.`,ph:'Goes first',pts:'2 pts'});
+    snap({line:11,temp:true,tNext:0,headT:true,text:`return temp: the new node is the new front. (The caller must store this return value.)`,ph:'Goes first',pts:'2 pts'});
+    const out=[v,...L];snap({line:-1,final:{L:out,at:0},text:`Done. List: ${out.join(' → ')}.`,ph:'Result',pts:'',mark:'end'});return{S,marks,out};
+  }
+  snap({line:9,temp:true,tNext:'NULL',cmp:{at:0,t:`${v} ≥ ${L[0]}`},text:`${v} is not < ${L[0]}, so it does not go first. We'll have to walk.`,ph:'Goes first?',pts:''});
+  let it=0;
+  snap({line:14,temp:true,tNext:'NULL',iter:0,text:`iter = head. iter always stops on the node that will come right BEFORE the new one.`,ph:'Walk',pts:'2 pts',mark:'walk'});
+  while(true){
+    const nx=it+1<L.length?L[it+1]:null;
+    if(nx!==null&&v>nx){snap({line:15,temp:true,tNext:'NULL',iter:it,cmp:{at:it+1,t:`${v} > ${nx}`},text:`iter->next is ${nx}, not NULL, and ${v} > ${nx}: the new node belongs after ${nx}. Move iter forward.`,ph:'Walk',pts:'2 pts'});
+      it++;snap({line:16,temp:true,tNext:'NULL',iter:it,text:`iter = iter->next → iter is now on ${L[it]}.`,ph:'Walk',pts:'2 pts'});}
+    else{snap({line:15,temp:true,tNext:'NULL',iter:it,cmp:nx===null?null:{at:it+1,t:`${v} ≤ ${nx}`},text:nx===null?`iter->next is NULL: iter is on the last node, so the new node goes at the END. Stop.`:`iter->next is ${nx} and ${v} is not > ${nx}: the new node goes between ${L[it]} and ${nx}. Stop.`,ph:'Walk',pts:'2 pts',mark:'stop'});break;}
+  }
+  const nxi=it+1<L.length?it+1:'NULL';
+  snap({line:18,temp:true,tNext:nxi,iter:it,text:`temp->next = iter->next: the new node points at ${nxi==='NULL'?'NULL (it will be last)':L[nxi]}. Do this FIRST.`,ph:'Relink',pts:'2 pts',mark:'relink',trap:'Order matters: if you do iter->next = temp first, you lose the rest of the list.'});
+  snap({line:19,temp:true,tNext:nxi,iter:it,linked:true,text:`iter->next = temp: ${L[it]} now points at the new node. It's spliced in.`,ph:'Relink',pts:'2 pts'});
+  snap({line:20,temp:true,tNext:nxi,iter:it,linked:true,text:'return head: the front did not change.',ph:'Relink',pts:'2 pts'});
+  const out=[...L.slice(0,it+1),v,...L.slice(it+1)];
+  snap({line:-1,final:{L:out,at:it+1},text:`Done. List: ${out.join(' → ')}.`,ph:'Result',pts:'',mark:'end'});
+  return{S,marks,out};
+}
+/*ENDLOGIC*/
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let L=[3,8,12,20],V=10,R,i=0;
+const CODE=[
+ ['struct node* insertInOrder(struct node* head, int newvalue) {',''],
+ ['    struct node *iter;',''],
+ ['    struct node *temp = (struct node*)malloc(sizeof(struct node));','create · 2'],
+ ['    temp->data = newvalue;','create'],
+ ['    temp->next = NULL;','create'],
+ ['',''],
+ ['    if (head == NULL)','empty · 2'],
+ ['        return temp;','empty'],
+ ['',''],
+ ['    if (temp->data < head->data) {','first · 2'],
+ ['        temp->next = head;','first'],
+ ['        return temp;','first'],
+ ['    }',''],
+ ['',''],
+ ['    iter = head;','iterate · 2'],
+ ['    while (iter->next != NULL && temp->data > iter->next->data)','iterate'],
+ ['        iter = iter->next;','iterate'],
+ ['',''],
+ ['    temp->next = iter->next;','relink · 2'],
+ ['    iter->next = temp;','relink'],
+ ['    return head;','relink'],
+ ['}','']];
+const NW=76,GAP=44,X0=110,Y=124,TY=26;
+const nx=k=>X0+k*(NW+GAP);
+const box=(x,y,v,cls='')=>`<rect class="nbox ${cls}" x="${x}" y="${y}" width="${NW}" height="38" rx="4"/><line x1="${x+46}" y1="${y}" x2="${x+46}" y2="${y+38}" stroke="var(--ink)" stroke-width="1.2" opacity=".6"/><text class="nval" x="${x+23}" y="${y+25}" text-anchor="middle">${esc(v)}</text>`;
+const nul=(x,y)=>`<line x1="${x+50}" y1="${y+34}" x2="${x+72}" y2="${y+4}" stroke="var(--ink)" stroke-width="1.4"/>`;
+function draw(s){
+  const svg=$('pic');let g=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
+  if(s.final){
+    const F=s.final.L,W=Math.max(nx(F.length)+20,340);svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} 215`);
+    g+=`<text class="ptr" x="14" y="${Y+24}">head</text><path class="route" d="M56 ${Y+19}L${nx(0)-3} ${Y+19}" marker-end="url(#ah)"/>`;
+    F.forEach((v,k)=>{g+=box(nx(k),Y,v,k===s.final.at?'t':'');if(k<F.length-1)g+=`<path class="route" d="M${nx(k)+61} ${Y+19}L${nx(k+1)-3} ${Y+19}" marker-end="url(#ah)"/>`;else g+=nul(nx(k),Y);});
+    g+=`<text class="ptr" x="${nx(s.final.at)+NW/2}" y="${Y+66}" text-anchor="middle" fill="var(--ok)" style="fill:var(--ok)">new</text>`;
+    svg.innerHTML=g;return;
+  }
+  const n=L.length,W=Math.max(nx(n)+40,360);svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} 215`);
+  // head pointer
+    g+=`<text class="ptr" x="14" y="${Y+24}">head</text>`;
+  if(n)g+=`<path class="route" d="M56 ${Y+19}L${nx(0)-3} ${Y+19}" marker-end="url(#ah)"/>`;else g+=`<text class="ptr" x="62" y="${Y+24}" style="fill:var(--mag)">= NULL</text>`;
+  L.forEach((v,k)=>{
+    g+=box(nx(k),Y,v);
+    if(k<n-1){const rep=s.linked&&s.iter===k;g+=`<path class="route${rep?' old':''}" d="M${nx(k)+61} ${Y+19}L${nx(k+1)-3} ${Y+19}" marker-end="url(#ah)"/>`;}
+    else if(!(s.linked&&s.iter===k))g+=nul(nx(k),Y);
+  });
+  if(s.linked&&s.iter===n-1)g+=`<line x1="${nx(n-1)+50}" y1="${Y+34}" x2="${nx(n-1)+72}" y2="${Y+4}" stroke="var(--brown)" stroke-width="1.4" stroke-dasharray="3 3"/>`;
+  if(s.cmp){const x=nx(s.cmp.at)+NW/2;g+=`<text class="cmp" x="${x}" y="${Y-10}" text-anchor="middle">${esc(s.cmp.t)}</text>`;}
+  if(s.iter!==null){const x=nx(s.iter)+NW/2;g+=`<path d="M${x} ${Y+80}L${x} ${Y+44}" stroke="var(--mag)" stroke-width="2" marker-end="url(#ah)"/><text class="ptr i" x="${x}" y="${Y+96}" text-anchor="middle">iter</text>`;}
+  if(s.temp){
+    let tx=s.iter!==null?nx(s.iter)+(NW+GAP)/2+8:nx(0)+14;
+    if(tx<64)tx=64;
+    g+=box(tx,TY,V,'t')+`<text class="ptr" x="${tx-8}" y="${TY+24}" text-anchor="end" style="fill:var(--ok)">temp</text>`;
+    if(s.tNext==='NULL')g+=nul(tx,TY);
+    else{const t=nx(s.tNext);g+=`<path class="route m" d="M${tx+61} ${TY+19}C${tx+90} ${TY+19} ${t+20} ${TY+40} ${t+24} ${Y-3}" marker-end="url(#ah)"/>`;}
+    if(s.linked){const x=nx(s.iter);g+=`<path class="route m" d="M${x+61} ${Y+12}C${x+80} ${Y-10} ${tx-10} ${TY+50} ${tx+12} ${TY+41}" marker-end="url(#ah)"/>`;}
+    if(s.headT)g+=`<text class="cmp" x="${tx+NW+12}" y="${TY+24}">← returned: the new front</text>`;
+  }
+  svg.innerHTML=g;
+}
+function render(){
+  const s=R.S[i];draw(s);
+  $('caseName').textContent=s.ph;$('pts').textContent=s.pts||'';$('pts').style.visibility=s.pts?'visible':'hidden';
+  $('explain').textContent=s.text;$('trap').textContent=s.trap||'';
+  $('count').textContent=`Step ${i+1} / ${R.S.length}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===R.S.length-1;
+  $('code').innerHTML=CODE.map((c,k)=>`<div class="cl${k===s.line?' on':''}"><span>${esc(c[0])||' '}</span><span class="p">${c[1].includes('·')?esc(c[1])+' pts':''}</span></div>`).join('');
+  const M=R.marks,J=[['Start',0],['Create node',M.make],['Empty list',M.empty],['Goes first',M.first],['Start walk',M.walk],['Stop walking',M.stop],['Relink',M.relink],['Result',M.end]].filter(([,k])=>k!=null);
+  $('jumps').innerHTML=J.map(([l,k])=>`<button data-j="${k}" class="${k===i?'cur':''}">${l}</button>`).join('');
+}
+const CASES=[['Empty list','head is NULL',[],5],['Goes first','new value is smallest',[3,8,12,20],1],['Middle','walk, then splice',[3,8,12,20],10],['At the end','iter stops on last node',[3,8,12,20],25],['Duplicate','equal value goes before its twin',[3,8,12,20],12]];
+$('cases').innerHTML=CASES.map(([t,d],k)=>`<button class="case" data-c="${k}" style="text-align:left;min-height:56px"><b>${t}</b><span>${d}</span></button>`).join('');
+function load(){
+  const raw=$('lst').value.trim()?$('lst').value.trim().split(/[\s,]+/).map(Number):[];
+  if(raw.some(x=>!Number.isFinite(x))){$('out').innerHTML='<span class="bad">List values must be numbers.</span>';return;}
+  const v=+$('nv').value;if(!Number.isFinite(v)){$('out').innerHTML='<span class="bad">newvalue must be a number.</span>';return;}
+  const sorted=raw.slice(0,8).sort((a,b)=>a-b);
+  L=sorted;V=v;R=sim(L,V);i=0;render();
+  const exp=[...L,V].sort((a,b)=>a-b).join(' → ');
+  $('out').innerHTML=(raw.join()!==sorted.join()||raw.length>8?'The function assumes a sorted list, so the input was sorted (max 8). ':'')+`Result: ${esc(R.out.join(' → '))} <span class="${R.out.join(' → ')===exp?'ok':'bad'}">${R.out.join(' → ')===exp?'✓ still sorted':'✗'}</span>`;
+}
+$('cases').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=CASES[+b.dataset.c];$('lst').value=c[2].join(' ');$('nv').value=c[3];load();};
+$('nextb').onclick=()=>{if(i<R.S.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('load').onclick=load;for(const id of ['lst','nv'])$(id).onkeydown=e=>{if(e.key==='Enter')load();};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+load();
+}
+</script>
+</body>
+</html>

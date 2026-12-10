@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive LIS Stepper — FE Fall 2019 B1</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#d9d6cc;
+    --accent:#2f5bd3; --accentSoft:#e3eafc; --hl:#ffe58a; --warn:#d9822b; --bad:#c8372d;
+    --badSoft:#f8d9d6; --good:#2e8b57; --goodSoft:#d7f0e0; --codebg:#f1efe8; --activeLine:#fff1b8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#232326; --ink:#ecebe6; --muted:#a19f97; --line:#3a3a3e;
+      --accent:#7d9cff; --accentSoft:#2a3354; --hl:#7a6420; --warn:#e79a4c; --bad:#ff6b5e;
+      --badSoft:#4a2421; --good:#5fc48a; --goodSoft:#1f3d2b; --codebg:#1e1e21; --activeLine:#4a3f17;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:16px 12px 40px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;margin-left:auto}
+  .jumps{display:flex;flex-wrap:wrap;gap:6px}
+  .jumps button{font-size:12px;padding:4px 8px}
+  .jumps button.on{background:var(--accentSoft);border-color:var(--accent)}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .idea{font-size:14px;margin:0;padding-left:18px}
+  .idea li{margin:2px 0}
+  .idea code,.explain code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--codebg);padding:0 4px;border-radius:4px}
+  pre.code{margin:0;background:var(--codebg);border-radius:8px;padding:6px 0;overflow-x:auto;
+    font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .ln{display:flex;padding:0 8px;white-space:pre}
+  .ln .n{color:var(--muted);width:22px;flex:none;user-select:none}
+  .ln .t{flex:1}
+  .ln .p{flex:none;font-size:10.5px;font-weight:700;color:#fff;background:var(--bad);border-radius:8px;min-width:16px;
+    text-align:center;margin:2px 0 2px 6px;line-height:15px;height:15px}
+  .ln .p:empty{background:none}
+  .ln.on{background:var(--activeLine)}
+  .explain{font-size:15px;min-height:66px}
+  .explain b{color:var(--accent)}
+  .explain .calc{font:700 14px ui-monospace,Menlo,Consolas,monospace;background:var(--codebg);padding:1px 5px;border-radius:5px}
+  .explain .pt{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
+  .explain .ok{color:var(--good);font-weight:700}
+  .explain .no{color:var(--bad);font-weight:700}
+  /* array */
+  .arr{display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end}
+  .cell{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:38px}
+  .cell .bx{width:38px;height:34px;border:1.5px solid var(--ink);border-radius:4px;display:flex;align-items:center;justify-content:center;
+    font:700 16px ui-monospace,Menlo,Consolas,monospace}
+  .cell .ix{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
+  .cell .tg{font:700 10.5px -apple-system,sans-serif;height:14px}
+  .cell.out .bx{opacity:.3;border-style:dashed}
+  .cell.big .bx{color:var(--bad);background:var(--badSoft)}
+  .cell.k .bx{outline:3px solid var(--accent);outline-offset:1px}
+  .cell.take .bx{background:var(--goodSoft);border-color:var(--good)}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;font:13px ui-monospace,Menlo,Consolas,monospace;margin-top:8px}
+  .meta span{border:1px solid var(--line);border-radius:6px;padding:1px 8px;background:var(--codebg)}
+  /* call tree */
+  .tree{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+  .row{display:flex;align-items:center;white-space:nowrap;padding:1px 4px;border-radius:5px}
+  .row.cur{background:var(--hl)}
+  .guide{display:inline-block;width:16px;align-self:stretch;border-left:1px solid var(--line);margin-left:6px}
+  .role{font:700 10.5px -apple-system,sans-serif;border-radius:4px;padding:0 5px;margin-right:5px;text-transform:uppercase}
+  .role.nt{background:var(--codebg);color:var(--muted);border:1px solid var(--line)}
+  .role.tk{background:var(--goodSoft);color:var(--good);border:1px solid var(--good)}
+  .role.rt{background:var(--accentSoft);color:var(--accent);border:1px solid var(--accent)}
+  .res{font-weight:700;color:var(--good);margin-left:6px}
+  .pend{color:var(--muted);margin-left:6px}
+  .skip{color:var(--bad)}
+  .fold{color:var(--muted);margin-left:4px;font-size:11.5px}
+  .opts{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input[type=text]{width:100%;font:13px ui-monospace,Menlo,Consolas,monospace;padding:7px 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--codebg);color:var(--ink)}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Recursive LIS — step by step</h1>
+  <p class="sub">FE Fall 2019, Algorithms &amp; Analysis Part B, Q1 (DSN, 10 pts) · lis(values, k, max) = longest increasing subsequence of values[0..k] with every value ≤ max</p>
+
+  <div class="card">
+    <div class="label">The idea</div>
+    <ul class="idea">
+      <li>Look only at the <b>last</b> element, <code>values[k]</code>. Either it's not in the subsequence, or it is.</li>
+      <li><b>Don't take it:</b> solve the rest with the same max → <code>lis(values, k-1, max)</code>.</li>
+      <li><b>Take it</b> (only if <code>values[k] &lt;= max</code>): everything before it must be <b>strictly smaller</b>, so the new max is <code>values[k]-1</code>. Add 1 for the element you took.</li>
+      <li>Return the bigger of the two.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="label">Jump to exam checkpoint</div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="play">▶ Play</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Exam answer (red = rubric points, 10 total)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="explain" id="explain"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">What the current call can see</div>
+    <div class="arr" id="arr"></div>
+    <div class="meta" id="meta"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Call tree (indented = called by the line above)</div>
+    <label class="opts"><input type="checkbox" id="fold" checked> fold finished calls into one line</label>
+    <div class="tree" id="tree"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <input type="text" id="custom" spellcheck="false">
+    <div class="hint">Up to 8 integers. The first call is <code>lis(values, n-1, INT_MAX)</code> (shown as ∞). Each element doubles the number of calls, so 8 numbers means a few hundred steps — use Play or the jump buttons.</div>
+    <div class="controls"><button id="load" class="primary">Load</button><button id="small">Small example</button><button id="exam">Exam's sequence</button></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "int lis(int* values, int k, int max) {",
+  "  if (k == 0) return values[0] <= max;",
+  "  int notake = lis(values, k-1, max);",
+  "  int take = 0;",
+  "  if (values[k] <= max)",
+  "    take = 1 + lis(values, k-1, values[k]-1);",
+  "  if (take > notake)",
+  "    return take;",
+  "  return notake;",
+  "}"
+];
+const PTS = {2:"3",3:"2",5:"1",6:"3",7:"1"};
+const SMALL = "2 5 3 4", EXAMSEQ = "2 9 4 3 7 5 6 8";
+const INF = 2147483647;
+let V, steps, cur = 0, timer = null, fold = true, nodes;
+
+const mx = m => m >= INF ? "∞" : String(m);
+
+function build(vals){
+  nodes = [];                // call nodes {id, parent, role, k, max, depth, result, kids:[], note}
+  const out = [], stack = [], seen = {};
+  const snap = (lines, text, o={}) => {
+    let tag = o.tag || null;
+    if (tag && seen[tag]) tag = null;
+    if (tag) seen[tag] = 1;
+    const top = stack[stack.length-1];
+    out.push({lines:[].concat(lines), text, tag, cur: top ? top.id : null,
+      view: top ? {k: top.k, max: top.max, take: o.take ?? null} : null,
+      nodes: nodes.map(n => ({...n, kids: n.kids.slice()}))});
+  };
+  function call(k, max, role, parent){
+    const n = {id: nodes.length, parent: parent ? parent.id : null, role, k, max, depth: parent ? parent.depth + 1 : 0,
+      result: null, kids: [], note: null};
+    nodes.push(n); if (parent) parent.kids.push(n.id);
+    stack.push(n);
+    if (k === 0){
+      const r = vals[0] <= max ? 1 : 0;
+      n.result = r;
+      snap(2, `<b>Base case</b> k = 0: only values[0] = ${vals[0]} is left. <span class="calc">${vals[0]} &lt;= ${mx(max)}</span> is ${r ? "true → return 1 (take it)" : "false → return 0 (too big)"}. In C, a comparison is already 1 or 0.<span class="pt">3 pts</span>`, {tag:"base", take: r ? 0 : null});
+      stack.pop(); return r;
+    }
+    snap(2, `lis(k=${k}, max=${mx(max)}): k ≠ 0, so this isn't the base case. Decide about values[${k}] = ${vals[k]}.`);
+    snap(3, `<b>Don't take</b> values[${k}] = ${vals[k]}: solve values[0..${k-1}] with the <b>same</b> max (${mx(max)}).<span class="pt">2 pts</span>`, {tag:"notake"});
+    const nt = call(k-1, max, "notake", n);
+    snap(3, `Back in lis(k=${k}, max=${mx(max)}): <b>notake = ${nt}</b>.`);
+    snap(4, `take starts at 0 — it stays 0 if values[${k}] can't be used.`);
+    if (vals[k] <= max){
+      snap(5, `<span class="calc">values[${k}] = ${vals[k]} &lt;= ${mx(max)}</span> → <span class="ok">we may take it.</span><span class="pt">1 pt</span>`, {tag:"check", take:k});
+      snap(6, `<b>Take</b> ${vals[k]}: everything before it must be smaller, so the new max is <span class="calc">${vals[k]}−1 = ${vals[k]-1}</span>. Recurse on values[0..${k-1}], then add 1 for ${vals[k]}.<span class="pt">3 pts</span>`, {tag:"take", take:k});
+      const t = call(k-1, vals[k]-1, "take", n);
+      snap(6, `Back in lis(k=${k}, max=${mx(max)}): <b>take = 1 + ${t} = ${t+1}</b>.`, {take:k});
+      var take = t + 1;
+    } else {
+      n.note = `values[${k}]=${vals[k]} > ${mx(max)} → can't take`;
+      snap(5, `<span class="calc">values[${k}] = ${vals[k]} &gt; ${mx(max)}</span> → <span class="no">too big, can't take it.</span> take stays 0.`, {tag:"check"});
+      var take = 0;
+    }
+    const r = take > nt ? take : nt;
+    n.result = r;
+    snap(take > nt ? [7,8] : [7,9], `Return the bigger one: take = ${take}, notake = ${nt} → <b>return ${r}</b>.<span class="pt">1 pt</span>`, {tag:"max"});
+    stack.pop(); return r;
+  }
+  const n = vals.length;
+  out.push({lines:[], text:`Start: <b>lis(values, ${n-1}, INT_MAX)</b> — look at all of values[0..${n-1}], no limit on the max.`, tag:null, cur:null, view:{k:n-1, max:INF, take:null}, nodes:[]});
+  const ans = call(n-1, INF, "root", null);
+  out.push({lines:[], text:`Done. The longest increasing subsequence of ${vals.join(", ")} has length <b>${ans}</b>. That took <b>${nodes.length}</b> calls. Each element can double the number of calls, so the worst case is O(2ⁿ).`, tag:"done", cur:null, view:null, nodes: nodes.map(x => ({...x, kids:x.kids.slice()}))});
+  return out;
+}
+
+function renderCode(s){
+  document.getElementById("code").innerHTML = CODE.map((t,i) => {
+    const n = i+1;
+    return `<div class="ln${s.lines.includes(n)?" on":""}"><span class="n">${n}</span><span class="t">${t.replace(/</g,"&lt;")}</span><span class="p">${PTS[n]||""}</span></div>`;
+  }).join("");
+}
+function renderArr(s){
+  const v = s.view;
+  document.getElementById("arr").innerHTML = V.map((x, i) => {
+    let cls = "", tg = "";
+    if (v){
+      if (i > v.k){ cls = " out"; }
+      else {
+        if (i === v.k){ cls += " k"; tg = "k"; }
+        if (x > v.max){ cls += " big"; tg = tg ? tg + " · >max" : ">max"; }
+        if (v.take === i){ cls += " take"; tg = "take"; }
+      }
+    }
+    return `<div class="cell${cls}"><div class="tg" style="color:${cls.includes("big")?"var(--bad)":cls.includes("take")?"var(--good)":"var(--accent)"}">${tg}</div><div class="bx">${x}</div><div class="ix">${i}</div></div>`;
+  }).join("");
+  document.getElementById("meta").innerHTML = v ? `<span>k = ${v.k}</span><span>max = ${mx(v.max)}</span><span>calls so far: ${s.nodes.length}</span>` : `<span>calls: ${s.nodes.length}</span>`;
+}
+function renderTree(s){
+  const N = s.nodes, box = document.getElementById("tree");
+  if (!N.length){ box.innerHTML = `<div class="row" style="color:var(--muted)">(no calls yet)</div>`; return; }
+  const curPath = new Set(); let c = s.cur; while (c !== null && c !== undefined){ curPath.add(c); c = N[c].parent; }
+  let h = "";
+  (function walk(id){
+    const n = N[id];
+    const guides = Array(n.depth).fill('<span class="guide"></span>').join("");
+    const role = n.role === "root" ? `<span class="role rt">call</span>` : n.role === "notake" ? `<span class="role nt">no take</span>` : `<span class="role tk">take</span>`;
+    const res = n.result === null ? `<span class="pend">…</span>` : `<span class="res">= ${n.result}</span>`;
+    const folded = fold && n.result !== null && n.kids.length && !curPath.has(id);
+    h += `<div class="row${s.cur === id ? " cur" : ""}">${guides}${role}lis(k=${n.k}, max=${mx(n.max)})${res}${folded ? `<span class="fold">▸ ${countSub(N, id)-1} call${countSub(N, id)-1===1?"":"s"} inside</span>` : ""}</div>`;
+    if (folded) return;
+    n.kids.forEach(walk);
+    if (n.note && !(n.kids.length < 2 && n.result === null && false)){
+      // show "can't take" note once the notake child exists
+      if (n.kids.length >= 1) h += `<div class="row">${Array(n.depth+1).fill('<span class="guide"></span>').join("")}<span class="skip">${n.note}</span></div>`;
+    }
+  })(0);
+  box.innerHTML = h;
+  const curRow = box.querySelector(".row.cur");
+  if (curRow) curRow.scrollIntoView({block:"nearest", inline:"nearest"});
+}
+function countSub(N, id){ return 1 + N[id].kids.reduce((a, k) => a + countSub(N, k), 0); }
+
+function render(){
+  const s = steps[cur];
+  renderCode(s);
+  document.getElementById("explain").innerHTML = s.text;
+  renderArr(s); renderTree(s);
+  document.getElementById("count").textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("first").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("on", s.tag === b.dataset.tag));
+}
+function buildJumps(){
+  const list = [["notake","no-take call"],["base","base case"],["check","can we take?"],["take","take call (new max)"],["max","return the max"],["done","done"]];
+  const j = document.getElementById("jumps"); j.innerHTML = "";
+  for (const [tag, label] of list){
+    const idx = steps.findIndex(s => s.tag === tag);
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.tag = tag; b.disabled = idx === -1;
+    b.onclick = () => { stop(); cur = idx; render(); };
+    j.appendChild(b);
+  }
+}
+function load(str){
+  const toks = str.trim().split(/[\s,]+/).filter(Boolean);
+  if (!toks.length) throw "Type some integers.";
+  if (toks.length > 8) throw "Use at most 8 numbers.";
+  if (toks.some(t => !/^-?\d{1,6}$/.test(t))) throw "Values must be integers.";
+  V = toks.map(Number);
+  steps = build(V); cur = 0; buildJumps(); render();
+}
+function stop(){ if (timer){ clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; } }
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+document.getElementById("next").onclick = () => { stop(); go(1); };
+document.getElementById("back").onclick = () => { stop(); go(-1); };
+document.getElementById("first").onclick = () => { stop(); cur = 0; render(); };
+document.getElementById("play").onclick = () => {
+  if (timer){ stop(); return; }
+  if (cur === steps.length-1) cur = 0;
+  document.getElementById("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (cur >= steps.length-1){ stop(); return; } go(1); }, steps.length > 150 ? 250 : 800);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight"){ stop(); go(1); }
+  if (e.key === "ArrowLeft"){ stop(); go(-1); }
+});
+document.getElementById("fold").onchange = e => { fold = e.target.checked; render(); };
+const inp = document.getElementById("custom");
+const doLoad = s => { stop(); inp.value = s; try { load(s); document.getElementById("err").textContent = ""; } catch(e){ document.getElementById("err").textContent = e; } };
+document.getElementById("load").onclick = () => doLoad(inp.value);
+inp.addEventListener("keydown", e => { if (e.key === "Enter") doLoad(inp.value); });
+document.getElementById("small").onclick = () => doLoad(SMALL);
+document.getElementById("exam").onclick = () => doLoad(EXAMSEQ);
+doLoad(SMALL);
+</script>
+</body>
+</html>

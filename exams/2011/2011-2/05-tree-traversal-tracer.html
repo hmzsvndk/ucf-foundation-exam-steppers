@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Traversal Tracer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper precise
+   IDEA: the pencil trick: trace a line around the tree; left side = preorder, underneath = inorder, right side = postorder
+   PICTURE: the exam's grey-circle tree with the pencil line drawn around it and three flag dots per node
+   COLOUR and TYPE: exam-blue band, paper white; blue = pre, ochre = in, teal = post; IBM Plex Sans + Mono
+   LAYOUT: tree + three answer lines + explanation + controls left; the trick, call stack, your own tree right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#3a3f4c);--node:light-dark(#e4e4e0,#2c3039);
+--pre:light-dark(#1f5fd6,#78a3ff);--in:light-dark(#a86a00,#f0b440);--post:light-dark(#0e7f80,#3cc8c4);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#d9f1e3,#163826);--bad:light-dark(#c5302a,#ff6c63);
+--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 0;color:#c9d6f2;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.presets span{color:var(--mut);font-size:14px;margin-right:4px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--pre)}button:focus-visible,input:focus-visible{outline:3px solid var(--pre);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--pre);border-color:var(--pre);color:#fff}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.side{display:grid;gap:16px}
+#tree svg{width:100%;height:auto;display:block;margin:0 auto}
+.ed{stroke:var(--mut);stroke-width:1.6}
+.nd circle{fill:var(--node);stroke:var(--ink);stroke-width:1.6}
+.nd text{font:600 15px "IBM Plex Sans",sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.nd.cur circle.c{stroke-width:3.5}
+.tour{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:4 4}
+.done{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.pen{fill:var(--ink)}
+.dot{stroke-width:2;fill:var(--card)}
+.d1{stroke:var(--pre)}.d2{stroke:var(--in)}.d3{stroke:var(--post)}
+.d1.f{fill:var(--pre)}.d2.f{fill:var(--in)}.d3.f{fill:var(--post)}
+.answers{margin-top:12px;display:grid;gap:8px}
+.ans{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:baseline}
+.ans b{font-size:15px}
+.ans .v{font:600 16px "IBM Plex Mono",monospace;display:flex;flex-wrap:wrap;gap:2px 8px;border-bottom:1.5px solid var(--ink);padding-bottom:2px}
+.ans .v span.new{background:var(--hl);outline:2px solid currentColor;border-radius:4px;padding:0 3px}
+.ans .v i{color:var(--line);font-style:normal}
+.ans.p b{color:var(--pre)}.ans.i b{color:var(--in)}.ans.o b{color:var(--post)}
+.ans .ok{color:var(--ok);font:600 13px "IBM Plex Sans";margin-left:auto}
+@media(max-width:520px){.ans{grid-template-columns:minmax(0,1fr)}}
+.why{margin-top:14px;min-height:120px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--pre);min-height:44px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;padding:0 12px}
+.trick{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px}
+.trick li{display:flex;gap:10px;align-items:baseline}
+.trick i{flex:none;width:14px;height:14px;border-radius:50%;display:inline-block;transform:translateY(2px)}
+.stack{font:15px "IBM Plex Mono",monospace;margin:0}
+input{display:block;width:100%;font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+label{font-size:14px;font-weight:600}
+.err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:1em}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Preorder, inorder, postorder: one pencil trace</h1>
+  <p>FE Summer 2011 · Part A, Q5 · Binary Tree Traversals (10 pts) — all three answers from one walk around the tree</p>
+</header>
+<div class="wrap">
+  <div class="presets" id="presets"><span>Examples:</span></div>
+  <div class="main">
+    <div>
+      <section class="card">
+        <div id="tree"></div>
+        <div class="answers" id="answers"></div>
+      </section>
+      <section class="card why" aria-live="polite">
+        <p class="msg" id="msg"></p>
+        <p class="rule" id="rule"></p>
+      </section>
+      <div class="ctl">
+        <button id="first" aria-label="First step">⏮</button>
+        <button id="back">◀ Back</button>
+        <button id="next" class="on">Next ▶</button>
+        <span class="cnt" id="cnt"></span>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+    <div class="side">
+      <section class="card">
+        <h2>The trick</h2>
+        <ul class="trick">
+          <li><i style="background:var(--ink)"></i><span>Start left of the root and trace counter-clockwise around the whole tree, hugging every node.</span></li>
+          <li><i style="background:var(--pre)"></i><span><b>Preorder</b>: write a node when you pass its <b>left side</b> (1st visit).</span></li>
+          <li><i style="background:var(--in)"></i><span><b>Inorder</b>: write it when you pass <b>underneath</b> (2nd visit).</span></li>
+          <li><i style="background:var(--post)"></i><span><b>Postorder</b>: write it when you pass its <b>right side</b> (3rd visit).</span></li>
+        </ul>
+        <p class="note">Quick checks: preorder starts with the root, postorder ends with it, and in inorder the root splits its left subtree from its right. This tree is not a BST, so inorder is not sorted.</p>
+      </section>
+      <section class="card">
+        <h2>Recursion stack (root → current)</h2>
+        <p class="stack" id="stack"></p>
+      </section>
+      <section class="card">
+        <h2>Try your own tree</h2>
+        <form id="form">
+          <label>Level order, left to right, _ for an empty spot<input id="src" autocomplete="off" spellcheck="false"></label>
+          <div class="ctl" style="margin-top:8px"><button class="on" type="submit">Trace it</button></div>
+        </form>
+        <p class="err" id="err"></p>
+        <p class="note">The exam tree is 48,12,21,24,77,92,_,_,56,62,_,_,37. Up to 15 nodes, 5 levels.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const EXAM='48,12,21,24,77,92,_,_,56,62,_,_,37';
+const KEY={pre:'48 12 24 56 77 62 21 92 37',in:'24 56 12 62 77 48 92 37 21',post:'56 24 62 77 12 37 92 21 48'};
+const PRESETS=[{name:'Exam tree',src:EXAM},{name:'Another tree',src:'7,3,9,1,5,_,11,_,2,4'},{name:'Lopsided',src:'5,4,_,3,_,2,_,1'}];
+const NAMES={1:['pre','Preorder','its left side','root, left, right: write a node the <b>first</b> time you reach it.'],2:['in','Inorder','underneath it','left, root, right: write a node after its whole <b>left</b> subtree is done.'],3:['post','Postorder','its right side','left, right, root: write a node only after <b>both</b> subtrees are done.']};
+let steps=[],cur=0,geo=null,isExam=true,total=0;
+
+function parse(str){
+  const t=str.split(/[\s,]+/).filter(Boolean),isNul=x=>/^(_|null|n|x|#|-)$/i.test(x);
+  for(const x of t) if(!isNul(x)&&!/^-?\d{1,4}$/.test(x)) throw `"${x}" isn't a number or _`;
+  if(!t.length||isNul(t[0])) throw 'The tree needs at least a root';
+  let c=0;const mk=v=>{c++;return {v:parseInt(v,10),l:null,r:null}};
+  const root=mk(t[0]),q=[root];let i=1;
+  while(q.length&&i<t.length){const n=q.shift();
+    if(i<t.length){if(!isNul(t[i])){n.l=mk(t[i]);q.push(n.l)}i++}
+    if(i<t.length){if(!isNul(t[i])){n.r=mk(t[i]);q.push(n.r)}i++}}
+  if(c>15) throw 'Keep it to 15 nodes or fewer';
+  const d=n=>n?1+Math.max(d(n.l),d(n.r)):0;if(d(root)>5) throw 'Keep it to 5 levels or fewer';
+  return root;
+}
+function build(root){
+  // layout: in-order x, depth y
+  let x=0,D=0;const sw=58,lh=74,pad=40,R=27;
+  (function go(n,d){if(!n)return;D=Math.max(D,d);go(n.l,d+1);n.x=x++*sw+sw/2+30;n.y=pad+d*lh;go(n.r,d+1)})(root,0);
+  const W=x*sw+60,H=D*lh+pad*2;
+  const L=n=>[n.x-R,n.y],B=n=>[n.x,n.y+R],Rt=n=>[n.x+R,n.y];
+  const segs=[],S=[],out={pre:[],in:[],post:[]},stack=[];
+  const arc=p=>segs.push(`A${R} ${R} 0 0 0 ${p[0]} ${p[1]}`),line=p=>segs.push(`L${p[0]} ${p[1]}`);
+  const snap=(n,v)=>{const k=NAMES[v][0];out[k].push(n.v);
+    S.push({n,v,seg:segs.length,pen:v===1?L(n):v===2?B(n):Rt(n),out:{pre:out.pre.slice(),in:out.in.slice(),post:out.post.slice()},stack:stack.map(s=>s.v),done:out[k].length})};
+  (function walk(n){
+    stack.push(n);snap(n,1);
+    if(n.l){line(L(n.l));walk(n.l);line(B(n))}else arc(B(n));
+    snap(n,2);
+    if(n.r){line(L(n.r));walk(n.r);line(Rt(n))}else arc(Rt(n));
+    snap(n,3);stack.pop();
+  })(root);
+  const nodes=[];(function g(n){if(!n)return;nodes.push(n);g(n.l);g(n.r)})(root);
+  return {S,segs,start:L(root),W,H,nodes,R};
+}
+function svg(st){
+  const g=geo,R=g.R,d0=`M${g.start[0]} ${g.start[1]}`;
+  const done=st?d0+' '+g.segs.slice(0,st.seg).join(' '):'';
+  const vis=new Map();if(st) for(let k=1;k<=cur;k++){const s=steps[k];if(s.n){const a=vis.get(s.n)||new Set();a.add(s.v);vis.set(s.n,a)}}
+  let e='',n='';
+  for(const m of g.nodes) for(const c of [m.l,m.r]) if(c) e+=`<line class="ed" x1="${m.x}" y1="${m.y}" x2="${c.x}" y2="${c.y}"/>`;
+  for(const m of g.nodes){
+    const a=vis.get(m)||new Set(),isCur=!!(st&&st.n===m);
+    n+=`<g class="nd${isCur?' cur':''}" transform="translate(${m.x},${m.y})"><circle class="c" r="18" style="${isCur?`stroke:var(--${NAMES[st.v][0]})`:''}"/><text>${Number(m.v)}</text>`+
+      `<circle class="dot d1${a.has(1)?' f':''}" cx="${-R}" cy="0" r="5"/><circle class="dot d2${a.has(2)?' f':''}" cx="0" cy="${R}" r="5"/><circle class="dot d3${a.has(3)?' f':''}" cx="${R}" cy="0" r="5"/></g>`;
+  }
+  const full=d0+' '+g.segs.join(' ');
+  const pen=st&&st.pen?`<circle class="pen" cx="${st.pen[0]}" cy="${st.pen[1]}" r="6.5"/>`:'';
+  return `<svg viewBox="0 0 ${g.W} ${g.H}" style="max-width:${Math.round(g.W*1.3)}px" role="img" aria-label="tree with traversal trace"><path class="tour" d="${full}"/>${done?`<path class="done" d="${done}"/>`:''}${e}${n}${pen}</svg>`;
+}
+function render(){
+  const s=steps[cur];
+  $('tree').innerHTML=svg(s.seg!==undefined?s:null);
+  const o=s.out||{pre:[],in:[],post:[]};
+  $('answers').innerHTML=[['pre','p','Preorder'],['in','i','Inorder'],['post','o','Postorder']].map(([k,c,l])=>{
+    const vals=o[k],isNew=s.n&&NAMES[s.v][0]===k;
+    const cells=vals.map((v,j)=>`<span class="${isNew&&j===vals.length-1?'new':''}" style="${isNew&&j===vals.length-1?`color:var(--${k})`:''}">${v}${j<total-1?',':''}</span>`).join('')+Array.from({length:total-vals.length},()=>'<i>__</i>').join('');
+    const ok=isExam&&vals.length===total?(vals.join(' ')===KEY[k]?'<span class="ok">✓ matches key</span>':'<span class="ok" style="color:var(--bad)">✗ differs from key</span>'):'';
+    return `<div class="ans ${c}"><b>${l}:</b><div class="v">${cells}${ok}</div></div>`}).join('');
+  $('msg').innerHTML=s.msg;$('rule').innerHTML=s.rule;
+  $('stack').textContent=s.stack&&s.stack.length?s.stack.join(' → '):'(empty)';
+  $('cnt').textContent=`Step ${cur+1} / ${steps.length}`;$('scrub').value=cur;
+  $('back').disabled=$('first').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+}
+function load(src,pi){
+  let root;try{root=parse(src)}catch(e){$('err').textContent=String(e);return}
+  $('err').textContent='';$('src').value=src;
+  isExam=src.replace(/\s/g,'')===EXAM;
+  geo=build(root);total=geo.nodes.length;
+  steps=[{msg:'Put your pencil just left of the root. You will go around the whole tree once, counter-clockwise.',rule:'Each node gets passed three times: on its left, underneath it, and on its right. Each pass feeds one traversal.',stack:[]}];
+  for(const s of geo.S){
+    const [k,name,side,why]=NAMES[s.n?s.v:1];
+    const v=s.v,nm=s.n.v;
+    let m=`${v===1?'First':v===2?'Second':'Third'} visit to <b>${nm}</b>, passing ${side}`;
+    if(v===2) m+=s.n.l?` (its left subtree is finished)`:` (it has no left child)`;
+    if(v===3) m+=s.n.r?` (its right subtree is finished)`:` (it has no right child)`;
+    m+=` → <b style="color:var(--${k})">${name}</b> writes ${nm}.`;
+    steps.push(Object.assign({},s,{msg:m,rule:`<b>${name}</b> = ${why}`,tag:s.done===total?k:null}));
+  }
+  steps.push(Object.assign({},geo.S[geo.S.length-1],{n:null,pen:null,tag:'final',msg:'Back where you started. All three traversals are complete.',rule:isExam?'<b>Grading:</b> preorder 3 pts, inorder 4 pts, postorder 3 pts. Label them correctly: swapped names cost 3 points.':'Check: preorder starts with the root, postorder ends with it.'}));
+  cur=0;$('scrub').max=steps.length-1;
+  document.querySelectorAll('#presets button').forEach((x,i)=>x.classList.toggle('on',i===pi));
+  const J=[['pre','Preorder complete'+(isExam?' (3 pts)':'')],['in','Inorder complete'+(isExam?' (4 pts)':'')],['post','Postorder complete'+(isExam?' (3 pts)':'')]];
+  $('jumps').innerHTML=J.map(([t,l])=>`<button data-k="${steps.findIndex(s=>s.tag===t)}">${l}</button>`).join('');
+  render();
+}
+$('presets').insertAdjacentHTML('beforeend',PRESETS.map((p,i)=>`<button data-i="${i}">${p.name}</button>`).join(''));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b) load(PRESETS[+b.dataset.i].src,+b.dataset.i)});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.k;render()}});
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('first').onclick=()=>{cur=0;render()};
+$('scrub').oninput=e=>{cur=+e.target.value;render()};
+$('form').addEventListener('submit',e=>{e.preventDefault();load($('src').value.trim(),-1)});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}
+});
+load(EXAM,0);
+}
+</script>
+</body>
+</html>

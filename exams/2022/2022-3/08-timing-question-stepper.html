@@ -1,0 +1,422 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timing Question Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --pop:#C2561A; --pop-soft:#FBE6D6;
+  --hl:#FFE9A8; --bad:#9A2F2F; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --pop:#F2A365; --pop-soft:#3A2617;
+    --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --pop:#F2A365; --pop-soft:#3A2617;
+  --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+
+.given{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.given span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.88rem}
+.given b{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:6px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:96px;text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.chunk .pips{display:flex;gap:3px;margin-top:4px}
+.chunk .pip{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk[aria-current="step"]{border-color:var(--ink)}
+.chunk:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"explain" "work" "chart"}
+@media (min-width:880px){
+  .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"explain chart" "work chart";align-items:start}
+  .chart{position:sticky;top:150px}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel > h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.explain{grid-area:explain}.work{grid-area:work}.chart{grid-area:chart}
+.explain h2{font-size:1.05rem}
+.explain .what{margin:0 0 10px}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+.trap{border-left:4px solid var(--pop);background:var(--pop-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.92rem;margin-top:8px}
+.gain{display:inline-block;margin-top:10px;font-weight:600;color:var(--heap);font-size:.9rem}
+
+/* math lines = the exam work so far */
+.lines{display:flex;flex-direction:column;gap:6px}
+.ml{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border-radius:6px;
+  font:italic 1.12rem/1.3 "IBM Plex Serif",Georgia,serif;overflow-x:auto}
+.ml.now{background:var(--hl)}
+.ml.old{color:var(--muted)}
+.ml .r{font-style:normal}
+.ml .ans{font-style:normal;font-weight:600;color:var(--bad);font-family:"JetBrains Mono",ui-monospace,monospace}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
+.frac > span:first-child{border-bottom:1.5px solid currentColor;padding:0 4px}
+.frac > span:last-child{padding:0 4px}
+.ml sup{font-size:.7em}
+.empty{color:var(--muted);font-style:italic;text-align:center;margin:6px 0}
+
+svg.c{display:block;width:100%;height:auto;max-height:320px}
+svg text{font-family:"JetBrains Mono",ui-monospace,monospace}
+.axis{stroke:var(--line);stroke-width:1.5}
+.curve{fill:none;stroke:var(--stack);stroke-width:2.5}
+.lim{stroke:var(--bad);stroke-width:1.8;stroke-dasharray:6 4}
+.guide{stroke:var(--heap);stroke-width:1.5;stroke-dasharray:3 3}
+.pt{stroke:var(--panel);stroke-width:2}
+.pt.known{fill:var(--pop)}
+.pt.ans{fill:var(--heap)}
+.lbl{fill:var(--muted);font-size:11px;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.lbl.k{fill:var(--pop);font-weight:600}
+.lbl.a{fill:var(--heap);font-weight:600}
+.lbl.l{fill:var(--bad);font-weight:600}
+.ratio{margin:10px 0 0;font-size:.9rem}
+.ratio b{font-family:"JetBrains Mono",ui-monospace,monospace}
+.check{display:block;margin-top:8px;font-size:.88rem;color:var(--heap);font-weight:600}
+
+.own{margin-top:16px}
+.own .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.own label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:4px}
+.own input,.own select{font:14px "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:7px 9px}
+.own input{width:7.5em}
+.pair{display:flex;gap:4px}
+.err{color:var(--bad);font-weight:600;margin:8px 0 0;min-height:1.2em}
+.ok{color:var(--heap);font-weight:600;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Timing questions: solve for the constant, then for n</h1>
+    <p>Foundation Exam, ANL question 2 (10 pts). Use Next/Back or the arrow keys. Tap a rubric block to jump to it.</p>
+  </header>
+
+  <div class="given" id="given"></div>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel explain" aria-live="polite">
+      <h2 id="title"></h2>
+      <p class="what" id="what"></p>
+      <div class="rule" id="rule"></div>
+      <div id="trapBox"></div>
+      <div class="gain" id="gain"></div>
+    </section>
+
+    <section class="panel work">
+      <h2>Your exam work so far</h2>
+      <div class="lines" id="lines"></div>
+      <div id="check"></div>
+    </section>
+
+    <section class="panel chart">
+      <h2>T(n) = c·f(n)</h2>
+      <div id="draw"></div>
+      <p class="ratio" id="ratio"></p>
+    </section>
+  </div>
+
+  <section class="panel own">
+    <h2>Try your own timing question</h2>
+    <div class="row">
+      <label>Run-time<select id="f">
+        <option value="n">O(n)</option><option value="n2">O(n²)</option><option value="n3">O(n³)</option>
+        <option value="nlgn">O(n lg n)</option><option value="2n">O(2ⁿ)</option></select></label>
+      <label>Known n<input id="n0" inputmode="numeric"></label>
+      <label>takes<span class="pair"><input id="t0" inputmode="decimal"><select id="u0"><option>ms</option><option>s</option><option>min</option></select></span></label>
+      <label>Question<select id="mode"><option value="maxn">Largest n within time limit</option><option value="time">Time for a given n</option></select></label>
+      <label id="lLbl">Time limit<span class="pair"><input id="L" inputmode="decimal"><select id="uL"><option>ms</option><option>s</option><option>min</option></select></span></label>
+      <label id="n1Lbl" hidden>New n<input id="n1" inputmode="numeric"></label>
+      <button class="btn" id="loadBtn">Load question</button>
+      <button class="btn ghost" id="resetBtn">Back to exam question</button>
+    </div>
+    <p class="err" id="msg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const SAMPLE = {f:"n3", n0:100, t0:25, u0:"ms", mode:"maxn", L:12.8, uL:"s", n1:null};
+const UNIT = {ms:1, s:1000, min:60000};
+const F = {
+  n:   {txt:"n",     fn:n=>n,             tex:x=>x,                  k:1},
+  n2:  {txt:"n²",    fn:n=>n*n,           tex:x=>x+"<sup>2</sup>",   k:2},
+  n3:  {txt:"n³",    fn:n=>n*n*n,         tex:x=>x+"<sup>3</sup>",   k:3},
+  nlgn:{txt:"n lg n",fn:n=>n*Math.log2(n),tex:x=>x+" lg "+x,         k:null},
+  "2n":{txt:"2ⁿ",    fn:n=>2**n,          tex:x=>"2<sup>"+x+"</sup>", k:null}
+};
+let Q = null, steps = [], cur = 0, isSample = true;
+
+const fmt = (x, d=6) => {
+  if(!isFinite(x)) return "∞";
+  if(Math.abs(x - Math.round(x)) < 1e-9 * Math.max(1,Math.abs(x))) return Math.round(x).toLocaleString("en-US");
+  return Number(x.toPrecision(d)).toLocaleString("en-US", {maximumSignificantDigits:d});
+};
+const sci = x => { // 1000000 -> 10⁶ for clean powers of ten
+  const e = Math.log10(x); if(x>=1000 && Math.abs(e-Math.round(e))<1e-12){ return "10<sup>"+Math.round(e)+"</sup>"; } return fmt(x);
+};
+const fr = (a,b) => '<span class="frac"><span>'+a+'</span><span>'+b+'</span></span>';
+
+function solve(q){
+  const f = F[q.f], t0 = q.t0*UNIT[q.u0];
+  const c = t0 / f.fn(q.n0);
+  if(q.mode==="time"){ return {c, t: c*f.fn(q.n1)}; }
+  const L = q.L*UNIT[q.uL], R = L/t0;
+  let n;
+  if(f.k) n = q.n0 * Math.pow(R, 1/f.k);
+  else if(q.f==="2n") n = q.n0 + Math.log2(R);
+  else { let lo = 1, hi = 1; while(c*f.fn(hi) <= L) hi *= 2; for(let i=0;i<200;i++){ const m=(lo+hi)/2; if(c*f.fn(m)<=L) lo=m; else hi=m; } n = lo; }
+  const nr = Math.round(n);
+  const exact = Math.abs(n-nr) < 1e-7*Math.max(1,n);
+  return {c, L, R, n, exact, ans: exact ? nr : Math.floor(n)};
+}
+
+function build(q){
+  const f = F[q.f], s = solve(q), out = [], lines = [];
+  const conv = q.mode==="maxn" && q.u0 !== q.uL;
+  const t0ms = q.t0*UNIT[q.u0];
+  const unit = q.mode==="maxn" ? (conv ? "ms" : q.u0) : q.u0;
+  const t0u = q.mode==="maxn" ? (conv ? t0ms : q.t0) : q.t0;
+  const push = o => out.push(Object.assign({}, o, {lines: lines.slice()}));
+  const earned = [];
+
+  push({title:"Start: what the problem gives you", earned:[],
+    what:"You know one measured run (n = "+fmt(q.n0)+" takes "+fmt(q.t0)+" "+q.u0+") and the growth rate O("+f.txt+"). "+(q.mode==="maxn"?"You want the largest n that still fits in "+fmt(q.L)+" "+q.uL+".":"You want the time for n = "+fmt(q.n1)+"."),
+    rule:"Big-O hides a constant. Every timing question is: find c from the known run, then use it."});
+
+  lines.push('T(n) = c · '+f.tex("n"));
+  earned.push("setup");
+  push({cp:"setup", gain:"+1 pt", earned:earned.slice(), title:"Write T(n) = c·"+f.txt,
+    what:"Replace the Big-O with an exact formula that has an unknown constant c (machine speed, compiler, etc.).",
+    rule:"O("+f.txt+") → T(n) = c·"+f.txt+". Write it with the c; that line alone is a point."});
+
+  lines.push('T('+fmt(q.n0)+') = c · '+f.tex(sci(q.n0)==="10<sup>2</sup>"?"("+fmt(q.n0)+")":"("+fmt(q.n0)+")")+' = '+fmt(t0u)+' '+unit);
+  const fn0 = f.fn(q.n0);
+  lines.push('c = '+fr(fmt(t0u)+' '+unit, sci(fn0))+'<span class="r">'+(Number.isInteger(t0u/fn0*1e6)&&q.f==="n3"?"":" ≈ "+fmt(t0u/fn0)+" "+unit)+'</span>');
+  earned.push("c");
+  push({cp:"c", gain:"+2 pts", earned:earned.slice(), title:"Plug in the known run and solve for c",
+    what:f.txt.replace("n",fmt(q.n0))+" = "+fmt(fn0)+(q.f==="n3"?" (100³ = 10⁶)":"")+", so c = "+fmt(t0u)+"/"+fmt(fn0)+" "+unit+". Leave it as a fraction; the 10⁶ will cancel later.",
+    rule:"c = known time ÷ f(known n). No need to simplify c: the key gives full credit unsimplified.",
+    trap: conv ? "Units first: the limit is in "+q.uL+" and the known time is in "+q.u0+", so everything will be in ms." : null});
+
+  if(q.mode==="time"){
+    lines.push('T('+fmt(q.n1)+') = '+fr(fmt(t0u), sci(fn0))+' · '+f.tex("("+fmt(q.n1)+")")+' = <span class="ans">'+fmt(s.t)+' '+unit+'</span>');
+    earned.push("eq","conv","alg","final");
+    push({cp:"final", gain:"+7 pts", earned:earned.slice(), final:true, title:"Plug the new n into T(n)",
+      what:"T("+fmt(q.n1)+") = c·f("+fmt(q.n1)+") = "+fmt(s.t)+" "+unit+(s.t>=1000&&unit==="ms"?" = "+fmt(s.t/1000)+" s":"")+".",
+      rule:"Shortcut: T(new) = T(old) × f(new)/f(old) = "+fmt(t0u)+" × "+fmt(f.fn(q.n1)/fn0)+"."});
+    return out;
+  }
+
+  const Lu = conv ? s.L : q.L;
+  if(conv){
+    lines.push('<span class="r">'+fmt(q.L)+' '+q.uL+' = '+fmt(s.L)+' ms</span>');
+  }
+  earned.push("conv");
+  push({cp:"conv", gain:conv?"+1 pt":"+1 pt (units already match)", earned:earned.slice(), title: conv ? "Convert "+fmt(q.L)+" "+q.uL+" to "+fmt(s.L)+" ms" : "Units already match",
+    what: conv ? "c was found in ms, so the limit must be in ms too. "+fmt(q.L)+" × "+fmt(UNIT[q.uL])+" = "+fmt(s.L)+" ms." : "Both times are in "+q.u0+", so no conversion is needed.",
+    rule:"Put every time in the same unit before setting up the equation.",
+    trap: conv ? "Mixing units (25 ms vs 12.8 s) gives an answer off by a factor of 10 to 1000." : null});
+
+  lines.push(fr(fmt(t0u)+' '+unit, sci(fn0))+' · '+f.tex("n")+' = '+fmt(Lu)+' '+unit);
+  earned.push("eq");
+  push({cp:"eq", gain:"+2 pts", earned:earned.slice(), title:"Set T(n) = the limit",
+    what:"To get the <em>largest</em> n, make the time exactly equal to the limit and solve. (Using ≤ gives the same n; the boundary is where it’s tight.)",
+    rule:"Largest n → set T(n) = time limit."});
+
+  if(F[q.f].k){
+    const k = F[q.f].k;
+    lines.push(f.tex("n")+' = '+fr(fmt(Lu)+' · '+sci(fn0), fmt(t0u))+' = '+fmt(s.R)+' · '+sci(fn0));
+    lines.push('n = '+(k>1?'<span class="r">'+(k===2?'√':'∛')+'</span>':'')+'('+fmt(s.R)+') · '+fmt(q.n0)+' = '+fmt(Math.pow(s.R,1/k))+' · '+fmt(q.n0));
+  } else if(q.f==="2n"){
+    lines.push('2<sup>n</sup> = '+fmt(s.R)+' · 2<sup>'+fmt(q.n0)+'</sup>');
+    lines.push('n = '+fmt(q.n0)+' + lg('+fmt(s.R)+') = '+fmt(s.n));
+  } else {
+    lines.push('n lg n = '+fmt(s.R)+' · '+fmt(q.n0)+' lg '+fmt(q.n0)+' = '+fmt(s.R*fn0));
+    lines.push('<span class="r">solve by trying values: n ≈ '+fmt(s.n)+'</span>');
+  }
+  earned.push("alg");
+  const k = F[q.f].k;
+  push({cp:"alg", gain:"+3 pts", earned:earned.slice(), title:"Algebra: isolate n",
+    what: k ? "Multiply both sides by "+fmt(fn0)+" and divide by "+fmt(t0u)+". The ratio "+fmt(Lu)+"/"+fmt(t0u)+" = "+fmt(s.R)+" is how many times longer you’re allowed to run. Since time grows like "+f.txt+", n only grows by the "+(k===1?"same factor":k===2?"square root":"cube root")+" of that: "+(k>1?(k===2?"√":"∛")+fmt(s.R)+" = ":"")+fmt(Math.pow(s.R,1/k))+"."
+         : q.f==="2n" ? "Each +1 in n doubles the time, so a ×"+fmt(s.R)+" time budget adds lg("+fmt(s.R)+") to n."
+         : "n lg n has no algebraic inverse; on the FE these are set up so a guess (often a power of 2) works.",
+    rule: k ? "Shortcut: (n/"+fmt(q.n0)+")"+(k>1?"<sup>"+k+"</sup>":"")+" = "+fmt(Lu)+"/"+fmt(t0u)+(isSample?". Match powers: 512 = 8³ and 10⁶ = (10²)³.":", so c never has to be computed.") :"Divide the two equations so c cancels, then solve for n.",
+    trap: q.f==="n3" && isSample ? "Stopping at n = ∛512,000,000 costs 2 pts (8/10). Simplify to a number." : null});
+
+  lines.push('n = <span class="ans">'+fmt(s.ans)+'</span>');
+  earned.push("final");
+  push({cp:"final", gain:"+1 pt", earned:earned.slice(), final:true, title:"Answer: n = "+fmt(s.ans),
+    what: s.exact ? "The equation lands exactly on a whole number, so n = "+fmt(s.ans)+" finishes right at the limit."+(isSample?" The key also accepts 799 (if you read “within” as strictly less than).":"")
+                  : "n ≈ "+fmt(s.n,8)+". The limit can’t be exceeded, so round <em>down</em> to "+fmt(s.ans)+".",
+    rule:"Largest n within a limit → round down, never up."});
+  return out;
+}
+
+function chart(q, s, st){
+  const f = F[q.f];
+  const W = 460, H = 280, P = 44;
+  const isMax = q.mode==="maxn";
+  const nTarget = isMax ? s.n : q.n1;
+  const nMax = Math.max(q.n0, nTarget) * 1.18;
+  const yT = isMax ? s.L : s.t;
+  const c = s.c;
+  const yMax = Math.max(c*f.fn(nMax), yT) * 1.05;
+  const X = n => P + (W-P-12)*n/nMax, Y = t => H-P - (H-P-14)*t/yMax;
+  let path = "";
+  for(let i=1;i<=120;i++){ const n = nMax*i/120; path += (i===1?"M":"L")+X(n).toFixed(1)+","+Y(c*f.fn(n)).toFixed(1); }
+  const showC = st.earned.includes("c"), showL = isMax && st.earned.includes("eq"), showA = st.final;
+  let h = '<svg class="c" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Run-time curve">';
+  h += '<line class="axis" x1="'+P+'" y1="'+(H-P)+'" x2="'+(W-8)+'" y2="'+(H-P)+'"/><line class="axis" x1="'+P+'" y1="'+(H-P)+'" x2="'+P+'" y2="8"/>';
+  h += '<text class="lbl" x="'+(W-10)+'" y="'+(H-P+28)+'" text-anchor="end">n</text><text class="lbl" x="'+(P-6)+'" y="16" text-anchor="end">ms</text>';
+  if(showC) h += '<path class="curve" d="'+path+'"/>';
+  if(showL){
+    h += '<line class="lim" x1="'+P+'" y1="'+Y(yT)+'" x2="'+(W-8)+'" y2="'+Y(yT)+'"/>';
+    h += '<text class="lbl l" x="'+(P+6)+'" y="'+(Y(yT)-6)+'">limit '+fmt(yT)+' ms</text>';
+  }
+  const kx = X(q.n0), ky = Y(c*f.fn(q.n0));
+  h += '<circle class="pt known" cx="'+kx+'" cy="'+ky+'" r="6"/><text class="lbl k" x="'+(kx+8)+'" y="'+(ky-8)+'">n='+fmt(q.n0)+', '+fmt(q.t0*UNIT[q.u0])+' ms</text>';
+  if(showA){
+    const ax = X(nTarget), ay = Y(isMax ? yT : s.t);
+    h += '<line class="guide" x1="'+ax+'" y1="'+ay+'" x2="'+ax+'" y2="'+(H-P)+'"/>';
+    if(!isMax) h += '<line class="guide" x1="'+P+'" y1="'+ay+'" x2="'+ax+'" y2="'+ay+'"/>';
+    h += '<circle class="pt ans" cx="'+ax+'" cy="'+ay+'" r="6"/>';
+    h += '<text class="lbl a" x="'+ax+'" y="'+(H-P+16)+'" text-anchor="middle">n = '+fmt(isMax ? s.ans : q.n1)+'</text>';
+    if(!isMax) h += '<text class="lbl a" x="'+(P+6)+'" y="'+(ay-6)+'">'+fmt(s.t)+' ms</text>';
+  }
+  return h+'</svg>';
+}
+
+function render(){
+  const s = steps[cur], sol = solve(Q), f = F[Q.f];
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("what").innerHTML = s.what;
+  document.getElementById("rule").innerHTML = "<strong>Rule:</strong> "+s.rule;
+  document.getElementById("trapBox").innerHTML = s.trap ? '<div class="trap"><strong>Trap:</strong> '+s.trap+'</div>' : "";
+  document.getElementById("gain").textContent = s.gain || "";
+  document.getElementById("lines").innerHTML = s.lines.length
+    ? s.lines.map((l,i) => '<div class="ml '+(i>=(cur>0?steps[cur-1].lines.length:0)?'now':'old')+'">'+l+'</div>').join("")
+    : '<p class="empty">Nothing written yet.</p>';
+  document.getElementById("check").innerHTML = (s.final && isSample) ? '<span class="check">'+(sol.ans===800?"Matches the answer key: n = 800.":"Doesn’t match the key.")+'</span>' : "";
+  document.getElementById("draw").innerHTML = chart(Q, sol, s);
+  const R = Q.mode==="maxn" ? sol.R : null;
+  document.getElementById("ratio").innerHTML = (Q.mode==="maxn" && s.earned.includes("alg") && F[Q.f].k)
+    ? 'Time budget ×<b>'+fmt(R)+'</b> → n grows ×<b>'+fmt(Math.pow(R,1/F[Q.f].k))+'</b>, because time grows like '+f.txt+'.'
+    : 'Orange: the run you were given. '+(Q.mode==="maxn"?'Red dashed: the time limit. Green: the answer.':'Green: the answer.');
+
+  const g = document.getElementById("given");
+  g.innerHTML = '<span>Run-time <b>O('+f.txt+')</b></span><span>n = <b>'+fmt(Q.n0)+'</b> takes <b>'+fmt(Q.t0)+' '+Q.u0+'</b></span>'+
+    (Q.mode==="maxn" ? '<span>Limit <b>'+fmt(Q.L)+' '+Q.uL+'</b></span><span>Find: <b>largest n</b></span>' : '<span>Find: <b>time for n = '+fmt(Q.n1)+'</b></span>');
+
+  const CH = Q.mode==="maxn"
+    ? [{id:"setup",label:"T(n)=c·f(n)",pts:1},{id:"c",label:"Solve for c",pts:2},{id:"conv",label:"Convert units",pts:1},{id:"eq",label:"Equation with n",pts:2},{id:"alg",label:"Algebra",pts:3},{id:"final",label:"Final answer",pts:1}]
+    : [{id:"setup",label:"T(n)=c·f(n)",pts:1},{id:"c",label:"Solve for c",pts:2},{id:"final",label:"Plug in new n",pts:7}];
+  const r = document.getElementById("rubric");
+  r.innerHTML = CH.map(c => '<button class="chunk'+(s.earned.includes(c.id)?' earned':'')+'" data-cp="'+c.id+'"'+(s.cp===c.id?' aria-current="step"':'')+
+    ' aria-label="Jump to '+c.label+', '+c.pts+' points">'+c.label+'<span class="pips">'+Array.from({length:c.pts},()=>'<span class="pip"></span>').join("")+'</span></button>').join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => { const i = steps.findIndex(x => x.cp===b.dataset.cp); if(i>=0){cur=i; render();} });
+  const pts = CH.filter(c => s.earned.includes(c.id)).reduce((a,c)=>a+c.pts,0);
+  document.getElementById("score").textContent = pts+" / 10 pts";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+steps.length;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===steps.length-1;
+}
+
+function load(q){
+  Q = q; isSample = JSON.stringify(q)===JSON.stringify(SAMPLE);
+  steps = build(q); cur = 0; render();
+}
+function fill(q){
+  ["f","n0","t0","u0","mode","L","uL"].forEach(k => document.getElementById(k).value = q[k]);
+  document.getElementById("n1").value = q.n1 || "";
+  syncMode();
+}
+function syncMode(){
+  const t = document.getElementById("mode").value === "time";
+  document.getElementById("lLbl").hidden = t; document.getElementById("n1Lbl").hidden = !t;
+}
+document.getElementById("mode").onchange = syncMode;
+document.getElementById("loadBtn").onclick = () => {
+  const msg = document.getElementById("msg"), v = id => document.getElementById(id).value.trim();
+  const q = {f:v("f"), n0:Number(v("n0")), t0:Number(v("t0")), u0:v("u0"), mode:v("mode"), L:null, uL:v("uL"), n1:null};
+  if(!(q.n0 > 1 && Number.isFinite(q.n0))){ msg.className="err"; msg.textContent="Known n must be a number above 1."; return; }
+  if(!(q.t0 > 0)){ msg.className="err"; msg.textContent="The known time must be a positive number."; return; }
+  if(q.f==="2n" && q.n0 > 60){ msg.className="err"; msg.textContent="For O(2ⁿ), keep the known n at 60 or below."; return; }
+  if(q.mode==="maxn"){
+    q.L = Number(v("L"));
+    if(!(q.L > 0)){ msg.className="err"; msg.textContent="The time limit must be a positive number."; return; }
+    if(q.L*UNIT[q.uL] <= q.t0*UNIT[q.u0]){ msg.className="err"; msg.textContent="Make the limit longer than the known run, or the answer is smaller than the n you started with."; return; }
+  } else {
+    q.n1 = Number(v("n1")); q.uL = SAMPLE.uL;
+    if(!(q.n1 > 1)){ msg.className="err"; msg.textContent="New n must be a number above 1."; return; }
+    if(q.f==="2n" && q.n1 > 60){ msg.className="err"; msg.textContent="For O(2ⁿ), keep the new n at 60 or below."; return; }
+  }
+  msg.className="ok"; msg.textContent="Loaded. Stepping through your question from the start.";
+  load(q);
+};
+document.getElementById("resetBtn").onclick = () => { fill(SAMPLE); document.getElementById("msg").textContent=""; load(Object.assign({},SAMPLE)); };
+document.getElementById("nextBtn").onclick = () => {if(cur<steps.length-1){cur++; render();}};
+document.getElementById("backBtn").onclick = () => {if(cur>0){cur--; render();}};
+document.getElementById("startBtn").onclick = () => {cur=0; render();};
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT") return;
+  if(e.key==="ArrowRight") document.getElementById("nextBtn").click();
+  if(e.key==="ArrowLeft") document.getElementById("backBtn").click();
+});
+fill(SAMPLE);
+load(Object.assign({},SAMPLE));
+</script>
+</body>
+</html>
+
+</body></html>

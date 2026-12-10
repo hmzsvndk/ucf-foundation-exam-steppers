@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>grow_stack Stepper (Summer 2021 · DSN Q1)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --old:#2f6fd6; --oldbg:#e8f0fd; --new:#1f9d55; --newbg:#e5f6ec;
+  --hl:#f0a500; --hlbg:#fff4d6; --bad:#d64545; --badbg:#fdeaea; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --oldbg:#1c2a42; --newbg:#17321f; --hlbg:#3d3115; --badbg:#3d1d1d; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.grid{display:grid;gap:12px}
+@media (min-width:820px){.grid{grid-template-columns:1fr 1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+pre{margin:0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+.ln{display:grid;grid-template-columns:1fr auto;gap:8px;padding:0 6px;border-radius:5px;border-left:3px solid transparent}
+.ln.on{background:var(--hlbg);border-left-color:var(--hl)}
+.ln.done .pts{background:var(--newbg);color:var(--new)}
+.pts{font-size:11px;padding:0 6px;border-radius:9px;background:var(--code);color:var(--mute);align-self:center;white-space:nowrap}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.score{font-weight:600}
+.vars{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font:13px ui-monospace,Menlo,Consolas,monospace;align-items:center}
+.vars .k{color:var(--mute)}
+.chg{background:var(--hlbg);border-radius:4px;padding:0 4px}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;font-size:12px;font-weight:600}
+.chip.old{background:var(--oldbg);color:var(--old)}
+.chip.new{background:var(--newbg);color:var(--new)}
+.chip.bad{background:var(--badbg);color:var(--bad)}
+.block{margin-top:10px}
+.bhead{font:12px ui-monospace,Menlo,Consolas,monospace;margin-bottom:4px}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.cell{width:42px;text-align:center}
+.box{height:36px;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:5px;font:600 14px ui-monospace,Menlo,monospace;background:var(--panel)}
+.idx{font-size:11px;color:var(--mute)}
+.old .box.item{border-color:var(--old);background:var(--oldbg)}
+.new .box.item{border-color:var(--new);background:var(--newbg)}
+.box.garb{color:var(--mute);border-style:dashed}
+.box.unused{color:var(--mute);border-style:dotted}
+.box.hl{outline:3px solid var(--hl);outline-offset:1px}
+.freed .box{opacity:.35;text-decoration:line-through}
+.freed .bhead{color:var(--bad)}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.ok{background:var(--newbg);border-left:3px solid var(--new);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.try label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+.try input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:90px}
+.try input.wide{width:150px}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.legend{font-size:12px;color:var(--mute);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>grow_stack: step through it</h1>
+  <div class="sub">Summer 2021 · Part A · Q1 (DSN, 10 pts). Grow the array without <code>realloc</code>.</div>
+
+  <div class="cps" id="cps"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Code (answer key) <span class="score" id="score" style="float:right;text-transform:none;letter-spacing:0"></span></h2>
+      <pre id="code"></pre>
+    </div>
+    <div class="panel">
+      <h2>Memory</h2>
+      <div id="mem"></div>
+      <div class="legend"><span class="chip old">OLD</span> old block · <span class="chip new">NEW</span> new block · <b>?</b> garbage from malloc · blank = unused slot</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <h2>Try your own stack</h2>
+    <div class="try">
+      <label>items (index 0 first)<input id="inVals" class="wide" value="10, 20, 30"></label>
+      <label>capacity<input id="inCap" type="number" value="5" min="1" max="12"></label>
+      <label>increase<input id="inInc" type="number" value="3" min="0" max="10"></label>
+      <button id="run" class="primary">Run</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  ['void grow_stack(struct Stack *s, int increase) {', null],
+  ['  int new_size = s->capacity + increase;', 1],
+  ['  int *hold = s->array;', 2],
+  ['  int i;', null],
+  ['  s->array = malloc(sizeof(int) * new_size);', 2],
+  ['  for (i = 0; i < s->top; i++)', 3],
+  ['    s->array[i] = hold[i];', null],
+  ['  free(hold);', 1],
+  ['  s->capacity = new_size;', 1],
+  ['}', null]
+];
+const OLD_ADDR = '0x1000', NEW_ADDR = '0x2040';
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+function build(vals, cap, inc){
+  const top = vals.length, ns = cap + inc, steps = [];
+  const st = {
+    sArr:'old', top, cap, ns:null, hold:null, i:null, pts:0,
+    old:{cells:vals.concat(Array(cap - top).fill('')), freed:false},
+    neu:null, hl:[], chg:[], doneLines:[]
+  };
+  const push = (o) => { steps.push(Object.assign({}, o, {st:clone(st)})); st.chg = []; };
+
+  push({lines:[0], cp:'Start', title:'Start: what we have',
+    html:`<p><code>s-&gt;array</code> points to the OLD block of <b>${cap}</b> ints (capacity = ${cap}).</p>
+          <p>Items sit in indexes <b>0 to top-1</b> (top = ${top}). Only those need copying.</p>
+          <p>Goal: a bigger block of <b>${cap} + ${inc} = ${ns}</b> ints, same values in the same spots, and no <code>realloc</code>.</p>`});
+
+  st.ns = ns; st.pts += 1; st.chg = ['ns']; st.doneLines.push(1);
+  push({lines:[1], cp:'new_size', title:'Compute the new size (1 pt)',
+    html:`<p><code>new_size = s-&gt;capacity + increase</code> = ${cap} + ${inc} = <b>${ns}</b>.</p>`});
+
+  st.hold = 'old'; st.i = '?'; st.pts += 2; st.chg = ['hold','i']; st.doneLines.push(2);
+  push({lines:[2,3], cp:'hold', title:'Save the old pointer (2 pts)',
+    html:`<p><code>hold</code> now points to the OLD block too (${OLD_ADDR}).</p>
+          <p>Why: the next line overwrites <code>s-&gt;array</code>. Without <code>hold</code> the old block's address is gone, so you can't copy from it and can't free it (memory leak).</p>`});
+
+  st.neu = {cells:Array(ns).fill('?')}; st.sArr = 'new'; st.pts += 2; st.chg = ['sArr']; st.doneLines.push(4);
+  push({lines:[4], cp:'malloc', title:'Allocate the bigger block (2 pts)',
+    html:`<p><code>malloc(sizeof(int) * ${ns})</code> = ${ns} × 4 = ${ns*4} bytes. <code>s-&gt;array</code> now points to the NEW block (${NEW_ADDR}).</p>
+          <p>The new block is full of garbage (<b>?</b>). <code>hold</code> still points to the old data.</p>
+          <div class="trap">malloc takes <b>bytes</b>. <code>malloc(new_size)</code> without <code>sizeof(int)</code> gives you only ${ns} bytes.</div>`});
+
+  for (let i = 0; i < top; i++){
+    st.i = i; st.neu.cells[i] = vals[i]; st.hl = [['old',i],['new',i]]; st.chg = ['i'];
+    push({lines:[5,6], cp: i === 0 ? 'copy loop' : null, title:`Copy loop: i = ${i} (3 pts for the loop)`,
+      html:`<p>Check: <code>${i} &lt; top (${top})</code>, true.</p>
+            <p><code>s-&gt;array[${i}] = hold[${i}]</code>: copy <b>${vals[i]}</b> from OLD[${i}] to NEW[${i}].</p>`});
+  }
+  st.i = top; st.hl = []; st.pts += 3; st.chg = ['i']; st.doneLines.push(5);
+  push({lines:[5], cp: top === 0 ? 'copy loop' : null, title:'Loop ends',
+    html:`<p>Check: <code>${top} &lt; top (${top})</code>, false, so the loop stops.</p>
+          <p>Copy up to <code>s-&gt;top</code>, not capacity: only indexes 0 to ${top-1 < 0 ? '(none)' : top-1} hold items. NEW slots ${top} to ${ns-1} stay garbage, and that's fine.</p>`});
+
+  st.old.freed = true; st.hold = 'dangling'; st.pts += 1; st.chg = ['hold']; st.doneLines.push(7);
+  push({lines:[7], cp:'free', title:'Free the old block (1 pt)',
+    html:`<p><code>free(hold)</code> gives the OLD block (${OLD_ADDR}) back. It has to happen <b>after</b> the copy.</p>
+          <div class="trap">Do <b>not</b> write <code>free(s-&gt;array)</code>. That's the NEW block now, so you'd destroy the stack.</div>`});
+
+  st.cap = ns; st.pts += 1; st.chg = ['cap']; st.doneLines.push(8);
+  const okCopy = vals.every((v, k) => st.neu.cells[k] === v);
+  push({lines:[8], cp:'capacity', title:'Update capacity (1 pt)',
+    html:`<p><code>s-&gt;capacity = new_size</code> = <b>${ns}</b>. <code>top</code> stays ${top}.</p>
+          <div class="ok">${okCopy ? '✔' : '✘'} NEW[0 to top-1] matches the old values · capacity = ${ns} · old block freed. 10/10.</div>`});
+
+  return steps;
+}
+
+let steps = [], cur = 0;
+const $ = id => document.getElementById(id);
+
+function renderCode(s){
+  $('code').innerHTML = CODE.map(([t,p],k) => {
+    const cls = ['ln']; if (s.lines.includes(k)) cls.push('on'); if (s.st.doneLines.includes(k)) cls.push('done');
+    const esc = t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return `<div class="${cls.join(' ')}"><span>${esc}</span>${p ? `<span class="pts">${p} pt${p>1?'s':''}</span>` : '<span></span>'}</div>`;
+  }).join('');
+  $('score').textContent = `${s.st.pts} / 10`;
+}
+
+function ptr(which){
+  if (which === 'old') return `<span class="chip old">→ OLD ${OLD_ADDR}</span>`;
+  if (which === 'new') return `<span class="chip new">→ NEW ${NEW_ADDR}</span>`;
+  if (which === 'dangling') return `<span class="chip bad">${OLD_ADDR} (freed)</span>`;
+  return '<span class="k">-</span>';
+}
+
+function cellsHtml(kind, cells, hl, top, isNew){
+  return cells.map((v,k) => {
+    let cls = 'box';
+    if (isNew){ cls += v === '?' ? ' garb' : ' item'; }
+    else { cls += k < top ? ' item' : ' unused'; }
+    if (hl.some(([b,i]) => b === kind && i === k)) cls += ' hl';
+    return `<div class="cell"><div class="${cls}">${v === '' ? '' : v}</div><div class="idx">${k}</div></div>`;
+  }).join('');
+}
+
+function renderMem(st){
+  const c = key => st.chg.includes(key) ? ' class="chg"' : '';
+  let h = `<div class="vars">
+    <span class="k">s-&gt;array</span><span><span${c('sArr')}>${ptr(st.sArr)}</span></span>
+    <span class="k">s-&gt;top</span><span>${st.top}</span>
+    <span class="k">s-&gt;capacity</span><span><span${c('cap')}>${st.cap}</span></span>
+    <span class="k">new_size</span><span><span${c('ns')}>${st.ns === null ? '-' : st.ns}</span></span>
+    <span class="k">hold</span><span><span${c('hold')}>${ptr(st.hold)}</span></span>
+    <span class="k">i</span><span><span${c('i')}>${st.i === null ? '-' : st.i}</span></span>
+  </div>`;
+  h += `<div class="block old ${st.old.freed ? 'freed' : ''}"><div class="bhead"><span class="chip old">OLD</span> @${OLD_ADDR} · ${st.old.cells.length} ints${st.old.freed ? ' · FREED' : ''}</div>
+        <div class="cells">${cellsHtml('old', st.old.cells, st.hl, st.top, false)}</div></div>`;
+  if (st.neu) h += `<div class="block new"><div class="bhead"><span class="chip new">NEW</span> @${NEW_ADDR} · ${st.neu.cells.length} ints</div>
+        <div class="cells">${cellsHtml('new', st.neu.cells, st.hl, st.top, true)}</div></div>`;
+  $('mem').innerHTML = h;
+}
+
+function renderCps(){
+  const list = steps.map((s,k) => s.cp ? [s.cp,k] : null).filter(Boolean);
+  let curCp = 0; list.forEach(([,k],j) => { if (k <= cur) curCp = j; });
+  $('cps').innerHTML = list.map(([name,k],j) => `<button data-k="${k}" class="${j===curCp?'cur':''}">${name}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+
+function render(){
+  const s = steps[cur];
+  renderCode(s); renderMem(s.st); renderCps();
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length - 1;
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+function load(valsStr, cap, inc){
+  const raw = valsStr.trim();
+  const vals = raw === '' ? [] : raw.split(/[\s,]+/).filter(Boolean).map(Number);
+  if (vals.some(v => !Number.isInteger(v))) return 'Items must be integers.';
+  if (!Number.isInteger(cap) || cap < 1 || cap > 12) return 'Capacity: 1 to 12.';
+  if (!Number.isInteger(inc) || inc < 0 || inc > 10) return 'Increase: 0 to 10.';
+  if (vals.length > cap) return `You have ${vals.length} items but capacity ${cap}. top can't exceed capacity.`;
+  steps = build(vals, cap, inc); cur = 0; render(); return '';
+}
+$('run').onclick = () => { $('err').textContent = load($('inVals').value, +$('inCap').value, +$('inInc').value); };
+$('reset').onclick = () => { $('inVals').value = '10, 20, 30'; $('inCap').value = 5; $('inInc').value = 3; $('err').textContent = ''; load('10, 20, 30', 5, 3); };
+
+load('10, 20, 30', 5, 3);
+</script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pivot Sum Recursion Stepper (Fall 2020 AAT A1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: pivot mode, the 7 algorithm lines, explanation, indented call tree, work-per-level table; step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --pivot:#b07800; --pivotbg:#fdf0cc; --good:#2a7a3b; --left:#1f6fa8; --right:#a8441f; --bad:#c0352b;
+  --hl:#fff1bd; --cellbg:#ffffff; --codebg:#f8f9fb;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --pivot:#f0c04f; --pivotbg:#3b3416; --good:#72cf86; --left:#6fb6ea; --right:#f09a78; --bad:#ff7b6f;
+    --hl:#2a3545; --cellbg:#1d2631; --codebg:#131a22;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --pivot:#f0c04f; --pivotbg:#3b3416; --good:#72cf86; --left:#6fb6ea; --right:#f09a78; --bad:#ff7b6f;
+  --hl:#2a3545; --cellbg:#1d2631; --codebg:#131a22;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+.mono{font-family:var(--mono)}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+
+ol.alg{margin:0;padding:0 0 0 0;list-style:none;font-size:14px;counter-reset:a}
+ol.alg li{counter-increment:a;display:flex;gap:8px;padding:2px 8px;border-left:3px solid transparent;border-radius:0 6px 6px 0}
+ol.alg li::before{content:counter(a) ".";color:var(--muted);font-family:var(--mono);font-size:13px;min-width:18px}
+ol.alg li.on{background:var(--hl);border-left-color:var(--accent)}
+ol.alg code{font-family:var(--mono);font-size:13px}
+
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.ink{border-color:var(--ink);color:var(--ink)}
+
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.jumps button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+.calls{display:flex;flex-direction:column;gap:3px;font-family:var(--mono);font-size:13px;overflow-x:auto}
+.call{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 8px;border-radius:6px;border-left:2px solid var(--line);min-width:max-content}
+.call.on{background:var(--hl);border-left-color:var(--accent)}
+.call.empty{color:var(--muted)}
+.lst{display:inline-flex}
+.lst span{min-width:24px;height:24px;padding:0 3px;border:1px solid var(--line);margin-right:-1px;display:inline-grid;place-items:center;background:var(--cellbg)}
+.lst span.pv{background:var(--pivotbg);border-color:var(--pivot);color:var(--ink);font-weight:700;position:relative;z-index:1}
+.lst.emptyl span{color:var(--muted)}
+.tagL{color:var(--left);font-weight:600}
+.tagR{color:var(--right);font-weight:600}
+.xv{color:var(--pivot);font-weight:600}
+.ret{color:var(--good);font-weight:700}
+.side{font-family:var(--body);font-size:11px;font-weight:700;padding:0 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.side.L{border-color:var(--left);color:var(--left)}
+.side.R{border-color:var(--right);color:var(--right)}
+
+table.lv{border-collapse:collapse;font-size:13px;width:100%}
+table.lv th,table.lv td{border:1px solid var(--line);padding:3px 8px;text-align:left;font-variant-numeric:tabular-nums}
+table.lv th{font-size:12px;font-weight:600;color:var(--muted);background:var(--codebg)}
+table.lv td.num{text-align:right;font-family:var(--mono)}
+table.lv tr.tot td{font-weight:700}
+.lvnote{font-size:13px;color:var(--muted);margin:6px 0 0}
+
+.try form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try label{font-size:13px;color:var(--muted);flex-basis:100%}
+.try input{flex:1 1 220px;font:inherit;font-family:var(--mono);font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;min-height:1em}
+
+.answer ul{margin:6px 0 0;padding-left:20px}
+.answer li{margin:4px 0}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Pick a pivot, split, recurse: it's quicksort that adds</h1>
+    <p class="sub">Fall 2020 Algorithms Part A Q1 · Analysis (10 pts). Choose how the "random" pivot falls, then use Next/Back or the arrow keys.</p>
+  </div>
+
+  <div>
+    <p class="rowlabel">How the random x falls</p>
+    <div class="chips" id="modes" role="group" aria-label="Pivot choice">
+      <button data-mode="best" aria-pressed="true">Best case: x is the middle value</button>
+      <button data-mode="worst" aria-pressed="false">Worst case: x is the smallest</button>
+      <button data-mode="random" aria-pressed="false">Random</button>
+      <button id="reroll" type="button" hidden>Reroll</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="rowlabel">The function</p>
+    <ol class="alg" id="alg">
+      <li data-l="1">The list is empty: return 0</li>
+      <li data-l="2">Choose a random integer, <code>x</code>, from the list</li>
+      <li data-l="3">Values &lt; <code>x</code> go in list 1, values &gt; <code>x</code> in list 2</li>
+      <li data-l="4">Run this function on list 1 → <code>left_answer</code></li>
+      <li data-l="5">Run this function on list 2 → <code>right_answer</code></li>
+      <li data-l="6">Add to the answer run on list 2</li>
+      <li data-l="7">Return <code>left_answer + right_answer + x</code></li>
+    </ol>
+  </div>
+
+  <div>
+    <p class="rowlabel">Jump to</p>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="card">
+    <p class="rowlabel">Calls, indented by recursion depth (L = list 1, R = list 2)</p>
+    <div class="calls" id="calls"></div>
+  </div>
+
+  <div class="card">
+    <p class="rowlabel">Work per level (splitting a list of k values takes k − 1 comparisons)</p>
+    <div id="levels"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own list</h2>
+    <form id="tryForm">
+      <label for="listInput">Unique integers separated by spaces, 1 to 12 values</label>
+      <input id="listInput" value="5 2 7 1 6 3 4" autocomplete="off">
+      <button class="btn" type="submit">Run</button>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+
+  <div class="card answer">
+    <h2>What to write</h2>
+    <ul>
+      <li><b>Best case O(n log n)</b> (2 pts): x lands near the middle, so T(n) = 2T(n/2) + O(n), the merge sort recurrence.</li>
+      <li><b>Worst case O(n²)</b> (2 pts): x is the smallest or largest every time, so T(n) = T(n − 1) + O(n).</li>
+      <li><b>Closest algorithm: quicksort</b> (2 pts). x is the pivot and step 3 is the partition.</li>
+      <li><b>Return value: the sum of all values in the list</b> (2 pts). Every value is picked as x exactly once, and each call adds its x.</li>
+      <li><b>Justification</b> (2 pts): same structure as quicksort, so it has quicksort's best and worst case run times.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var input = [5, 2, 7, 1, 6, 3, 4];
+  var mode = "best", seed = 7;
+  var calls = [], steps = [], cur = 0;
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function rng(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+
+  function pickPivot(list){
+    var s = list.slice().sort(function(a, b){ return a - b; });
+    if (mode === "best") return s[Math.floor((s.length - 1) / 2)];
+    if (mode === "worst") return s[0];
+    return list[Math.floor(rng() * list.length)];
+  }
+
+  function build(){
+    calls = []; steps = [];
+    function run(list, depth, parent, side){
+      var id = calls.length;
+      var c = {id:id, list:list.slice(), depth:depth, parent:parent, side:side, pivot:null, L:null, R:null, sum:null, leftAns:null, rightAns:null};
+      calls.push(c);
+      if (!list.length){
+        c.sum = 0;
+        steps.push({call:id, ph:"empty", lines:[1], title:"Empty list: return 0",
+          text:"The base case. This call does constant work and adds nothing."});
+        return 0;
+      }
+      var x = pickPivot(list);
+      c.pivot = x;
+      steps.push({call:id, ph:"pivot", lines:[1,2], cp: id === 0 ? "first" : null,
+        title:"Call on " + list.length + " value" + (list.length === 1 ? "" : "s") + ": x = " + x,
+        text: mode === "best" ? x + " is the middle value of this list, so the split comes out as even as possible."
+            : mode === "worst" ? x + " is the smallest value, so everything else lands on one side."
+            : x + " was picked at random. This is the pivot, just like in quicksort."});
+      var L = list.filter(function(v){ return v < x; }), R = list.filter(function(v){ return v > x; });
+      c.L = L; c.R = R;
+      steps.push({call:id, ph:"split", lines:[3],
+        title:"Split around " + x + ": " + L.length + " smaller, " + R.length + " bigger",
+        text:"Comparing each of the other " + (list.length - 1) + " values with x is " + (list.length - 1) + " comparisons, which is O(n) for this call. This is quicksort's partition step." +
+          (L.length === 0 || R.length === 0 ? " One side is empty: the list only shrank by one." : "")});
+      var a = run(L, depth + 1, id, "L");
+      c.leftAns = a;
+      var b = run(R, depth + 1, id, "R");
+      c.rightAns = b;
+      c.sum = a + b + x;
+      steps.push({call:id, ph:"ret", lines:[4,5,6,7], cp: id === 0 ? "final" : null,
+        title:"Return " + a + " + " + b + " + " + x + " = " + c.sum,
+        text: id === 0
+          ? "The top call returns " + c.sum + ", which is exactly the sum of the whole list. Every value became x in exactly one call, and each call adds its own x."
+          : "left_answer = " + a + " and right_answer = " + b + ". Add this call's x, and the result is the sum of this call's list."});
+      return c.sum;
+    }
+    run(input, 0, null, null);
+    var total = input.reduce(function(s, v){ return s + v; }, 0);
+    steps.push({call:null, ph:"summary", lines:[], cp:"summary",
+      title: mode === "best" ? "Best case: O(n log n)" : mode === "worst" ? "Worst case: O(n²)" : "This run's cost",
+      text: mode === "best"
+        ? "Each level of calls handles about n values in total, so about n work per level. The list halves at every level, so there are about log n levels. T(n) = 2T(n/2) + O(n), the same recurrence as merge sort, which gives O(n log n)."
+        : mode === "worst"
+        ? "Each call removes only x, so the sizes go n, n − 1, n − 2, ... , 1. That's n levels, with (n − 1) + (n − 2) + ... + 1 = n(n − 1)/2 comparisons. T(n) = T(n − 1) + O(n) = O(n²)."
+        : "A random pivot usually lands somewhere in the middle, so the run time is usually close to the best case. The worst case is still O(n²) if the pivots are unlucky.",
+      check: total});
+  }
+
+  function stateAt(k){
+    var st = {};
+    for (var i = 0; i <= k; i++){
+      var s = steps[i]; if (s.call === null) continue;
+      st[s.call] = s.ph;
+    }
+    return st;
+  }
+
+  function lstHTML(list, pivot){
+    if (!list.length) return '<span class="lst emptyl"><span>&nbsp;</span></span>';
+    return '<span class="lst">' + list.map(function(v){ return '<span' + (v === pivot ? ' class="pv"' : '') + '>' + v + '</span>'; }).join("") + '</span>';
+  }
+
+  function renderCalls(){
+    var st = stateAt(cur), active = steps[cur].call;
+    var h = "";
+    calls.forEach(function(c){
+      var ph = st[c.id]; if (!ph) return;
+      var row = '<div class="call' + (c.id === active ? ' on' : '') + (c.list.length ? '' : ' empty') + '" style="margin-left:' + (c.depth * 16) + 'px">';
+      if (c.side) row += '<span class="side ' + c.side + '">' + c.side + '</span>';
+      row += 'f(' + lstHTML(c.list, ph === "empty" ? null : c.pivot) + ')';
+      if (ph === "empty"){ row += ' = <span class="ret">0</span>'; }
+      else {
+        row += ' <span class="xv">x=' + c.pivot + '</span>';
+        if (ph === "split" || ph === "ret"){
+          row += ' → <span class="tagL">L</span>' + lstHTML(c.L) + ' <span class="tagR">R</span>' + lstHTML(c.R);
+        }
+        if (ph === "ret") row += ' = <span class="ret">' + c.sum + '</span>';
+      }
+      row += '</div>';
+      h += row;
+    });
+    $("calls").innerHTML = h;
+  }
+
+  function renderLevels(){
+    var st = stateAt(cur);
+    var byD = {};
+    calls.forEach(function(c){
+      if (!c.list.length) return;
+      var ph = st[c.id]; if (ph !== "split" && ph !== "ret") return;
+      (byD[c.depth] = byD[c.depth] || []).push(c.list.length);
+    });
+    var ds = Object.keys(byD).map(Number).sort(function(a, b){ return a - b; });
+    if (!ds.length){ $("levels").innerHTML = '<p class="lvnote" style="margin:0">No splits yet.</p>'; return; }
+    var tot = 0;
+    var h = '<table class="lv"><tr><th>Level</th><th>List sizes</th><th style="text-align:right">Comparisons</th></tr>';
+    ds.forEach(function(d){
+      var w = byD[d].reduce(function(s, k){ return s + k - 1; }, 0); tot += w;
+      h += '<tr><td>' + d + '</td><td class="mono">' + byD[d].join(", ") + '</td><td class="num">' + w + '</td></tr>';
+    });
+    h += '<tr class="tot"><td>' + ds.length + ' levels</td><td></td><td class="num">' + tot + '</td></tr></table>';
+    var n = input.length;
+    var lg = Math.ceil(Math.log2(n + 1));
+    h += '<p class="lvnote">n = ' + n + '. Balanced splits need about log₂(n+1) ≈ ' + lg + ' levels. Worst case needs ' + n + ' levels and n(n−1)/2 = ' + (n*(n-1)/2) + ' comparisons.</p>';
+    $("levels").innerHTML = h;
+  }
+
+  function renderExplain(){
+    var s = steps[cur];
+    var pills = "";
+    if (s.ph === "summary"){
+      var c0 = calls[0];
+      pills += '<span class="pill good">returned ' + c0.sum + ' = sum of the list (' + s.check + ')</span>';
+    }
+    $("explain").innerHTML = '<h2>' + esc(s.title) + '</h2><p>' + esc(s.text) + '</p>' + (pills ? '<div class="pills">' + pills + '</div>' : '');
+    Array.prototype.forEach.call(document.querySelectorAll("#alg li"), function(li){
+      li.classList.toggle("on", s.lines.indexOf(+li.getAttribute("data-l")) >= 0);
+    });
+  }
+
+  var CPS = [["first","First call"],["final","Final return"],["summary","Run time"]];
+  function renderJumps(){
+    var curCp = null;
+    for (var i = cur; i >= 0; i--){ if (steps[i].cp){ curCp = steps[i].cp; break; } }
+    $("jumps").innerHTML = CPS.map(function(c){
+      return '<button type="button" data-cp="' + c[0] + '" class="' + (c[0] === curCp ? 'cur' : '') + '">' + c[1] + '</button>';
+    }).join("");
+  }
+
+  function render(){
+    renderExplain(); renderCalls(); renderLevels(); renderJumps();
+    $("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    $("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+  }
+  function rerun(){ build(); cur = 0; render(); }
+
+  $("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  $("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  $("jumps").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cp]"); if (!b) return;
+    for (var i = 0; i < steps.length; i++){ if (steps[i].cp === b.getAttribute("data-cp")){ cur = i; render(); return; } }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#modes button[data-mode]"), function(btn){
+    btn.addEventListener("click", function(){
+      mode = btn.getAttribute("data-mode");
+      Array.prototype.forEach.call(document.querySelectorAll("#modes button[data-mode]"), function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      $("reroll").hidden = mode !== "random";
+      seed = 7; rerun();
+    });
+  });
+  $("reroll").addEventListener("click", function(){ seed = (seed * 31 + 17) % 2147483647 || 3; rerun(); });
+  $("tryForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var parts = $("listInput").value.trim().split(/[\s,]+/).filter(Boolean);
+    if (parts.length < 1 || parts.length > 12){ $("err").textContent = "Enter between 1 and 12 values."; return; }
+    var out = [];
+    for (var i = 0; i < parts.length; i++){
+      if (!/^-?\d{1,4}$/.test(parts[i])){ $("err").textContent = "\"" + parts[i] + "\" is not a whole number (up to 4 digits)."; return; }
+      var v = parseInt(parts[i], 10);
+      if (out.indexOf(v) >= 0){ $("err").textContent = v + " appears twice. The question says the integers are unique."; return; }
+      out.push(v);
+    }
+    $("err").textContent = ""; input = out; seed = 7; rerun();
+  });
+
+  rerun();
+})();
+</script>
+</body>
+</html>

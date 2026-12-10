@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursion output and P NP EXP stepper</title>
+<meta name="claude:search" content="An interactive step-through for two exam questions: tracing the output of a recursive print procedure with a call stack and the exam's answer blanks, and classifying problems as P, NP or EXP one at a time with a self-test mode. Try your own starting value.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-room clear, no decoration — earn the points
+   IDEA: the exam's answer blanks being filled in, beside a scrap-paper call stack
+   PICTURE: Q6 = call frames stacking down then printing on the way back up; Q7 = a sorting tray of P / NP / EXP
+   COLOUR+TYPE: white paper, black ink, blue = P / current, amber = NP, red = EXP; Figtree + JetBrains Mono
+   LAYOUT: one narrow column: answers, tabs, board, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1218);--ink:light-dark(#111318,#eef0f4);--mute:light-dark(#5b6170,#9aa1b0);--line:light-dark(#d9dce3,#2a303b);--card:light-dark(#f4f6fa,#171c25);--blue:light-dark(#1f5fd1,#6ea0ff);--blueBg:light-dark(#e4edff,#16264a);--amb:light-dark(#b97800,#ffc23d);--ambBg:light-dark(#fff1cc,#3a2c08);--red:light-dark(#d62828,#ff6b6b);--redBg:light-dark(#ffe3e3,#3b1414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,14px) 48px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.sub{color:var(--mute);margin:0 0 18px}
+.ans{border:2px solid var(--ink);border-radius:12px;padding:14px 16px;margin-bottom:22px}
+.ans .l{font-weight:800}
+.ans .out{font:700 18px "JetBrains Mono",monospace;margin-left:8px}
+.grid7{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;margin-top:8px;font-size:15px}
+.tag{font:700 14px "JetBrains Mono",monospace;padding:1px 8px;border-radius:6px;text-align:center}
+.tP{background:var(--blueBg);color:var(--blue)}.tNP{background:var(--ambBg);color:var(--amb)}.tEXP{background:var(--redBg);color:var(--red)}
+</style>
+<h1>Recursion output, then P, NP or EXP</h1>
+<p class="sub">FE Oct 2016, CS1 Q6 and Q7.</p>
+<div class="ans">
+  <div><span class="l">Q6</span><span class="out">1 &nbsp;2 &nbsp;3 &nbsp;4 &nbsp;5</span></div>
+  <div class="l" style="margin-top:10px">Q7</div>
+  <div class="grid7" id="key"></div>
+</div>
+
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.board{border:1.5px solid var(--line);border-radius:14px;padding:16px clamp(10px,3vw,22px)}
+.blanks{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.blank{width:52px;height:44px;border-bottom:3px solid var(--ink);display:grid;place-items:center;font:800 22px "JetBrains Mono",monospace}
+.blank.new{color:var(--blue);border-color:var(--blue)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.frames{display:flex;flex-direction:column-reverse;gap:5px}
+.fr{padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font:14px "JetBrains Mono",monospace}
+.fr.act{border-color:var(--blue);color:var(--blue);font-weight:700;background:var(--blueBg)}
+.lab{font-size:13px;color:var(--mute)}
+.code{border:1.5px solid var(--line);border-radius:10px;padding:6px 0;font:13.5px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{padding:0 10px;white-space:pre;border-left:4px solid transparent}
+.ln.on{background:var(--blueBg);border-left-color:var(--blue)}
+.msg{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--card);min-height:60px}
+.msg .rule{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="tabs" id="tabs"><button data-k="q6" class="on">Q6 trace</button><button data-k="q7">Q7 classify</button></div>
+<div class="board" id="b6">
+  <div class="blanks" id="blanks"></div>
+  <div class="two">
+    <div><div class="frames" id="frames"></div></div>
+    <div class="code" id="code"></div>
+  </div>
+  <div class="msg" id="msg6"></div>
+</div>
+
+<style>
+.item{font-size:20px;font-weight:800;margin:4px 0 12px;text-wrap:balance}
+.picks{display:flex;gap:10px;flex-wrap:wrap}
+.picks button{min-width:80px;font-family:"JetBrains Mono",monospace}
+.picks button.right{background:var(--blueBg);border-color:var(--blue);color:var(--blue)}
+.picks button.wrong{background:var(--redBg);border-color:var(--red);color:var(--red)}
+.tray{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.col{border:1.5px solid var(--line);border-radius:10px;padding:8px;min-height:110px}
+.col h3{margin:0 0 6px;font:700 15px "JetBrains Mono",monospace}
+.col div{font-size:13.5px;padding:3px 0;border-top:1px solid var(--line)}
+.score{font:14px "JetBrains Mono",monospace;color:var(--mute);margin-top:8px}
+@media(max-width:560px){.tray{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="board" id="b7" hidden>
+  <div class="lab" id="qn"></div>
+  <div class="item" id="item"></div>
+  <div class="picks" id="picks"></div>
+  <div class="msg" id="msg7"></div>
+  <div class="tray" id="tray"></div>
+  <div class="score" id="score"></div>
+</div>
+
+<style>
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.ctl .grow{flex:1;text-align:center;font:14px "JetBrains Mono",monospace;color:var(--mute)}
+#next{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:110px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px}
+.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.jumps button.cur{border-color:var(--blue);color:var(--blue)}
+h2{font-size:20px;margin:26px 0 8px}
+.tip{color:var(--mute);font-size:14px;margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row input{width:90px;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.row label{display:flex;gap:6px;align-items:center;font-family:"JetBrains Mono",monospace}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:6px}
+</style>
+<div class="ctl">
+  <button id="back" aria-label="Back one step">← Back</button>
+  <span class="grow" id="count"></span>
+  <button id="next" aria-label="Next step">Next →</button>
+</div>
+<div class="jumps" id="jumps"></div>
+
+<div id="own6">
+<h2>Try your own</h2>
+<p class="tip">Change the starting x. Arrow keys also step.</p>
+<div class="row"><label>Print_it( <input id="x" type="number" value="5" min="1" max="12"> )</label><button id="go">Trace</button></div>
+<div class="err" id="err"></div>
+</div>
+<div id="own7" hidden>
+<h2>Test yourself</h2>
+<p class="tip">Pick P, NP or EXP before you look. The tray fills with your answers and the score counts the ones you got right first try.</p>
+<button id="reset7">Start over</button>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const Q7=[
+ ['Evaluate a postfix expression','P','One pass with a stack: O(n).'],
+ ['Finding the most distant pair in a list of n items','P','Find the min and max in one pass, or check all pairs in O(n²). Either way it is polynomial.'],
+ ['Reverse a character string of n characters','P','Swap from both ends: O(n).'],
+ ['Find a cycle containing every node in a graph','NP','This is the Hamiltonian cycle problem. No polynomial algorithm is known, but a proposed cycle is easy to check.'],
+ ['Finding the closest pair in a list of n items','P','Sort, then compare neighbours: O(n log n).'],
+ ['Search a list of n items for a given value','P','Linear search: O(n).'],
+ ['Fitting a set of final exams into the shortest number of days','NP','This is graph colouring: exams that share a student can\'t share a day. A given schedule is quick to check, but finding the minimum is hard.'],
+ ['Sort a list of n values','P','O(n log n), for example with merge sort.'],
+ ['Towers of Hanoi','EXP','It needs 2ⁿ − 1 moves. Even writing out the answer takes exponential time, and so does checking it.'],
+ ['Find a subset of numbers which sum exactly to X','NP','This is subset sum. Checking a given subset is fast (add it up), but finding one is hard.']
+];
+$('key').innerHTML=Q7.map(([q,c])=>`<span>${q}</span><span class="tag t${c}">${c}</span>`).join('');
+
+let tab='q6',X=5,steps=[],at=0,picks=[];
+const CODE=[['c1','procedure Print_it(x)'],['c2','    if (x = 1) then'],['c3','        print(x)'],['c4','    else'],['c5','        Print_it(x−1)'],['c6','        print(x)'],['c7','    endif'],['c8','endprocedure']];
+
+function build6(x0){
+  const S=[],fr=[],out=[];const push=o=>S.push(Object.assign({fr:fr.slice(),out:out.slice()},o));
+  for(let x=x0;x>=1;x--){
+    fr.push(`Print_it(${x})`);
+    if(x>1)push({line:'c5',msg:`Print_it(${x}): x ≠ 1, so call Print_it(${x-1}) first. print(${x}) has to wait.`,rule:'The recursive call comes before the print, so nothing prints on the way down.',cp:x===x0?'Start':null});
+    else{out.push(1);push({line:'c3',fresh:true,msg:'Print_it(1): base case, print 1.',rule:'The deepest call prints first.',cp:'Base case'})}
+  }
+  fr.pop();
+  for(let x=2;x<=x0;x++){out.push(x);push({line:'c6',fresh:true,msg:`Print_it(${x-1}) returned. Back in Print_it(${x}): print ${x}.`,rule:'Each waiting call prints its x on the way back up.'});fr.pop()}
+  push({line:'c8',msg:`Done. Output: ${out.join(' ')}.`,rule:'Recursive call first, print second: the output comes out in ascending order.',cp:'Final'});
+  return S;
+}
+function build7(){return Q7.map((q,i)=>({i,cp:i===0?'Start':i===Q7.length-1?'Last':null}))}
+
+function render(){
+  $('b6').hidden=tab!=='q6';$('own6').hidden=tab!=='q6';$('b7').hidden=tab!=='q7';$('own7').hidden=tab!=='q7';
+  $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===tab));
+  const s=steps[at];
+  if(tab==='q6'){
+    $('blanks').innerHTML=Array.from({length:X},(_,i)=>`<div class="blank ${s.fresh&&i===s.out.length-1?'new':''}">${s.out[i]??''}</div>`).join('');
+    $('frames').innerHTML=s.fr.map((f,i)=>`<div class="fr ${i===s.fr.length-1?'act':''}">${f}</div>`).join('')+(s.fr.length?'<span class="lab">Call stack (top = running now)</span>':'');
+    $('code').innerHTML=CODE.map(([id,t])=>`<div class="ln ${s.line===id?'on':''}">${t}</div>`).join('');
+    const m=$('msg6');m.innerHTML='';const a=document.createElement('span');a.textContent=s.msg;const r=document.createElement('span');r.className='rule';r.textContent=s.rule;m.append(a,r);
+  }else{
+    const [q,c,why]=Q7[s.i],p=picks[s.i];
+    $('qn').textContent=`Item ${s.i+1} of ${Q7.length}`;$('item').textContent=q;
+    $('picks').innerHTML=['P','NP','EXP'].map(k=>`<button data-c="${k}" class="${p?(k===c?'right':k===p?'wrong':''):''}">${k}</button>`).join('');
+    const m=$('msg7');m.innerHTML='';
+    if(p){const a=document.createElement('b');a.textContent=(p===c?'Right: ':'It\'s ')+c+'. ';const r=document.createElement('span');r.textContent=why;m.append(a,r)}
+    else m.textContent='P: a polynomial algorithm is known. NP: an answer is quick to check, but no fast way to find one is known. EXP: needs exponential time even to verify.';
+    $('tray').innerHTML=['P','NP','EXP'].map(k=>`<div class="col"><h3 class="tag t${k}">${k}</h3>${Q7.map((x,i)=>picks[i]&&x[1]===k?`<div>${x[0]}</div>`:'').join('')}</div>`).join('');
+    const done=picks.filter(Boolean).length;$('score').textContent=`${done}/${Q7.length} answered · ${Q7.filter((x,i)=>picks[i]===x[1]).length} right first try`;
+  }
+  $('count').textContent=`step ${at+1} / ${steps.length}`;
+  $('back').disabled=at===0;$('next').disabled=at===steps.length-1;
+  $('jumps').innerHTML=steps.map((x,i)=>x.cp?`<button data-ix="${i}" class="${i===at?'cur':''}">${x.cp}</button>`:'').join('');
+}
+function load(){steps=tab==='q6'?build6(X):build7();at=0;render()}
+function go(d){at=Math.max(0,Math.min(steps.length-1,at+d));render()}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.k;load()}};
+$('picks').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=steps[at].i;if(!picks[i])picks[i]=b.dataset.c;render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){at=+b.dataset.ix;render()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+$('go').onclick=()=>{const v=Math.round(+$('x').value);if(!(v>=1&&v<=12)){$('err').textContent='Pick x from 1 to 12.';return}$('err').textContent='';X=v;load()};
+$('x').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+$('reset7').onclick=()=>{picks=[];load()};
+load();
+}
+</script>
+</body>
+</html>

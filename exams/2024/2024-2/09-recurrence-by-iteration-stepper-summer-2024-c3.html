@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recurrence by iteration stepper (Summer 2024 C3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9; --pt:#b45a00; --pt-bg:#ffe7cc;
+  --bar:#2457c5; --track:#e3e9ee; --new:#b45a00;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030; --pt:#f0a54a; --pt-bg:#45300f;
+    --bar:#86aaff; --track:#1c2b39; --new:#f0a54a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030; --pt:#f0a54a; --pt-bg:#45300f;
+  --bar:#86aaff; --track:#1c2b39; --new:#f0a54a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.given{font-family:"Fira Code",ui-monospace,monospace;font-size:.95rem;margin:0}
+.work{font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto;min-height:50px}
+.wl{display:flex;justify-content:space-between;gap:10px;padding:3px 10px;border-left:3px solid transparent;white-space:nowrap}
+.wl.on{background:var(--hl);border-left-color:var(--ptr)}
+.wl.side{color:var(--muted);font-size:.82rem}
+.wl .pts{font-family:"Atkinson Hyperlegible",system-ui,sans-serif;font-size:.75rem;color:var(--pt);background:var(--pt-bg);border-radius:5px;padding:0 6px;align-self:center}
+sup{font-size:.7em} sub{font-size:.7em}
+.final{font-weight:700;color:var(--ok)}
+.tree h2{font-size:.9rem;margin:0 0 6px;color:var(--muted);font-weight:400}
+.lvl{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;margin-bottom:6px;font-size:.82rem}
+.lvl .name{color:var(--muted)}
+.lvl .body{display:flex;flex-direction:column;gap:2px}
+.lvl .desc{font-family:"Fira Code",ui-monospace,monospace;font-size:.8rem}
+.bar{height:10px;background:var(--track);border-radius:5px;overflow:hidden}
+.fill{height:100%;background:var(--bar);border-radius:5px}
+.lvl.new .desc{color:var(--new);font-weight:600}
+.lvl.new .fill{background:var(--new)}
+.tsum{font-size:.85rem;margin-top:6px}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.84rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input{font:inherit;font-size:.95rem;width:64px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Solving a recurrence by iteration</h1>
+  <p class="sub" id="sub">Summer 2024, Section C, question 3</p>
+
+  <div class="card"><p class="given" id="given"></p></div>
+
+  <div class="card"><div class="work" id="work"></div></div>
+
+  <div class="card tree">
+    <h2>Same work as a recursion tree: cost of each level</h2>
+    <div id="tree"></div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own: T(n) = a·T(n/b) + n^c, T(1) = 1</h2>
+    <div class="row">
+      <label>a<input id="inA" type="number" min="1" max="16" value="2"></label>
+      <label>b<input id="inB" type="number" min="2" max="8" value="2"></label>
+      <label>c<input id="inC" type="number" min="0" max="4" value="3"></label>
+      <button id="load">Solve</button>
+      <button id="reset">Back to exam question</button>
+    </div>
+    <p class="msg" id="msg">a from 1 to 16, b from 2 to 8, c from 0 to 4.</p>
+  </div>
+</main>
+
+<script>
+let cfg = {a:2, b:2, c:3}, steps = [], cur = 0;
+const gcd = (x, y) => { while(y){ [x, y] = [y, x % y]; } return x; };
+const nc = c => c === 0 ? '1' : c === 1 ? 'n' : `n<sup>${c}</sup>`;
+const coefOf = k => k === 1 ? '' : String(k);
+function term(i){ // a^i * (n/b^i)^c reduced, as HTML
+  const {a, b, c} = cfg;
+  let num = a ** i, den = (b ** i) ** c;
+  const g = gcd(num, den); num /= g; den /= g;
+  const top = (num === 1 ? '' : num) + (c === 0 ? (num === 1 ? '1' : '') : nc(c));
+  return den === 1 ? top : `${top}/${den}`;
+}
+const Tcall = (i) => `${coefOf(cfg.a ** i)}T(n/${cfg.b ** i})`;
+const rFrac = () => { const {a, b, c} = cfg; let n = a, d = b ** c; const g = gcd(n, d); return [n / g, d / g]; };
+const rHTML = () => { const [n, d] = rFrac(); return d === 1 ? String(n) : `(${n}/${d})`; };
+
+function logInfo(){
+  const {a, b} = cfg;
+  const L = Math.log(a) / Math.log(b);
+  const exact = Math.abs(L - Math.round(L)) < 1e-9;
+  return {L, exact, str: exact ? String(Math.round(L)) : `log<sub>${b}</sub>${a} ≈ ${L.toFixed(3)}`, n: exact ? nc(Math.round(L)) : `n<sup>log<sub>${b}</sub>${a}</sup>`};
+}
+
+function build(){
+  const {a, b, c} = cfg;
+  const exam = a === 2 && b === 2 && c === 3;
+  const [rn, rd] = rFrac(), r = rn / rd;
+  const li = logInfo();
+  const lines = [], s = [];
+  const push = (html, pts, o, side) => { lines.push({html, pts, side}); s.push(Object.assign({lines: lines.slice(), on: lines.length - 1}, o)); };
+  const nb = i => `(n/${b ** i})${c === 1 ? '' : c === 0 ? '<sup>0</sup>' : '<sup>' + c + '</sup>'}`;
+
+  s.push({lines: [], on: -1, levels: 0, title:'The plan',
+    text:'Iteration means: substitute the recurrence into itself, simplify, and repeat until you see the pattern. Then make the T(…) term hit T(1).'});
+
+  push(`T(n) = ${Tcall(1)} + ${nc(c)}`, '1 pt', {cp:'i1', levels: 1, title:'Iteration 1',
+    text:`This is just the recurrence. The top of the tree does ${nc(c).replace(/<[^>]+>/g, '')} work outside the recursive calls.`});
+
+  push(`T(n/${b}) = ${Tcall(1).replace(`n/${b}`, `n/${b * b}`)} + ${nb(1)}`, null, {levels: 1, title:'Find T(n/' + b + ')',
+    text:`Replace every n in the recurrence with n/${b}. This is the line students skip and then get wrong.`}, true);
+
+  push(`T(n) = ${coefOf(a)}${a > 1 ? '(' : '('}${Tcall(1).replace(`n/${b}`, `n/${b * b}`)} + ${nb(1)}) + ${nc(c)}`, null, {levels: 1, title:'Substitute it in',
+    text:`Put that in for T(n/${b}). The ${a} outside multiplies both parts.`});
+
+  push(`T(n) = ${Tcall(2)} + ${nc(c)} + ${term(1)}`, '2 pts', {cp:'i2', levels: 2, title:'Iteration 2',
+    text:`${a} · ${nb(1).replace(/<[^>]+>/g, '')} = ${term(1).replace(/<[^>]+>/g, '')}. ` + (exam ? '2 · n³/8 = n³/4.' : '') + ' Keep the non-recursive terms separate so the pattern is easy to see.'});
+
+  push(`T(n) = ${coefOf(a * a)}(${Tcall(1).replace(`n/${b}`, `n/${b ** 3}`)} + ${nb(2)}) + ${nc(c)} + ${term(1)}`, null, {levels: 2, title:`Substitute T(n/${b * b})`,
+    text:`Same move again: T(n/${b * b}) = ${coefOf(a)}T(n/${b ** 3}) + ${nb(2).replace(/<[^>]+>/g, '')}.`});
+
+  push(`T(n) = ${Tcall(3)} + ${nc(c)} + ${term(1)} + ${term(2)}`, '2 pts', {cp:'i3', levels: 3, title:'Iteration 3',
+    text:`Each new term is the previous one times r = a/b^c = ${rHTML().replace(/[()]/g, '')}. That ratio decides everything.`});
+
+  push(`T(n) = ${a === 1 ? '' : a + '<sup>k</sup>'}T(n/${b}<sup>k</sup>) + ${nc(c)} · Σ<sub>i=0</sub><sup>k−1</sup> ${rHTML()}<sup>i</sup>`, '2 pts', {cp:'guess', levels: 5, title:'Guess the pattern after k iterations',
+    text:`Coefficient on T is ${a}^k, the argument is n/${b}^k, and the extra work is ${nc(c).replace(/<[^>]+>/g, '')} times 1 + r + r² + … + r^(k−1).`,
+    rule:'After k iterations: aᵏ·T(n/bᵏ) + n^c · Σ rⁱ, with r = a/b^c.'});
+
+  push(`n/${b}<sup>k</sup> = 1 → n = ${b}<sup>k</sup>, k = log<sub>${b}</sub>n, ${a === 1 ? '1<sup>k</sup> = 1' : a + '<sup>k</sup> = ' + li.n}`, '1 pt', {cp:'sub', levels: 5, title:`Substitute n = ${b}^k`,
+    text:`Pick k so the T term becomes T(1) = 1. ` + (exam ? 'Since a = b = 2, 2^k is exactly n, so the first term is n·T(1) = n.' : `Then ${a}^k = ${a}^(log_${b} n) = n^(log_${b} ${a}).`)}, true);
+
+  let finalLines, ans, rule, text;
+  if(r < 1){
+    const S = `${rd}/${rd - rn}`;
+    finalLines = [`T(n) ≤ ${li.n === '1' ? '1' : li.n}·T(1) + ${nc(c)} · Σ<sub>i=0</sub><sup>∞</sup> ${rHTML()}<sup>i</sup>`,
+                  `= ${li.n} + ${nc(c)} · 1/(1 − ${rn}/${rd}) = ${li.n} + (${S})${nc(c)} = <span class="final">O(${nc(c)})</span>`];
+    ans = `O(${nc(c).replace(/<sup>(\d)<\/sup>/, (m, d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d])})`;
+    text = `r = ${rn}/${rd} < 1, so the sum is a shrinking geometric series. Stretch it to infinity (that only makes it bigger, so "≤") and use 1/(1 − r) = ${S}. The ${nc(c).replace(/<[^>]+>/g, '')} term beats ${li.n.replace(/<[^>]+>/g, '')}.`;
+    rule = 'r < 1: top level dominates. Bound Σ by 1/(1 − r), answer is O(n^c).';
+  } else if(r === 1){
+    finalLines = [`T(n) = ${li.n}·T(1) + ${nc(c)} · Σ<sub>i=0</sub><sup>k−1</sup> 1`, `= ${li.n} + ${nc(c)}·log<sub>${b}</sub>n = <span class="final">O(${nc(c)} log n)</span>`];
+    ans = c === 0 ? 'O(log n)' : c === 1 ? 'O(n log n)' : 'O(n^' + c + ' log n)';
+    text = 'r = 1, so every level costs the same, n^c, and there are k = log n levels.';
+    rule = 'r = 1: every level equal. Answer is O(n^c log n).';
+  } else {
+    finalLines = [`Σ<sub>i=0</sub><sup>k−1</sup> r<sup>i</sup> = (r<sup>k</sup> − 1)/(r − 1), and r<sup>k</sup>·${nc(c)} = ${li.n}`, `T(n) = ${li.n} + O(${li.n}) = <span class="final">O(${li.n})</span>`];
+    ans = 'O(n^(log_' + b + ' ' + a + '))' + (li.exact ? ` = O(n^${Math.round(li.L)})` : '');
+    text = `r = ${rn}/${rd} > 1, so the levels grow and the leaves dominate. The sum is about r^k, and n^c · r^k = a^k = n^(log_${b} ${a}).`;
+    rule = 'r > 1: bottom level dominates. Answer is O(n^(log_b a)).';
+  }
+  push(finalLines[0], null, {levels: 5, title:'Plug it all in', text: text});
+  push(finalLines[1], '2 pts', {cp:'ans', levels: 5, title:'Final answer', text: text,
+    ans: 'Answer: ' + ans + (exam ? ' (matches answer key)' : ''), rule});
+  return s;
+}
+
+function renderTree(levels){
+  const {a, b, c} = cfg;
+  const [rn, rd] = rFrac(), r = rn / rd;
+  const box = document.getElementById('tree'); box.innerHTML = '';
+  const shown = Math.min(levels, 4);
+  const weights = [0, 1, 2, 3].map(i => r ** i);
+  const maxW = Math.max(...weights);
+  for(let i = 0; i < shown; i++){
+    const row = document.createElement('div'); row.className = 'lvl' + (i === shown - 1 && levels <= 3 ? ' new' : '');
+    const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = `level ${i}`;
+    const body = document.createElement('div'); body.className = 'body';
+    const d = document.createElement('span'); d.className = 'desc';
+    d.innerHTML = `${a ** i} call${a ** i === 1 ? '' : 's'} × ${i === 0 ? nc(c) : `(n/${b ** i})<sup>${c}</sup>`} = ${term(i)}`;
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const f = document.createElement('div'); f.className = 'fill'; f.style.width = Math.max(2, 100 * weights[i] / maxW) + '%';
+    bar.appendChild(f); body.append(d, bar); row.append(nm, body); box.appendChild(row);
+  }
+  if(levels >= 5){
+    const row = document.createElement('div'); row.className = 'lvl';
+    row.innerHTML = `<span class="name">level k</span><div class="body"><span class="desc">${a}<sup>k</sup> leaves × T(1) = ${logInfo().n}</span></div>`;
+    box.appendChild(row);
+    const t = document.createElement('p'); t.className = 'tsum';
+    t.textContent = r < 1 ? `Each level is ${rn}/${rd} of the one above, so the top level (n^${c}) dominates.`
+      : r === 1 ? 'Every level costs the same, so total = n^c × number of levels.'
+      : 'Each level is bigger than the one above, so the leaves dominate.';
+    box.appendChild(t);
+  }
+  if(levels === 0){ const p = document.createElement('p'); p.className = 'tsum'; p.style.color = 'var(--muted)'; p.textContent = 'Levels appear as you iterate.'; box.appendChild(p); }
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById('given').innerHTML = `T(n) = ${Tcall(1)} + ${nc(cfg.c)}, for n &gt; 1;  T(1) = 1`;
+  const w = document.getElementById('work'); w.innerHTML = '';
+  if(!s.lines.length) w.innerHTML = '<div class="wl side">(work appears here)</div>';
+  s.lines.forEach((L, k) => {
+    const d = document.createElement('div'); d.className = 'wl' + (L.side ? ' side' : '') + (k === s.on ? ' on' : '');
+    const m = document.createElement('span'); m.innerHTML = L.html; d.appendChild(m);
+    if(L.pts){ const p = document.createElement('span'); p.className = 'pts'; p.textContent = L.pts; d.appendChild(p); }
+    w.appendChild(d);
+  });
+  renderTree(s.levels);
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').innerHTML = s.text;
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans'; b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+  const marks = [['Start', null], ['Iteration 1', 'i1'], ['Iteration 2', 'i2'], ['Iteration 3', 'i3'], ['Guess', 'guess'], [`n = ${cfg.b}^k`, 'sub'], ['Answer', 'ans']];
+  const idxs = marks.map(([, k]) => k === null ? 0 : steps.findIndex(x => x.cp === k));
+  let active = 0; idxs.forEach((idx, m) => { if(idx <= cur) active = m; });
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  marks.forEach(([label], m) => {
+    const b = document.createElement('button'); b.textContent = label;
+    if(m === active) b.className = 'cur';
+    b.onclick = () => { cur = idxs[m]; render(); };
+    jumps.appendChild(b);
+  });
+}
+
+function rebuild(){ steps = build(); cur = 0; render(); }
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const a = Number(document.getElementById('inA').value), b = Number(document.getElementById('inB').value), c = Number(document.getElementById('inC').value);
+  const msg = document.getElementById('msg');
+  if(!(Number.isInteger(a) && a >= 1 && a <= 16 && Number.isInteger(b) && b >= 2 && b <= 8 && Number.isInteger(c) && c >= 0 && c <= 4)){
+    msg.textContent = 'Use whole numbers: a from 1 to 16, b from 2 to 8, c from 0 to 4.'; return;
+  }
+  cfg = {a, b, c};
+  const [rn, rd] = rFrac();
+  msg.textContent = `r = a/b^c = ${rn}/${rd}: ${rn < rd ? 'top level dominates' : rn === rd ? 'all levels equal' : 'leaves dominate'}.`;
+  document.getElementById('sub').textContent = 'Your recurrence';
+  rebuild();
+};
+document.getElementById('reset').onclick = () => {
+  cfg = {a:2, b:2, c:3};
+  document.getElementById('inA').value = 2; document.getElementById('inB').value = 2; document.getElementById('inC').value = 3;
+  document.getElementById('msg').textContent = 'a from 1 to 16, b from 2 to 8, c from 0 to 4.';
+  document.getElementById('sub').textContent = 'Summer 2024, Section C, question 3';
+  rebuild();
+};
+rebuild();
+</script>
+</body>
+</html>

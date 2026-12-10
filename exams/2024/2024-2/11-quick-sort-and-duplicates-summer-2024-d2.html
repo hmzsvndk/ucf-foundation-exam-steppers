@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quick sort and duplicates (Summer 2024 D2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9;
+  --piv:#b45a00; --piv-bg:#ffe7cc; --rng-bg:#e6eef8; --done-bg:#d6f0e1; --swap-bg:#ffe9a8; --bad:#b42318; --bad-bg:#fde8e6; --track:#e3e9ee;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+    --piv:#f0a54a; --piv-bg:#45300f; --rng-bg:#1a2b3d; --done-bg:#163527; --swap-bg:#4a3f15; --bad:#ff8a7a; --bad-bg:#3a1d1a; --track:#1c2b39;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+  --piv:#f0a54a; --piv-bg:#45300f; --rng-bg:#1a2b3d; --done-bg:#163527; --swap-bg:#4a3f15; --bad:#ff8a7a; --bad-bg:#3a1d1a; --track:#1c2b39;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+pre.code{margin:0;font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.76rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--ptr)}
+.mode{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.mode button{font-size:.85rem;padding:4px 11px}
+.mode button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.arrwrap{overflow-x:auto}
+.arr{display:flex;gap:4px;width:max-content}
+.cell{width:36px;text-align:center;font-family:"Fira Code",ui-monospace,monospace}
+.tag{height:16px;font-size:.72rem;font-weight:700;color:var(--ptr)}
+.box{border:1.5px solid var(--line);border-radius:5px;padding:5px 0;font-weight:600;background:var(--panel);color:var(--muted)}
+.box.rng{border-color:var(--ink);color:var(--ink);background:var(--rng-bg)}
+.box.piv{background:var(--piv-bg);border-color:var(--piv);color:var(--piv)}
+.box.swap{background:var(--swap-bg);border-color:var(--ptr);color:var(--ink)}
+.box.done{background:var(--done-bg);border-color:var(--ok);color:var(--ok)}
+.idx{font-size:.68rem;color:var(--muted)}
+.ladder{margin-top:12px}
+.ladder p{font-size:.82rem;color:var(--muted);margin:0 0 4px}
+.rows{display:flex;flex-direction:column;gap:3px}
+.lrow{display:grid;grid-template-columns:86px 1fr;gap:8px;align-items:center;font-family:"Fira Code",ui-monospace,monospace;font-size:.74rem}
+.lbar{height:9px;background:var(--track);border-radius:4px;overflow:hidden}
+.lfill{height:100%;background:var(--ptr);border-radius:4px}
+.lrow.cur .lfill{background:var(--piv)}
+.tally{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-family:"Fira Code",ui-monospace,monospace;font-size:.8rem}
+.tally span{background:var(--code);border-radius:6px;padding:2px 8px}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.84rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.ans.bad{background:var(--bad-bg);color:var(--bad)}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+table.cmp{border-collapse:collapse;margin-top:8px;font-size:.86rem;width:100%}
+table.cmp th,table.cmp td{border:1px solid var(--line);padding:3px 7px;text-align:left}
+table.cmp td.num{font-family:"Fira Code",ui-monospace,monospace;text-align:right}
+table.cmp tr.q td{color:var(--bad);font-weight:700}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input{font:inherit;font-family:"Fira Code",ui-monospace,monospace;font-size:.95rem;width:220px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Why duplicates break quick sort</h1>
+  <p class="sub">Summer 2024, Section D, question 2</p>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card">
+    <div class="mode" id="mode">
+      <button data-a="dup" class="cur">All duplicates</button>
+      <button data-a="mix">Distinct values</button>
+    </div>
+    <div class="arrwrap"><div class="arr" id="arr"></div></div>
+    <div class="tally" id="tally"></div>
+    <div class="ladder">
+      <p>Size of each quickSort call (in the order they run)</p>
+      <div class="rows" id="ladder"></div>
+    </div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="extra"></div>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own array</h2>
+    <div class="row">
+      <label>Values, comma separated<input id="inV" type="text" value="3, 3, 1, 3, 2, 3, 3, 3"></label>
+      <button id="load">Load array</button>
+    </div>
+    <p class="msg" id="msg">2 to 10 whole numbers. Mix in a lot of repeats and watch the call sizes.</p>
+  </div>
+</main>
+
+<script>
+const CODE = [
+  'void quickSort(int* a, int lo, int hi) {',
+  '  if (lo >= hi) return;',
+  '  int p = partition(a, lo, hi);',
+  '  quickSort(a, lo, p-1);',
+  '  quickSort(a, p+1, hi);',
+  '}',
+  'int partition(int* a, int low, int high) {',
+  '  int lowpos = low; low++;         // pivot = a[lowpos]',
+  '  while (low <= high) {',
+  '    while (low <= high && a[low] <= a[lowpos]) low++;',
+  '    while (high >= low && a[high] > a[lowpos]) high--;',
+  '    if (low < high) swap(&a[low], &a[high]);',
+  '  }',
+  '  swap(&a[lowpos], &a[high]);',
+  '  return high;',
+  '}'
+];
+const PRESETS = {dup:[5,5,5,5,5,5,5,5], mix:[4,7,2,8,1,6,3,5]};
+let arr0 = PRESETS.dup.slice(), label = 'dup', steps = [], cur = 0;
+
+// comparison counts for the summary table
+function countAll(a0){
+  const n = a0.length, r = {};
+  r.bubble = n * (n - 1) / 2;
+  r.selection = n * (n - 1) / 2;
+  let a = a0.slice(), c = 0;
+  for(let i = 1; i < n; i++){ const key = a[i]; let j = i - 1; while(j >= 0){ c++; if(a[j] > key){ a[j + 1] = a[j]; j--; } else break; } a[j + 1] = key; }
+  r.insertion = c;
+  c = 0;
+  const ms = x => { if(x.length < 2) return x; const m = x.length >> 1, L = ms(x.slice(0, m)), R = ms(x.slice(m)), o = []; let i = 0, j = 0;
+    while(i < L.length && j < R.length){ c++; o.push(L[i] <= R[j] ? L[i++] : R[j++]); } return o.concat(L.slice(i), R.slice(j)); };
+  ms(a0.slice()); r.merge = c;
+  a = a0.slice(); c = 0;
+  const part = (lo, hi) => { const lp = lo; let low = lo + 1, high = hi;
+    while(low <= high){
+      while(low <= high){ c++; if(a[low] <= a[lp]) low++; else break; }
+      while(high >= low){ c++; if(a[high] > a[lp]) high--; else break; }
+      if(low < high) [a[low], a[high]] = [a[high], a[low]];
+    }
+    [a[lp], a[high]] = [a[high], a[lp]]; return high; };
+  const qs = (lo, hi) => { if(lo >= hi) return; const p = part(lo, hi); qs(lo, p - 1); qs(p + 1, hi); };
+  qs(0, n - 1); r.quick = c;
+  return r;
+}
+
+function simulate(){
+  const a = arr0.slice(), n = a.length, s = [], calls = [], done = Array(n).fill(false);
+  let comps = 0;
+  const snap = o => s.push(Object.assign({a: a.slice(), done: done.slice(), comps, calls: calls.slice()}, o));
+  snap({lines:[], range:null, title:`quickSort on [${arr0.join(', ')}]`,
+    text:'Pivot = first element of the range. The ladder below records the size of every partition call. Balanced splits halve the size; bad splits shrink it by only 1.'});
+  let first = true;
+  function qs(lo, hi, depth){
+    if(lo >= hi){ if(lo === hi) done[lo] = true; return; }
+    calls.push({size: hi - lo + 1, depth});
+    const callIdx = calls.length - 1;
+    const pv = a[lo];
+    snap({lines:[0,1,2,6,7], range:[lo, hi], piv:lo, curCall: callIdx, cp: first ? 'first' : undefined,
+      title:`quickSort(${lo}, ${hi}): size ${hi - lo + 1}, pivot = ${pv}`,
+      text:`Partition this range around a[${lo}] = ${pv}. low starts at ${lo + 1}, high at ${hi}.`});
+    const lp = lo; let low = lo + 1, high = hi;
+    while(low <= high){
+      const startLow = low; let k = 0;
+      while(low <= high){ comps++; k++; if(a[low] <= a[lp]) low++; else break; }
+      const eqCount = a.slice(startLow, low).filter(x => x === pv).length;
+      snap({lines:[9], range:[lo, hi], piv:lo, low, high, curCall: callIdx,
+        title:`low scans right while a[low] ≤ ${pv}`,
+        text:`low moved from ${startLow} to ${low} (${k} comparison${k === 1 ? '' : 's'}).` +
+          (eqCount ? ` ${eqCount} value${eqCount === 1 ? '' : 's'} equal to the pivot passed the ≤ test, so they all stay on the left side.` : '') +
+          (low > high ? ' low ran past high.' : '')});
+      const startHigh = high; k = 0;
+      while(high >= low){ comps++; k++; if(a[high] > a[lp]) high--; else break; }
+      if(k) snap({lines:[10], range:[lo, hi], piv:lo, low, high, curCall: callIdx,
+        title:`high scans left while a[high] > ${pv}`,
+        text:`high moved from ${startHigh} to ${high} (${k} comparison${k === 1 ? '' : 's'}).`});
+      if(low < high){
+        [a[low], a[high]] = [a[high], a[low]];
+        snap({lines:[11], range:[lo, hi], piv:lo, low, high, sw:[low, high], curCall: callIdx,
+          title:`Swap a[${low}] and a[${high}]`, text:'A big value on the left trades places with a small value on the right.'});
+      }
+    }
+    [a[lp], a[high]] = [a[high], a[lp]];
+    done[high] = true;
+    const L = high - lo, R = hi - high, size = hi - lo + 1;
+    const lopsided = L === size - 1 || R === size - 1;
+    snap({lines:[13,14], range:[lo, hi], sw:[lp, high], curCall: callIdx, cp: lopsided && first ? 'bad' : undefined,
+      title:`Pivot ${pv} lands at index ${high}`,
+      text:`Left part: ${L} element${L === 1 ? '' : 's'}, right part: ${R}.` +
+        (lopsided && size > 2 ? ` That's the worst possible split: the next call is size ${size - 1}, only 1 smaller.` : ' The range got split into two smaller pieces.'),
+      rule: lopsided && first && size > 2 ? (label === 'dup' ? 'All equal: every value passes a[low] ≤ pivot, low runs to the end, and the pivot lands last. Size n → n−1 → n−2 …' : undefined) : undefined});
+    first = false;
+    qs(lo, high - 1, depth + 1);
+    qs(high + 1, hi, depth + 1);
+  }
+  qs(0, n - 1, 0);
+  for(let k = 0; k < n; k++) done[k] = true;
+  const counts = countAll(arr0);
+  const eq = countAll(Array(n).fill(arr0[0]));
+  const allEq = arr0.every(x => x === arr0[0]);
+  snap({lines:[], range:null, cp:'sum', table:{counts, eq, n},
+    title:`Sorted. ${comps} comparisons, ${calls.length} partition calls`,
+    text: allEq
+      ? `Calls of size ${n}, ${n - 1}, … 2: that's ${n} + (${n} − 1) + … ≈ n²/2 comparisons. O(n²), from an array that's already "sorted". The table shows quick sort is the only one that gets worse when every value is the same.`
+      : 'Compare each algorithm on this array with an all-equal array of the same size. Bubble and selection don\u2019t change, insertion only gets faster, merge stays n lg n. Only quick sort gets worse, and the gap grows like n² vs n lg n as n gets bigger.',
+    ans: '(a) Quick Sort',
+    rule:'(d) Worst case on n distinct values: Quick O(n²), Bubble O(n²), Insertion O(n²), Merge O(n lg n), Selection O(n²). No constants.'});
+  return s;
+}
+
+function render(){
+  const s = steps[cur];
+  const code = document.getElementById('code'); code.innerHTML = '';
+  CODE.forEach((t, n) => { const sp = document.createElement('span'); sp.className = 'ln' + (s.lines.includes(n) ? ' on' : ''); sp.textContent = t; code.appendChild(sp); });
+  const arr = document.getElementById('arr'); arr.innerHTML = '';
+  s.a.forEach((v, k) => {
+    const c = document.createElement('div'); c.className = 'cell';
+    const t = document.createElement('div'); t.className = 'tag';
+    const tags = []; if(s.low === k) tags.push('low'); if(s.high === k) tags.push('high');
+    t.textContent = tags.join('/');
+    const b = document.createElement('div');
+    let cls = 'box';
+    if(s.range && k >= s.range[0] && k <= s.range[1]) cls += ' rng';
+    if(s.done[k]) cls = 'box done';
+    if(s.piv === k) cls = 'box piv';
+    if(s.sw && s.sw.includes(k)) cls = 'box swap';
+    b.className = cls; b.textContent = v;
+    const ix = document.createElement('div'); ix.className = 'idx'; ix.textContent = k;
+    c.append(t, b, ix); arr.appendChild(c);
+  });
+  const t = document.getElementById('tally'); t.innerHTML = '';
+  [`n = ${s.a.length}`, `comparisons: ${s.comps}`, `partition calls: ${s.calls.length}`].forEach(x => { const sp = document.createElement('span'); sp.textContent = x; t.appendChild(sp); });
+  const lad = document.getElementById('ladder'); lad.innerHTML = '';
+  const n = s.a.length;
+  if(!s.calls.length){ const p = document.createElement('div'); p.style.color = 'var(--muted)'; p.style.fontSize = '.8rem'; p.textContent = '(none yet)'; lad.appendChild(p); }
+  s.calls.forEach((c, k) => {
+    const row = document.createElement('div'); row.className = 'lrow' + (k === s.curCall ? ' cur' : '');
+    const l = document.createElement('span'); l.textContent = `call ${k + 1}: size ${c.size}`;
+    const bar = document.createElement('div'); bar.className = 'lbar';
+    const f = document.createElement('div'); f.className = 'lfill'; f.style.width = (100 * c.size / n) + '%';
+    bar.appendChild(f); row.append(l, bar); lad.appendChild(row);
+  });
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const ex = document.getElementById('extra'); ex.innerHTML = '';
+  if(s.table){
+    const {counts, eq, n} = s.table;
+    const tb = document.createElement('table'); tb.className = 'cmp';
+    tb.innerHTML = `<tr><th>Algorithm</th><th>this array</th><th>all ${n} equal</th></tr>`;
+    [['Quick', 'quick'], ['Bubble', 'bubble'], ['Insertion', 'insertion'], ['Merge', 'merge'], ['Selection', 'selection']].forEach(([nm, k]) => {
+      const tr = document.createElement('tr'); if(k === 'quick') tr.className = 'q';
+      tr.innerHTML = `<td>${nm}</td><td class="num">${counts[k]}</td><td class="num">${eq[k]}</td>`;
+      tb.appendChild(tr);
+    });
+    ex.appendChild(tb);
+    const note = document.createElement('p'); note.style.fontSize = '.8rem'; note.style.color = 'var(--muted)'; note.style.margin = '4px 0 0';
+    note.textContent = 'Counts are value comparisons. Bubble and selection here are the plain versions with fixed loops.';
+    ex.appendChild(note);
+  }
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans'; b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+  const marks = [['Start', 0]];
+  [['First partition', 'first'], ['Bad split', 'bad'], ['Summary + table', 'sum']].forEach(([l, k]) => { const i = steps.findIndex(x => x.cp === k); if(i >= 0) marks.push([l, i]); });
+  let active = 0; marks.forEach(([, idx], m) => { if(idx <= cur) active = m; });
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  marks.forEach(([lb, idx], m) => {
+    const b = document.createElement('button'); b.textContent = lb;
+    if(m === active) b.className = 'cur';
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+}
+
+function setMode(m){
+  label = m;
+  document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('cur', x.dataset.a === m));
+}
+function rebuild(){ steps = simulate(); cur = 0; render(); }
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { setMode(b.dataset.a); arr0 = PRESETS[b.dataset.a].slice(); rebuild(); });
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const parts = document.getElementById('inV').value.split(',').map(x => x.trim()).filter(x => x !== '');
+  const vals = parts.map(Number), msg = document.getElementById('msg');
+  if(parts.length < 2 || parts.length > 10 || vals.some(v => !Number.isInteger(v))){ msg.textContent = 'Enter 2 to 10 whole numbers separated by commas.'; return; }
+  setMode(vals.every(v => v === vals[0]) ? 'dup' : 'custom');
+  arr0 = vals;
+  msg.textContent = `Loaded [${vals.join(', ')}].`;
+  rebuild();
+};
+rebuild();
+</script>
+</body>
+</html>

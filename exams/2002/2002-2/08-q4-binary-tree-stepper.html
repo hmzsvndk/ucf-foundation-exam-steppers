@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Q4 binary tree stepper</title>
+<meta name="claude:search" content="An interactive step-through for a binary tree exam question: checking whether the tree is a valid binary search tree using allowed ranges, listing a preorder traversal, and tracing a recursive function that goes right with key plus 15, compares, goes left with key minus 5 and prints. Press Next and Back to move one visit or call at a time on a drawn tree, with the call stack, output boxes, key checks and your own starting key.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one visit or call at a time
+   IDEA: the exam's own tree drawing, with nodes lighting up as they are visited
+   PICTURE: the tree, large, beside a side panel (allowed ranges, or the call stack)
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: tree | side panel, answer boxes under the tree, then explanation + controls, then your own key */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--done:light-dark(#d9e3ff,#22305a);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+</style>
+<header class="strip"><div class="wrap"><h1>FE Q4 — BST check, preorder, and P4</h1><p>Yellow = the node being looked at now. Blue = already finished. Red = the problem.</p></div></header>
+
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px}
+.tabs button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.9fr);gap:18px;padding:14px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:300px;border:1px solid var(--line);border-radius:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.side{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:12px 14px;align-self:start}
+.side h2{font-size:15px;color:var(--coT);margin-bottom:8px}
+.side pre{margin:0;font:13.5px/1.6 "JetBrains Mono",monospace;overflow-x:auto;white-space:pre}
+.fr{font:14px/1.7 "JetBrains Mono",monospace;padding:0 6px;border-radius:4px;white-space:nowrap;overflow-x:auto}
+.fr.cur{background:var(--hot);font-weight:600}
+.fr.bad{color:var(--rd);font-weight:600}
+.boxes{display:flex;flex-wrap:wrap;margin-top:12px}
+.boxes div{min-width:46px;height:42px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font:600 17px "JetBrains Mono",monospace;padding:0 4px}
+.boxes div.new{background:var(--hot)}
+.yn{display:flex;gap:14px;margin-top:12px;font:600 17px "JetBrains Mono",monospace}
+.yn span{padding:4px 16px;border-radius:50%}
+.yn span.on{border:2px solid var(--rd)}
+</style>
+<main class="wrap">
+<div class="tabs" id="tabs"><button type="button" data-p="a">(a) valid BST?</button><button type="button" data-p="b">(b) preorder</button><button type="button" data-p="c">(c) P4(root, 50)</button></div>
+<section class="main">
+  <div>
+    <div class="fig"><svg id="svg" role="img" aria-label="The binary tree"></svg></div>
+    <div id="ans"></div>
+  </div>
+  <div class="side" id="side"></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .nav{background:var(--co);color:#fff;border-color:var(--co);font-weight:600;min-width:96px}
+.ctl .nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}
+.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}
+.why p{margin:0;max-width:70ch}
+.trap{margin-top:8px;color:var(--rd);font-size:15px;max-width:70ch}
+.key{margin-top:8px;font-weight:600;color:var(--ok)}
+</style>
+<section>
+  <div class="ctl">
+    <button class="nav" id="back">◀ Back</button>
+    <button class="nav" id="next">Next ▶</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p><div class="trap" id="ww"></div><div class="key" id="key"></div></div>
+</section>
+
+<style>
+.own{margin:28px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own h3{font-size:17px;margin-bottom:4px}
+.own p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input,.fields select{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+.own .ctl{margin-top:12px}
+#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own">
+  <h3>Try your own</h3>
+  <p>Same tree. Pick another traversal for (b), or another starting key and step sizes for (c).</p>
+  <form id="f" class="fields">
+    <label>(b) traversal<select id="iT"><option value="pre">preorder</option><option value="in">inorder</option><option value="post">postorder</option></select></label>
+    <label>(c) P4(root, key): key =<input id="iK" value="50" inputmode="numeric"></label>
+    <label>(c) right adds<input id="iR" value="15" inputmode="numeric"></label>
+    <label>(c) left subtracts<input id="iL" value="5" inputmode="numeric"></label>
+  </form>
+  <div class="ctl"><button class="nav" id="run" form="f" type="submit">Run</button><button id="reset" type="button">Exam values</button><span id="err"></span></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// tree: value -> [left, right]
+const T={52:[46,55],46:[20,49],20:[null,null],49:[47,null],47:[null,50],50:[null,null],55:[null,69],69:[68,100],68:[67,null],67:[null,null],100:[75,null],75:[null,null]};
+const ROOT=52;
+const pos={};{let i=0;const w=(n,d)=>{if(n===null)return;w(T[n][0],d+1);pos[n]={i:i++,d};w(T[n][1],d+1)};w(ROOT,0)}
+const NN=Object.keys(pos).length,MD=Math.max(...Object.values(pos).map(p=>p.d));
+const DEF={trav:'pre',key:50,r:15,l:5};
+let cfg=DEF,part='a',steps=[],k=0;
+
+const CODE='void P4(node_ptr, int key)\n{\n  if (node_ptr != NULL)\n  {\n    P4(node_ptr->right, key + R);\n    if (node_ptr->data > key){\n      P4(node_ptr->left, key - L);\n      printf("%d ", node_ptr->data);\n    }\n  }\n}';
+
+function buildA(){
+  const S=[];let stop=false;
+  const lim=v=>v===null?'':v;
+  const ranges=[];
+  S.push({hot:null,done:[],bad:null,t:'Rule for a BST',r:'Every node must be greater than everything in its left subtree and less than everything in its right subtree. Checking only parent and child is not enough, so carry an allowed range down the tree.',rg:[]});
+  const done=[];
+  const go=(n,lo,hi)=>{if(n===null||stop)return;
+    const ok=(lo===null||n>lo)&&(hi===null||n<hi);
+    const txt=n+' must be in ('+(lo===null?'−∞':lo)+', '+(hi===null?'∞':hi)+')';
+    ranges.push([txt+(ok?'  ✓':'  ✗'),!ok]);
+    if(!ok){stop=true;S.push({hot:null,done:done.slice(),bad:n,t:n+' breaks the rule',r:n+' sits in the LEFT subtree of '+hi+' (go 52 → 46 → 49 → left to 47 → right to 50). Everything left of '+hi+' must be smaller than '+hi+', but '+n+' > '+hi+'.',trap:'Trap: 50 is fine next to its parent 47 (50 > 47, right child). It is the grandparent 49 it breaks.',rg:ranges.slice(),bst:true});return}
+    S.push({hot:n,done:done.slice(),bad:null,t:txt,r:'Going left from a node caps the range at that node; going right raises the floor to it.',rg:ranges.slice()});
+    done.push(n);go(T[n][0],lo,n);go(T[n][1],n,hi)};
+  go(ROOT,null,null);
+  S.push(Object.assign({},S.at(-1),{t:'Answer: NO',r:'One node in the wrong place is enough. The tree is not a valid binary search tree.',yn:'NO',key:'✓ Matches the answer key: NO',trap:''}));
+  return S;
+}
+function buildB(trav){
+  const S=[],out=[];const nm={pre:'preorder',in:'inorder',post:'postorder'}[trav];
+  const rule={pre:'root, then left subtree, then right subtree',in:'left subtree, then root, then right subtree',post:'left subtree, then right subtree, then root'}[trav];
+  S.push({hot:null,done:[],t:nm+': '+rule,r:'Write a node in the box at the moment the rule says to visit it.',out:[]});
+  const go=n=>{if(n===null)return;
+    if(trav==='pre')vis(n);go(T[n][0]);if(trav==='in')vis(n);go(T[n][1]);if(trav==='post')vis(n)};
+  const vis=n=>{out.push(n);const l=T[n][0],r=T[n][1];
+    S.push({hot:n,done:out.slice(0,-1),t:'Visit '+n,r:trav==='pre'?'Write '+n+' first, then do its left side'+(l===null?' (none)':' starting at '+l)+', then its right side'+(r===null?' (none)':' starting at '+r)+'.':trav==='in'?'Its whole left subtree is already written, so write '+n+' now, then do its right side.':'Both of its subtrees are written, so '+n+' goes now.',out:out.slice()})};
+  go(ROOT);
+  const ex=trav==='pre'&&JSON.stringify(out)===JSON.stringify([52,46,20,49,47,50,55,69,68,67,100,75]);
+  S.push({hot:null,done:out.slice(),t:'Done: '+out.length+' nodes',r:'Every node appears exactly once.',out:out.slice(),key:ex?'✓ Matches the answer key':'',trap:trav==='pre'?'Trap: 47 has only a RIGHT child (50). Preorder still goes 47 then 50 before going back up to 55.':''});
+  return S;
+}
+function buildC(key,R,L){
+  const S=[],st=[],out=[];let calls=0;
+  const snap=(hot,t,r,x)=>S.push(Object.assign({hot,done:out.slice(),t,r,st:st.map(f=>Object.assign({},f)),out:out.slice()},x||{}));
+  const go=(n,key,from)=>{
+    if(++calls>200)return;
+    if(n===null){st.push({n:'NULL',key,s:'NULL → return right away'});snap(null,'P4(NULL, '+key+')','The '+from+' pointer is NULL, so the if fails and the call just returns.');st.pop();return}
+    st.push({n,key,s:'call right: P4('+(T[n][1]??'NULL')+', '+(key+R)+')'});
+    snap(n,'P4('+n+', '+key+')','Not NULL. First thing it does: go RIGHT with key + '+R+' = '+(key+R)+'. Nothing is printed before that returns.');
+    go(T[n][1],key+R,'right');
+    const big=n>key;st.at(-1).s=n+' > '+key+'? '+(big?'yes':'no');
+    snap(n,'Back in P4('+n+', '+key+'): is '+n+' > '+key+'?',big?'Yes. So go LEFT with key − '+L+' = '+(key-L)+', and print '+n+' after that returns.':'No. Skip the left call AND the printf (both are inside the if). This call is done and prints nothing.',
+      big?{}:{trap:'Trap: the printf is inside the if. A node that fails the test is never printed, and its left subtree is never visited.'});
+    if(big){st.at(-1).s='call left: P4('+(T[n][0]??'NULL')+', '+(key-L)+')';go(T[n][0],key-L,'left');
+      out.push(n);st.at(-1).s='printf → '+n;
+      snap(n,'print '+n,'The left call returned, so now the printf runs.',{pr:true});}
+    st.pop();
+  };
+  go(ROOT,key,'root');
+  const ex=key===50&&R===15&&L===5;
+  snap(null,'Output: '+(out.join(' ')||'(nothing)'),'Only nodes that passed their test were printed, in the order their printf ran.',{key:ex&&out.join(' ')==='100 46 52'?'✓ Matches the answer key: 100 46 52':''});
+  return S;
+}
+
+function draw(){
+  const s=steps[k],svg=$('svg'),W=svg.clientWidth,H=svg.clientHeight;
+  if(W&&H){
+    const r=Math.max(12,Math.min(20,W/(NN*2.3))),fs=Math.round(r*.85),dx=(W-2*r-8)/(NN-1),dy=(H-2*r-16)/MD;
+    const xy=n=>[r+4+pos[n].i*dx,r+8+pos[n].d*dy];
+    const done=new Set(s.done||[]);
+    let e='',c='';
+    for(const n in T){const[x,y]=xy(n);T[n].forEach(ch=>{if(ch!==null){const[x2,y2]=xy(ch);e+='<line x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'" stroke="currentColor" stroke-opacity=".55" stroke-width="1.5"/>'}})}
+    for(const n in T){const[x,y]=xy(n),v=+n;
+      const fill=v===s.bad?'var(--rd)':v===s.hot?'var(--hot)':done.has(v)?'var(--done)':'var(--bg)';
+      c+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+(v===s.bad?'var(--rd)':'currentColor')+'" stroke-width="'+(v===s.hot||v===s.bad?3:1.5)+'"/><text x="'+x+'" y="'+(y+fs*.35)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="600" font-size="'+fs+'" fill="'+(v===s.bad?'#fff':'currentColor')+'">'+v+'</text>'}
+    svg.innerHTML='<g style="color:var(--ink)">'+e+c+'</g>';
+  }
+  if(part==='a'){
+    $('side').innerHTML='<h2>Allowed range for each node</h2>'+(s.rg.length?s.rg.map((x,i)=>'<div class="fr'+(x[1]?' bad':i===s.rg.length-1?' cur':'')+'">'+esc(x[0])+'</div>').join(''):'<div class="fr">root 52: (−∞, ∞)</div>');
+    $('ans').innerHTML='<div class="yn"><span>YES</span><span class="'+(s.yn?'on':'')+'">NO</span></div>';
+  }else if(part==='b'){
+    $('side').innerHTML='<h2>Traversal order</h2><pre>'+esc({pre:'visit(node)\npre(left)\npre(right)',in:'in(left)\nvisit(node)\nin(right)',post:'post(left)\npost(right)\nvisit(node)'}[cfg.trav])+'</pre>';
+    $('ans').innerHTML='<div class="boxes">'+Array.from({length:NN},(_,i)=>'<div'+(i===s.out.length-1&&s.hot!==null?' class="new"':'')+'>'+(s.out[i]??'')+'</div>').join('')+'</div>';
+  }else{
+    $('side').innerHTML='<h2>Call stack (top = running now)</h2>'+(s.st.length?s.st.slice().reverse().map((f,i)=>'<div class="fr'+(i===0?' cur':'')+'">P4('+f.n+', '+f.key+') — '+esc(f.s)+'</div>').join(''):'<div class="fr">empty</div>')+'<h2 style="margin-top:14px">Code</h2><pre>'+esc(CODE.replace('R',cfg.r).replace('L',cfg.l))+'</pre>';
+    $('ans').innerHTML='<div class="boxes">'+Array.from({length:Math.max(6,s.out.length)},(_,i)=>'<div'+(s.pr&&i===s.out.length-1?' class="new"':'')+'>'+(s.out[i]??'')+'</div>').join('')+'</div>';
+  }
+  $('wt').textContent=s.t;$('wr').textContent=s.r;$('ww').textContent=s.trap||'';$('key').textContent=s.key||'';
+  $('count').textContent='Step '+(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  const M=[['Start',0]];if(part==='c')steps.forEach((x,i)=>{if(x.pr)M.push(['print '+x.out.at(-1),i])});
+  M.push(['End',steps.length-1]);
+  const cur=M.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=M.map(m=>'<button type="button" data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+esc(m[0])+'</button>').join('');
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('sel',b.dataset.p===part));
+}
+function load(){steps=part==='a'?buildA():part==='b'?buildB(cfg.trav):buildC(cfg.key,cfg.r,cfg.l);k=0;draw()}
+if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(steps.length)draw()});ro.observe($('svg'))}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){part=b.dataset.p;load()}};
+$('next').onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+const int=v=>/^-?\d+$/.test(String(v).trim())?+v:NaN;
+$('f').onsubmit=e=>{e.preventDefault();const g={trav:$('iT').value,key:int($('iK').value),r:int($('iR').value),l:int($('iL').value)};
+  if([g.key,g.r,g.l].some(isNaN)||[g.key,g.r,g.l].some(v=>Math.abs(v)>1000)){$('err').textContent='Use whole numbers up to 1000.';return}
+  $('err').textContent='';cfg=g;if(part==='a')part=JSON.stringify(g.trav)!=='"pre"'?'b':'c';load();window.scrollTo({top:0,behavior:'smooth'})};
+$('reset').onclick=()=>{$('iT').value='pre';$('iK').value=50;$('iR').value=15;$('iL').value=5;$('err').textContent='';cfg=DEF;load()};
+load();
+}
+</script>
+</body>
+</html>

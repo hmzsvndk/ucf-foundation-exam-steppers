@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summations Stepper</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script>window.MathJax={svg:{fontCache:'local'},startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>{window.__mj=true;window.__render&&window.__render()})}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the exam's answer box, filled in one line at a time, with the loop drawn as blocks you can count
+   PICTURE part a: one row of addition blocks per outer iteration; part b: the terms as bars, the unwanted first n struck out
+   COLOUR white / near-black, Roman red for the current piece, blue for the second piece, grey for what's subtracted
+   TYPE Archivo 800 titles, Inter text, JetBrains Mono code, MathJax for the maths
+   LAYOUT red title band; big answer box; picture left, code or derivation right; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#151515,#ececec);--mut:light-dark(#62636a,#a1a2a8);--line:light-dark(#dcdde1,#33343a);--pan:light-dark(#f6f6f7,#1b1c20);--red:light-dark(#b3202a,#ff5a62);--redbg:light-dark(#fbe7e8,#3a1619);--band:#8f1d24;--blue:light-dark(#1f4fbf,#7ea2ff);--bluebg:light-dark(#e8eefc,#18223d);--ok:light-dark(#1d7a3a,#5fd48a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,36px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--band);color:#fff}
+.top h1{font:800 clamp(30px,4.4vw,46px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.top p{margin:0;opacity:.9;max-width:64ch}
+.wrap{max-width:1240px;margin:0 auto}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.nbox{display:flex;align-items:center;gap:8px}
+.nbox label{font-weight:600}
+.nbox input{font:500 16px "JetBrains Mono",monospace;height:44px;width:4em;text-align:center;border:1px solid var(--mut);border-radius:10px;background:var(--bg);color:var(--ink)}
+.ans{border:2px solid var(--ink);border-radius:14px;padding:10px 16px;min-height:120px;display:grid;place-items:center;overflow-x:auto;margin-bottom:8px;font-size:clamp(15px,2.2vw,20px)}
+.ans mjx-container{margin:0!important}
+.chk{font:500 14px "JetBrains Mono",monospace;color:var(--mut);margin-bottom:18px}
+.chk b{color:var(--ok)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+h2{font:800 18px/1.2 Archivo,sans-serif;margin:0 0 8px}
+.msg{font-size:17.5px;line-height:1.5;min-height:5.5em;padding:14px 18px;border-left:5px solid var(--red);background:var(--redbg);border-radius:0 12px 12px 0;margin-bottom:10px}
+.msg code{font:500 15px "JetBrains Mono",monospace}
+.rub{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.rub span{font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mut)}
+.rub span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.code{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 0;overflow-x:auto}
+.code div{font:500 14.5px/1.9 "JetBrains Mono",monospace;white-space:pre;padding:0 16px;border-left:5px solid transparent}
+.code div.hl{background:var(--redbg);border-left-color:var(--red);font-weight:700}
+.trail{display:flex;flex-direction:column;gap:4px}
+.trail div{padding:4px 12px;border-left:5px solid transparent;border-radius:0 8px 8px 0;overflow-x:auto;opacity:.45;font-size:15px}
+.trail div.cur{opacity:1;background:var(--redbg);border-left-color:var(--red)}
+.trail div.past{opacity:.8}
+.pic{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center}
+.row .lb{font:700 14px "JetBrains Mono",monospace;padding:4px 6px;border-radius:6px;white-space:nowrap}
+.row .tot{font:500 13px "JetBrains Mono",monospace;color:var(--mut);white-space:nowrap}
+.blk{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.q{width:10px;height:14px;border-radius:2px;background:var(--line)}
+.q.o{background:var(--mut)}
+.pair{display:flex;gap:1px;padding:1px;border-radius:3px;border:1px solid transparent}
+.hl-lb .lb{background:var(--ink);color:var(--bg)}
+.hl-o .q.o{background:var(--red)}
+.hl-in .pair{border-color:var(--blue)}
+.hl-p .pair .q{background:var(--blue)}
+.legend{font-size:14px;color:var(--mut);margin-top:10px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:260px;padding-top:24px}
+.bc{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;position:relative}
+.bv{font:500 12.5px "JetBrains Mono",monospace;color:var(--mut);white-space:nowrap;margin-bottom:3px}
+.bb{width:100%;max-width:56px;display:flex;flex-direction:column;border-radius:4px 4px 0 0;overflow:hidden;transition:opacity .3s}
+.bb .t{background:var(--red)}
+.bb .c{background:var(--red)}
+.two .bb .c{background:var(--blue)}
+.bc.off .bb{opacity:.15}
+.bc.sub .bb{opacity:.4;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--bg) 5px 8px)}
+.bc.sub .bv{color:var(--red);font-weight:700}
+.bi{font:500 13px "JetBrains Mono",monospace;margin-top:4px;color:var(--mut)}
+.bar{position:sticky;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px max(5vw,16px);z-index:2}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.nav{display:flex;gap:8px;align-items:center}
+#next{background:var(--red);color:#fff;border-color:var(--red);min-width:96px}
+#cnt{font:500 14px "JetBrains Mono",monospace;white-space:nowrap;color:var(--mut);min-width:7.5em;text-align:center}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.jumps button{font-weight:500;font-size:14px;padding:0 12px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.jumps{margin-left:0}.bars{height:200px;gap:3px}}
+@media(prefers-reduced-motion:reduce){.bb{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Summations</h1>
+<p>FE Question 2 (10 points). Part a: turn the loops into a summation. Part b: simplify one to a closed form. Every line is checked with real numbers for your n.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="ctl">
+  <div class="seg" role="group" aria-label="Part">
+    <button id="pa" aria-pressed="true">Part a: write the sum</button>
+    <button id="pb" aria-pressed="false">Part b: closed form</button>
+  </div>
+  <div class="nbox">
+    <label for="n">n =</label>
+    <button id="nm" aria-label="Decrease n">−</button>
+    <input id="n" type="number" min="1" max="4" value="3">
+    <button id="np" aria-label="Increase n">+</button>
+  </div>
+</div>
+
+<div class="ans" id="ans" aria-live="polite"></div>
+<div class="chk" id="chk"></div>
+
+<div class="main">
+  <div>
+    <div class="msg" id="msg"></div>
+    <div class="rub" id="rub"></div>
+    <h2 id="pich"></h2>
+    <div class="pic" id="pic"></div>
+  </div>
+  <div>
+    <h2 id="rh"></h2>
+    <div id="right"></div>
+  </div>
+</div>
+</div></main>
+
+<nav class="bar" aria-label="Stepping"><div class="wrap">
+  <div class="nav">
+    <button id="back">Back</button>
+    <span id="cnt"></span>
+    <button id="next">Next</button>
+  </div>
+  <div class="jumps" id="jumps"></div>
+</div></nav>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=["for(i = 4; i <= n * n; i++) {","    sum = sum + 5 + i + n;","    for(j = 1; j <= 3 * i; j++) {","        sum = sum + n + j;","    }","}"];
+const S=k=>k*(k+1)/2;
+const simA=n=>{let c=0;for(let i=4;i<=n*n;i++){c+=3;for(let j=1;j<=3*i;j++)c+=2}return c};
+const sumA=n=>{let t=0;for(let i=4;i<=n*n;i++)t+=3+6*i;return t};
+const direct=n=>{let t=0;for(let i=n+1;i<=2*n;i++)t+=2*i+3*n*n;return t};
+const FULL="\\sum_{i=4}^{n^2}\\left(3+\\sum_{j=1}^{3i}2\\right)";
+const A=[
+ {tex:"\\text{additions} = \\;?",line:null,pic:'',msg:"Count only the <b>+</b> signs inside the two statements. <code>i++</code> and <code>j++</code> are increments, so they don't count. Comparisons don't count either.",j:'Start'},
+ {tex:"\\sum_{i=4}^{n^2}\\Big(\\;\\cdots\\;\\Big)",line:0,pic:'hl-lb',rub:'ob',msg:"Outer loop: <code>i</code> starts at <b>4</b> and runs while <code>i &lt;= n * n</code>. Because of <b>&lt;=</b>, the last value is included, so the bounds are 4 to <b>n²</b>.",j:'Outer bounds'},
+ {tex:"\\sum_{i=4}^{n^2}\\Big(3+\\cdots\\Big)",line:1,pic:'hl-o',msg:"<code>sum = sum + 5 + i + n</code> has <b>3</b> plus signs. It runs once per outer iteration, so it adds 3 to each term of the outer sum."},
+ {tex:"\\sum_{i=4}^{n^2}\\Big(3+\\sum_{j=1}^{3i}\\cdots\\Big)",line:2,pic:'hl-in',rub:'ib',msg:"Inner loop: <code>j</code> goes from <b>1</b> to <b>3 * i</b>. The upper bound uses <code>i</code>, so the inner sum must sit <b>inside</b> the outer one.",j:'Inner bounds'},
+ {tex:FULL,line:3,pic:'hl-in hl-p',rub:'ok',msg:"<code>sum = sum + n + j</code> has <b>2</b> plus signs, run once per inner iteration, so the inner term is <b>2</b>."},
+ {tex:FULL,line:null,pic:'hl-o hl-p',rub:'ok',done:1,msg:"Final answer. The question says <b>write, don't solve</b>, so stop here. If n = 1, then 4 &gt; 1, so the loop never runs and the sum is empty (0).",j:'Final'}
+];
+const B=[
+ {tex:"\\sum_{i=n+1}^{2n}\\left(2i+3n^2\\right)",v:direct,pic:0,msg:"There are <b>n</b> terms: i = n+1 up to 2n. The bars show each term; the faded ones (i ≤ n) are not part of this sum.",j:'Start'},
+ {tex:"=\\sum_{i=n+1}^{2n}2i+\\sum_{i=n+1}^{2n}3n^2",v:n=>{let a=0,b=0;for(let i=n+1;i<=2*n;i++){a+=2*i;b+=3*n*n}return a+b},pic:1,rub:'sp',msg:"Split the sum of a sum into two separate sums. Red = the 2i parts, blue = the 3n² parts.",j:'Split'},
+ {tex:"=\\sum_{i=1}^{2n}2i-\\sum_{i=1}^{n}2i+\\sum_{i=1}^{2n}3n^2-\\sum_{i=1}^{n}3n^2",v:n=>2*S(2*n)-2*S(n)+2*n*3*n*n-n*3*n*n,pic:2,rub:'sp',msg:"The formulas only work when the sum starts at <b>i = 1</b>. So sum from 1 to 2n, then <b>subtract</b> the first n terms you don't want (the striped bars)."},
+ {tex:"=2\\cdot\\frac{2n(2n+1)}{2}-2\\cdot\\frac{n(n+1)}{2}+6n^3-3n^3",v:n=>2*(2*n*(2*n+1)/2)-2*(n*(n+1)/2)+6*n**3-3*n**3,pic:2,rub:'fm',msg:"Use Σ i = k(k+1)/2 with k = 2n, then with k = n. 3n² has no i in it, so it's a constant: added 2n times gives 6n³, n times gives 3n³.",j:'Formulas'},
+ {tex:"=2n(2n+1)-n(n+1)+3n^3",v:n=>2*n*(2*n+1)-n*(n+1)+3*n**3,pic:2,rub:'si',msg:"The 2 cancels the /2 in both fractions, and 6n³ − 3n³ = 3n³.",j:'Simplify'},
+ {tex:"=n\\big(2(2n+1)-(n+1)+3n^2\\big)",v:n=>n*(2*(2*n+1)-(n+1)+3*n*n),pic:2,rub:'si',msg:"Every term has a factor of n, so pull it out."},
+ {tex:"=n\\left(4n+2-n-1+3n^2\\right)",v:n=>n*(4*n+2-n-1+3*n*n),pic:2,rub:'si',msg:"Distribute: 2(2n+1) = 4n + 2, and −(n+1) = −n − 1. Watch the minus sign."},
+ {tex:"=n\\left(3n^2+3n+1\\right)",v:n=>n*(3*n*n+3*n+1),pic:2,rub:'si',done:1,msg:"Collect: 4n − n = 3n and 2 − 1 = 1. Final answer: <b>n(3n² + 3n + 1)</b> = 3n³ + 3n² + n.",j:'Final'}
+];
+const RUB={a:[['ob','Outer bounds · 2'],['ib','Inner bounds · 2'],['ok','Otherwise correct · 1']],b:[['sp','Split into pieces · 2'],['fm','Correct formulas · 2'],['si','Simplify · 1']]};
+let part='a',i=0,n=3;
+const tex=(el,s,disp)=>{if(window.__mj&&window.MathJax&&MathJax.tex2svg){el.replaceChildren(MathJax.tex2svg(s,{display:disp!==false}))}else el.textContent=s};
+const steps=()=>part==='a'?A:B;
+function picA(cls){
+  if(n*n<4)return `<div class="legend">n = ${n}: n² = ${n*n} is less than 4, so the loop body never runs. 0 additions.</div>`;
+  let h=`<div class="rows ${cls}">`;
+  for(let k=4;k<=n*n;k++){
+    const pairs=Array.from({length:3*k},()=>'<span class="pair"><span class="q"></span><span class="q"></span></span>').join('');
+    h+=`<div class="row"><span class="lb">i = ${k}</span><div class="blk"><span class="q o"></span><span class="q o"></span><span class="q o"></span>${pairs}</div><span class="tot">${3+6*k}</span></div>`;
+  }
+  return h+`</div><div class="legend">One row per outer iteration. First 3 blocks: the outer statement. Each outlined pair: one inner iteration (2 additions). Row total on the right.</div>`;
+}
+function picB(st){
+  const mx=4*n+3*n*n;let h=`<div class="bars ${st>=1?'two':''}">`;
+  for(let k=1;k<=2*n;k++){
+    const t=2*k,c=3*n*n,act=k>n,cls=act?'':st>=2?'sub':'off';
+    h+=`<div class="bc ${cls}"><span class="bv">${act?t+c:st>=2?'−'+(t+c):''}</span><div class="bb" style="height:${(t+c)/mx*100}%"><span class="t" style="flex:${t}"></span><span class="c" style="flex:${c}"></span></div><span class="bi">${k}</span></div>`;
+  }
+  return h+`</div><div class="legend">${st>=2?`Σ from 1 to ${2*n} minus Σ from 1 to ${n} leaves exactly i = ${n+1} … ${2*n}.`:`Bar i has height 2i + 3n². Only i = ${n+1} … ${2*n} are in the sum.`}</div>`;
+}
+function render(){
+  const L=steps(),s=L[i];
+  tex($('ans'),s.tex);
+  if(part==='a'){
+    const sim=simA(n),sv=sumA(n);
+    $('chk').innerHTML=s.done?`n = ${n}: running the code makes ${sim} additions, the summation gives ${sv} <b>${sim===sv?'✓ match':'✗'}</b>`:`n = ${n}: running the code makes ${sim} additions.`;
+    $('pich').textContent='Additions, counted';
+    $('pic').innerHTML=picA(s.pic);
+    $('rh').textContent='Code';
+    $('right').innerHTML='<div class="code">'+CODE.map((l,k)=>`<div class="${k===s.line?'hl':''}">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join('')+'</div>';
+  }else{
+    const d=direct(n),v=s.v(n);
+    $('chk').innerHTML=`n = ${n}: this line = ${v}, adding the terms directly = ${d} <b>${v===d?'✓':'✗'}</b>`;
+    $('pich').textContent='The terms as bars';
+    $('pic').innerHTML=picB(s.pic);
+    $('rh').textContent='Your answer box so far';
+    $('right').innerHTML='<div class="trail" id="trail"></div>';
+    B.forEach((b,k)=>{const d=document.createElement('div');d.className=k===i?'cur':k<i?'past':'';tex(d,b.tex);$('trail').appendChild(d)});
+  }
+  $('msg').innerHTML=s.msg;
+  $('rub').innerHTML=RUB[part].map(([k,t])=>`<span class="${s.rub===k?'on':''}">${t}</span>`).join('');
+  $('cnt').textContent=`Step ${i+1} / ${L.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===L.length-1;
+  $('jumps').innerHTML=L.map((x,k)=>x.j?`<button data-k="${k}">${x.j}</button>`:'').join('');
+}
+window.__render=render;
+function setPart(p){part=p;i=0;$('pa').setAttribute('aria-pressed',p==='a');$('pb').setAttribute('aria-pressed',p==='b');render()}
+function setN(v){n=Math.max(1,Math.min(4,Math.round(+v)||1));$('n').value=n;render()}
+$('pa').addEventListener('click',()=>setPart('a'));
+$('pb').addEventListener('click',()=>setPart('b'));
+$('nm').addEventListener('click',()=>setN(n-1));
+$('np').addEventListener('click',()=>setN(n+1));
+$('n').addEventListener('change',e=>setN(e.target.value));
+$('back').addEventListener('click',()=>{if(i>0){i--;render()}});
+$('next').addEventListener('click',()=>{if(i<steps().length-1){i++;render()}});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){i=+b.dataset.k;render()}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&i<steps().length-1){i++;render()}if(e.key==='ArrowLeft'&&i>0){i--;render()}});
+render();
+}
+</script>
+</body>
+</html>

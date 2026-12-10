@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postfix Evaluation Stepper — FE Fall 2019 A3</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#d9d6cc;
+    --accent:#2f5bd3; --accentSoft:#e3eafc; --hl:#ffe58a; --warn:#d9822b; --bad:#c8372d;
+    --good:#2e8b57; --codebg:#f1efe8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#232326; --ink:#ecebe6; --muted:#a19f97; --line:#3a3a3e;
+      --accent:#7d9cff; --accentSoft:#2a3354; --hl:#7a6420; --warn:#e79a4c; --bad:#ff6b5e;
+      --good:#5fc48a; --codebg:#1e1e21;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:520px;margin:0 auto;padding:16px 12px 40px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;margin-left:auto}
+  .jumps{display:flex;flex-wrap:wrap;gap:6px}
+  .jumps button{font-size:13px;padding:4px 10px}
+  .jumps button.on{background:var(--accentSoft);border-color:var(--accent)}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .tokens{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:flex-end;font:15px ui-monospace,Menlo,Consolas,monospace}
+  .tok{min-width:26px;text-align:center;padding:3px 5px;border-radius:6px;border:1px solid transparent}
+  .tok.done{color:var(--muted)}
+  .tok.cur{background:var(--hl);border-color:var(--ink);font-weight:700}
+  .tok.op{font-weight:700}
+  .mark{color:var(--bad);font:700 11px -apple-system,sans-serif;align-self:flex-start;padding:0 1px}
+  .mark.cur{background:var(--bad);color:#fff;border-radius:4px;padding:0 4px}
+  .explain{font-size:15px;min-height:70px}
+  .explain b{color:var(--accent)}
+  .explain .calc{font:700 16px ui-monospace,Menlo,Consolas,monospace;background:var(--codebg);padding:1px 6px;border-radius:5px}
+  .explain .ok{color:var(--good);font-weight:700}
+  .explain .bad{color:var(--bad);font-weight:700}
+  .stage{display:flex;gap:18px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
+  .col{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .stk{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-bottom-width:1.5px}
+  .slot{width:72px;height:34px;border-top:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+    font:700 17px ui-monospace,Menlo,Consolas,monospace;color:var(--bad)}
+  .slot:last-child{border-top:none}
+  .slot.new{background:var(--hl)}
+  .slot.top{outline:2.5px solid var(--accent);outline-offset:-3px}
+  .cap{font-size:12px;color:var(--muted)}
+  .popped{display:flex;flex-direction:column;gap:6px;min-width:120px}
+  .pp{font:14px ui-monospace,Menlo,Consolas,monospace;border:1.5px dashed var(--warn);border-radius:6px;padding:4px 8px;color:var(--warn)}
+  .pp b{color:var(--ink)}
+  .keyrow{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  .keyrow .slot{width:56px;height:28px;font-size:15px}
+  .rule{font-size:14px;margin:0;padding-left:18px}
+  .rule li{margin:2px 0}
+  input[type=text]{width:100%;font:14px ui-monospace,Menlo,Consolas,monospace;padding:7px 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--codebg);color:var(--ink)}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+  .final{font:700 20px ui-monospace,Menlo,Consolas,monospace;color:var(--good)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Postfix evaluation — operand stack</h1>
+  <p class="sub">FE Fall 2019, Part A, Q3 (ALG, 5 pts) · 1 pt per stack A/B/C, 2 pts for the value</p>
+
+  <div class="card">
+    <div class="label">The rule</div>
+    <ul class="rule">
+      <li><b>Number</b> → push it.</li>
+      <li><b>Operator</b> → pop <b>right</b> operand first, then <b>left</b>; push <b>left op right</b>.</li>
+      <li>End → the one value left on the stack is the answer.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="label">Jump to exam checkpoint</div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="play">▶ Play</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Expression (red letters = checkpoints)</div>
+    <div class="tokens" id="tokens"></div>
+  </div>
+
+  <div class="card">
+    <div class="explain" id="explain"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Operand stack (bottom box = bottom of stack)</div>
+    <div class="stage" id="stage"></div>
+  </div>
+
+  <div class="card" id="keycard">
+    <div class="label">Your exam boxes so far</div>
+    <div class="keyrow" id="keyrow"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own expression</div>
+    <input type="text" id="custom" spellcheck="false">
+    <div class="hint">Separate tokens with spaces. Numbers, + - * / %, and single letters (A, B, …) as checkpoints. Division is C integer division.</div>
+    <div class="controls"><button id="load" class="primary">Load</button><button id="reset">Exam example</button></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const DEFAULT = "3 4 2 1 + * 24 A 6 / 9 B 4 - C + - /";
+const KEY = {A:[3,12,24], B:[3,12,4,9], C:[3,12,4,5], value:1};   // exam answer key
+let toks, steps, cur = 0, timer = null, isExam = true;
+
+function parse(str){
+  const raw = str.trim().split(/\s+/).filter(Boolean);
+  if (!raw.length) throw "Type an expression.";
+  if (raw.length > 30) throw "Keep it under 30 tokens.";
+  return raw.map(t => {
+    if (/^-?\d{1,6}$/.test(t)) return {k:"num", v:+t, t};
+    if (/^[+\-*/%]$/.test(t)) return {k:"op", t};
+    if (/^[A-Za-z]$/.test(t)) return {k:"mark", t:t.toUpperCase()};
+    throw `Can't read "${t}".`;
+  });
+}
+
+function cdiv(a,b){ return Math.trunc(a/b); }
+function apply(a,op,b){
+  if ((op === "/" || op === "%") && b === 0) throw "Division by zero";
+  switch(op){ case "+": return a+b; case "-": return a-b; case "*": return a*b;
+    case "/": return cdiv(a,b); case "%": return a - cdiv(a,b)*b; }
+}
+
+function buildSteps(T){
+  const out = [], stack = [], marks = {};
+  const snap = (ti, text, o={}) => out.push({ti, text, stack:stack.slice(), popped:o.popped||null,
+    isNew:o.isNew||false, tag:o.tag||null, marks:JSON.parse(JSON.stringify(marks)), err:o.err||false});
+  snap(-1, "Start with an empty operand stack. Read the expression left to right.");
+  for (let i = 0; i < T.length; i++){
+    const tk = T[i];
+    if (tk.k === "num"){
+      stack.push(tk.v);
+      snap(i, `<b>${tk.v}</b> is a number → push it.`, {isNew:true});
+    } else if (tk.k === "op"){
+      if (stack.length < 2){
+        snap(i, `<span class="bad">Error:</span> <b>${tk.t}</b> needs two operands but the stack has ${stack.length}. The expression is not valid postfix.`, {err:true});
+        return out;
+      }
+      const b = stack.pop(), a = stack.pop();
+      snap(i, `<b>${tk.t}</b> is an operator → pop twice. First pop = <b>right</b> operand (${b}), second pop = <b>left</b> operand (${a}).`, {popped:{a,b,op:tk.t}});
+      let r;
+      try { r = apply(a, tk.t, b); }
+      catch(e){ snap(i, `<span class="bad">Error:</span> ${e}.`, {err:true, popped:{a,b,op:tk.t}}); return out; }
+      stack.push(r);
+      const note = tk.t === "/" && a % b !== 0 ? " (integer division truncates)" : "";
+      const order = (tk.t === "-" || tk.t === "/" || tk.t === "%") ? ` Order matters: it's ${a} ${tk.t} ${b}, not ${b} ${tk.t} ${a}.` : "";
+      snap(i, `Compute <span class="calc">${a} ${tk.t} ${b} = ${r}</span>${note} and push it.${order}`, {isNew:true});
+    } else {
+      marks[tk.t] = stack.slice();
+      let chk = "";
+      if (isExam && KEY[tk.t]){
+        const ok = JSON.stringify(KEY[tk.t]) === JSON.stringify(stack);
+        chk = ok ? ` <span class="ok">✓ matches the answer key.</span>` : ` <span class="bad">✗ differs from key</span>`;
+      }
+      snap(i, `Checkpoint <b>${tk.t}</b>: copy the stack into box ${tk.t}, bottom to top: <span class="calc">${stack.join(", ") || "empty"}</span>.${chk}<br><small>Markers aren't tokens — nothing is pushed or popped.</small>`, {tag:tk.t});
+      marks[tk.t] = stack.slice();
+      out[out.length-1].marks = JSON.parse(JSON.stringify(marks));
+    }
+  }
+  if (stack.length === 1){
+    let chk = isExam ? (stack[0] === KEY.value ? ` <span class="ok">✓ matches the key.</span>` : ` <span class="bad">✗ differs from key</span>`) : "";
+    snap(T.length, `End of expression. One value left → <b>the answer is ${stack[0]}</b>.${chk}`, {tag:"value"});
+  } else {
+    snap(T.length, `<span class="bad">Error:</span> the stack ends with ${stack.length} values instead of 1. The expression is not valid postfix.`, {err:true, tag:"value"});
+  }
+  return out;
+}
+
+function renderTokens(s){
+  document.getElementById("tokens").innerHTML = toks.map((tk, i) => {
+    const st = i === s.ti ? " cur" : i < s.ti ? " done" : "";
+    if (tk.k === "mark") return `<span class="mark${st.includes("cur")?" cur":""}">${tk.t}</span>`;
+    return `<span class="tok${tk.k==="op"?" op":""}${st}">${tk.t}</span>`;
+  }).join("");
+}
+
+function stackHTML(arr, slots, opts={}){
+  let h = `<div class="stk">`;
+  for (let i = 0; i < slots; i++){
+    const has = i < arr.length, top = has && i === arr.length-1;
+    const cls = (opts.hlTop && top ? " new" : "") + (opts.markTop && top ? " top" : "");
+    h += `<div class="slot${cls}">${has ? arr[i] : ""}</div>`;
+  }
+  return h + `</div>`;
+}
+
+let SLOTS = 5;
+function render(){
+  const s = steps[cur];
+  renderTokens(s);
+  document.getElementById("explain").innerHTML = s.text;
+  let st = `<div class="col">${stackHTML(s.stack, SLOTS, {hlTop:s.isNew, markTop:true})}<div class="cap">size ${s.stack.length}</div></div>`;
+  if (s.popped){
+    st += `<div class="popped">
+      <div class="pp">1st pop → right = <b>${s.popped.b}</b></div>
+      <div class="pp">2nd pop → left = <b>${s.popped.a}</b></div>
+      <div class="pp" style="border-style:solid;color:var(--accent);border-color:var(--accent)">next: <b>${s.popped.a} ${s.popped.op} ${s.popped.b}</b></div>
+    </div>`;
+  }
+  document.getElementById("stage").innerHTML = st;
+
+  const names = toks.filter(t => t.k === "mark").map(t => t.t);
+  let kr = names.map(n => `<div class="col">${s.marks[n] ? stackHTML(s.marks[n], SLOTS) : stackHTML([], SLOTS)}<div class="cap"><b>${n}</b></div></div>`).join("");
+  const last = steps[steps.length-1];
+  if (s === last && !s.err) kr += `<div class="col" style="justify-content:center"><div class="cap">Value</div><div class="final">${s.stack[0]}</div></div>`;
+  document.getElementById("keyrow").innerHTML = kr || `<div class="cap">No checkpoints in this expression.</div>`;
+
+  document.getElementById("count").textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("first").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("on", s.tag === b.dataset.tag));
+}
+
+function buildJumps(){
+  const j = document.getElementById("jumps"); j.innerHTML = "";
+  const tags = toks.filter(t => t.k === "mark").map(t => [t.t, "Stack " + t.t]).concat([["value","Final value"]]);
+  for (const [tag, label] of tags){
+    const idx = steps.findIndex(s => s.tag === tag);
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.tag = tag; b.disabled = idx === -1;
+    b.onclick = () => { stop(); cur = idx; render(); };
+    j.appendChild(b);
+  }
+}
+
+function load(str){
+  toks = parse(str);
+  isExam = str.trim().replace(/\s+/g," ") === DEFAULT;
+  steps = buildSteps(toks);
+  SLOTS = Math.max(5, ...steps.map(s => s.stack.length));
+  cur = 0; buildJumps(); render();
+}
+function stop(){ if (timer){ clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; } }
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+document.getElementById("next").onclick = () => { stop(); go(1); };
+document.getElementById("back").onclick = () => { stop(); go(-1); };
+document.getElementById("first").onclick = () => { stop(); cur = 0; render(); };
+document.getElementById("play").onclick = () => {
+  if (timer){ stop(); return; }
+  if (cur === steps.length-1) cur = 0;
+  document.getElementById("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (cur >= steps.length-1){ stop(); return; } go(1); }, 900);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight"){ stop(); go(1); }
+  if (e.key === "ArrowLeft"){ stop(); go(-1); }
+});
+const inp = document.getElementById("custom");
+inp.value = DEFAULT;
+document.getElementById("load").onclick = () => {
+  stop();
+  try { load(inp.value); document.getElementById("err").textContent = ""; }
+  catch(e){ document.getElementById("err").textContent = e; }
+};
+inp.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("load").click(); });
+document.getElementById("reset").onclick = () => { stop(); inp.value = DEFAULT; load(DEFAULT); document.getElementById("err").textContent = ""; };
+load(DEFAULT);
+</script>
+</body>
+</html>

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summation closed-form stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,.own input,.cap{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.qrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.q{font-size:1rem}
+.box{border:1.5px solid var(--ink);padding:6px 12px;min-height:44px;display:flex;align-items:center;gap:6px;font-size:.95rem}
+.box .val{color:var(--garb)}
+.box.got{background:var(--ok-bg);border-color:var(--ok)}
+.box.got .val{color:var(--ok);font-weight:600}
+.sig{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 2px}
+.sig .s{font-size:1.35em}
+.sig .hi,.sig .lo{font-size:.62em}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.2;margin:0 2px}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.work{font-size:.95rem}
+.work div{padding:4px 8px;border-radius:4px;overflow-x:auto;white-space:nowrap}
+.work div.on{background:var(--amber);color:var(--amber-ink)}
+.work div.hide{display:none}
+.bars{position:relative;height:120px;display:flex;gap:2px;border-bottom:1px solid var(--rule)}
+.bc{position:relative;flex:1 1 0}
+.bar{position:absolute;left:0;right:0;border-radius:2px 2px 0 0;background:var(--ptr)}
+.bar.in{background:var(--teal)}
+.bar.cut{background:var(--mark)}
+.bar.off{background:var(--rule)}
+.bar.hot{background:var(--amber)}
+.ticks{display:flex;gap:2px;font-size:.66rem;color:var(--muted);height:16px}
+.ticks span{flex:1 1 0;text-align:center;overflow:visible;white-space:nowrap}
+.cap{font-size:.8rem;color:var(--muted);margin-top:6px}
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.rules{list-style:none;margin:0;padding:0;font-size:.92rem}
+.rules li{padding:5px 10px;border-radius:6px}
+.rules li.on{background:var(--hl)}
+.own .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.own label{font-size:.85rem;display:flex;flex-direction:column;gap:2px}
+.own input{font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink);width:100%}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Summations to closed form, one line at a time</h1>
+  <p class="sub">Q3 (15 pts, 5 each). Show all work: each line below is one you write. The bars are the actual terms being added.</p>
+
+  <section class="sheet">
+    <div class="qrow"><span class="q" id="q"></span><span class="box" id="box">Closed form = <span class="val" id="val">?</span></span></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">Your work</p>
+    <div class="work" id="work"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl" id="barlbl">The terms</p>
+    <div class="bars" id="bars"></div>
+    <div class="ticks" id="ticks"></div>
+    <div class="cap" id="cap"></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The only formulas you need (yellow = used now)</p>
+    <ul class="rules" id="rules">
+      <li data-r="split">Σ<sub>i=L</sub><sup>U</sup> = Σ<sub>i=1</sub><sup>U</sup> − Σ<sub>i=1</sub><sup>L−1</sup> (subtract up to L−1, not L)</li>
+      <li data-r="lin">Σ(a·f(i) + b) = a·Σf(i) + b·Σ1 (pull constants out)</li>
+      <li data-r="sumi">Σ<sub>i=1</sub><sup>m</sup> i = m(m+1)/2 (also true from i=0: the 0 adds nothing)</li>
+      <li data-r="sum1">Σ<sub>i=1</sub><sup>m</sup> 1 = m, but Σ<sub>i=0</sub><sup>m</sup> 1 = m+1 (count the terms!)</li>
+      <li data-r="alg">Expand, put over one denominator, combine like terms.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <p class="lbl">Try your own numbers. Part (a) uses your limits; (b) and (c) draw the terms for your n and j and check the closed form against adding them one by one.</p>
+    <div class="grid">
+      <label>(a) lower L<input id="inL" type="number" value="8" inputmode="numeric"></label>
+      <label>(a) upper U<input id="inU" type="number" value="34" inputmode="numeric"></label>
+      <label>(b)(c) n<input id="inN" type="number" value="2" inputmode="numeric"></label>
+      <label>(c) j<input id="inJ" type="number" value="1" inputmode="numeric"></label>
+    </div>
+    <div style="margin-top:8px"><button id="load">Load</button></div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const sig = (lo, hi) => `<span class="sig"><span class="hi">${hi}</span><span class="s">Σ</span><span class="lo">${lo}</span></span>`;
+  const fr = (a, b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+  const mi = x => x < 0 ? `(${x})` : `${x}`;
+  const brute = (lo, hi, f) => { let s = 0; for (let k = lo; k <= hi; k++) s += f(k); return s; };
+  const fB = n => (45 * n * n + 51 * n + 14) / 2;
+  const fC = (n, j) => 18 * n * n + 6 * n - 6 * j * n - 2 * j;
+
+  // check the key's closed forms against brute force
+  let keyOK = brute(8, 34, j => 4 * j + 3) === 2349;
+  for (let n = 0; n <= 20; n++){
+    if (brute(1, 3 * n + 2, i => 5 * i - 4) !== fB(n)) keyOK = false;
+    for (let j = -4; j <= 4; j++) if (brute(0, 3 * n, i => 4 * i - 2 * j) !== fC(n, j)) keyOK = false;
+  }
+  $('keynote').textContent = keyOK
+    ? 'Checked: (a) = 2349, and the (b) and (c) closed forms equal adding the terms one by one for n = 0…20 and j = −4…4. All three match the answer key.'
+    : 'Warning: a closed form does not match brute force.';
+
+  let P = {L:8, U:34, n:2, j:1}, S = [], cur = 0;
+
+  function build(){
+    const {L, U, n, j} = P, l1 = L - 1;
+    const A1 = 4 * U * (U + 1) / 2, B1 = 3 * U, A2 = 4 * l1 * (l1 + 1) / 2, B2 = 3 * l1, RA = A1 + B1 - A2 - B2;
+    const parts = [
+      {id:'a', q:`(a) ${sig('j=' + L, U)}(4j+3)`, ans:String(RA), lo:1, hi:U, f:k => 4 * k + 3, v:'j',
+        work:[
+          `${sig('j=' + L, U)}(4j+3) = ${sig('j=1', U)}(4j+3) − ${sig('j=1', l1)}(4j+3)`,
+          `${sig('j=1', U)}(4j+3) = ${fr(`4(${U})(${U + 1})`, 2)} + 3(${U}) = ${A1} + ${B1}`,
+          `${sig('j=1', l1)}(4j+3) = ${fr(`4(${l1})(${l1 + 1})`, 2)} + 3(${l1}) = ${A2} + ${B2}`,
+          `= ${A1} + ${B1} − ${A2} − ${B2} = <b>${RA}</b>`
+        ],
+        steps:[
+          {w:-1, bars:'range', r:null, msg:`The sum starts at j = ${L}, not 1, and has fixed numbers as limits, so the answer is one number.`,
+            rule:'Every formula you know starts at 1. When the lower limit isn’t 1, split first.'},
+          {w:0, bars:'split', r:'split', msg:`Sum from 1 to ${U}, then subtract the first ${l1} terms (red).`,
+            rule:`Subtract up to L − 1 = ${l1}. Subtracting up to ${L} would also throw away the j = ${L} term you need.`},
+          {w:1, bars:'full', r:'sumi', msg:`Σ(4j+3) = 4Σj + 3Σ1 with m = ${U}: 4·${U}·${U + 1}/2 + 3·${U}.`,
+            rule:'Σj = m(m+1)/2 and Σ1 = m (one 1 per term).'},
+          {w:2, bars:'front', r:'sumi', msg:`Same thing with m = ${l1} for the red part.`, rule:'Same two formulas, smaller m.'},
+          {w:3, bars:'range', r:'alg', fin:true, msg:`${A1} + ${B1} − ${A2} − ${B2} = ${RA}.`,
+            rule:`Quick check: ${U - L + 1} terms, average of first and last = (${4 * L + 3} + ${4 * U + 3})/2 → ${U - L + 1} × ${(4 * L + 3 + 4 * U + 3) / 2} = ${(U - L + 1) * (4 * L + 3 + 4 * U + 3) / 2}.`}
+        ]},
+      {id:'b', q:`(b) ${sig('i=1', '3n+2')}(5i − 4)`, ans:fr('45n² + 51n + 14', 2), lo:1, hi:3 * n + 2, f:k => 5 * k - 4, v:'i',
+        work:[
+          `${sig('i=1', '3n+2')}(5i − 4) = 5${sig('i=1', '3n+2')}i − 4${sig('i=1', '3n+2')}1`,
+          `= ${fr('5(3n+2)(3n+3)', 2)} − 4(3n+2)`,
+          `= ${fr('5(9n² + 15n + 6)', 2)} − 4(3n+2) = ${fr('45n² + 75n + 30', 2)} − (12n + 8)`,
+          `= ${fr('45n² + 75n + 30 − 24n − 16', 2)}`,
+          `= <b>${fr('45n² + 51n + 14', 2)}</b>`
+        ],
+        steps:[
+          {w:-1, bars:'all', r:null, msg:'Lower limit is already 1, so no split. The upper limit is the expression m = 3n+2.',
+            rule:'Treat 3n+2 exactly like a number m in the formulas.'},
+          {w:0, bars:'all', r:'lin', msg:'Pull the 5 out of the i part, and the −4 becomes −4·Σ1.', rule:'Constants come out of the sum.'},
+          {w:1, bars:'all', r:'sumi', msg:'m = 3n+2, so m+1 = 3n+3. Σ1 = m = 3n+2.', rule:'Plug in m(m+1)/2 with m = 3n+2.'},
+          {w:2, bars:'all', r:'alg', msg:'(3n+2)(3n+3) = 9n² + 9n + 6n + 6 = 9n² + 15n + 6, times 5.', rule:'FOIL, then distribute the 5.'},
+          {w:3, bars:'all', r:'alg', msg:'Write 4(3n+2) = 12n + 8 as (24n + 16)/2 so it shares the denominator.', rule:'Common denominator, then subtract.'},
+          {w:4, bars:'all', r:'alg', fin:true, msg:'75n − 24n = 51n and 30 − 16 = 14.',
+            rule:`Check with n = ${n}: (45·${n * n} + 51·${n} + 14)/2 = ${fB(n)}, and adding the ${3 * n + 2} bars gives ${brute(1, 3 * n + 2, k => 5 * k - 4)}.`}
+        ]},
+      {id:'c', q:`(c) ${sig('i=0', '3n')}(4i − 2j)`, ans:'18n² + 6n − 6jn − 2j', lo:0, hi:3 * n, f:k => 4 * k - 2 * j, v:'i',
+        work:[
+          `${sig('i=0', '3n')}(4i − 2j) = 4${sig('i=0', '3n')}i − 2j${sig('i=0', '3n')}1`,
+          `= ${fr('4(3n)(3n+1)', 2)} − 2j(3n+1)`,
+          `= ${fr('36n² + 12n', 2)} − 6jn − 2j`,
+          `= <b>18n² + 6n − 6jn − 2j</b>`
+        ],
+        steps:[
+          {w:-1, bars:'all', r:null, msg:'Two traps: the sum is over i, so j is just a constant; and it starts at i = 0.',
+            rule:'The answer will contain both n and j.'},
+          {w:0, bars:'all', r:'lin', msg:'Pull out 4 and 2j: j doesn’t change as i changes.', rule:'Anything without the sum’s variable comes out like a number.'},
+          {w:1, bars:'zero', r:'sum1', msg:'Σi from 0 is the same as from 1 (the i = 0 term is 0). But Σ1 from 0 to 3n counts 3n + 1 terms: the yellow i = 0 bar counts too.',
+            rule:'Σ1 = number of terms = upper − lower + 1 = 3n − 0 + 1 = 3n + 1. Writing 3n here is the classic lost point.'},
+          {w:2, bars:'all', r:'alg', msg:'4·3n·(3n+1) = 36n² + 12n; −2j(3n+1) = −6jn − 2j.', rule:'Distribute carefully.'},
+          {w:3, bars:'all', r:'alg', fin:true, msg:'Divide 36n² + 12n by 2.',
+            rule:`Check with n = ${n}, j = ${j}: 18·${n * n} + 6·${n} − 6·${mi(j)}·${n} − 2·${mi(j)} = ${fC(n, j)}, and adding the ${3 * n + 1} bars gives ${brute(0, 3 * n, k => 4 * k - 2 * j)}.`}
+        ]}
+    ];
+    S = []; const jumps = [];
+    parts.forEach((p, pi) => {
+      jumps.push([`(${p.id})`, S.length]);
+      p.steps.forEach(s => S.push(Object.assign({pi, p}, s)));
+    });
+    $('jumps').innerHTML = jumps.map(([t, k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+    go(cur && cur < S.length ? cur : 0);
+  }
+
+  function render(){
+    const s = S[cur], p = s.p, {L, U} = P;
+    $('q').innerHTML = p.q;
+    $('val').innerHTML = s.fin ? p.ans : '?';
+    $('box').classList.toggle('got', !!s.fin);
+    $('work').innerHTML = p.work.map((w, i) => `<div class="${i > s.w ? 'hide' : i === s.w ? 'on' : ''}">${w}</div>`).join('');
+
+    const ks = []; for (let k = p.lo; k <= p.hi; k++) ks.push(k);
+    const vs = ks.map(p.f), mx = Math.max(0, ...vs), mn = Math.min(0, ...vs), span = (mx - mn) || 1;
+    const cls = k => {
+      if (p.id !== 'a') return s.bars === 'zero' && k === 0 ? 'hot' : 'in';
+      if (s.bars === 'range') return k < L ? 'off' : 'in';
+      if (s.bars === 'split') return k < L ? 'cut' : 'in';
+      if (s.bars === 'full') return 'in';
+      return k < L ? 'cut' : 'off';
+    };
+    $('bars').innerHTML = ks.map((k, i) => {
+      const v = vs[i], top = (mx - Math.max(v, 0)) / span * 100, h = Math.abs(v) / span * 100;
+      return `<div class="bc"><div class="bar ${cls(k)}" style="top:${top}%;height:${Math.max(h, 0.8)}%" title="${p.v}=${k}: ${v}"></div></div>`;
+    }).join('');
+    const showTick = k => k === p.lo || k === p.hi || (p.id === 'a' && (k === L || k === L - 1)) || (p.id === 'c' && k === 0);
+    $('ticks').innerHTML = ks.map(k => `<span>${showTick(k) ? k : ''}</span>`).join('');
+    $('barlbl').textContent = p.id === 'a' ? `The terms 4j+3 for j = 1 … ${U}` : p.id === 'b' ? `The terms 5i−4 for n = ${P.n} (i = 1 … ${3 * P.n + 2})` : `The terms 4i−2j for n = ${P.n}, j = ${P.j} (i = 0 … ${3 * P.n})`;
+    const inSum = ks.filter(k => p.id !== 'a' || k >= L);
+    $('cap').textContent = `${inSum.length} terms in the sum, total = ${inSum.reduce((a, k) => a + p.f(k), 0)}` +
+      (p.id === 'a' && (s.bars === 'split' || s.bars === 'front') && L > 1 ? `; red part (j = 1 … ${L - 1}) = ${brute(1, L - 1, p.f)}` : '');
+
+    document.querySelectorAll('#rules li').forEach(li => li.classList.toggle('on', li.dataset.r === s.r));
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const exam = P.L === 8 && P.U === 34;
+    const bd = $('badge');
+    if (s.fin && keyOK && (p.id !== 'a' || exam)){ bd.textContent = `(${p.id}) closed form matches the answer key ✓`; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+    $('count').textContent = `Step ${cur + 1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length - 1;
+    $('jumps').querySelectorAll('button').forEach(b => b.classList.toggle('here', S[+b.dataset.k].pi === s.pi));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length - 1, k)); render(); }
+  $('back').onclick = () => go(cur - 1);
+  $('next').onclick = () => go(cur + 1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur + 1);
+    if (e.key === 'ArrowLeft') go(cur - 1);
+  });
+
+  function load(){
+    const L = Number($('inL').value), U = Number($('inU').value), n = Number($('inN').value), j = Number($('inJ').value);
+    if (![L, U, n, j].every(Number.isInteger)){ $('err').textContent = 'Use whole numbers.'; return; }
+    if (L < 1 || U < L || U > 60){ $('err').textContent = 'For (a), pick 1 ≤ L ≤ U ≤ 60.'; return; }
+    if (n < 0 || n > 10){ $('err').textContent = 'Pick n from 0 to 10.'; return; }
+    if (j < -9 || j > 9){ $('err').textContent = 'Pick j from −9 to 9.'; return; }
+    $('err').textContent = '';
+    P = {L, U, n, j};
+    build();
+  }
+  $('load').onclick = load;
+  document.querySelectorAll('.own input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
+
+  build();
+}
+</script>
+</body>
+</html>

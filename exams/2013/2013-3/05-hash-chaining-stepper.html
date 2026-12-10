@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hash Chaining Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool, like a marked exam page
+   IDEA: the exam's row of numbered boxes, chains hanging underneath like the answer key
+   PICTURE: the 11-slot table filling one key at a time, the hash arithmetic written beside it
+   COLOUR and TYPE: aluminium, black ink, one orange pointer; Geist + Geist Mono
+   LAYOUT: table full width on top, step card + calc beside answer boxes; slots turn into rows on phones */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#62666d,#9aa0a8);--line:light-dark(#cfd2d6,#2e3136);--or:#ff4f00;--orT:light-dark(rgba(255,79,0,.10),rgba(255,79,0,.18));--fill:light-dark(#d9dbde,#3a3d42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.tbl{display:grid;grid-template-columns:repeat(var(--m),minmax(0,1fr));gap:0;min-height:220px}
+.col{display:flex;flex-direction:column;align-items:center}
+.ix{font:600 13px 'Geist Mono',monospace;color:var(--mut);height:20px}
+.slot{width:100%;height:40px;border:1.5px solid var(--ink);border-left-width:.75px;border-right-width:.75px}
+.col:first-child .slot{border-left-width:1.5px}.col:last-child .slot{border-right-width:1.5px}
+.col.hit .slot{background:var(--orT);border-color:var(--or)}
+.col.hit .ix{color:var(--or)}
+.ch{display:flex;flex-direction:column;align-items:center}
+.ln{width:1.5px;height:14px;background:var(--ink)}
+.nd{font:13px 'Geist Mono',monospace;padding:3px 6px;border-radius:6px;border:1px solid var(--line);white-space:nowrap;background:var(--card)}
+.nd.new{background:var(--or);border-color:var(--or);color:#fff}
+.tbl.v{grid-template-columns:minmax(0,1fr);min-height:0}
+.tbl.v .col{flex-direction:row;align-items:center;border-bottom:1px solid var(--line);min-height:40px}
+.tbl.v .ix{width:34px;height:auto}.tbl.v .slot{width:34px;height:30px;flex:none;border-width:1.5px}
+.tbl.v .ch{flex-direction:row;flex-wrap:wrap}.tbl.v .ln{width:14px;height:1.5px}
+.calc{font:15px 'Geist Mono',monospace;background:var(--orT);border-radius:8px;padding:8px 10px;margin:10px 0 0;overflow-x:auto;white-space:pre}
+.msg{font-size:17px;font-weight:500;min-height:3.2em;margin:0}.msg b{color:var(--or)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.j{min-height:36px;font-size:13px;padding:0 10px}
+button.j.on{border-color:var(--or);color:var(--or)}
+button:disabled{opacity:.4;cursor:default}
+.c{font:14px 'Geist Mono',monospace;color:var(--mut);margin-left:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.a{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px}
+.a .t{font-size:13px;color:var(--mut)}.a p{margin:4px 0 0;font-size:15px}
+.a.now{border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+label{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+input[type=text]{font:16px 'Geist Mono',monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#kv{flex:1 1 280px}#mv{width:80px}
+.err{color:var(--or);font-size:14px;min-height:1.4em;margin:6px 0 0}
+.strip{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px}.strip span{width:16px;height:16px;border-radius:3px;border:1px solid var(--line)}.strip span.u{background:var(--or);border-color:var(--or)}
+.leg{font-size:14px;color:var(--mut);margin:6px 0 0}.leg b{color:var(--or)}
+.sw{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);min-height:44px}.sw input{width:18px;height:18px;accent-color:var(--or)}
+@media(max-width:700px){.tbl{grid-template-columns:minmax(0,1fr);min-height:0}.tbl .col{flex-direction:row;align-items:center;border-bottom:1px solid var(--line);min-height:40px}.tbl .ix{width:34px;height:auto}.tbl .slot{width:34px;height:30px;flex:none;border-width:1.5px!important}.tbl .ch{flex-direction:row;flex-wrap:wrap}.tbl .ln{width:14px;height:1.5px}.grid{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="band">
+<h1>Separate chaining, one key at a time</h1>
+<p class="sub">Fall 2013 Part A, Q5. The hash only looks at the <b>first letter</b>: a → 1, b → 2, … then % 11. Keys with the same first letter (or letters 11 apart) collide and hang off the same slot.</p>
+<div class="card"><h2 id="tt">Hash table, size 11</h2><div class="tbl" id="tbl"></div><div class="calc" id="calc"></div></div>
+<div class="grid">
+ <div class="card"><h2>What happens this step</h2><p class="msg" id="msg"></p>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span class="c" id="cnt"></span></div>
+  <h2 style="margin-top:14px">Jump to checkpoint</h2><div class="row" id="jumps"></div>
+  <h2 style="margin-top:14px">Scenarios</h2><div class="row" id="scen"></div></div>
+ <div class="card"><h2>Answer boxes</h2>
+  <div class="a" id="aA"><div class="t">(a) 4 pts, ½ pt each, round down</div><p>1: abacus · 2: bag → beans · 4: dwindle → delicate · 6: fox → ferocious · 7: goose</p></div>
+  <div class="a" id="aB"><div class="t">(b) 3 pts, 2 answer + 1 reason</div><p><b>O(n)</b>. Too many collisions: a bad hash function (or clustering with probing) puts everything in one place, so insertion walks a chain of n items.</p></div>
+  <div class="a" id="aC"><div class="t">(c) 3 pts, 1 answer + 2 reason</div><p><b>No.</b> It only ever gives <b>27</b> different hash values (0 for empty, 1–26 for letters), so in a table of size O(n) almost every bucket stays empty and the 27 used ones get long chains, which means lots of collisions.</p></div>
+ </div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Try your own keys</h2>
+ <div class="row"><label>Keys <input type="text" id="kv" aria-label="Keys to insert" value="abacus, dwindle, fox, goose, bag, beans, ferocious, delicate"></label>
+ <label>table size <input type="text" id="mv" value="11" aria-label="Table size"></label><button id="load" class="pri">Load</button></div>
+ <label class="sw"><input type="checkbox" id="head"> Insert at the front of the chain instead (some courses do this; the answer key adds to the end)</label>
+ <p class="err" id="err"></p>
+ <h2>Which buckets can this hash function ever reach?</h2><div class="strip" id="strip"></div><p class="leg" id="leg"></p>
+</div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const EX="abacus, dwindle, fox, goose, bag, beans, ferocious, delicate";
+const SC=[{t:"(a) Exam keys",k:EX,m:11,box:"aA"},{t:"(b) Worst case: same letter",k:"apple, ant, arm, axe, art, ash",m:11,box:"aB"},{t:"(c) Big table, size 60",k:"kiwi, kale, kite, kelp, zoo, zest, zinc, yam, yak, apple, ant",m:60,box:"aC"}];
+let steps=[],cur=0,jumps=[],M=11,scen=0;
+function hash(s,m){if(!s.length)return{v:0,txt:`s[0] == '\\0'  →  return 0`};
+ const c=s[0].toLowerCase(),code=c.charCodeAt(0),d=code-97,raw=d+1,v=raw%m;
+ return{v,bad:v<0||!/[a-z]/.test(c),txt:`tolower(s[0]) = '${c}'\n'${c}' - 'a' = ${d}\n${d} + 1 = ${raw}\n${raw} % ${m} = ${v}`}}
+function build(keys,m,head){
+ M=m;steps=[];jumps=[];const t=Array.from({length:m},()=>[]);let first=true;
+ steps.push({t:t.map(c=>c.slice()),msg:`Empty table of size ${m}. Insert ${keys.length} keys in order.`,calc:"hash(key, "+m+")"});
+ for(const k of keys){const h=hash(k,m);
+  if(h.bad){steps.push({t:t.map(c=>c.slice()),hit:-1,msg:`"${esc(k)}" doesn't start with a letter, so the index is <b>${h.v}</b>. In C that is out of range, so it's skipped here.`,calc:h.txt});continue}
+  const col=t[h.v].length>0,len=t[h.v].length;if(head)t[h.v].unshift(k);else t[h.v].push(k);
+  steps.push({t:t.map(c=>c.slice()),hit:h.v,nw:k,calc:h.txt,msg:`"${esc(k)}" hashes to <b>${h.v}</b>. `+(col?`Slot ${h.v} already has ${len} key${len>1?"s":""}: <b>collision</b>, so add it to the ${head?"front":"end"} of that chain.`:`Slot ${h.v} is empty, so it starts a new chain.`)});
+  if(col&&first){first=false;jumps.push({i:steps.length-1,t:`First collision ("${esc(k)}")`})}}
+ const longest=Math.max(...t.map(c=>c.length)),used=t.filter(c=>c.length).length;
+ steps.push({t:t.map(c=>c.slice()),fin:true,msg:`Done. ${used} of ${m} slots used, and the longest chain has <b>${longest}</b> key${longest>1?"s":""}. `+(longest===keys.length&&keys.length>2?"Everything is in one chain, so inserting (walking to the end) costs <b>O(n)</b>.":""),calc:"Final table"});
+ jumps.push({i:steps.length-1,t:"Final table"});
+ $("jumps").innerHTML=jumps.map(j=>`<button class="j">${j.t}</button>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.onclick=()=>{cur=jumps[i].i;render()});
+ const reach=new Set([0]);for(let i=1;i<=26;i++)reach.add(i%m);
+ $("strip").innerHTML=Array.from({length:m},(_,i)=>`<span class="${reach.has(i)?"u":""}" title="${i}"></span>`).join("");
+ $("leg").innerHTML=`Only <b>${reach.size}</b> of ${m} buckets can ever get a key (at most 27 different hash values). `+(m>27?`The other ${m-reach.size} stay empty forever, which is why the function is bad for a big table.`:`With a small table that's fine, but it can't grow.`);
+ cur=0;render();
+}
+function render(){
+ const st=steps[cur];$("msg").innerHTML=st.msg;$("calc").textContent=st.calc;$("cnt").textContent="Step "+(cur+1)+" / "+steps.length;
+ $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;$("tt").textContent="Hash table, size "+M;
+ const tb=$("tbl");tb.style.setProperty("--m",M);tb.classList.toggle("v",M>13);
+ tb.innerHTML=st.t.map((c,i)=>`<div class="col${st.hit===i?" hit":""}"><div class="ix">${i}</div><div class="slot"></div><div class="ch">${c.map(k=>`<div class="ln"></div><div class="nd${k===st.nw&&st.hit===i?" new":""}">"${esc(k)}"</div>`).join("")}</div></div>`).join("");
+ [...$("jumps").children].forEach((b,i)=>b.classList.toggle("on",jumps[i].i===cur));
+ [...$("scen").children].forEach((b,i)=>b.classList.toggle("on",i===scen));
+ ["aA","aB","aC"].forEach(id=>$(id).classList.toggle("now",scen>=0&&SC[scen].box===id));
+}
+function load(fromScen){
+ const keys=$("kv").value.split(/[\s,]+/).map(s=>s.replace(/^["'“”]+|["'“”]+$/g,"")).filter(Boolean),m=parseInt($("mv").value,10);
+ if(!keys.length||keys.length>40){$("err").textContent="Enter 1 to 40 keys";return}
+ if(!(m>=1&&m<=60)){$("err").textContent="Table size must be 1 to 60";return}
+ $("err").textContent="";if(!fromScen)scen=-1;build(keys,m,$("head").checked);
+}
+$("scen").innerHTML=SC.map(s=>`<button class="j">${s.t}</button>`).join("");
+[...$("scen").children].forEach((b,i)=>b.onclick=()=>{scen=i;$("kv").value=SC[i].k;$("mv").value=SC[i].m;load(true)});
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("load").onclick=()=>load(false);$("head").onchange=()=>load(true);
+["kv","mv"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")load(false)}));
+load(true);
+}
+</script>
+</body></html>

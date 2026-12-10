@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tree traversal stepper (A/B alternating)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,.code,.tn,.lvl,.fr,.ob,.yn,.own input{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.treebox{display:grid;grid-template-columns:22px 1fr;gap:4px}
+.lvls{position:relative}
+.lvl{position:absolute;left:0;font-size:.72rem;font-weight:600;width:20px;height:20px;border-radius:4px;display:grid;place-items:center}
+.lvl.A{background:var(--ptr-bg);color:var(--ptr)} .lvl.B{background:var(--teal-bg);color:var(--teal)}
+.tree{position:relative;width:100%}
+.tree svg{position:absolute;inset:0}
+.tree line{stroke:var(--garb);stroke-width:1.5}
+.tn{position:absolute;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink);background:var(--sheet);display:grid;place-items:center;font-size:.72rem;transition:background .2s}
+.tn.stk{border-color:var(--ptr);border-width:2.5px}
+.tn.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.tn.hit{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.tn.bad{background:var(--no-bg);color:var(--no);border-color:var(--no);font-weight:600}
+@media (prefers-reduced-motion: reduce){.tn{transition:none}}
+.legend{font-size:.78rem;color:var(--muted);margin:8px 0 0}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:start}
+@media (max-width:460px){.duo{grid-template-columns:minmax(0,1fr)}}
+.code{font-size:.76rem;line-height:1.6;overflow-x:auto}
+.code div{white-space:pre;padding:0 6px;border-radius:4px}
+.code div.on{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.code .gap{height:8px}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none;width:100px}
+.fr{height:26px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.78rem}
+.fr.top{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.fr.e{color:transparent}
+.sname{font-size:.78rem;color:var(--muted);margin-top:4px;text-align:center;width:100px}
+.out{display:flex;flex-wrap:wrap}
+.ob{min-width:38px;height:34px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.85rem;font-weight:600;padding:0 3px}
+.ob.e{color:transparent}
+.ob.new{background:var(--amber);color:var(--amber-ink)}
+.yn{display:flex;gap:14px;align-items:center;font-size:.95rem}
+.yn span{padding:4px 14px;border:1.5px solid transparent;border-radius:50%}
+.yn span.circ{border-color:var(--ink);font-weight:600}
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row2{display:flex;gap:8px;flex-wrap:wrap}
+.own input{flex:1 1 240px;font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>A and B take turns: tracing the traversal</h1>
+  <p class="sub">Q1 (15 pts): (a) 3 pts, is it a BST? (b) 12 pts, the visit order of A(root). A prints BEFORE its children, B prints BETWEEN them, and they alternate by level.</p>
+
+  <section class="sheet">
+    <p class="lbl" id="treelbl">The tree (left tags show which function handles each level)</p>
+    <div class="treebox"><div class="lvls" id="lvls"></div><div class="tree" id="tree"></div></div>
+    <p class="legend">Yellow = current call. Blue ring = waiting on the call stack. Teal = already printed. Red = breaks the BST rule.</p>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">(a) Is it a valid binary search tree?</p>
+    <div class="yn"><span id="yes">YES</span><span id="no">NO</span></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">(b) Output, in print order</p>
+    <div class="out" id="out"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="duo">
+      <div><p class="lbl">Code (yellow = line running now)</p><div class="code" id="code"></div></div>
+      <div><p class="lbl">Call stack</p><div class="stack" id="stack"></div><div class="sname">top = running</div></div>
+    </div>
+  </section>
+
+  <section class="sheet own">
+    <label for="exIn">Try your own tree, level by level, “-” for an empty child (each node lists its left then right child, like the default below)</label>
+    <div class="row2">
+      <input id="exIn" value="60 30 90 10 40 75 - - 18 35 - 70 80 - 20 - - 64 83 78" autocomplete="off">
+      <button id="load">Load</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const EXAM = '60 30 90 10 40 75 - - 18 35 - 70 80 - 20 - - 64 83 78';
+  const KEY = {bst:false, out:'60 10 18 20 30 40 35 75 64 70 83 78 80 90'};
+  const CODE = [
+    ['A0','void A(struct treeNode *node_ptr){'],
+    ['A1','  if (node_ptr != NULL){'],
+    ['A2','    printf("%d ,", node_ptr->data);'],
+    ['A3','    B(node_ptr->left);'],
+    ['A4','    B(node_ptr->right);'],
+    ['','  }'], ['','}'], ['gap',''],
+    ['B0','void B(struct treeNode *node_ptr){'],
+    ['B1','  if (node_ptr != NULL) {'],
+    ['B2','    A(node_ptr->left);'],
+    ['B3','    printf("%d ,", node_ptr->data);'],
+    ['B4','    A(node_ptr->right);'],
+    ['','  }'], ['','}']
+  ];
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('code').innerHTML = CODE.map(([id, t]) => id === 'gap' ? '<div class="gap"></div>' : `<div data-id="${id}">${esc(t)}</div>`).join('');
+
+  let N = [], S = [], cur = 0, isExam = true, keyOK = true, maxStack = 1;
+
+  function parse(str){
+    const t = str.trim().split(/[\s,]+/).filter(Boolean).map(x => x.toLowerCase());
+    if (!t.length || t[0] === '-' || t[0] === 'null') throw new Error('Start with the root’s number.');
+    if (t.some(x => x !== '-' && x !== 'null' && !/^-?\d{1,3}$/.test(x))) throw new Error('Use numbers up to 3 digits, and “-” for an empty child.');
+    const nodes = [{v:+t[0], l:-1, r:-1}], q = [0]; let i = 1;
+    while (q.length && i < t.length){
+      const p = q.shift();
+      for (const side of ['l', 'r']){
+        if (i >= t.length) break;
+        const x = t[i++];
+        if (x !== '-' && x !== 'null'){ nodes.push({v:+x, l:-1, r:-1}); nodes[p][side] = nodes.length - 1; q.push(nodes.length - 1); }
+      }
+    }
+    if (i < t.length) throw new Error('Some values have no parent to hang on. Check the “-” markers.');
+    if (nodes.length > 20) throw new Error('Keep it to 20 nodes so it fits on screen.');
+    return nodes;
+  }
+
+  function layout(){
+    let r = 0;
+    const walk = (i, d) => { if (i < 0) return; walk(N[i].l, d + 1); N[i].rank = r++; N[i].d = d; walk(N[i].r, d + 1); };
+    walk(0, 0);
+  }
+
+  function build(str, exam){
+    N = parse(str); layout(); isExam = exam;
+    S = []; const jumps = []; const out = []; const printed = new Set();
+    const snap = o => S.push(Object.assign({out:out.slice(), printed:new Set(printed)}, o));
+
+    // (a) BST check: every node must sit inside the range its ancestors allow
+    jumps.push(['(a) BST?', 0]);
+    snap({ph:'a', stack:[], msg:'Part (a): check the BST rule for EVERY node, against ALL of its ancestors.',
+      rule:'BST rule: everything in a node’s LEFT subtree is smaller, everything in its RIGHT subtree is larger. Checking parent–child pairs alone is not enough.'});
+    let bad = null;
+    const chk = (i, lo, hi, loN, hiN) => {
+      if (i < 0 || bad) return;
+      const v = N[i].v;
+      if ((lo !== null && v <= lo) || (hi !== null && v >= hi)){ bad = {i, anc: v >= hi ? hiN : loN, side: v >= hi ? 'left' : 'right'}; return; }
+      chk(N[i].l, lo, v, loN, i); chk(N[i].r, v, hi, i, hiN);
+    };
+    chk(0, null, null, -1, -1);
+    const isBST = !bad;
+    if (bad){
+      const b = N[bad.i].v, a = N[bad.anc].v, par = N.findIndex(n => n.l === bad.i || n.r === bad.i);
+      snap({ph:'a', stack:[], bad:bad.i, anc:bad.anc, msg:`${b} is in the ${bad.side.toUpperCase()} subtree of ${a}, but ${b} ${bad.side === 'left' ? '&gt;' : '&lt;'} ${a}.`,
+        rule:`The trap: ${b} vs its own parent ${N[par].v} looks fine. The rule is broken by an ancestor higher up.`});
+    }
+    snap({ph:'a', stack:[], ans:isBST, bad:bad ? bad.i : undefined, anc:bad ? bad.anc : undefined,
+      msg:`Answer (a): circle <b>${isBST ? 'YES' : 'NO'}</b>.`,
+      rule: isBST ? 'Every node is inside the range set by all its ancestors.' : 'One violation anywhere is enough for NO.'});
+    const aEnd = S.length - 1;
+
+    // (b) the traversal
+    jumps.push(['(b) Start', S.length]);
+    const stack = [];
+    const sim = (fn, i, caller) => {
+      const other = fn === 'A' ? 'B' : 'A';
+      if (i < 0){
+        snap({ph:'b', line:fn + '1', stack:[...stack.map(f => f.lab), `${fn}(NULL)`],
+          msg:`${caller}: ${fn}(NULL). node_ptr is NULL → return immediately, nothing printed.`, rule:'An empty child ends that branch.'});
+        return;
+      }
+      const v = N[i].v;
+      stack.push({lab:`${fn}(${v})`, i});
+      maxStack = Math.max(maxStack, stack.length);
+      const frames = () => stack.map(f => f.lab), onStk = () => stack.slice(0, -1).map(f => f.i);
+      snap({ph:'b', line:fn + '1', stack:frames(), now:i, stk:onStk(),
+        msg:`${caller ? caller + ' → ' : ''}call <code>${fn}(${v})</code> (level ${N[i].d}).`,
+        rule: fn === 'A' ? 'A = print FIRST, then call B on the left and right.' : 'B = call A on the left FIRST, print, then A on the right.'});
+      const pr = () => { out.push(v); printed.add(i);
+        snap({ph:'b', line:fn === 'A' ? 'A2' : 'B3', stack:frames(), now:i, stk:onStk(), newOut:true,
+          msg:`<code>${fn}(${v})</code> prints <b>${v}</b>.`,
+          rule: fn === 'A' ? 'A prints as soon as it arrives.' : `B prints only after its whole left side is done.`}); };
+      if (fn === 'A'){ pr(); sim('B', N[i].l, `A(${v})`); sim('B', N[i].r, `A(${v})`); }
+      else { sim('A', N[i].l, `B(${v})`); pr(); sim('A', N[i].r, `B(${v})`); }
+      stack.pop();
+      if (i === N[0].l) jumps.push(['Left done', S.length - 1]);
+    };
+    sim('A', 0, '');
+    snap({ph:'b', line:null, stack:[], fin:true, msg:`Done: ${out.join(' ')}`,
+      rule:'Shortcut: levels 0, 2, 4 behave pre-order (node first); levels 1, 3 behave in-order (left, node, right).'});
+    jumps.push(['Output', S.length - 1]);
+
+    if (exam) keyOK = isBST === KEY.bst && out.join(' ') === KEY.out;
+    $('keynote').textContent = exam
+      ? (keyOK ? 'Loaded with the exam’s tree. Answer (a) and the visit order were checked against the answer key and match.' : 'Warning: something does not match the answer key.')
+      : `Your own tree: ${N.length} nodes.`;
+    S.forEach((s, k) => s.aDone = k >= aEnd);
+    S.forEach(s => { s.isBST = isBST; });
+    $('jumps').innerHTML = jumps.map(([t, k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    const D = Math.max(...N.map(n => n.d)) + 1, H = D * 50, R = N.length;
+    const X = n => (n.rank + 0.5) / R * 100, Y = n => n.d * 50 + 20;
+    let lines = '';
+    N.forEach(n => [n.l, n.r].forEach(c => { if (c >= 0) lines += `<line x1="${X(n)}%" y1="${Y(n)}" x2="${X(N[c])}%" y2="${Y(N[c])}"/>`; }));
+    const cls = i => {
+      if (s.ph === 'a') return i === s.bad ? 'bad' : i === s.anc ? 'now' : '';
+      if (i === s.now) return 'now';
+      let c = s.printed.has(i) ? 'hit' : '';
+      if (s.stk && s.stk.includes(i)) c += ' stk';
+      return c;
+    };
+    $('tree').style.height = H + 'px';
+    $('tree').innerHTML = `<svg width="100%" height="${H}">${lines}</svg>` +
+      N.map((n, i) => `<span class="tn ${cls(i)}" style="left:calc(${X(n)}% - 16px);top:${Y(n) - 16}px">${n.v}</span>`).join('');
+    let lv = '';
+    for (let d = 0; d < D; d++){ const f = d % 2 ? 'B' : 'A'; lv += `<span class="lvl ${f}" style="top:${d * 50 + 10}px">${f}</span>`; }
+    $('lvls').style.height = H + 'px';
+    $('lvls').innerHTML = lv;
+
+    document.querySelectorAll('#code div[data-id]').forEach(d => d.classList.toggle('on', d.dataset.id === s.line));
+    const rows = Math.max(4, maxStack + 1);
+    let sh = '';
+    for (let k = 0; k < rows; k++){
+      const f = s.stack[k];
+      sh += `<div class="fr${f === undefined ? ' e' : ''}${k === s.stack.length - 1 ? ' top' : ''}">${f === undefined ? '.' : f}</div>`;
+    }
+    $('stack').innerHTML = sh;
+
+    let oh = '';
+    for (let k = 0; k < N.length; k++){
+      const v = s.out[k];
+      oh += v === undefined ? '<span class="ob e">.</span>' : `<span class="ob${s.newOut && k === s.out.length - 1 ? ' new' : ''}">${v}</span>`;
+    }
+    $('out').innerHTML = oh;
+
+    $('yes').classList.toggle('circ', s.aDone && s.isBST);
+    $('no').classList.toggle('circ', s.aDone && !s.isBST);
+
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (isExam && keyOK && s.ans !== undefined){ bd.textContent = '(a) NO matches the answer key ✓'; bd.classList.add('on'); }
+    else if (isExam && keyOK && s.fin){ bd.textContent = `(b) all ${N.length} boxes match the answer key ✓`; bd.classList.add('on'); }
+    else bd.classList.remove('on');
+
+    $('count').textContent = `Step ${cur + 1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length - 1;
+    $('jumps').querySelectorAll('button').forEach(b => b.classList.toggle('here', +b.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length - 1, k)); render(); }
+  $('back').onclick = () => go(cur - 1);
+  $('next').onclick = () => go(cur + 1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur + 1);
+    if (e.key === 'ArrowLeft') go(cur - 1);
+  });
+
+  function load(){
+    const v = $('exIn').value;
+    try {
+      const norm = x => x.trim().split(/[\s,]+/).join(' ').toLowerCase();
+      maxStack = 1;
+      build(v, norm(v) === EXAM);
+      $('err').textContent = '';
+    } catch (e){ $('err').textContent = e.message; }
+  }
+  $('load').onclick = load;
+  $('exIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+
+  build(EXAM, true);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>del_odd_nodes Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the linked list as boxes and arrows on paper, with every pointer variable labelled under the node it points at
+   PICTURE the list drawn large: freed nodes fade, a pointer into freed memory turns red
+   COLOUR white / near-black, Roman red for the current node and dangling pointers, blue for temp
+   TYPE Archivo 800 titles, Inter text, JetBrains Mono code and node values
+   LAYOUT red title band; controls; list full width; explanation left, code + call stack right; sticky step bar */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#151515,#ececec);--mut:light-dark(#62636a,#a1a2a8);--line:light-dark(#dcdde1,#33343a);--pan:light-dark(#f6f6f7,#1b1c20);--red:light-dark(#b3202a,#ff5a62);--redbg:light-dark(#fbe7e8,#3a1619);--band:#8f1d24;--blue:light-dark(#1f4fbf,#7ea2ff);--ok:light-dark(#1d7a3a,#5fd48a);--okbg:light-dark(#e6f4ea,#14301e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,36px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--band);color:#fff}
+.top h1{font:800 clamp(30px,4.4vw,46px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.top p{margin:0;opacity:.92;max-width:66ch}
+.wrap{max-width:1240px;margin:0 auto}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+form label{font-weight:600}
+input{font:500 16px "JetBrains Mono",monospace;height:44px;width:15em;padding:0 12px;border:1px solid var(--mut);border-radius:10px;background:var(--bg);color:var(--ink)}
+.err{color:var(--red);font-size:14px;min-height:1.2em}
+.pic{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:8px;overflow-x:auto;margin-bottom:6px}
+.pic svg{display:block;width:100%;min-width:620px;height:auto}
+.pic text{font-family:"JetBrains Mono",monospace}
+.res{font:500 15px "JetBrains Mono",monospace;margin:0 0 18px;min-height:1.5em;overflow-wrap:anywhere}
+.res b.bad{color:var(--red)}
+.res b.good{color:var(--ok)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+h2{font:800 18px/1.2 Archivo,sans-serif;margin:0 0 8px}
+.msg{font-size:17.5px;line-height:1.5;min-height:6em;padding:14px 18px;border-left:5px solid var(--red);background:var(--redbg);border-radius:0 12px 12px 0;margin-bottom:10px}
+.msg.good{border-color:var(--ok);background:var(--okbg)}
+.msg code{font:500 15px "JetBrains Mono",monospace}
+.rub{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.rub span{font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mut)}
+.rub span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.code{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 0;overflow-x:auto;margin-bottom:16px}
+.code div{font:500 14px/1.9 "JetBrains Mono",monospace;white-space:pre;padding:0 16px;border-left:5px solid transparent}
+.code div.hl{background:var(--redbg);border-left-color:var(--red);font-weight:700}
+.code div.fix{color:var(--ok)}
+.stack{display:flex;flex-direction:column;gap:6px}
+.fr{font:500 14px "JetBrains Mono",monospace;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--pan);overflow-wrap:anywhere}
+.fr:first-child{border:2px solid var(--red);font-weight:700}
+.legend{font-size:14px;color:var(--mut);margin:0 0 6px}
+.bar{position:sticky;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px max(5vw,16px);z-index:2}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.nav{display:flex;gap:8px;align-items:center}
+#next{background:var(--red);color:#fff;border-color:var(--red);min-width:96px}
+#cnt{font:500 14px "JetBrains Mono",monospace;white-space:nowrap;color:var(--mut);min-width:7.5em;text-align:center}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.jumps button{font-weight:500;font-size:14px;padding:0 12px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.jumps{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Deleting odd nodes from a linked list</h1>
+<p>FE Linked Lists (10 points). Step through the answer key's code, then the fixed version. The key throws away the recursive call's return value, which leaves a pointer into freed memory.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="ctl">
+  <div class="seg" role="group" aria-label="Version">
+    <button id="vk" aria-pressed="true">Answer key version</button>
+    <button id="vf" aria-pressed="false">Fixed version</button>
+  </div>
+  <form id="lf">
+    <label for="li">List</label>
+    <input id="li" value="3 5 2 7 9 4 1" autocomplete="off">
+    <button type="submit">Load</button>
+    <button type="button" class="pre" data-l="3 5 2 7 9 4 1">Sample</button>
+    <button type="button" class="pre" data-l="2 4 -3 6">Negative odd</button>
+  </form>
+</div>
+<div class="err" id="err" role="alert"></div>
+
+<p class="legend">Labels under a node show which pointer variables point at it: <b style="color:var(--red)">head</b> in the running call, <b style="color:var(--blue)">temp</b>, and older calls' head as head(1), head(2)… Red arrow = pointer into freed memory.</p>
+<div class="pic"><svg id="svg" role="img" aria-label="Linked list"></svg></div>
+<p class="res" id="res"></p>
+
+<div class="main">
+  <div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="rub" id="rub">
+      <span data-r="free">Freeing the memory · 2</span>
+      <span data-r="rm">Removing a node correctly · 4</span>
+      <span data-r="right">Right nodes only · 4</span>
+    </div>
+  </div>
+  <div>
+    <h2>Code</h2>
+    <div class="code" id="code"></div>
+    <h2>Call stack (top = running now)</h2>
+    <div class="stack" id="stack"></div>
+  </div>
+</div>
+</div></main>
+
+<nav class="bar" aria-label="Stepping"><div class="wrap">
+  <div class="nav">
+    <button id="back">Back</button>
+    <span id="cnt"></span>
+    <button id="next">Next</button>
+  </div>
+  <div class="jumps" id="jumps"></div>
+</div></nav>
+
+<script>
+{
+// BUILD-START
+const CODE={
+key:["struct listnode* del_odd_nodes(struct listnode* head) {","    struct listnode* temp;","    while(head != NULL && head->data % 2 == 1) {","        temp = head;","        head = head->next;","        free(temp);","    }","    if(head != NULL)","        del_odd_nodes(head->next);","    return head;","}"],
+fix:["struct listnode* del_odd_nodes(struct listnode* head) {","    struct listnode* temp;","    while(head != NULL && head->data % 2 != 0) {","        temp = head;","        head = head->next;","        free(temp);","    }","    if(head != NULL)","        head->next = del_odd_nodes(head->next);","    return head;","}"]};
+function build(vals,mode){
+  const nodes=vals.map((v,i)=>({v,next:i+1<vals.length?i+1:null,freed:false}));
+  const S=[],frames=[{h:vals.length?0:null,t:null}];
+  const nm=id=>id===null?'NULL':`node ${nodes[id].v}`;
+  const odd=v=>mode==='key'?v%2===1:v%2!==0;
+  const snap=o=>S.push(Object.assign({nodes:nodes.map(x=>Object.assign({},x)),frames:frames.map(f=>Object.assign({},f)),line:null,hl:null,rub:null,tag:null},o));
+  snap({msg:`main has <code>list</code> pointing at ${nm(frames[0].h)}. Next: it calls <code>list = del_odd_nodes(list);</code>`});
+  function call(h,d){
+    frames.push({h,t:null});const F=frames[frames.length-1];
+    snap({line:0,msg:d===1?`First call. head points at ${nm(h)}.`:`New call, depth ${d}. Its head points at ${nm(h)}.`});
+    for(;;){
+      if(F.h===null){snap({line:2,msg:'<code>head != NULL</code> is false, so the loop stops.'});break}
+      const v=nodes[F.h].v;
+      if(odd(v)){
+        snap({line:2,hl:F.h,rub:'right',msg:`${v} % 2 = ${v%2}: odd, so this node gets deleted.`});
+        F.t=F.h;snap({line:3,hl:F.h,msg:'<code>temp = head;</code> Keep a handle on the node so it can be freed after head moves on.'});
+        F.h=nodes[F.h].next;snap({line:4,hl:F.t,rub:'rm',msg:`<code>head = head->next;</code> head moves to ${nm(F.h)}. This must happen <b>before</b> free: after free you may not read temp->next.`});
+        nodes[F.t].freed=true;snap({line:5,rub:'free',tag:'free',msg:`<code>free(temp);</code> Node ${v} goes back to the heap. Anything still pointing at it is now a dangling pointer.`});
+      }else{
+        const neg=mode==='key'&&v%2!==0;
+        snap({line:2,hl:F.h,rub:'right',tag:neg?'neg':null,msg:neg?`${v} % 2 is <b>${v%2}</b> in C, not 1. So <code>== 1</code> is false and odd ${v} is <b>not</b> deleted. Test <code>% 2 != 0</code> instead.`:`${v} % 2 = 0: even, so it stays. The loop stops.`});
+        break;
+      }
+    }
+    if(F.h===null){snap({line:7,msg:'<code>head != NULL</code> is false: everything from here on was deleted.'})}
+    else{
+      const me=F.h,old=nodes[me].next;
+      snap({line:7,hl:me,msg:`<code>head != NULL</code> is true: node ${nodes[me].v} stays. Now clean up the rest of the list after it.`});
+      snap({line:8,hl:me,tag:'rec',rub:'rm',msg:mode==='key'?`Recursive call on head->next (${nm(old)}). Look closely: this line does <b>not</b> store what the call returns.`:`Recursive call on head->next (${nm(old)}). Whatever it returns becomes node ${nodes[me].v}'s new next.`});
+      const r=call(old,d+1);
+      if(mode==='key'){
+        const bad=old!==null&&nodes[old].freed;
+        snap({line:8,hl:me,tag:bad?'bug':null,msg:bad?`Back at depth ${d}. The call returned ${nm(r)}, but the value was thrown away. Node ${nodes[me].v}'s next still points at node ${nodes[old].v}, which was freed. <b>Dangling pointer: the list is broken.</b>`:`Back at depth ${d}. The call returned ${nm(r)}, which is what head->next already held, so nothing broke here. It only worked because the node right after ${nodes[me].v} wasn't deleted.`});
+      }else{
+        nodes[me].next=r;
+        snap({line:8,hl:me,tag:'relink',rub:'rm',msg:`Back at depth ${d}. <code>head->next = ${r===null?'NULL':nodes[r].v}</code>: node ${nodes[me].v} now links past every deleted node.`});
+      }
+    }
+    snap({line:9,hl:F.h,msg:`<code>return head;</code> Returns ${nm(F.h)} to the caller.`});
+    const ret=F.h;frames.pop();return ret;
+  }
+  const r=vals.length?call(0,1):null;
+  frames[0].h=r;
+  const seq=[];let p=r,bad=false,guard=0;
+  while(p!==null&&guard++<50){if(nodes[p].freed){bad=true;seq.push(nodes[p].v);break}seq.push(nodes[p].v);p=nodes[p].next}
+  const left=nodes.filter(x=>!x.freed).map(x=>x.v),oddLeft=left.some(v=>v%2!==0);
+  snap({tag:'done',bad,seq,msg:bad?`Done. <code>list</code> = ${nm(r)}, but following next pointers runs into freed memory. On a real machine this is undefined behaviour: garbage values or a crash. Switch to the fixed version.`:oddLeft?`Done, but an odd value is still in the list: the <code>== 1</code> test missed a negative odd number.`:`Done. <code>list</code> = ${nm(r)} and every odd node is gone and freed.`});
+  return S;
+}
+// BUILD-END
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mode='key',vals=[3,5,2,7,9,4,1],S=[],i=0;
+function svgDraw(s){
+  const n=s.nodes.length,GX=120,X0=40,Y=70,BW=46,NW=30,BH=44;
+  const top=s.frames.length-1,labs=s.nodes.map(()=>[]);
+  s.frames.forEach((f,k)=>{
+    if(f.h!==null){const t=k===0?['list','var(--ink)',700]:k===top?['head','var(--red)',700]:[`head(${k})`,'var(--mut)',500];labs[f.h].push(t)}
+    if(k===top&&k>0&&f.t!==null)labs[f.t].push(['temp','var(--blue)',700]);
+  });
+  const ml=Math.max(1,...labs.map(l=>l.length)),W=Math.max(X0+n*GX+40,300),H=Y+BH+24+ml*17+10;
+  let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--red)"/></marker></defs>`;
+  if(!n)return `<text x="20" y="40" fill="var(--mut)">Empty list</text>`;
+  s.nodes.forEach((nd,k)=>{
+    const x=X0+k*GX,sx=x+BW+NW/2,sy=Y+BH/2;
+    if(nd.next===null){h+=`<line x1="${x+BW+4}" y1="${Y+BH-4}" x2="${x+BW+NW-4}" y2="${Y+4}" stroke="var(--mut)" stroke-width="1.6"/>`}
+    else{
+      const j=nd.next,tx=X0+j*GX,bad=s.nodes[j].freed&&!nd.freed,col=nd.freed?'var(--mut)':bad?'var(--red)':'var(--ink)',mk=bad?'ahr':'ah',dash=nd.freed?' stroke-dasharray="4 4"':'';
+      if(j===k+1)h+=`<line x1="${sx}" y1="${sy}" x2="${tx-2}" y2="${sy}" stroke="${col}" stroke-width="${bad?3:2}" marker-end="url(#${mk})"${dash}/>`;
+      else{const lift=26+(j-k)*9;h+=`<path d="M${sx},${Y}C${sx},${Y-lift} ${tx+BW/2},${Y-lift} ${tx+BW/2},${Y-2}" fill="none" stroke="${col}" stroke-width="${bad?3:2}" marker-end="url(#${mk})"${dash}/>`}
+    }
+  });
+  s.nodes.forEach((nd,k)=>{
+    const x=X0+k*GX,cur=s.hl===k,st=nd.freed?'var(--mut)':cur?'var(--red)':'var(--ink)',sw=cur?3:1.8,da=nd.freed?' stroke-dasharray="5 4"':'',op=nd.freed?' opacity=".55"':'';
+    h+=`<g${op}><rect x="${x}" y="${Y}" width="${BW+NW}" height="${BH}" rx="4" fill="var(--bg)" stroke="${st}" stroke-width="${sw}"${da}/><line x1="${x+BW}" y1="${Y}" x2="${x+BW}" y2="${Y+BH}" stroke="${st}" stroke-width="1.5"${da}/><text x="${x+BW/2}" y="${Y+BH/2+6}" text-anchor="middle" font-size="17" font-weight="700" fill="${nd.freed?'var(--mut)':'var(--ink)'}">${esc(nd.v)}</text></g>`;
+    if(nd.freed)h+=`<text x="${x+(BW+NW)/2}" y="${Y-8}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--red)">freed</text>`;
+    labs[k].forEach(([t,c,w],m)=>{const ly=Y+BH+20+m*17;if(m===0)h+=`<line x1="${x+BW/2}" y1="${Y+BH+3}" x2="${x+BW/2}" y2="${Y+BH+8}" stroke="var(--mut)"/>`;h+=`<text x="${x+BW/2}" y="${ly}" text-anchor="middle" font-size="13" font-weight="${w}" fill="${c}">${t}</text>`});
+  });
+  $('svg').setAttribute('viewBox',`0 0 ${W} ${H}`);
+  return h;
+}
+function render(){
+  const s=S[i];
+  $('svg').innerHTML=svgDraw(s);
+  $('msg').innerHTML=s.msg;
+  $('msg').classList.toggle('good',s.tag==='relink'||(s.tag==='done'&&!s.bad&&mode==='fix'));
+  for(const r of $('rub').children)r.classList.toggle('on',r.dataset.r===s.rub);
+  $('code').innerHTML=CODE[mode].map((l,k)=>`<div class="${k===s.line?'hl':''} ${mode==='fix'&&(k===2||k===8)?'fix':''}">${esc(l)}</div>`).join('');
+  const fr=s.frames.slice(1).map((f,k)=>`<div class="fr">del_odd_nodes, depth ${k+1}: head = ${f.h===null?'NULL':'node '+esc(s.nodes[f.h].v)}${f.t!==null&&k===s.frames.length-2?`, temp = node ${esc(s.nodes[f.t].v)}`:''}</div>`).reverse();
+  $('stack').innerHTML=fr.join('')+`<div class="fr" style="border:1px solid var(--line);font-weight:500">main: list = ${s.frames[0].h===null?'NULL':'node '+esc(s.nodes[s.frames[0].h].v)}</div>`;
+  if(s.tag==='done'){const q=s.seq.map(esc);$('res').innerHTML=s.bad?`list: ${q.slice(0,-1).map(v=>v+' → ').join('')}<b class="bad">freed node ${q[q.length-1]} ✗</b>`:`list: <b class="good">${q.length?q.join(' → ')+' → NULL':'NULL'}</b>`}
+  else $('res').textContent='';
+  $('cnt').textContent=`Step ${i+1} / ${S.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===S.length-1;
+  const J=[['Start',0],['First free',S.findIndex(x=>x.tag==='free')],['First recursive call',S.findIndex(x=>x.tag==='rec')],mode==='key'?['The bug',S.findIndex(x=>x.tag==='bug')]:['First relink',S.findIndex(x=>x.tag==='relink')],['Negative odd',S.findIndex(x=>x.tag==='neg')],['Done',S.length-1]].filter(x=>x[1]>=0);
+  $('jumps').innerHTML=J.map(([t,k])=>`<button data-k="${k}">${t}</button>`).join('');
+}
+function load(){S=build(vals,mode);i=0;render()}
+function setMode(m){mode=m;$('vk').setAttribute('aria-pressed',m==='key');$('vf').setAttribute('aria-pressed',m==='fix');load()}
+function setList(str){
+  const nums=str.trim()===''?[]:str.trim().split(/[\s,]+|->|→/).filter(Boolean).map(Number);
+  if(nums.some(x=>!Number.isInteger(x)||Math.abs(x)>999)){$('err').textContent='Use whole numbers between -999 and 999, separated by spaces.';return}
+  if(nums.length>9){$('err').textContent='Keep it to 9 nodes or fewer.';return}
+  $('err').textContent='';vals=nums;$('li').value=nums.join(' ');load();
+}
+$('vk').addEventListener('click',()=>setMode('key'));
+$('vf').addEventListener('click',()=>setMode('fix'));
+$('lf').addEventListener('submit',e=>{e.preventDefault();setList($('li').value)});
+for(const b of document.querySelectorAll('.pre'))b.addEventListener('click',()=>setList(b.dataset.l));
+$('back').addEventListener('click',()=>{if(i>0){i--;render()}});
+$('next').addEventListener('click',()=>{if(i<S.length-1){i++;render()}});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){i=+b.dataset.k;render()}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&i<S.length-1){i++;render()}if(e.key==='ArrowLeft'&&i>0){i--;render()}});
+load();
+}
+</script>
+</body>
+</html>

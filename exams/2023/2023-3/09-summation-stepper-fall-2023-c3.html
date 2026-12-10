@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summation stepper (Fall 2023 C3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --sheet:#ffffff; --ink:#1b2433; --muted:#5b6678; --rule:#d2d9e4;
+  --code:#f5f7fa; --red:#c62828; --red-bg:#fdecea; --hl:#ffe58a; --hl-ink:#3a2e00;
+  --ptr:#2357c6; --ptr-bg:#e3ebfb; --done:#1f7f6a; --done-bg:#dff3ee; --garb:#9aa3b2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+    --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+    --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121722; --sheet:#1a2130; --ink:#e3e8f1; --muted:#9aa5b8; --rule:#2e3749;
+  --code:#161c29; --red:#ff8a80; --red-bg:#3b1f22; --hl:#5a4a12; --hl-ink:#ffeaa0;
+  --ptr:#8fb0ff; --ptr-bg:#1d2a47; --done:#6fd3b8; --done-bg:#163630; --garb:#6c768a; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:960px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.bar-in{max-width:960px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:7ch}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:transparent}
+.opts{margin-left:auto;font-size:.9rem}
+.opts input{width:4em;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--code)}
+main{max-width:960px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600;color:var(--muted)}
+.explain h3{font-size:1.2rem;margin:0 0 6px;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:68ch}
+.pts{font-family:"Caveat",cursive;font-size:1.5rem;color:var(--red);margin-left:6px;white-space:nowrap}
+.rule{border-left:4px solid var(--ink);background:var(--code);padding:8px 12px;border-radius:0 8px 8px 0}
+.rule b{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+.board{display:flex;flex-direction:column;gap:6px;overflow-x:auto}
+.eq{display:flex;align-items:baseline;gap:12px;padding:6px 10px;border-radius:8px;font-family:"IBM Plex Mono",monospace;font-size:.95rem;white-space:nowrap;min-width:max-content}
+.eq.hid{visibility:hidden}
+.eq.cur{background:var(--hl);color:var(--hl-ink)}
+.eq .mark{font-family:"Caveat",cursive;font-size:1.3rem;color:var(--red)}
+.eq.final{font-weight:600}
+.a{color:var(--ptr)} .b{color:var(--done)}
+.eq.cur .a,.eq.cur .b{color:inherit}
+.chartw{overflow-x:auto}
+svg{display:block;max-width:none}
+.barA{fill:var(--ptr-bg);stroke:var(--ptr)}
+.barB{fill:var(--done-bg);stroke:var(--done)}
+.lbl{font-family:"IBM Plex Mono",monospace;font-size:10px;fill:var(--muted);text-anchor:middle}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.85rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.check{font-family:"IBM Plex Mono",monospace;font-size:.9rem;margin-top:10px}
+.check .ok{color:var(--done);font-weight:600}
+.traps{display:grid;gap:8px}
+.trap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:.9rem}
+.trap .v{font-family:"IBM Plex Mono",monospace;color:var(--red);text-decoration:line-through;white-space:nowrap}
+.trap.ok{border-color:var(--done);background:var(--done-bg)}
+.trap.ok .v{color:var(--done);text-decoration:none;font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fall 2023, Section C, Q3: Σ<sub>k=1</sub><sup>2n</sup> (k/2 + 3)</h1>
+  <p class="sub">Split into two sums, use Σk = N(N+1)/2 with N = 2n (the top limit), count the constant terms, simplify.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <label class="opts">check with n = <input id="nIn" type="number" min="1" max="8" value="3"></label>
+</div></div>
+
+<main>
+  <section class="panel explain" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Your answer sheet</h2>
+    <div class="board" id="board"></div>
+  </section>
+  <section class="panel">
+    <h2>The terms as bars (n = <span id="nShow"></span>, so k = 1 … <span id="n2Show"></span>)</h2>
+    <div class="chartw" id="chart"></div>
+    <div class="legend"><span><i style="background:var(--ptr-bg);border:1px solid var(--ptr)"></i>k/2 part → (1/2)·Σk</span><span><i style="background:var(--done-bg);border:1px solid var(--done)"></i>+3 part → 3 × (number of terms)</span></div>
+    <div class="check" id="check"></div>
+  </section>
+  <section class="panel">
+    <h2>Wrong answers you could land on (at this n)</h2>
+    <div class="traps" id="traps"></div>
+  </section>
+</main>
+
+<script>
+const L=[
+  {t:'Σ(k=1..2n) (k/2 + 3)'},
+  {t:'= <span class="a">(1/2) Σ(k=1..2n) k</span> + <span class="b">Σ(k=1..2n) 3</span>',m:'1 pt'},
+  {t:'= <span class="a">(1/2) · 2n(2n+1)/2</span> + <span class="b">3(2n)</span>',m:'2 pts'},
+  {t:'= <span class="a">n(2n+1)/2</span> + <span class="b">12n/2</span>'},
+  {t:'= (2n² + n + 12n) / 2'},
+  {t:'= n² + 13n/2',m:'2 pts',final:true}
+];
+const S=[
+  {l:0,title:'The problem',text:'k runs from 1 to 2n, so there are 2n terms. Each term has a k-part and a constant part.',rule:'Count the terms first: top − bottom + 1 = 2n.'},
+  {l:1,cp:'Split',pts:'1 pt',title:'Split the sum, pull out 1/2',text:'A sum of a sum is the sum of the sums. A constant factor like 1/2 moves outside.',rule:'Σ(a + b) = Σa + Σb;  Σ c·k = c Σk.'},
+  {l:2,cp:'Formulas',pts:'2 pts',title:'Plug in the formulas',text:'Σk from 1 to N is N(N+1)/2, and here N = 2n, so it is 2n(2n+1)/2. Σ3 adds 3 once per term: 2n terms → 3(2n) = 6n.',rule:'The n in the formula is just the top limit. Here it is 2n.'},
+  {l:3,title:'Simplify each part',text:'(1/2)·2n(2n+1)/2: the 2 on top cancels the 1/2, leaving n(2n+1)/2. Write 6n as 12n/2 to get a common denominator.',rule:'Cancel before you expand.'},
+  {l:4,title:'Combine over 2',text:'n(2n+1) = 2n² + n. Add 12n on top.',rule:'One fraction, then collect like terms.'},
+  {l:5,cp:'Answer',pts:'2 pts',title:'Answer: n² + 13n/2',text:'(2n² + 13n)/2 = n² + 13n/2. Both forms get full credit; n(2n + 13)/2 is the same thing.',rule:'Final form: fully simplified polynomial or factored.'},
+  {l:5,cp:'Check',title:'Check it with a small n',text:'Pick n = 1: terms k = 1, 2 → (0.5 + 3) + (1 + 3) = 7.5. Formula: 1 + 6.5 = 7.5 ✓. Change n in the bar to try more.',rule:'Always plug n = 1 into your final answer before moving on.'}
+];
+const $=id=>document.getElementById(id);let k=0;
+const f=x=>Number.isInteger(x)?String(x):x.toFixed(1);
+function render(){
+  const s=S[k];
+  $('explain').innerHTML='<h3>'+s.title+(s.pts?'<span class="pts">'+s.pts+'</span>':'')+'</h3><p>'+s.text+'</p><div class="rule"><b>Rule</b>'+s.rule+'</div>';
+  $('board').innerHTML=L.map((l,i)=>'<div class="eq'+(i>s.l?' hid':'')+(i===s.l?' cur':'')+(l.final?' final':'')+'"><span>'+l.t+'</span>'+(l.m?'<span class="mark">'+l.m+'</span>':'')+'</div>').join('');
+  $('count').textContent=(k+1)+' / '+S.length;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+function chart(){
+  const n=Math.min(8,Math.max(1,parseInt($('nIn').value,10)||3));$('nIn').value=n;
+  const N=2*n,bw=30,gap=6,unit=14,maxV=N/2+3,H=maxV*unit+40,W=N*(bw+gap)+20;
+  let g='',A=0,B=0;
+  for(let k=1;k<=N;k++){const x=10+(k-1)*(bw+gap),ha=k/2*unit,hb=3*unit,base=H-22;
+    g+=`<rect class="barB" x="${x}" y="${base-hb}" width="${bw}" height="${hb}"/><rect class="barA" x="${x}" y="${base-hb-ha}" width="${bw}" height="${ha}"/><text class="lbl" x="${x+bw/2}" y="${H-8}">k=${k}</text><text class="lbl" x="${x+bw/2}" y="${base-hb-ha-4}">${f(k/2+3)}</text>`;
+    A+=k/2;B+=3}
+  $('nShow').textContent=n;$('n2Show').textContent=N;
+  $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Bars for each term">${g}</svg>`;
+  const formula=n*n+13*n/2;
+  $('check').innerHTML=`blue = (1/2)·${N}(${N+1})/2 = ${f(A)} &nbsp; green = 3·${N} = ${B}<br>sum = ${f(A+B)} &nbsp; n² + 13n/2 = ${n*n} + ${f(13*n/2)} = ${f(formula)} <span class="ok">${Math.abs(A+B-formula)<1e-9?'✓ match':'✗'}</span>`;
+  const traps=[['Correct: n² + 13n/2',formula,true],['Used n instead of 2n in Σk: (1/2)·n(n+1)/2 + 6n',n*(n+1)/4+6*n],['Σ3 = 3 (forgot to multiply by the 2n terms)',n*(2*n+1)/2+3],['Forgot the 1/2: 2n(2n+1)/2 + 6n',n*(2*n+1)+6*n]];
+  $('traps').innerHTML=traps.map(([d,v,ok])=>'<div class="trap'+(ok?' ok':'')+'"><span>'+d+'</span><span class="v">'+f(v)+'</span></div>').join('');
+}
+$('jumps').innerHTML=S.map((s,i)=>s.cp?'<button data-i="'+i+'">'+s.cp+'</button>':'').join('');
+$('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=+b.dataset.i;render()});
+$('back').onclick=()=>{if(k>0){k--;render()}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render()}};
+$('nIn').onchange=chart;
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input'))return;
+  if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('back').click();
+});
+chart();render();
+</script>
+</body>
+</html>

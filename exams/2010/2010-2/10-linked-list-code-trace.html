@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked List Code Trace</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-practice tool, exact, calm
+   IDEA: an engineering datasheet of memory: nodes stay where they live, only the next arrows move
+   PICTURE: a narrow vertical column of [data|next] boxes with pList and pCur arrows on the left; changed links curve on the right in green
+   COLOUR and TYPE: cobalt strip, white, pale cobalt zones; cobalt = pCur, ink = pList, green = link just changed, orange = lookahead; Space Grotesk + Inter + mono
+   LAYOUT: strip, memory column | code + rule + "read from pList" chips, controls, try-your-own; stacks under 760px */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mute:light-dark(#5b6378,#9aa3bb);
+--zone:light-dark(#eef2ff,#131a30);--line:light-dark(#cfd8f5,#26304f);--cob:#1240e0;--cobt:light-dark(#1240e0,#7d9bff);
+--card:light-dark(#fff,#0f1426);--hl:light-dark(#fff3c4,#3a3212);--mv:light-dark(#1240e0,#7d9bff);--mvbg:light-dark(#dfe7ff,#1b2a5c);
+--la:light-dark(#c2410c,#fb923c);--labg:light-dark(#fdeee4,#3a2010);--ok:light-dark(#0a7a3d,#4fd58a);--okbg:light-dark(#e2f6ea,#123323);--bad:light-dark(#d1263b,#ff6b7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.strip{background:var(--cob);color:#fff;padding:18px max(5vw,16px)}
+.strip h1{font:600 clamp(24px,3.4vw,34px)/1.05 'Space Grotesk',sans-serif;margin:0;text-wrap:balance}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 40px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font:600 15px 'Space Grotesk',sans-serif;margin:0 0 10px;color:var(--cobt)}
+svg.mem{width:100%;max-width:320px;height:auto;display:block;margin:0 auto}
+svg .d{fill:var(--card);stroke:var(--ink);stroke-width:2}
+svg .nx{fill:var(--card);stroke:var(--ink);stroke-width:2}
+svg .node.pcur .d{fill:var(--mvbg);stroke:var(--mv);stroke-width:3}
+svg .node.la .d{fill:var(--labg);stroke:var(--la);stroke-width:3}
+svg .node.chg .nx{fill:var(--okbg);stroke:var(--ok);stroke-width:3}
+svg text{font:700 16px 'JetBrains Mono',monospace;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+svg text.lb{font:700 13px 'JetBrains Mono',monospace;text-anchor:end}
+svg text.lb.c{fill:var(--mv)}
+svg text.la{font:600 11px Inter,sans-serif;fill:var(--la);text-anchor:start}
+svg text.nul{font:600 12px 'JetBrains Mono',monospace;fill:var(--mute);text-anchor:start}
+svg text.nul.chg{fill:var(--ok)}
+svg .ar{stroke:var(--ink);stroke-width:2;fill:none;marker-end:url(#ah)}
+svg .ar.chg{stroke:var(--ok);stroke-width:3;marker-end:url(#ahg)}
+svg .pp{stroke:var(--ink);stroke-width:2;marker-end:url(#ah)}
+svg .pc{stroke:var(--mv);stroke-width:2.5;marker-end:url(#ahb)}
+pre.code{margin:0;font:14px/1.65 'JetBrains Mono',monospace;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 0;overflow-x:auto}
+pre.code span{display:block;padding:0 12px;white-space:pre}
+pre.code span.on{background:var(--hl);box-shadow:inset 4px 0 0 var(--cob)}
+.msg{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:150px}
+.msg .st{font:600 13px 'Space Grotesk',sans-serif;color:var(--cobt);margin-bottom:4px}
+.msg code{font-family:'JetBrains Mono',monospace;font-size:14px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.read{margin-top:12px}
+.read .lab{font:600 13px 'Space Grotesk',sans-serif;color:var(--cobt);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:700 15px 'JetBrains Mono',monospace}
+.chips b{min-width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:4px;background:var(--card);padding:0 4px}
+.chips i{font-style:normal;color:var(--mute);font-size:13px}
+.chips .loop{color:var(--bad);font:600 13px Inter,sans-serif}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--cob);color:#fff;border-color:var(--cob)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cobt);outline-offset:2px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap}.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.cnt{color:var(--mute);font-size:14px;margin-left:auto}
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.try label{font-size:14px;flex-basis:100%}
+.try input{font:16px 'JetBrains Mono',monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1 1 220px}
+.err{color:var(--bad);font-size:14px;flex-basis:100%}
+.hint{font-size:13px;color:var(--mute);flex-basis:100%;margin:0}
+.notes{margin-top:22px}.notes ul{margin:0;padding-left:18px}.notes li{margin:3px 0}
+</style>
+</head>
+<body>
+<header class="strip">
+<h1>This code moves the last node to the front</h1>
+<p>Nodes never move in memory. Watch which <code>next</code> arrows change, one line at a time.</p>
+</header>
+<main class="wrap">
+<div class="grid">
+  <section class="panel"><h2>Memory (nodes stay put)</h2><svg class="mem" id="mem" role="img" aria-label="Linked list in memory"></svg></section>
+  <section class="panel"><h2>Code: current line</h2><pre class="code" id="code"></pre>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="read"><div class="lab">The list read from pList</div><div class="chips" id="chips"></div></div></section>
+</div>
+<div class="ctl">
+  <button id="back" type="button">← Back</button>
+  <button id="next" type="button" class="pri">Next →</button>
+  <div class="jumps" id="jumps"></div>
+  <span class="cnt" id="cnt"></span>
+</div>
+<form class="try" id="try">
+  <label for="inp">Try your own list</label>
+  <input id="inp" autocomplete="off" spellcheck="false">
+  <button type="submit">Run</button>
+  <button type="button" id="rst">Exam list</button>
+  <p class="hint">2 to 8 whole numbers. With one node, pCur-&gt;next-&gt;next dereferences NULL, so the code needs at least 2.</p>
+  <span class="err" id="err"></span>
+</form>
+<section class="panel notes"><h2>Where the 10 points are</h2>
+<ul>
+<li>pList points to 5: 2 pts. 5 attached to 3: 3 pts. 4's next is NULL: 3 pts. Whole list intact: 2 pts.</li>
+<li><code>pCur-&gt;next-&gt;next != NULL</code> looks <b>two</b> nodes ahead, so pCur stops on the <b>second-to-last</b> node (4), not the last.</li>
+<li>For one line the list is circular (5 → 3 → … → 4 → 5). <code>pCur-&gt;next = NULL</code> cuts it open at 4.</li>
+<li>Redraw from pList and follow the arrows. Don't copy the old order.</li>
+</ul></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const EX=[3,7,6,1,2,8,4,5],KEY=[5,3,7,6,1,2,8,4];
+const CODE=["pCur = pList;","while (pCur->next->next != NULL)","    pCur = pCur->next;","pCur->next->next = pList;","pList = pCur->next;","pCur->next = NULL;","pCur = NULL;"];
+let V=EX.slice(),S=[],i=0;
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isEx=()=>String(V)===String(EX);
+
+function trace(){const n=V.length,nx=V.map((_,k)=>k<n-1?k+1:null),st=[];let pList=0,pCur=null;
+  const snap=o=>st.push(Object.assign({nx:nx.slice(),pList,pCur},o));
+  snap({line:-1,t:'Start',h:`pList points to the first node (${V[0]}). The last node (${V[n-1]}) has next = NULL.`});
+  pCur=pList;snap({line:0,t:'pCur = pList',h:`pCur starts at ${V[pCur]}, the same node as pList.`});
+  while(true){const a=nx[pCur],b=a==null?null:nx[a];
+    if(a==null){snap({line:1,crash:true,t:'Crash',h:'pCur->next is NULL, so pCur->next->next dereferences NULL.'});return st}
+    const go=b!=null;
+    snap({line:1,la:[a,b],stop:!go,t:`Check: pCur->next->next at ${V[pCur]}`,h:`Look two ahead from ${V[pCur]}: pCur->next = ${V[a]}, pCur->next->next = ${b==null?'<b>NULL</b>':V[b]}.<br>`+
+      (go?`Not NULL → <b>true</b>, move on.`:`It's NULL → <b>false</b>. The loop stops with pCur on <b>${V[pCur]}, the second-to-last node</b>. pCur->next (${V[a]}) is the last node.`)});
+    if(!go)break;pCur=a;snap({line:2,t:`pCur = pCur->next → ${V[pCur]}`,h:`pCur moves one node forward, to ${V[pCur]}.`})}
+  const last=nx[pCur];
+  nx[last]=pList;snap({line:3,chg:last,t:`pCur->next->next = pList`,h:`pCur->next is ${V[last]} (the last node). Its next, which was NULL, now points to pList (${V[pList]}).<br>The list is now <b>circular</b> for a moment: it never reaches NULL. <span class="ok">"${V[last]} attached to ${V[0]}": 3 pts</span>`});
+  pList=last;snap({line:4,t:'pList = pCur->next',h:`pList now points to ${V[last]}: the old last node is the new <b>front</b>. <span class="ok">"pList points to ${V[last]}": 2 pts</span>`});
+  nx[pCur]=null;snap({line:5,chg:pCur,t:'pCur->next = NULL',h:`${V[pCur]}'s next becomes NULL. This cuts the loop: ${V[pCur]} is now the <b>last</b> node. <span class="ok">"${V[pCur]}'s next being NULL": 3 pts</span>`});
+  pCur=null;snap({line:6,final:true,t:'pCur = NULL',h:`pCur is cleared. It doesn't change the list.`});
+  const L=st[st.length-1],out=readList(L).vals;
+  L.h+=`<br><br><b>Redrawn list: ${out.join(' → ')} → NULL</b> `+(isEx()?(String(out)===String(KEY)?'<span class="ok">✓ matches the solution, all nodes intact</span>':'✗'):'<span class="ok">(last node moved to the front)</span>');
+  return st}
+
+function readList(s){const vals=[],seen=new Set();let k=s.pList,loop=null;
+  while(k!=null){if(seen.has(k)){loop=k;break}seen.add(k);vals.push(V[k]);k=s.nx[k]}return{vals,loop}}
+
+function draw(){const s=S[i],n=V.length,H=52,top=26,x0=110,dw=44,nw=26;
+  const Y=k=>top+k*H;let g=`<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)"/></marker>
+  <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ok)"/></marker>
+  <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mv)"/></marker></defs>`;
+  const la=new Set(s.la?s.la.filter(x=>x!=null):[]);
+  for(let k=0;k<n;k++){const y=Y(k),cl=['node',s.pCur===k?'pcur':'',la.has(k)?'la':'',s.chg===k?'chg':''].join(' ');
+    g+=`<g class="${cl}"><rect class="d" x="${x0}" y="${y-16}" width="${dw}" height="32"/><rect class="nx" x="${x0+dw}" y="${y-16}" width="${nw}" height="32"/><text x="${x0+dw/2}" y="${y}">${esc(V[k])}</text><circle cx="${x0+dw+nw/2}" cy="${y}" r="3" style="fill:var(--ink)"/></g>`;
+    const t=s.nx[k],sx=x0+dw+nw/2,c=s.chg===k?'chg':'';
+    if(t==null)g+=`<text class="nul ${c}" x="${x0+dw+nw+8}" y="${y}">→ NULL</text>`;
+    else if(t===k+1)g+=`<path class="ar ${c}" d="M${sx} ${y+4} L${sx} ${Y(t)-17}"/>`;
+    else{const ty=Y(t),rx=x0+dw+nw+30+Math.min(Math.abs(t-k),6)*6;
+      g+=`<path class="ar ${c}" d="M${sx+4} ${y} L${rx} ${y} L${rx} ${ty} L${x0+dw+nw+3} ${ty}"/>`}}
+  if(s.la){const [a,b]=s.la;g+=`<text class="la" x="${x0+dw+nw+8}" y="${Y(a)-20}">next</text>`;if(b!=null)g+=`<text class="la" x="${x0+dw+nw+8}" y="${Y(b)-20}">next->next</text>`}
+  const ptrs=[];if(s.pList!=null)ptrs.push(['pList',s.pList,'pp','']);if(s.pCur!=null)ptrs.push(['pCur',s.pCur,'pc','c']);
+  for(const [nm,k,cl,tc] of ptrs){const both=s.pList===s.pCur,dy=both?(nm==='pList'?-8:8):0,y=Y(k)+dy;
+    g+=`<text class="lb ${tc}" x="${x0-38}" y="${y}">${nm}</text><line class="${cl}" x1="${x0-34}" y1="${y}" x2="${x0-3}" y2="${y}"/>`}
+  if(s.pCur==null&&s.line>=0)g+=`<text class="lb c" x="${x0-38}" y="${Y(n-1)+34}">pCur = NULL</text>`;
+  $('mem').setAttribute('viewBox',`0 0 320 ${Y(n-1)+48}`);$('mem').innerHTML=g;
+  const r=readList(s);
+  $('chips').innerHTML='<i>pList →</i>'+r.vals.map(v=>`<b>${esc(v)}</b>`).join('<i>→</i>')+(r.loop!=null?`<span class="loop">→ back to ${esc(V[r.loop])} (loops forever)</span>`:'<i>→ NULL</i>');
+  $('code').innerHTML=CODE.map((l,j)=>`<span class="${s.line===j?'on':''}">${l.replace(/&/g,'&amp;').replace(/->/g,'-&gt;')}</span>`).join('');
+  $('msg').innerHTML=`<div class="st">${esc(s.t)}</div>${s.h}`;
+  $('cnt').textContent=`Step ${i+1} of ${S.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===S.length-1}
+
+function load(){S=trace();i=0;
+  const J=[['Start',0]],ls=S.findIndex(s=>s.stop);if(ls>0)J.push(['Loop stops',ls]);
+  const c=S.findIndex(s=>s.line===3);if(c>0)J.push(['Circular moment',c]);J.push(['Final list',S.length-1]);
+  $('jumps').innerHTML=J.map(([l,x])=>`<button type="button" data-x="${x}">${l}</button>`).join('');draw()}
+
+$('next').onclick=()=>{if(i<S.length-1){i++;draw()}};
+$('back').onclick=()=>{if(i>0){i--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.x;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('try').addEventListener('submit',e=>{e.preventDefault();const er=$('err');
+  const v=$('inp').value.replace(/->/g,' ').trim().split(/[\s,→]+/).filter(Boolean).map(Number);
+  if(v.length<2||v.length>8||!v.every(Number.isInteger)){er.textContent='Enter 2 to 8 whole numbers.';return}
+  er.textContent='';V=v;load()});
+$('rst').onclick=()=>{V=EX.slice();$('inp').value=EX.join(' ');$('err').textContent='';load()};
+$('inp').value=EX.join(' ');load();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>triangularSum stepper (Spring 2024 A1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+.mono,code,.cell,.ptr,.idx{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+
+/* memory picture */
+.mem{overflow-x:auto;padding-bottom:4px}
+.head{font-size:.9rem;color:var(--muted);margin:0 0 6px 24px}
+.head b{color:var(--ink);font-weight:600}
+.memrow{display:flex;align-items:center;margin:5px 0;min-height:34px;white-space:nowrap}
+.idx{width:18px;font-size:.78rem;color:var(--muted);text-align:right;margin-right:6px;flex:none}
+.ptr{width:30px;height:32px;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:.85rem;color:var(--garb);flex:none}
+.ptr .dot{width:8px;height:8px;border-radius:50%;background:var(--ptr)}
+.arrow{width:26px;height:2px;background:var(--ptr);position:relative;margin-right:8px;flex:none}
+.arrow::after{content:"";position:absolute;right:-2px;top:-4px;border-left:7px solid var(--ptr);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.cells{display:flex;flex:none}
+.cell{min-width:40px;height:32px;padding:0 4px;border:1.5px solid var(--ink);margin-left:-1.5px;display:grid;place-items:center;font-size:.9rem;position:relative}
+.cell:first-child{margin-left:0}
+.cell.g{color:var(--garb)}
+.cell.cur{background:var(--amber);color:var(--amber-ink);font-weight:600;z-index:2}
+.cell.par{background:var(--teal-bg);box-shadow:inset 0 0 0 2px var(--teal);z-index:1}
+.cells.new .cell{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.tally{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:.88rem;color:var(--muted)}
+.tally b{color:var(--ink);font-weight:600}
+
+/* explanation */
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+
+/* controls */
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* code */
+.codebox{background:var(--code);border:1px solid var(--rule);border-radius:10px;padding:10px 0;overflow-x:auto;margin-bottom:12px}
+.ln{display:grid;grid-template-columns:34px 1fr;font-size:.8rem;line-height:1.7}
+.ln .pt{text-align:center;color:var(--teal);font-weight:600;font-family:"JetBrains Mono",ui-monospace,monospace}
+.ln code{white-space:pre;padding-right:12px}
+.ln.ctx{background:var(--ctx)}
+.ln.on{background:var(--hl)}
+.cap{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+/* own input */
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap}
+.own input{flex:1 1 180px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9rem;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.err{color:#c0392b;font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>triangularSum, one line at a time</h1>
+  <p class="sub">Spring 2024, Section A Q1 (10 pts). Each row is one shorter than the row above, and each cell is the two cells right above it added together.</p>
+
+  <section class="sheet" aria-label="Memory picture">
+    <div class="mem" id="mem"></div>
+    <div class="tally" id="tally"></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <p class="cap">Answer key with points per line (10 total). Yellow is the line running now.</p>
+  <div class="codebox" id="code"></div>
+
+  <section class="sheet own">
+    <label for="baseIn">Try your own base row (1 to 8 integers, between −99 and 99)</label>
+    <div class="row">
+      <input id="baseIn" value="1, 2, 3, 4, 5" inputmode="text" autocomplete="off">
+      <button id="load">Load</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const EXAM = [1,2,3,4,5];
+  const KEY = [[1,2,3,4,5],[3,5,7,9],[8,12,16],[20,28],[48]];
+  const CODE = [
+    ['L0','', 'int ** triangularSum(int * base, int n) {'],
+    ['L1','2','  int ** trisum = malloc(sizeof(int *) * n);'],
+    ['L2','1','  trisum[0] = malloc(sizeof(int) * n);'],
+    ['L3','', '  for (int i = 0; i < n; i++)'],
+    ['L4','1','    trisum[0][i] = base[i];'],
+    ['L5','1','  for (int row = 1; row < n; ++row) {'],
+    ['L6','2','    trisum[row] = malloc(sizeof(int) * (n - row));'],
+    ['L7','1','    for (int i = 0; i < n - row; ++i)'],
+    ['L8','1','      trisum[row][i] = trisum[row-1][i]'],
+    ['L8','', '                     + trisum[row-1][i+1];'],
+    ['L9','', '  }'],
+    ['L10','1','  return trisum;'],
+    ['L11','','}']
+  ];
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let S = [], cur = 0, n = 0, base = [], isExam = true, keyOK = true, jumps = [];
+
+  $('code').innerHTML = CODE.map(([id,pt,txt]) =>
+    `<div class="ln" data-l="${id}"><span class="pt">${pt}</span><code>${esc(txt)}</code></div>`).join('');
+
+  function build(b){
+    base = b.slice(); n = b.length; S = []; jumps = [];
+    let outer = false; const rows = Array(n).fill(null);
+    const snap = o => S.push(Object.assign({outer, rows: rows.map(r => r ? r.slice() : null), ctx: []}, o));
+
+    snap({line:'L0', msg:`Start: <code>base = {${b.join(', ')}}</code>, <code>n = ${n}</code>. Nothing allocated yet.`,
+      rule:`<b>Rule:</b> n rows total; row r will hold n − r numbers.`});
+    jumps.push(['Start', 0]);
+
+    outer = true;
+    snap({line:'L1', msg:`Outer array: ${n} slots, one per row. Each slot will hold the address of a row, so it’s an <code>int *</code>. The slots are garbage (?) until we fill them.`,
+      rule:`<b>Rule:</b> outer array stores pointers → <code>sizeof(int *) * n</code>. Writing <code>sizeof(int)</code> here costs the 2 points.`});
+
+    rows[0] = Array(n).fill(null);
+    snap({line:'L2', allocRow:0, msg:`Row 0 gets <code>n = ${n}</code> ints, same length as <code>base</code>.`,
+      rule:`<b>Rule:</b> each row is an array of ints → <code>sizeof(int)</code>.`});
+
+    for (let i = 0; i < n; i++){
+      rows[0][i] = b[i];
+      snap({line:'L4', ctx:['L3'], cur:[0,i], cp: i === n-1 ? 0 : null,
+        msg:`<code>trisum[0][${i}] = base[${i}] = ${b[i]}</code>`,
+        rule:`<b>Rule:</b> copy the values with a loop. <code>trisum[0] = base;</code> would skip the new row and share the caller’s array.`});
+    }
+    jumps.push(['Row 0', S.length-1]);
+
+    for (let r = 1; r < n; r++){
+      rows[r] = Array(n-r).fill(null);
+      snap({line:'L6', ctx:['L5'], allocRow:r,
+        msg:`Row ${r} is one shorter than row ${r-1}: <code>n − row = ${n} − ${r} = ${n-r}</code> ints.`,
+        rule:`<b>Rule:</b> row r holds <code>n - row</code> ints, not n. That “(n − row)” is the EXACT-size part of the question.`});
+      for (let i = 0; i < n-r; i++){
+        const a = rows[r-1][i], c = rows[r-1][i+1];
+        rows[r][i] = a + c;
+        const last = i === n-r-1;
+        snap({line:'L8', ctx:['L5','L7'], cur:[r,i], parents:[[r-1,i],[r-1,i+1]], cp: last ? r : null,
+          msg:`<code>trisum[${r}][${i}] = trisum[${r-1}][${i}] + trisum[${r-1}][${i+1}] = ${a} + ${c} = <b>${a+c}</b></code>`,
+          rule: last
+            ? `<b>Rule:</b> last i is <code>n − row − 1 = ${n-r-1}</code>, so <code>i + 1 = ${n-r}</code> is still inside row ${r-1} (it has ${n-r+1} cells). Loop bound <code>i &lt; n - row</code> keeps you in range.`
+            : `<b>Rule:</b> a cell = the cell directly above it (<code>[row-1][i]</code>) + the one above-right (<code>[row-1][i+1]</code>).`});
+      }
+      jumps.push([`Row ${r}`, S.length-1]);
+    }
+
+    const tot = n*(n+1)/2;
+    snap({line:'L10', final:true,
+      msg:`Return <code>trisum</code>. Memory used: ${n} pointers + ${Array.from({length:n},(_,k)=>n-k).join(' + ')} = <b>${tot}</b> ints. No more, no less.`,
+      rule:`<b>Rule:</b> return the <code>int **</code> (the outer array), not a row.`});
+    jumps.push(['Return', S.length-1]);
+
+    isExam = b.length === EXAM.length && b.every((v,k) => v === EXAM[k]);
+    if (isExam){
+      const fin = S[S.length-1].rows;
+      keyOK = KEY.every((row,r) => fin[r] && row.length === fin[r].length && row.every((v,k) => v === fin[r][k]));
+    }
+    $('keynote').textContent = isExam
+      ? (keyOK ? 'Loaded with the exam’s base row. Every row was checked against the answer key and matches (bottom cell = 48).'
+               : 'Warning: computed rows do not match the answer key.')
+      : `Your own base row: ${n} row${n>1?'s':''}, ${tot} ints in total.`;
+
+    $('jumps').innerHTML = jumps.map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    let h = '';
+    if (!s.outer){
+      h = `<div class="head"><b>trisum</b> = ? (not allocated)</div>`;
+    } else {
+      h = `<div class="head"><b>trisum</b> points to this column of ${n} pointers</div>`;
+      for (let r = 0; r < n; r++){
+        const row = s.rows[r];
+        h += `<div class="memrow"><span class="idx">${r}</span><span class="ptr">${row ? '<span class="dot"></span>' : '?'}</span>`;
+        if (row){
+          h += `<span class="arrow"></span><span class="cells${s.allocRow === r ? ' new' : ''}">`;
+          row.forEach((v,i) => {
+            let c = 'cell';
+            if (v === null) c += ' g';
+            if (s.cur && s.cur[0] === r && s.cur[1] === i) c += ' cur';
+            else if (s.parents && s.parents.some(p => p[0] === r && p[1] === i)) c += ' par';
+            h += `<span class="${c}">${v === null ? '?' : v}</span>`;
+          });
+          h += `</span>`;
+        }
+        h += `</div>`;
+      }
+    }
+    $('mem').innerHTML = h;
+
+    const ints = s.rows.reduce((a,r) => a + (r ? r.length : 0), 0);
+    $('tally').innerHTML = `<span>pointers: <b>${s.outer ? n : 0}</b> of ${n}</span><span>ints allocated: <b>${ints}</b> of ${n*(n+1)/2}</span>`;
+
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+
+    const bd = $('badge');
+    if (isExam && keyOK && s.cp !== null && s.cp !== undefined){
+      bd.textContent = `Row ${s.cp} = {${KEY[s.cp].join(', ')}}, matches the answer key ✓`;
+      bd.classList.add('on');
+    } else if (isExam && keyOK && s.final){
+      bd.textContent = 'All 5 rows match the answer key, bottom cell = 48 ✓';
+      bd.classList.add('on');
+    } else bd.classList.remove('on');
+
+    document.querySelectorAll('.ln').forEach(el => {
+      el.classList.toggle('on', el.dataset.l === s.line);
+      el.classList.toggle('ctx', el.dataset.l !== s.line && s.ctx.includes(el.dataset.l));
+    });
+
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  function load(){
+    const raw = $('baseIn').value.trim();
+    const parts = raw.split(/[\s,]+/).filter(Boolean);
+    const err = $('err');
+    if (!parts.length){ err.textContent = 'Type at least one integer, for example 2, 4, 6.'; return; }
+    if (parts.length > 8){ err.textContent = `That’s ${parts.length} numbers. Use 8 or fewer so the rows fit.`; return; }
+    const nums = parts.map(Number);
+    if (nums.some(x => !Number.isInteger(x))){ err.textContent = 'Only whole numbers, separated by commas or spaces.'; return; }
+    if (nums.some(x => Math.abs(x) > 99)){ err.textContent = 'Keep each number between −99 and 99.'; return; }
+    err.textContent = '';
+    build(nums);
+  }
+  $('load').onclick = load;
+  $('baseIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+
+  build(EXAM);
+})();
+</script>
+</body>
+</html>

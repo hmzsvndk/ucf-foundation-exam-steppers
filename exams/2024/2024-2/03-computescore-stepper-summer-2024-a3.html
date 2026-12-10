@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>computeScore stepper (Summer 2024 A3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9;
+  --pop:#d0471f; --pop-bg:#fde4da; --push:#1d7a4f; --push-bg:#ddf2e6; --cell:#eef3f8;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+    --pop:#ff8a5c; --pop-bg:#4a2416; --push:#6fd4a2; --push-bg:#163527; --cell:#1a2b3b;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+  --pop:#ff8a5c; --pop-bg:#4a2416; --push:#6fd4a2; --push-bg:#163527; --cell:#1a2b3b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.mono{font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace}
+pre.code{margin:0;font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto;max-height:260px;overflow-y:auto}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--ptr)}
+.rowlabel{font-size:.82rem;color:var(--muted);margin:0 0 4px}
+.strip{display:flex;gap:3px;overflow-x:auto;padding-bottom:4px}
+.box{min-width:32px;text-align:center;font-family:"Fira Code",ui-monospace,monospace}
+.box .c{border:1.4px solid var(--ink);border-radius:4px;padding:3px 0;background:var(--panel);font-weight:600}
+.box .ix{font-size:.7rem;color:var(--muted)}
+.box.cur .c{background:var(--hl);border-color:var(--ptr)}
+.box.done .c{color:var(--muted)}
+.box .c.empty{border-style:dashed;border-color:var(--line);color:transparent}
+.box .c.new{background:var(--push-bg);color:var(--push);border-color:var(--push)}
+.state{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:12px}
+.stackwrap{display:flex;flex-direction:column;align-items:center}
+.stack{display:flex;flex-direction:column-reverse;gap:3px;width:78px;min-height:40px;border:1.6px solid var(--ink);border-top:none;padding:4px;border-radius:0 0 6px 6px}
+.item{font-family:"Fira Code",ui-monospace,monospace;text-align:center;border-radius:4px;padding:2px 0;background:var(--cell);font-weight:600}
+.item.push{background:var(--push-bg);color:var(--push);outline:1.5px solid var(--push)}
+.item.gone{background:var(--pop-bg);color:var(--pop);text-decoration:line-through;outline:1.5px dashed var(--pop)}
+.stackcap{font-size:.78rem;color:var(--muted);margin-top:4px}
+.toplabel{font-size:.72rem;color:var(--muted);align-self:flex-end;margin-right:4px}
+.vars{display:flex;flex-direction:column;gap:6px;font-family:"Fira Code",ui-monospace,monospace;font-size:.9rem}
+.vars div{background:var(--code);border-radius:6px;padding:3px 10px}
+.vars .hot{outline:2px solid var(--ptr)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 11px;font-size:.86rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input{font:inherit;font-family:"Fira Code",ui-monospace,monospace;font-size:.95rem;width:170px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>computeScore: the stack, move by move</h1>
+  <p class="sub" id="sub">Summer 2024, Section A, question 3</p>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card">
+    <p class="rowlabel">moves</p>
+    <div class="strip" id="moves"></div>
+    <p class="rowlabel" style="margin-top:8px">tmp[] in the array solution (same numbers as the stack, bottom to top)</p>
+    <div class="strip" id="tmp"></div>
+    <div class="state">
+      <div class="stackwrap">
+        <span class="toplabel">top ↑</span>
+        <div class="stack" id="stack"></div>
+        <span class="stackcap">mys (bottom)</span>
+      </div>
+      <div class="vars" id="vars"></div>
+    </div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own moves</h2>
+    <div class="row">
+      <label>Moves string<input id="inS" type="text" value="25+3++1" maxlength="12"></label>
+      <button id="load">Load moves</button>
+      <button id="reset">Back to exam question</button>
+    </div>
+    <p class="msg" id="msg">Digits and + only, up to 12 characters, no + in the first two spots.</p>
+  </div>
+</main>
+
+<script>
+const CODE = [
+  'int len = strlen(moves);',
+  'stack_t mys;',
+  'init(&mys);',
+  'for (int i=0; i<len; i++) {',
+  '    if (moves[i] == \'+\') {',
+  '        int v2 = pop(&mys);',
+  '        int v1 = pop(&mys);',
+  '        push(&mys, v1);',
+  '        push(&mys, v2);',
+  '        push(&mys, v1+v2);',
+  '    }',
+  '    else',
+  '        push(&mys, moves[i]-\'0\');',
+  '}',
+  'int res = 0;',
+  'for (int i=0; i<len; i++)',
+  '    res += pop(&mys);',
+  'return res;'
+];
+const EXAM = '25+3++1';
+let moves = EXAM, steps = [], cur = 0;
+
+function simulate(){
+  const len = moves.length, s = [];
+  const stack = [], tmp = Array(len).fill(null);
+  const exact = moves === EXAM;
+  const snap = o => s.push(Object.assign({stack: stack.map(x => ({v:x})), tmp: tmp.slice(), i:null, vars:{}}, o));
+  snap({lines:[0,1,2], title:'Set up', text:`len = ${len}. The stack starts empty.`});
+  let plusCount = 0;
+  for(let i = 0; i < len; i++){
+    const ch = moves[i];
+    if(ch === '+'){
+      plusCount++;
+      const v2 = stack.pop(), v1 = stack.pop();
+      const shown = stack.map(x => ({v:x})).concat([{v:v1, cls:'gone'}, {v:v2, cls:'gone'}]);
+      s.push({lines:[3,4,5,6], stack: shown, tmp: tmp.slice(), i, vars:{v2, v1}, hot:['v2','v1'],
+        title:`i = ${i}: '+' pops the last two scores`,
+        text:`v2 = pop gives ${v2} (the top, most recent). v1 = pop gives ${v1}. Popping is the only way to read them, so they are off the stack for now.`});
+      stack.push(v1, v2, v1 + v2);
+      tmp[i] = v1 + v2;
+      const pushed = stack.map((x, k) => ({v:x, cls: k >= stack.length - 3 ? 'push' : ''}));
+      s.push({lines:[7,8,9], stack: pushed, tmp: tmp.slice(), i, vars:{v2, v1}, newTmp:i, cp:'plus' + plusCount,
+        title:`i = ${i}: put them back, then the sum`,
+        text:`Push v1 (${v1}) and v2 (${v2}) back in that order, then push v1+v2 = ${v1+v2} last so it's on top. Stack bottom to top: [${stack.join(', ')}].`,
+        ans: exact && plusCount === 1 ? 'Matches the example: [2, 5, 7]' : exact && plusCount === 2 ? 'Matches the example: [2, 5, 7, 3, 10]' : undefined,
+        rule: plusCount === 1 ? 'The sum must be pushed last; the order of re-pushing v1 and v2 isn\u2019t graded.' : undefined});
+    } else {
+      stack.push(+ch);
+      tmp[i] = +ch;
+      s.push({lines:[3,11,12], stack: stack.map((x, k) => ({v:x, cls: k === stack.length - 1 ? 'push' : ''})), tmp: tmp.slice(), i, vars:{}, newTmp:i,
+        title:`i = ${i}: digit '${ch}'`,
+        text:`moves[i] - '0' turns the character '${ch}' into the int ${ch}. Push it.` + (i === 0 ? ' Pushing the char itself would push its ASCII code (\'2\' is 50).' : '')});
+    }
+  }
+  snap({lines:[14], vars:{res:0}, hot:['res'], cp:'done',
+    title:'Loop done: one score per character',
+    text:`Every character added exactly one score to the stack (a digit pushes 1; a '+' pops 2 and pushes 3). So the stack holds exactly len = ${len} values, and the second loop can pop len times.`,
+    ans: exact ? 'Matches the example: [2, 5, 7, 3, 10, 13, 1]' : undefined,
+    rule:'Net +1 per character, so stack size = len.'});
+  let res = 0;
+  for(let k = 0; k < len; k++){
+    const v = stack.pop();
+    res += v;
+    const shown = stack.map(x => ({v:x})).concat([{v, cls:'gone'}]);
+    s.push({lines:[15,16], stack: shown, tmp: tmp.slice(), vars:{res}, hot:['res'],
+      title:`Sum: pop ${k+1} of ${len}`, text:`Pop ${v}. res = ${res - v} + ${v} = ${res}.`});
+  }
+  snap({lines:[17], vars:{res}, hot:['res'], cp:'ret',
+    title:'Return the total', text:`All ${len} scores popped and added. Return ${res}.`,
+    ans: 'Returns ' + res + (exact ? ' (matches answer key: 41)' : ''),
+    rule:'Each move adds one score, so score i is tmp[i] = moves[i]-\'0\' or tmp[i-1] + tmp[i-2]. That is the whole array solution.'});
+  return s;
+}
+
+function cellBox(text, ix, cls){
+  const b = document.createElement('div');
+  b.className = 'box' + (cls ? ' ' + cls : '');
+  const c = document.createElement('div');
+  c.className = 'c';
+  c.textContent = text;
+  const i = document.createElement('div');
+  i.className = 'ix'; i.textContent = ix;
+  b.append(c, i);
+  return b;
+}
+
+function render(){
+  const s = steps[cur];
+  const code = document.getElementById('code');
+  code.innerHTML = '';
+  let first = null;
+  CODE.forEach((t, n) => {
+    const sp = document.createElement('span');
+    sp.className = 'ln' + (s.lines.includes(n) ? ' on' : '');
+    sp.textContent = t;
+    if(s.lines.includes(n) && !first) first = sp;
+    code.appendChild(sp);
+  });
+  if(first){ const top = first.offsetTop - code.offsetTop - 40; code.scrollTop = Math.max(0, top); }
+
+  const mv = document.getElementById('moves'); mv.innerHTML = '';
+  [...moves].forEach((ch, k) => mv.appendChild(cellBox(ch, k, s.i === k ? 'cur' : (s.i !== null && k < s.i) || (s.i === null && cur > 0) ? 'done' : '')));
+  const tp = document.getElementById('tmp'); tp.innerHTML = '';
+  s.tmp.forEach((v, k) => {
+    const b = cellBox(v === null ? '·' : String(v), k, '');
+    if(v === null) b.querySelector('.c').classList.add('empty');
+    if(s.newTmp === k) b.querySelector('.c').classList.add('new');
+    tp.appendChild(b);
+  });
+
+  const st = document.getElementById('stack'); st.innerHTML = '';
+  s.stack.forEach(x => {
+    const d = document.createElement('div');
+    d.className = 'item' + (x.cls ? ' ' + x.cls : '');
+    d.textContent = x.v;
+    st.appendChild(d);
+  });
+  const vars = document.getElementById('vars'); vars.innerHTML = '';
+  Object.entries(s.vars).forEach(([k, v]) => {
+    const d = document.createElement('div');
+    d.textContent = `${k} = ${v}`;
+    if(s.hot && s.hot.includes(k)) d.className = 'hot';
+    vars.appendChild(d);
+  });
+
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans'; b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  const marks = [['Start', 0]];
+  let p = 1;
+  while(steps.some(x => x.cp === 'plus' + p)){ marks.push([`'+' #${p}`, steps.findIndex(x => x.cp === 'plus' + p)]); p++; }
+  marks.push(['Loop done', steps.findIndex(x => x.cp === 'done')]);
+  marks.push(['Return', steps.findIndex(x => x.cp === 'ret')]);
+  marks.forEach(([label, idx]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if(idx === cur) b.className = 'cur';
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+  document.getElementById('sub').textContent = moves === EXAM
+    ? 'Summer 2024, Section A, question 3: moves = "25+3++1"'
+    : `Your moves: "${moves}"`;
+}
+
+function load(str){ moves = str; steps = simulate(); cur = 0; render(); }
+
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const v = document.getElementById('inS').value.trim();
+  const msg = document.getElementById('msg');
+  if(!/^[0-9+]{1,12}$/.test(v)){ msg.textContent = 'Use only digits 0 to 9 and +, up to 12 characters.'; return; }
+  if(v[0] === '+' || v[1] === '+'){ msg.textContent = 'A + needs two earlier scores, so it can\u2019t be in spot 0 or 1.'; return; }
+  msg.textContent = `Loaded "${v}". Step through and compare the stack with tmp[].`;
+  load(v);
+};
+document.getElementById('reset').onclick = () => {
+  document.getElementById('inS').value = EXAM;
+  document.getElementById('msg').textContent = 'Digits and + only, up to 12 characters, no + in the first two spots.';
+  load(EXAM);
+};
+load(EXAM);
+</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hasMatch Two-Pointer Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tutor's marked-up exam sheet — calm, exact, one red pen.
+   IDEA: the sorted array as the exam's row of boxes, with low and high closing in from both ends.
+   PICTURE: array boxes, low/high pointers, the sum against the target, crossed-out values that can never be in a pair.
+   COLOUR and TYPE: paper white, blue-black ink, red-pen accent; Public Sans + JetBrains Mono.
+   LAYOUT: presets + inputs, checkpoints, array card + explanation + stats, code card, sticky stepper, rules. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14161c);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b2233,#e6e8ee);--mute:light-dark(#69707f,#9aa1b0);--line:light-dark(#dfe3ea,#2d323d);--pen:light-dark(#c8322a,#ff6b5e);--penbg:light-dark(#fdecea,#3a1f1e);--blue:light-dark(#2457b8,#7ea6ff);--bluebg:light-dark(#eaf0fc,#1d2740);--ok:light-dark(#1d7a46,#5fd08f);--okbg:light-dark(#e7f5ec,#17301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:960px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h1 code{font-family:"JetBrains Mono",monospace;color:var(--pen)}
+.sub{color:var(--mute);margin:0 0 14px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px}
+input{font:16px "JetBrains Mono",monospace;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input#arr{flex:1;min-width:200px}
+input#tgt{width:90px}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.presets button{font-size:14px}
+.err{color:var(--pen);font-size:14px;min-height:20px;margin:4px 0}
+.jumps button{font-size:14px}
+.jumps button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.eq{font:700 clamp(20px,3.4vw,28px) "JetBrains Mono",monospace;margin-bottom:12px;min-height:38px}
+.eq .lo{color:var(--blue)}.eq .hi{color:var(--pen)}.eq .t{color:var(--mute)}
+.eq .y{color:var(--ok)}
+.ar{display:grid;border:2px solid var(--ink);border-radius:4px;overflow:hidden}
+.ac{height:52px;display:grid;place-items:center;font:700 17px "JetBrains Mono",monospace;border-left:1.5px solid var(--ink);position:relative}
+.ac:first-child{border-left:0}
+.ac.gone{color:var(--mute);background:repeating-linear-gradient(135deg,transparent 0 6px,var(--line) 6px 7px)}
+.ac.gone::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:2px;background:var(--pen);opacity:.7}
+.ac.lo{background:var(--bluebg);box-shadow:inset 0 0 0 3px var(--blue);color:var(--blue)}
+.ac.hi{background:var(--penbg);box-shadow:inset 0 0 0 3px var(--pen);color:var(--pen)}
+.ac.win{background:var(--okbg);box-shadow:inset 0 0 0 3px var(--ok);color:var(--ok)}
+.ac.just{animation:fade .4s}
+@keyframes fade{from{background:var(--penbg)}}
+@media(prefers-reduced-motion:reduce){.ac.just{animation:none}}
+.mk{display:grid;font:700 12.5px "JetBrains Mono",monospace;text-align:center;margin-top:4px;color:var(--mute)}
+.mk .l{color:var(--blue)}.mk .h{color:var(--pen)}
+@media(max-width:480px){.ac{font-size:14px;height:44px}.mk{font-size:10.5px}}
+.msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:80px}
+.msg b{color:var(--blue)}
+.msg .r{color:var(--pen);font-weight:700}
+.msg .g{color:var(--ok);font-weight:700}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stats span{font:14px "JetBrains Mono",monospace;padding:6px 10px;border-radius:6px;background:var(--bluebg);white-space:nowrap}
+.stats span.res{background:var(--okbg);color:var(--ok);font-weight:700}
+pre{margin:0;font:13.5px/1.75 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-left:4px solid transparent;border-radius:4px;white-space:pre}
+.ln.hot{background:var(--penbg);border-left-color:var(--pen)}
+.c{color:var(--mute)}
+.sticky{position:sticky;bottom:0;background:var(--bg);padding:8px 0 10px;z-index:2}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav input[type=range]{flex:1;min-width:140px;padding:0;border:0;accent-color:var(--pen);background:none}
+.count{font:14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.rule p{margin:6px 0;max-width:74ch}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0}
+.tiers div{border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.tiers b{font-family:"JetBrains Mono",monospace;color:var(--pen)}
+.pts{font-size:14px;color:var(--mute)}
+.pts b{color:var(--pen)}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Summer 2013 Part B · 4: <code>hasMatch</code> two-pointer</h1>
+<p class="sub">Start low at the smallest value and high at the biggest. If the sum is too small, move low up. If it's too big, move high down. Each step rules out one value for good, so the whole thing is O(n).</p>
+
+<div class="row presets" id="presets" style="margin-bottom:8px"></div>
+<div class="row">
+<label for="arr">array (sorted)</label><input id="arr" value="1, 3, 4, 6, 8, 11, 14">
+<label for="tgt">target</label><input id="tgt" type="number" value="17">
+<button id="go" class="main">Run</button>
+</div>
+<div class="err" id="err"></div>
+<div class="row jumps" id="jumps"></div>
+
+<div class="card">
+<div class="eq" id="eq"></div>
+<div class="ar" id="ar"></div>
+<div class="mk" id="mk"></div>
+<div class="msg" id="msg"></div>
+<div class="stats" id="stats"></div>
+</div>
+
+<div class="card"><h2>Code (answer key, 10-point O(n) version)</h2><pre id="code"></pre></div>
+
+<div class="sticky">
+<div class="nav">
+<button id="back">‹ Back</button>
+<button id="next" class="main">Next ›</button>
+<input type="range" id="slider" min="0" value="0" aria-label="Step">
+<span class="count" id="count"></span>
+</div>
+</div>
+
+<div class="card rule">
+<h2>Why it works, and what each speed is worth</h2>
+<p><b>Sum too small?</b> array[low] plus the <b>biggest</b> value still left is too small, so array[low] can't be in any pair. Drop it: low++.</p>
+<p><b>Sum too big?</b> array[high] plus the <b>smallest</b> value still left is too big, so drop it: high--.</p>
+<p><b>Use <code>low &lt; high</code>, not &lt;=.</b> A pair needs two different elements; with &lt;= an element could pair with itself (e.g. 4 + 4 = 8 using one 4).</p>
+<div class="tiers">
+<div><b>O(n²)</b>, max 4 pts: two nested loops checking every pair i &lt; j.</div>
+<div><b>O(n log n)</b>, max 8 pts: for each element, binary-search for target − array[i].</div>
+<div><b>O(n)</b>, 10 pts: this two-pointer loop. Each iteration moves low or high, so at most n − 1 iterations.</div>
+</div>
+<p class="pts">Points: init <b>1</b> · while low &lt; high <b>2</b> · equal test <b>2</b> + return 1 <b>1</b> · less test <b>1</b> + low++ <b>1</b> · else high-- <b>1</b> · return 0 <b>1</b>.</p>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PRESETS=[['Pair exists','1, 3, 4, 6, 8, 11, 14',17],['No pair','1, 3, 4, 6, 8, 11, 14',16],['Repeats','2, 4, 4, 7, 9',8],['Only one 4','2, 4, 7, 9',8]];
+const CODE=['int hasMatch(int* array, int n, int target) {','    int low = 0, high = n-1;','    while (low < high) {','        if (array[low] + array[high] == target)','            return 1;','        else if (array[low] + array[high] < target)','            low++;','        else','            high--;','    }','    return 0;','}'];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+let steps=[],idx=0,A=[],T=0;
+
+function build(a,t){
+  const st=[],n=a.length;let lo=0,hi=n-1,it=0;const gone=new Set();let fl=true,fh=true;
+  const snap=(line,msg,tag,o={})=>st.push({line,msg,tag,lo,hi,it,gone:new Set(gone),...o});
+  snap(2,`<b>low = 0</b> (smallest, ${a[0]}) and <b>high = ${n-1}</b> (biggest, ${a[n-1]}).`,'start');
+  while(true){
+    if(!(lo<hi)){snap(3,`low = ${lo}, high = ${hi}: <b>low &lt; high is false</b>, so the pointers have met and every value has been ruled out.`,null);snap(11,`No pair adds to ${t}. <span class="r">return 0</span>.`,'end',{res:0});return st}
+    snap(3,`low = ${lo} &lt; high = ${hi}, so keep looping.`,null);
+    it++;const s=a[lo]+a[hi];
+    if(s===t){snap(4,`array[${lo}] + array[${hi}] = ${a[lo]} + ${a[hi]} = <b>${s}</b>, which <b>equals</b> ${t}.`,null,{sum:s});snap(5,`<span class="g">return 1</span>: ${a[lo]} + ${a[hi]} = ${t}.`,'end',{sum:s,res:1,win:true});return st}
+    if(s<t){
+      snap(6,`${a[lo]} + ${a[hi]} = <b>${s}</b> &lt; ${t}: too small.`,null,{sum:s});
+      gone.add(lo);lo++;
+      snap(7,`<b>low++</b>. Even with the biggest value left (${a[hi]}), ${a[lo-1]} falls short, so ${a[lo-1]} can't be in any pair. Cross it out.`,fl?'low':null,{sum:s,just:lo-1});fl=false;
+    }else{
+      snap(6,`${a[lo]} + ${a[hi]} = <b>${s}</b> &gt; ${t}: too big.`,null,{sum:s});
+      gone.add(hi);hi--;
+      snap(9,`<b>high--</b>. Even with the smallest value left (${a[lo]}), ${a[hi+1]} overshoots, so ${a[hi+1]} can't be in any pair. Cross it out.`,fh?'high':null,{sum:s,just:hi+1});fh=false;
+    }
+  }
+}
+function brute(a,t){for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)if(a[i]+a[j]===t)return 1;return 0}
+
+function render(){
+  const s=steps[idx],n=A.length,cols=`repeat(${n},minmax(0,1fr))`;
+  if(s.sum===undefined)$('eq').innerHTML=`<span class="t">target = ${T}</span>`;
+  else{
+    const L=s.just!==undefined&&s.just<s.lo?s.just:s.lo,H=s.just!==undefined&&s.just>s.hi?s.just:s.hi;
+    const rel=s.sum===T?'<span class="y">=</span>':(s.sum<T?'&lt;':'&gt;');
+    $('eq').innerHTML=`<span class="lo">${A[L]}</span> + <span class="hi">${A[H]}</span> = ${s.sum} ${rel} <span class="t">${T}</span>`;
+  }
+  $('ar').style.gridTemplateColumns=cols;$('mk').style.gridTemplateColumns=cols;
+  $('ar').innerHTML=A.map((v,j)=>{let c='ac';if(s.gone.has(j))c+=' gone';if(j===s.just)c+=' just';if(s.res===undefined||s.win){if(j===s.lo&&s.lo<=s.hi&&!s.gone.has(j))c+=s.win?' win':' lo';if(j===s.hi&&s.lo<=s.hi&&!s.gone.has(j))c+=s.win?' win':' hi'}return `<div class="${c}">${v}</div>`}).join('');
+  $('mk').innerHTML=A.map((_,j)=>{const t=[];if(j===s.lo&&s.lo<n)t.push('<span class="l">low</span>');if(j===s.hi&&s.hi>=0)t.push('<span class="h">high</span>');return `<span>${t.join(' ')||j}</span>`}).join('');
+  $('msg').innerHTML=s.msg;
+  $('stats').innerHTML=`<span>iterations = ${s.it}</span><span>max n − 1 = ${n-1}</span><span>brute-force pairs = ${n*(n-1)/2}</span>${s.res!==undefined?`<span class="res">returns ${s.res}${brute(A,T)===s.res?' ✓ checked':''}</span>`:''}`;
+  $('code').innerHTML=CODE.map((l,k)=>`<span class="ln${s.line===k+1?' hot':''}">${esc(l)}</span>`).join('');
+  $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;
+  $('slider').max=steps.length-1;$('slider').value=idx;
+  $('count').textContent=`step ${idx+1} / ${steps.length}`;
+  const cur=[...steps.slice(0,idx+1)].reverse().find(x=>x.tag)?.tag;
+  document.querySelectorAll('#jumps button').forEach(b=>{b.classList.toggle('on',b.dataset.t===cur);b.disabled=!steps.some(x=>x.tag===b.dataset.t)});
+}
+
+function run(){
+  const a=$('arr').value.split(/[\s,]+/).filter(Boolean).map(Number),t=Number($('tgt').value);
+  if(a.length<2||a.some(x=>!Number.isInteger(x)||Math.abs(x)>9999)||!Number.isInteger(t)){$('err').textContent='Enter at least 2 whole numbers and a whole-number target.';return}
+  for(let j=1;j<a.length;j++)if(a[j]<a[j-1]){$('err').textContent='The array must be sorted smallest to largest (that\'s the pre-condition).';return}
+  if(a.length>12){$('err').textContent='Use at most 12 values.';return}
+  $('err').textContent='';A=a;T=t;steps=build(a,t);idx=0;render();
+}
+$('presets').innerHTML=PRESETS.map(([l,a,t])=>`<button data-a="${a}" data-t="${t}">${l}</button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('arr').value=b.dataset.a;$('tgt').value=b.dataset.t;run()});
+$('jumps').innerHTML=[['start','Start'],['low','First low++'],['high','First high--'],['end','Return']].map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('');
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=steps.findIndex(s=>s.tag===b.dataset.t);if(k>=0){idx=k;render()}});
+$('go').addEventListener('click',run);
+['arr','tgt'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')run()}));
+$('next').addEventListener('click',()=>{if(idx<steps.length-1){idx++;render()}});
+$('back').addEventListener('click',()=>{if(idx>0){idx--;render()}});
+$('slider').addEventListener('input',e=>{idx=Number(e.target.value);render()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&idx<steps.length-1){idx++;render()}if(e.key==='ArrowLeft'&&idx>0){idx--;render()}});
+run();
+}
+</script>
+</body>
+</html>

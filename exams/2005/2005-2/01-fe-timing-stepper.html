@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Timing Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&family=STIX+Two+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: the graded FE answer sheet — work lines plus the boxed answer
+   PICTURE: the work area growing one line per step, answer box filling in
+   COLOUR and TYPE: white paper, black ink, answer-key blue, red-pen deductions; STIX math + Public Sans
+   LAYOUT: one narrow column: parts, question + box, work, rule, nav; own-example form below */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#d8dbe1,#2f333d);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#edf1ff,#1a2240);--red:light-dark(#c42b1f,#ff7f73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:780px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 18px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.jumps button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px);box-shadow:0 1px 0 var(--line)}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start}
+.qt{font-family:"STIX Two Text",serif;font-size:18px;margin:0}
+.qt b{font-family:"Public Sans",sans-serif;margin-right:6px}
+.ans{border:2px solid var(--ink);min-width:170px;max-width:220px;min-height:76px;padding:8px 12px;display:grid;place-items:center;text-align:center;font-family:"STIX Two Text",serif;font-size:21px;line-height:1.25;color:var(--blue)}
+.ans.empty{color:var(--mute);font-size:16px;font-family:"Public Sans",sans-serif}
+.ans.fill{animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.94);background:var(--blueBg)}}
+.ded{margin:10px 0 0;font-size:14px;color:var(--red)}
+.work{margin:20px 0 0;border-top:1px dashed var(--line);padding-top:12px}
+.ln{font-family:"STIX Two Text",serif;font-size:clamp(18px,4.4vw,22px);padding:10px 12px;border-left:3px solid transparent;overflow-x:auto;white-space:nowrap;color:var(--mute)}
+.ln.on{border-color:var(--blue);background:var(--blueBg);color:var(--ink)}
+.ln small{font-family:"Public Sans",sans-serif;font-size:13px;display:block;color:var(--mute)}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .12em}
+.fr>span{padding:0 .25em}.fr>span:first-child{border-bottom:1.5px solid currentColor}
+.rule{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}
+.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+.own{margin-top:34px}
+.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+select,input{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+label.wide{grid-column:1/-1}
+form button{align-self:end}
+#err{grid-column:1/-1;color:var(--red);margin:0;min-height:1em}
+[hidden]{display:none!important}
+@media(max-width:560px){.q{grid-template-columns:1fr}.ans{max-width:none}}
+@media(prefers-reduced-motion:reduce){.ans.fill{animation:none}}
+</style></head><body>
+<div class="wrap">
+<h1>Timing questions, one step at a time</h1>
+<p class="sub">Q1 (a)–(c) from your exam, checked against the answer key (which has one slip in part a). Use Next/Back or the arrow keys.</p>
+<div class="jumps" id="jumps"></div>
+<div class="sheet">
+  <div class="q"><p class="qt" id="qt"></p><div class="ans empty" id="ans">answer box</div></div>
+  <p class="ded" id="ded"></p>
+  <div class="work" id="work"></div>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><span class="count" id="count"></span></div>
+</div>
+<section class="own">
+  <h2>Try your own</h2>
+  <p class="sub">Pick a question type, fill the numbers, and it builds the same step-by-step work.</p>
+  <form id="own">
+    <label class="wide">Question type<select id="mode"><option value="time">How long will it take? (find T₂)</option><option value="max">Largest n within a time limit</option><option value="cmp">Which of two algorithms is slower at n?</option></select></label>
+    <label>Algorithm<select id="k1"></select></label>
+    <label data-show="cmp">Other algorithm<select id="k2"></select></label>
+    <label data-show="time max">n₁<input id="n1" type="number" min="1" value="64"></label>
+    <label data-show="time max">T₁ (sec)<input id="t1" type="number" step="any" min="0" value="12"></label>
+    <label data-show="time">n₂<input id="n2" type="number" min="1" value="1024"></label>
+    <label data-show="max">Time limit (sec)<input id="t2" type="number" step="any" min="0" value="100"></label>
+    <label data-show="cmp">n<input id="nc" type="number" min="1" value="10"></label>
+    <button type="submit">Step through it</button>
+    <p id="err"></p>
+  </form>
+</section>
+</div>
+<script>
+{
+/*ENGINE*/
+const L2=Math.log2;
+const isInt=x=>Math.abs(x-Math.round(x))<1e-9;
+const fmt=x=>{if(!isFinite(x))return '∞';if(Math.abs(x)>=1e12){const[m,e]=x.toExponential(3).split('e+');return `${+m}×10<sup>${e}</sup>`}return String(+x.toFixed(4))};
+const fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const fact=n=>{let r=1;for(let i=2;i<=n;i++)r*=i;return r};
+const prod=(n,k)=>Array(k).fill(n).join(' × ');
+const F={
+ logn:{big:'O(log n)',name:'log₂ n',f:n=>L2(n),ex:n=>`log<sub>2</sub> ${n}`,ev:n=>fmt(L2(n)),inv:t=>({real:2**t,how:`n = 2<sup>${fmt(t)}</sup>`})},
+ n:{big:'O(n)',name:'n',f:n=>n,ex:n=>`${n}`,ev:n=>`${n}`,inv:t=>({real:t,how:`n = ${fmt(t)}`})},
+ nlogn:{big:'O(n log n)',name:'n log₂ n',f:n=>n*L2(n),ex:n=>`${n} log<sub>2</sub> ${n}`,ev:n=>`${n}(${fmt(L2(n))})`},
+ n2:{big:'O(n<sup>2</sup>)',name:'n²',f:n=>n*n,ex:n=>`${n}<sup>2</sup>`,ev:n=>prod(n,2),inv:t=>({real:Math.sqrt(t),how:`n = √${fmt(t)}`})},
+ n3:{big:'O(n<sup>3</sup>)',name:'n³',f:n=>n**3,ex:n=>`${n}<sup>3</sup>`,ev:n=>prod(n,3),inv:t=>({real:Math.cbrt(t),how:`n = ∛${fmt(t)}`})},
+ exp:{big:'O(2<sup>n</sup>)',name:'2ⁿ',f:n=>2**n,ex:n=>`2<sup>${n}</sup>`,ev:n=>fmt(2**n),inv:t=>({real:L2(t),how:`n = log<sub>2</sub> ${fmt(t)}`})},
+ fact:{big:'O(n!)',name:'n!',f:fact,ex:n=>`${n}!`,ev:n=>n<=8?Array.from({length:n},(_,i)=>i+1).join(' × '):`${n} × ${n-1} × … × 1`}
+};
+const chain=(k,n)=>{const g=F[k],p=[g.ex(n)],e=g.ev(n),v=fmt(g.f(n));if(e!==p[0]&&e!==v)p.push(e);if(v!==p[p.length-1])p.push(v);return p.join(' = ')};
+const logNote=(k,n)=>{if(k!=='logn'&&k!=='nlogn')return '';const l=L2(n);return isInt(l)?` log<sub>2</sub> ${n} = ${l} because 2<sup>${l}</sup> = ${n}.`:` log<sub>2</sub> ${n} ≈ ${fmt(l)} (FE numbers are almost always powers of 2).`};
+const largestN=(f,t)=>{const ok=n=>f(n)<=t*(1+1e-12);if(!ok(1))return 0;let lo=1,hi=2;while(ok(hi)&&hi<1e15){lo=hi;hi*=2}while(hi-lo>1){const m=Math.floor((lo+hi)/2);ok(m)?lo=m:hi=m}return lo};
+
+function timeSteps(k,n1,t1,n2){
+ const g=F[k],v1=g.f(n1),v2=g.f(n2),T=v2*t1/v1,c=v1/t1,ci=isInt(c);
+ return [
+  {t:'Write down what you know',line:`n<sub>1</sub> = ${n1}, T<sub>1</sub> = ${fmt(t1)} s, n<sub>2</sub> = ${n2}, T<sub>2</sub> = ?`,rule:`Run time = c · f(n) with f(n) = ${g.name}. The constant c is the same for both runs, so f(n) ÷ time is equal on both sides.`},
+  {t:'Set up the ratio',line:`${fr(g.ex(n1),fmt(t1))} = ${fr(g.ex(n2),'T')}`,rule:'f(n) on top, time on the bottom, one fraction per run. This setup is what the 3–5 point "technique" deduction checks, so always write it.'},
+  {t:'Evaluate f(n) on both sides',line:`${fr(fmt(v1),fmt(t1))} = ${fr(fmt(v2),'T')}`,rule:`${chain(k,n1)} and ${chain(k,n2)}.${logNote(k,n1)}${n2!==n1?logNote(k,n2):''}`},
+  {t:'Simplify the known side',line:ci?`${fmt(c)} = ${fr(fmt(v2),'T')}`:`${fr(fmt(v1),fmt(t1))} ≈ ${fmt(c)} = ${fr(fmt(v2),'T')}`,rule:`${fmt(v1)} ÷ ${fmt(t1)} = ${fmt(c)}. This is the work done per second.${ci?'':' Not a whole number, so cross-multiply in the next step instead of rounding.'}`},
+  {t:'Solve for T',line:`T = ${ci?fr(fmt(v2),fmt(c)):fr(`${fmt(v2)} × ${fmt(t1)}`,fmt(v1))} = ${fmt(T)} sec`,rule:`Cross-multiply: T<sub>2</sub> = T<sub>1</sub> × f(n<sub>2</sub>) ÷ f(n<sub>1</sub>) = ${fmt(t1)} × ${fmt(v2)} ÷ ${fmt(v1)}. Put the unit in the box.`,box:`${fmt(T)} sec`}
+ ];
+}
+function maxSteps(k,n1,t1,t2){
+ const g=F[k],v1=g.f(n1),tg=v1*t2/t1,N=largestN(g.f,tg);
+ let s4;
+ if(g.inv){const r=g.inv(tg);s4={t:'Undo f(n)',line:`${r.how} ${isInt(r.real)?'=':'≈'} ${fmt(r.real)}`,rule:'Apply the inverse: square root for n², cube root for n³, 2<sup>x</sup> for log n, log₂ for 2ⁿ.'}}
+ else s4={t:'Bracket n by trying values',line:N?`${g.ex(N)} = ${fmt(g.f(N))} ≤ ${fmt(tg)} &lt; ${g.ex(N+1)} = ${fmt(g.f(N+1))}`:`${g.ex(1)} = ${fmt(g.f(1))} &gt; ${fmt(tg)}`,rule:`${g.name} has no algebraic inverse, so plug in values until one fits and the next one doesn't.`};
+ const over=N?t1*g.f(N+1)/v1:0;
+ return [
+  {t:'Write down what you know',line:`n<sub>1</sub> = ${n1}, T<sub>1</sub> = ${fmt(t1)} s, T<sub>2</sub> = ${fmt(t2)} s, n<sub>2</sub> = ?`,rule:`Run time = c · f(n) with f(n) = ${g.name}. Same constant c on both runs, so f(n) ÷ time is equal on both sides.`},
+  {t:'Set up the ratio',line:`${fr(g.ex(n1),fmt(t1))} = ${fr(g.ex('n'),fmt(t2))}`,rule:'Same setup as a "how long" question, but now the unknown is n on top, and the time limit goes on the bottom.'},
+  {t:'Isolate f(n)',line:`${g.ex('n')} = ${fr(`${fmt(v1)} × ${fmt(t2)}`,fmt(t1))} = ${fmt(tg)}`,rule:`Multiply both sides by ${fmt(t2)}. ${chain(k,n1)}.${logNote(k,n1)}`},
+  s4,
+  {t:'Round down to a whole n',line:`n = ${N}`,rule:N?(Math.abs(g.f(N)-tg)<1e-9*Math.max(1,tg)?`Exact fit: n = ${N} uses exactly ${fmt(t2)} s.`:`A data set has a whole number of items and can't go over ${fmt(t2)} s: n = ${N+1} would take ${fmt(over)} s. Always round DOWN, even from .9.`):`Even n = 1 doesn't fit in ${fmt(t2)} s.`,box:`n = ${N}`}
+ ];
+}
+function cmpSteps(ka,kb,n){
+ const a=F[ka].f(n),b=F[kb].f(n),s=Math.sign(a-b);
+ let flip=0;for(let m=n+1;m<=200;m++){const s2=Math.sign(F[ka].f(m)-F[kb].f(m));if(s2&&s2!==s){flip=m;break}}
+ const slow=s>0?ka:kb,fast=s>0?kb:ka;
+ const fl=flip?` The order flips at n = ${flip}: ${F[ka].ex(flip)} = ${fmt(F[ka].f(flip))} vs ${F[kb].ex(flip)} = ${fmt(F[kb].f(flip))}.`:'';
+ return [
+  {t:`Plug n into ${F[ka].name}`,line:chain(ka,n),rule:'Big-O hides constants, so the exam treats both as doing exactly f(n) steps. Just plug in n and multiply out.'},
+  {t:`Plug n into ${F[kb].name}`,line:chain(kb,n),rule:'Write each product out; a small slip costs 1 point.'},
+  {t:'Compare and conclude',line:s?`${fmt(Math.max(a,b))} > ${fmt(Math.min(a,b))} so ${F[slow].big} takes longer`:`${fmt(a)} = ${fmt(b)}: same time`,rule:(s?`The answer is the algorithm, in words, not just the numbers: ${F[fast].big} is faster at this n even if it grows faster overall.`:'Equal step counts, equal time.')+fl,box:s?`The ${F[slow].big} algorithm takes the longer time.`:'Both take the same time.'}
+ ];
+}
+/*END*/
+const parts=[
+ {id:'a',label:'(a)',q:'For an O(n log₂ n) algorithm, n = 32 takes 16 seconds. How long for n = 256?',steps:timeSteps('nlogn',32,16,256)},
+];
+parts[0].steps[4].rule+=' <strong style="color:var(--red)">The printed key says 20.48 sec, which is a decimal slip: 2048 ÷ 10 = 204.8.</strong> Sanity check: f(256) is 2048 ÷ 160 = 12.8× bigger than f(32), and 16 × 12.8 = 204.8.';
+parts.push(
+ {id:'b',label:'(b)',q:'For an O(n²) algorithm, n = 16 takes 24 seconds. What is the largest data set that runs in 60 seconds?',steps:maxSteps('n2',16,24,60)},
+ {id:'c',label:'(c)',q:'One algorithm is O(n!), the other is O(n³). Which takes longer when n = 5?',steps:cmpSteps('fact','n3',5)});
+const ded={a:'−1 per math slip · −3 to −5 for wrong technique',b:'−1 per math slip · −3 to −5 for wrong technique',c:'−1 per math slip · −3 to −5 for a wrong or unexplained conclusion',own:'Same grading as the exam parts: setup counts, slips cost 1 point.'};
+let flat=[],idx=0,lastBox=null;
+const $=id=>document.getElementById(id);
+function rebuild(){flat=parts.flatMap(p=>p.steps.map((s,i)=>({...s,p,i})));
+ $('jumps').innerHTML=parts.map(p=>`<button data-j="${p.id}">${p.label}</button><button data-j="${p.id}-ans">${p.label} answer</button>`).join('')}
+function render(){
+ const s=flat[idx],p=s.p;
+ $('qt').innerHTML=`<b>${p.label}</b>`;$('qt').append(p.q);
+ $('ded').textContent=ded[p.id]||ded.own;
+ $('work').innerHTML=p.steps.slice(0,s.i+1).map((x,j)=>`<div class="ln${j===s.i?' on':''}"><small>${j+1}. ${x.t}</small>${x.line}</div>`).join('');
+ $('rt').textContent=`Step ${s.i+1}: ${s.t}`;$('rp').innerHTML=s.rule;
+ const a=$('ans'),box=s.box||null;
+ if(box){a.innerHTML=box;a.className='ans'+(box!==lastBox?' fill':'')}else{a.textContent='answer box';a.className='ans empty'}
+ lastBox=box;
+ $('back').disabled=idx===0;$('next').disabled=idx===flat.length-1;
+ $('count').textContent=`${idx+1} / ${flat.length}`;
+ for(const b of $('jumps').children){const [id,ans]=b.dataset.j.split('-');b.classList.toggle('on',id===p.id&&(!!ans===!!s.box))}
+}
+const go=i=>{idx=Math.max(0,Math.min(flat.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('jumps').onclick=e=>{const j=e.target.dataset.j;if(!j)return;const[id,ans]=j.split('-');const list=flat.map((s,i)=>[s,i]).filter(([s])=>s.p.id===id);go(ans?list[list.length-1][1]:list[0][1])};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+const opts=Object.entries(F).map(([k,g])=>`<option value="${k}">${g.big.replace(/<sup>(.)<\/sup>/g,(m,c)=>({2:'²',3:'³',n:'ⁿ'})[c])}</option>`).join('');
+$('k1').innerHTML=opts;$('k2').innerHTML=opts;$('k1').value='nlogn';$('k2').value='n3';
+const showMode=()=>{const m=$('mode').value;for(const l of document.querySelectorAll('[data-show]'))l.hidden=!l.dataset.show.split(' ').includes(m);
+ const pre={time:'nlogn',max:'n2',cmp:'exp'};$('k1').value=pre[m]};
+$('mode').onchange=showMode;
+$('own').onsubmit=e=>{e.preventDefault();
+ const m=$('mode').value,k1=$('k1').value,k2=$('k2').value,num=id=>parseFloat($(id).value);
+ const n1=num('n1'),t1=num('t1'),n2=num('n2'),t2=num('t2'),nc=num('nc');
+ const intOk=n=>Number.isInteger(n)&&n>=1&&n<=1e7,cap=k=>k==='fact'?170:k==='exp'?1000:1e7;
+ let err='',steps,q;
+ if(m==='cmp'){if(k1===k2)err='Pick two different algorithms.';else if(!intOk(nc)||nc>Math.min(cap(k1),cap(k2)))err='n must be a whole number in range (n! up to 170, 2ⁿ up to 1000).';
+  else{steps=cmpSteps(k1,k2,nc);q=`One algorithm is ${F[k1].big.replace(/<\/?sup>/g,'')}, the other ${F[k2].big.replace(/<\/?sup>/g,'')}. Which takes longer when n = ${nc}?`}}
+ else{const g=F[k1],ns=m==='time'?[n1,n2]:[n1];
+  if(!ns.every(intOk)||ns.some(n=>n>cap(k1)))err='Data sizes must be whole numbers (n! up to 170, 2ⁿ up to 1000).';
+  else if(!(t1>0)||(m==='max'&&!(t2>0)))err='Times must be positive.';
+  else if(!(g.f(n1)>0))err=`f(${n1}) = 0 for ${g.name}; use n₁ ≥ 2.`;
+  else if(m==='time'){steps=timeSteps(k1,n1,t1,n2);q=`For an ${g.big.replace(/<\/?sup>/g,'')} algorithm, n = ${n1} takes ${t1} s. How long for n = ${n2}?`}
+  else{steps=maxSteps(k1,n1,t1,t2);q=`For an ${g.big.replace(/<\/?sup>/g,'')} algorithm, n = ${n1} takes ${t1} s. Largest data set that runs in ${t2} s?`}}
+ $('err').textContent=err;if(err)return;
+ const own={id:'own',label:'Yours',q,steps};
+ const i=parts.findIndex(p=>p.id==='own');i<0?parts.push(own):parts[i]=own;
+ rebuild();go(flat.findIndex(s=>s.p.id==='own'));$('qt').scrollIntoView({behavior:'smooth',block:'center'})};
+showMode();$('k1').value='nlogn';rebuild();render();
+}
+</script>
+</body></html>

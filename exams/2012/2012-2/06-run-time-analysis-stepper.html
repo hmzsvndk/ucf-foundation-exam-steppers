@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run-time Analysis Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, same family as the summation and remove_target steppers.
+   IDEA: the graded answer sheet beside a trace of the loops, one pass at a time.
+   PICTURE: (a) one row per outer pass, j halving box by box until 0; (b) the 42 ms block copied 9 times.
+   COLOUR and TYPE: paper white and ink, blue for the live value, red pen for points; IBM Plex Sans + Mono.
+   LAYOUT: part tabs, trace band, controls, sheet left and explanation right, try-your-own at the bottom. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf8,#15171b);--paper:light-dark(#ffffff,#1d2026);--ink:light-dark(#1b1b1b,#e9e7e2);
+--mute:light-dark(#62605b,#a3a09a);--line:light-dark(#d9d6cf,#363a42);
+--blue:light-dark(#1f5fbf,#7fb0ff);--bluebg:light-dark(#e6efff,#1d2f4f);
+--red:light-dark(#c8102e,#ff7b8c);--redbg:light-dark(#fde8eb,#4a1d25);
+--hl:light-dark(#fff4c2,#3d3518);--ok:light-dark(#1d6b3a,#7fd69c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:72ch}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button.on{background:var(--ink);color:var(--paper)}
+.trace{display:flex;flex-direction:column;gap:8px;overflow-x:auto}
+.trow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;opacity:.55}
+.trow.live{opacity:1}
+.ri{font:600 14px "IBM Plex Mono",monospace;width:58px;flex:none;color:var(--mute)}
+.trow.live .ri{color:var(--blue)}
+.jb{font:600 16px "IBM Plex Mono",monospace;border:2px solid var(--ink);border-radius:6px;padding:3px 9px;min-width:40px;text-align:center}
+.jb.now{background:var(--bluebg);border-color:var(--blue)}
+.jb.zero{border-style:dashed;color:var(--mute)}
+.ar{color:var(--mute);font-size:13px}
+.ar b{color:var(--red);font-family:"IBM Plex Mono",monospace}
+.cnt{font:600 14px "IBM Plex Mono",monospace;margin-left:6px;color:var(--red)}
+.tot{margin-top:10px;font-size:15px}
+.blocks{display:grid;gap:6px;margin:6px 0 10px;max-width:420px}
+.blk{border:2px solid var(--blue);background:var(--bluebg);border-radius:6px;padding:8px 4px;text-align:center;font:600 14px "IBM Plex Mono",monospace}
+.blk.first{border-color:var(--red);background:var(--redbg)}
+.bar{height:30px;border-radius:6px;background:var(--bluebg);border:2px solid var(--blue);display:flex;align-items:center;padding:0 8px;font:600 14px "IBM Plex Mono",monospace;margin:6px 0;white-space:nowrap}
+.bar.first{background:var(--redbg);border-color:var(--red)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.count{font-size:14px;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.jumps button{font-weight:400;font-size:14px;border-color:var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.code{font:13.5px/1.45 "IBM Plex Mono",monospace;margin:0 0 12px;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:2px 8px;border-radius:5px;white-space:pre}
+.ln.on{background:var(--hl);outline:1.5px solid light-dark(#e0c24a,#8a7426)}
+.sheet .sl{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;border-radius:6px}
+.sheet .sl.on{background:var(--hl)}
+.sheet .sl.old{opacity:.7}
+.pts{color:var(--red);font-weight:600;font-size:13px;white-space:nowrap}
+.rule{font-size:15px;background:var(--bluebg);border-radius:8px;padding:8px 12px;margin:0 0 12px}
+.rule:empty{display:none}
+.explain{font-size:17px;margin:0;min-height:3.2em}
+.result{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--redbg);font-weight:600;display:none}
+.try{margin-top:16px}
+.try form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:6px}
+label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.try input,.try select{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);width:120px}
+.try select{width:auto}
+.note{font-size:14px;color:var(--mute);margin:4px 0 14px}
+.key{font-size:15px;margin-top:10px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2012 Part B Q1: run-time analysis</h1>
+  <p class="sub">10 pts. (a) The outer loop runs <b>a</b> times, and each time the inner loop halves j from b down to 0, which takes about <b>log₂ b</b> passes: <b>O(a log b)</b>. (b) Write T(n) = c·n², find c from the given run, then scale: <b>378 ms</b>.</p>
+
+  <div class="tabs" id="tabs"><button data-p="a">Part (a): loops</button><button data-p="b">Part (b): scaling</button></div>
+
+  <section class="card" aria-label="Trace">
+    <h2 id="figh"></h2>
+    <div id="fig"></div>
+  </section>
+
+  <div class="controls">
+    <button id="back">Back</button>
+    <button id="next" class="primary">Next</button>
+    <button id="reset">Restart</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Your answer sheet</h2>
+      <pre class="code" id="code"></pre>
+      <div class="sheet" id="sheet"></div>
+    </section>
+    <section class="card">
+      <h2>What happens now</h2>
+      <p class="rule" id="rule"></p>
+      <p class="explain" id="explain"></p>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
+
+  <section class="card try">
+    <h2>Try your own numbers</h2>
+    <form id="fa">
+      <label>(a) a<input id="ia" value="4" inputmode="numeric"></label>
+      <label>b<input id="ib" value="20" inputmode="numeric"></label>
+      <button class="primary" type="submit">Trace (a)</button>
+    </form>
+    <p class="note">a from 1 to 10, b from 0 to 1000000. The exam gives no numbers for (a), so a = 4, b = 20 is loaded. Try b = 1, b = 32, b = 1000000.</p>
+    <form id="fb">
+      <label>(b) run time<select id="ic"><option value="2">O(n²)</option><option value="1">O(n)</option><option value="3">O(n³)</option><option value="L">O(n log n)</option></select></label>
+      <label>n₁<input id="in1" value="10000" inputmode="numeric"></label>
+      <label>takes (ms)<input id="it1" value="42" inputmode="decimal"></label>
+      <label>n₂<input id="in2" value="30000" inputmode="numeric"></label>
+      <button class="primary" type="submit">Solve (b)</button>
+    </form>
+    <div class="key" id="key"></div>
+  </section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=[
+ ["for (i=0; i<a; i++) {","1 pt"],
+ ["    j = b;",""],
+ ["    while (j > 0) {","2 pts"],
+ ["        j = j/2;",""],
+ ["        sum++;",""],
+ ["    }",""],
+ ["}","1 pt"]];
+const SUP={1:"",2:"²",3:"³"};
+const fmt=x=>Number.isInteger(x)?String(x):String(+x.toFixed(2));
+let part="a",A=[],B=[],cur={a:0,b:0},PA={a:4,b:20},PB={c:"2",n1:10000,t1:42,n2:30000};
+
+function buildA(){
+  const {a,b}=PA,S=[],sheet=[];let sum=0;const rows=[];
+  const snap=(code,text,rule,tag,o={})=>S.push({code,text,rule,tag,rows:rows.map(r=>r.slice()),live:o.live??-1,now:o.now??-1,sum,sheet:sheet.slice(),on:o.on??-1,fin:!!o.fin});
+  const chain=[];for(let j=b;;j=Math.floor(j/2)){chain.push(j);if(j<=0)break}
+  const k=chain.length-1;
+  sheet.push(["The outer loop runs <b>a</b> times.","1 pt"]);
+  snap([0],`The outer for loop runs i = 0, 1, …, a−1: that's <b>a = ${a}</b> times no matter what happens inside.`,"Count each loop separately, then multiply.","outer",{on:0});
+  rows.push([b]);
+  snap([1],`i = 0: <b>j = b = ${b}</b>.`,"","",{live:0,now:0});
+  for(let t=1;t<chain.length;t++){
+    sum++;rows[0].push(chain[t]);
+    snap([3,4],`j > 0, so halve it: ${chain[t-1]} / 2 = <b>${chain[t]}</b> (integer division). sum = ${sum}.`,"Each pass cuts j in half.",t===1?"halve":"",{live:0,now:t});
+  }
+  sheet.push([`j starts at b every time and is halved each pass, so the while loop runs k times where 2<sup>k</sup> ≈ b, so <b>k ≈ log₂ b</b>.`,"2 pts"]);
+  snap([2],k?`j = 0 now, so the while loop stops after <b>${k} passes</b>. Check: 2<sup>${k}</sup> = ${2**k} is just above b = ${b}, so k ≈ log₂ ${b} ≈ ${fmt(Math.log2(b))}. (Exactly ⌊log₂ b⌋ + 1 = ${k} for b ≥ 1.)`:`b = 0, so j > 0 is false right away: the while loop runs <b>0 times</b>.`,"Halving until you hit 0 takes about log₂ b steps.","k",{live:0,on:1});
+  for(let i=1;i<a;i++){
+    rows.push(chain.slice());sum+=k;
+    snap([1,2,3,4],`i = ${i}: <b>j is reset to b = ${b}</b>, so the inner loop does exactly the same ${k} passes again. sum = ${sum}.`,"The inner loop never depends on i.",i===1?"repeat":"",{live:i,now:chain.length-1});
+  }
+  sheet.push([`Total = a · log₂ b, so the run-time is <b>O(a log b)</b>.`,"1 pt"]);
+  snap([6],`Done: ${a} outer passes × ${k} inner passes = <b>${sum}</b> = sum. That's a · log₂ b, so the run-time is <b>O(a log b)</b>.`,"Total work = (outer count) × (inner count) when the inner loop is the same every time.","total",{on:2,fin:true});
+  return S;
+}
+
+function f(c,n){return c==="L"?n*Math.log2(n):n**Number(c)}
+function buildB(){
+  const {c,n1,t1,n2}=PB,S=[],sheet=[],L=c==="L";
+  const fn=L?"n log n":"n"+SUP[c],fx=x=>L?`${x}·log ${x}`:`${x}${SUP[c]}`;
+  const r=n2/n1,F=f(c,n2)/f(c,n1),T2=t1*F;
+  const snap=(text,rule,tag,o={})=>S.push({text,rule,tag,sheet:sheet.slice(),on:o.on??-1,show:o.show||0,fin:!!o.fin});
+  snap(`Algorithm A is O(${fn}), so its run time is some constant c times ${fn}. We don't know c yet.`,"Big-O hides a constant: T(n) = c·f(n).","model");
+  sheet.push([`Let T(n) = c·${fn}.`,"2 pts"]);
+  snap(`Write that down: <b>T(n) = c·${fn}</b>.`,"","",{on:0});
+  snap(`Plug in the run you were given: n = ${n1} took ${t1} ms, so <b>c·${fx(n1)} = ${t1}</b>.`,"Use the known run to pin down c.","plug",{on:0,show:1});
+  sheet.push([`T(${n1}) = c·${fx(n1)} = ${t1} ms, so c = ${t1} / ${fx(n1)} ms.`,"2 pts"]);
+  snap(`Divide: <b>c = ${t1} / ${fx(n1)}</b>. Leave it as a fraction; it cancels in the next step.`,"","c",{on:1,show:1});
+  snap(L?`Now T(${n2}) = c·${fx(n2)} = ${t1}·(${fx(n2)}) / (${fx(n1)}). The log base cancels in this ratio, so any base works. The ratio is ${fmt(F)}.`
+         :`Now T(${n2}) = c·${fx(n2)} = ${t1}·(${n2}/${n1})${SUP[c]}. The input got <b>${fmt(r)}× bigger</b>, so the time gets ${fmt(r)}${SUP[c]} = <b>${fmt(F)}× bigger</b>.`,
+       L?"New time = old time × f(new n) / f(old n).":`For O(n${SUP[c]}): new time = old time × (size ratio)${SUP[c]}.`,"ratio",{on:1,show:2});
+  sheet.push([L?`T(${n2}) = ${t1}·(${fx(n2)})/(${fx(n1)}) = <b>${fmt(T2)} ms</b>`:`T(${n2}) = c·${fx(n2)} = ${t1}·(${n2}/${n1})${SUP[c]} = ${t1}·${fmt(r)}${SUP[c]} = <b>${fmt(T2)} ms</b>`,"2 pts"]);
+  snap(`<b>${t1} × ${fmt(F)} = ${fmt(T2)} ms</b>.`,"Sanity check: bigger input, more time; the ratio matches the power.","ans",{on:2,show:2,fin:true});
+  return {S,F,T2};
+}
+
+function figA(s){
+  const rows=s.rows.map((r,i)=>`<div class="trow${i===s.live?" live":""}"><span class="ri">i = ${i}</span>${r.map((j,t)=>(t?`<span class="ar">÷2</span>`:"")+`<span class="jb${i===s.live&&t===s.now?" now":""}${j===0&&t?" zero":""}">${j}</span>`).join("")}${r.length>1||PA.b===0?`<span class="cnt">${r.length-1} pass${r.length===2?"":"es"}</span>`:""}</div>`).join("");
+  return `<div class="trace">${rows||`<span class="note">The outer loop will run ${PA.a} times. Press Next.</span>`}</div><div class="tot">sum = <b class="mono">${s.sum}</b>${s.fin?` = a · k = ${PA.a} × ${s.rows[0].length-1}`:""}</div>`;
+}
+function figB(s){
+  const {c,n1,t1,n2}=PB,{F,T2}=BB;
+  if(!s.show)return `<p class="note">T(n) = c·f(n). The trace appears once c is pinned down.</p>`;
+  const first=`<div class="bar first" style="width:${Math.max(18,Math.min(100,100/F))}%">n = ${n1}: ${fmt(t1)} ms</div>`;
+  if(s.show===1)return first;
+  const r=n2/n1;let pic;
+  if(Number.isInteger(F)&&F>=1&&F<=64){
+    const cols=c==="2"&&Number.isInteger(r)?r:Math.min(F,8);
+    pic=`<div class="blocks" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${Array.from({length:F},(_,k)=>`<div class="blk${k?"":" first"}">${fmt(t1)}</div>`).join("")}</div><div class="tot">${F} copies of the ${fmt(t1)} ms run${c==="2"&&Number.isInteger(r)?` (a ${r}×${r} square: n tripled, so n² is ${r}×${r})`:""} = <b>${fmt(T2)} ms</b></div>`;
+  }else pic=`${first}<div class="bar" style="width:100%">n = ${n2}: ${fmt(T2)} ms (× ${fmt(F)})</div>`;
+  return pic;
+}
+
+function render(){
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.p===part));
+  const S=part==="a"?A:BB.S,k=cur[part],s=S[k];
+  $("figh").textContent=part==="a"?`Trace with a = ${PA.a}, b = ${PA.b}: one row per outer pass`:"How the time scales";
+  $("fig").innerHTML=part==="a"?figA(s):figB(s);
+  $("code").style.display=part==="a"?"block":"none";
+  if(part==="a")$("code").innerHTML=CODE.map((r,i)=>`<div class="ln${s.code.includes(i)?" on":""}"><span>${r[0].replace(/</g,"&lt;").replace(/>/g,"&gt;")}</span><span class="pts">${r[1]}</span></div>`).join("");
+  $("sheet").innerHTML=s.sheet.map((l,i)=>`<div class="sl${i===s.on?" on":" old"}"><span>${l[0]}</span><span class="pts">${l[1]}</span></div>`).join("")||`<p class="note">Nothing written yet.</p>`;
+  $("rule").textContent=s.rule;$("explain").innerHTML=s.text;
+  const r=$("result");if(s.fin){r.style.display="block";r.innerHTML=part==="a"?"Answer: O(a log b)":`Answer: ${fmt(BB.T2)} ms`}else r.style.display="none";
+  $("count").textContent=`Step ${k+1} of ${S.length}`;
+  $("back").disabled=k===0;$("next").disabled=k===S.length-1;
+  const J=part==="a"?[["outer","Outer loop: a"],["halve","First halving"],["k","Inner count: log b"],["repeat","Next outer pass"],["total","Answer"]]:[["model","T(n) = c·n²"],["plug","Plug in 10000"],["c","Solve for c"],["ratio","Scale to 30000"],["ans","Answer"]];
+  $("jumps").innerHTML=J.map(([t,l])=>`<button data-t="${t}"${S.some(x=>x.tag===t)?"":" disabled"}>${l}</button>`).join("");
+}
+function go(k){const S=part==="a"?A:BB.S;cur[part]=Math.max(0,Math.min(S.length-1,k));render()}
+let BB;
+function loadA(){A=buildA();cur.a=0}
+function loadB(){BB=buildB();cur.b=0;
+  const isKey=PB.c==="2"&&PB.n1===10000&&PB.t1===42&&PB.n2===30000;
+  $("key").innerHTML=isKey?(BB.T2===378?`Answer key: <b>378 ms</b>. Page: <b>${fmt(BB.T2)} ms</b>. <span class="ok">Matches.</span>`:`<span class="bad">Mismatch with the key.</span>`):`Your numbers: <b>${fmt(BB.T2)} ms</b>.`}
+$("next").onclick=()=>go(cur[part]+1);$("back").onclick=()=>go(cur[part]-1);$("reset").onclick=()=>go(0);
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b){part=b.dataset.p;render()}};
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(!b)return;const S=part==="a"?A:BB.S;const k=S.findIndex(x=>x.tag===b.dataset.t);if(k>=0)go(k)};
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur[part]+1);if(e.key==="ArrowLeft")go(cur[part]-1)});
+$("fa").onsubmit=e=>{e.preventDefault();const a=+$("ia").value,b=+$("ib").value;
+  if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>10||b<0||b>1e6){$("key").innerHTML=`<span class="bad">Use a from 1 to 10 and b from 0 to 1000000.</span>`;return}
+  PA={a,b};loadA();part="a";$("key").textContent="";render()};
+$("fb").onsubmit=e=>{e.preventDefault();const n1=+$("in1").value,t1=+$("it1").value,n2=+$("in2").value,c=$("ic").value;
+  if(!(n1>=2&&n2>=2&&t1>0)||!Number.isInteger(n1)||!Number.isInteger(n2)||n1>1e9||n2>1e9){$("key").innerHTML=`<span class="bad">Use whole n values of at least 2 and a positive time.</span>`;return}
+  PB={c,n1,t1,n2};loadB();part="b";render()};
+loadA();loadB();render();
+}
+</script>
+</body>
+</html>

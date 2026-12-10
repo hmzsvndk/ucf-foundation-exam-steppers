@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorting Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tutor's marked-up exam sheet — calm, exact, one red pen.
+   IDEA: the exam's Index/Values table, redrawn after every swap or merge; merge sort as an indented split-tree numbered in merge order.
+   PICTURE: the array row (sorted part shaded) + the code with exam line numbers; for merge sort the indented tree with #k merge labels.
+   COLOUR and TYPE: paper white, blue-black ink, red-pen accent; Public Sans + JetBrains Mono.
+   LAYOUT: tabs, inputs + fix toggles, checkpoints, array card, code or tree card, sticky stepper, rules. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14161c);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b2233,#e6e8ee);--mute:light-dark(#69707f,#9aa1b0);--line:light-dark(#dfe3ea,#2d323d);--pen:light-dark(#c8322a,#ff6b5e);--penbg:light-dark(#fdecea,#3a1f1e);--blue:light-dark(#2457b8,#7ea6ff);--bluebg:light-dark(#eaf0fc,#1d2740);--ok:light-dark(#1d7a46,#5fd08f);--okbg:light-dark(#e7f5ec,#17301f);--org:light-dark(#9a5b00,#f0b45a);--orgbg:light-dark(#fdf1df,#36290f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:980px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px}
+input{font:16px "JetBrains Mono",monospace;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input#vals{flex:1;min-width:200px}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px;margin-right:14px}
+.chk input{width:20px;height:20px;min-height:0}
+.err{color:var(--pen);font-size:14px;min-height:20px;margin:4px 0}
+.jumps button{font-size:14px}
+.jumps button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.tbl{display:grid;border:2px solid var(--ink);border-radius:4px;overflow:hidden}
+.th{font:700 12px "JetBrains Mono",monospace;color:var(--mute);text-align:center;padding:3px 0;border-left:1.5px solid var(--line);border-bottom:1.5px solid var(--ink)}
+.td{height:46px;display:grid;place-items:center;font:700 16px "JetBrains Mono",monospace;border-left:1.5px solid var(--line)}
+.f0{border-left:0!important}
+.td.srt{background:var(--okbg);color:var(--ok)}
+.td.a{background:var(--penbg);box-shadow:inset 0 0 0 3px var(--pen);color:var(--pen)}
+.td.b{background:var(--bluebg);box-shadow:inset 0 0 0 3px var(--blue);color:var(--blue)}
+.td.seg{background:var(--orgbg);color:var(--org)}
+.td.oob{color:var(--pen)}
+.msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:80px}
+.msg b{color:var(--blue)}
+.msg .r{color:var(--pen);font-weight:700}
+.msg .g{color:var(--ok);font-weight:700}
+.check{margin-top:8px;font-size:15px}
+.ok{color:var(--ok);font-weight:700}
+.bad{color:var(--pen);font-weight:700}
+pre{margin:0;font:13px/1.75 "JetBrains Mono",monospace;overflow-x:auto}
+.ln{display:block;padding:0 8px;border-left:4px solid transparent;border-radius:4px;white-space:pre}
+.ln.hot{background:var(--penbg);border-left-color:var(--pen)}
+.ln .x{color:var(--pen);font-weight:700}
+.ln .f{color:var(--ok);font-weight:700}
+.ln .c{color:var(--mute)}
+.tree{font:13.5px/1.9 "JetBrains Mono",monospace;overflow-x:auto}
+.tn{white-space:nowrap;padding:0 6px;border-radius:4px;color:var(--mute)}
+.tn .n{display:inline-block;min-width:34px;font-weight:700}
+.tn.done{color:var(--ink)}
+.tn.done .n{color:var(--ok)}
+.tn.cur{background:var(--orgbg);color:var(--org);font-weight:700}
+.tn.cur .n{color:var(--org)}
+.tn.leaf{color:var(--mute)}
+.tn.last .n{text-decoration:underline}
+.sticky{position:sticky;bottom:0;background:var(--bg);padding:8px 0 10px;z-index:2}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav input[type=range]{flex:1;min-width:140px;padding:0;border:0;accent-color:var(--pen);background:none}
+.count{font:14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.rule p{margin:6px 0;max-width:74ch}
+.pts{font-size:14px;color:var(--mute)}
+.pts b{color:var(--pen)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Summer 2013 Part B · 5: fix the sort, then merge sort</h1>
+<p class="sub">(a) The function is insertion sort with two bugs: line 4 skips the last element, and line 6 can read array[-1]. (d) Before merge sort's last merge, each half is fully sorted on its own.</p>
+
+<div class="tabs">
+<button id="tabI" class="on">Part (a) insertion sort</button>
+<button id="tabM">Part (d) merge sort</button>
+</div>
+
+<div class="row">
+<label for="vals">Array</label><input id="vals">
+<button id="go" class="main">Run</button>
+</div>
+<div id="fixes"><label class="chk"><input type="checkbox" id="f4"> Fix line 4</label><label class="chk"><input type="checkbox" id="f6"> Fix line 6</label></div>
+<div class="err" id="err"></div>
+<div class="row jumps" id="jumps"></div>
+
+<div class="card">
+<div class="tbl" id="tbl"></div>
+<div class="msg" id="msg"></div>
+<div class="check" id="check"></div>
+</div>
+
+<div class="card" id="codeCard"><h2>Code, with the exam's line numbers</h2><pre id="code"></pre></div>
+<div class="card" id="treeCard" hidden><h2>Split tree (indented): #k = the k-th merge (post-order)</h2><div class="tree" id="tree"></div></div>
+
+<div class="sticky">
+<div class="nav">
+<button id="back">‹ Back</button>
+<button id="next" class="main">Next ›</button>
+<input type="range" id="slider" min="0" value="0" aria-label="Step">
+<span class="count" id="count"></span>
+</div>
+</div>
+
+<div class="card rule">
+<h2>Answers to write</h2>
+<p><b>(a)(i) Line 4</b> → <code>for (i=1; i&lt;size; i++)</code>. i is the index of the item being inserted, so it must reach size−1. With <code>size-1</code>, the last item is never inserted. <span class="pts"><b>1</b> line number + <b>1</b> fix.</span></p>
+<p><b>Line 6</b> → <code>while (j &gt; 0 &amp;&amp; array[j] &lt; array[j-1])</code>. When an item moves all the way to the front, j hits 0 and array[j-1] = array[-1] is out of bounds. Put <code>j &gt; 0</code> <b>first</b> so short-circuit && skips the array access. <span class="pts"><b>1</b> + <b>1</b>.</span></p>
+<p><b>(a)(ii)</b> Insertion sort. <span class="pts"><b>2</b>, all or nothing.</span></p>
+<p><b>(d)</b> Right before the last merge, the left half (indices 0–7) and the right half (8–15) are each sorted separately: <code>5 25 37 41 44 79 98 99 | 2 6 11 18 45 63 87 92</code>. Don't merge across the middle. <span class="pts"><b>4</b> all correct · <b>3</b> ≤3 wrong · <b>2</b> ≥8 right · <b>1</b> ≥4 right.</span></p>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={I:'5, 2, 8, 1, 9, 3',M:'37, 98, 5, 41, 25, 44, 99, 79, 92, 6, 2, 11, 87, 45, 63, 18'};
+const KEYD=[5,25,37,41,44,79,98,99,2,6,11,18,45,63,87,92];
+let mode='I',steps=[],idx=0,N=0,TREE=[];
+
+/* ---------- insertion sort ---------- */
+function codeI(f4,f6){
+  const L4=f4?'for (i=1; i<span class="f">&lt;size</span>; i++) {':'for (i=1; i<span class="x">&lt;size-1</span>; i++) {';
+  const L6=f6?'while (<span class="f">j &gt; 0 &amp;&amp;</span> array[j] &lt; array[j-1]) {':'while (array[j] &lt; array[j-1]) {';
+  return [[0,'void sort(int* array, int size) {'],[0,'    int i,j;'],[4,'    '+L4],[5,'        j = i;'],[6,'        '+L6],[7,'            int temp = array[j];'],[8,'            array[j] = array[j-1];'],[9,'            array[j-1] = temp;'],[10,'            j--;'],[0,'        }'],[0,'    }'],[0,'}']];
+}
+function buildI(a0,f4,f6){
+  const a=[...a0],n=a.length,st=[],lim=f4?n:n-1;
+  const snap=(line,msg,tag,o={})=>st.push({line,msg,tag,arr:[...a],...o});
+  snap(0,`Start. Elements 0..i−1 are always sorted (green). Each round takes array[i] and swaps it left until it's in place.${f4?'':' Line 4 is <span class="r">unfixed</span>: i stops at size−2.'}${f6?'':' Line 6 is <span class="r">unfixed</span>: no j &gt; 0 check.'}`,'start',{sorted:0});
+  let i;
+  for(i=1;i<lim;i++){
+    let j=i;
+    snap(4,`i = ${i}: ${i} &lt; ${f4?'size':'size−1'} (${lim}), so insert <b>array[${i}] = ${a[i]}</b> into the sorted part.`,'i'+i,{sorted:i-1,A:i});
+    while(true){
+      if(f6&&!(j>0)){snap(6,`j = 0, so <b>j &gt; 0 is false</b>. && stops right there and array[-1] is never read. ${a[0]} is at the front.`,null,{sorted:i,A:0});break}
+      if(!f6&&j===0){snap(6,`j = 0, so the loop compares array[0] &lt; <span class="r">array[-1]</span>. <span class="r">Out of bounds!</span> That's the line 6 bug: the smallest value walked all the way to the front.`,'crash',{sorted:i,A:0,oob:true,crash:true});return st}
+      const lt=a[j]<a[j-1];
+      snap(6,`Compare array[${j}] = ${a[j]} &lt; array[${j-1}] = ${a[j-1]}? <b>${lt?'Yes':'No'}</b>.${lt?'':' Stop: it\'s in place.'}`,null,{sorted:lt?i-1:i,A:j,B:j-1});
+      if(!lt)break;
+      [a[j],a[j-1]]=[a[j-1],a[j]];j--;
+      snap(9,`Swap (lines 7–9), then j-- → j = ${j}.`,null,{sorted:i-1,A:j,B:j+1});
+    }
+  }
+  const sorted=a.every((v,k)=>!k||a[k-1]<=v);
+  snap(4,`i = ${i}: ${i} &lt; ${lim} is false, so the loop ends.${f4?'':` <span class="r">array[${n-1}] = ${a[n-1]} was never inserted.</span>`}`,null,{sorted:f4?n-1:n-2,A:f4?undefined:n-1});
+  snap(0,sorted?`<span class="g">Sorted.</span>`:`<span class="r">Not sorted.</span> ${!f4?'Fix line 4 so the last element gets inserted.':''}`,'done',{sorted:sorted?n-1:(f4?n-1:n-2),fin:true,ok:sorted});
+  return st;
+}
+
+/* ---------- merge sort ---------- */
+function buildM(a0){
+  const a=[...a0],st=[],tree=[];let num=0;
+  (function split(l,r,d){
+    const node={l,r,d,leaf:l===r};tree.push(node);
+    if(l===r)return node;
+    const m=Math.floor((l+r)/2);split(l,m,d+1);split(m+1,r,d+1);
+    node.m=m;node.num=++num;return node;
+  })(0,a.length-1,0);
+  const merges=tree.filter(t=>!t.leaf).sort((x,y)=>x.num-y.num),total=merges.length;
+  const root=tree[0];
+  st.push({arr:[...a],cur:0,msg:`Merge sort first splits all the way down to single elements (the tree below). Then it merges in <b>post-order</b>: #1, #2, … #${total}. The last merge (#${total}) joins the two halves.`,tag:'start'});
+  for(const t of merges){
+    const L=a.slice(t.l,t.m+1),R=a.slice(t.m+1,t.r+1),M=[...L,...R].sort((x,y)=>x-y);
+    for(let k=0;k<M.length;k++)a[t.l+k]=M[k];
+    let tag=null,extra='';
+    if(root.m!==undefined&&t.l===root.l&&t.r===root.m){tag='left';extra=' The <b>left half is now fully sorted</b>.'}
+    if(t.num===total-1){tag='before';extra=` <b>This is the state right before the LAST merge</b>, which is what part (d) asks for.`}
+    if(t.num===total)tag='done';
+    st.push({arr:[...a],cur:t.num,seg:[t.l,t.r],msg:`<b>#${t.num}</b>: merge [${t.l}–${t.m}] = (${L.join(' ')}) with [${t.m+1}–${t.r}] = (${R.join(' ')}) → <b>${M.join(' ')}</b>.${extra}${tag==='done'?' <span class="g">Fully sorted.</span>':''}`,tag,before:t.num===total-1,fin:t.num===total});
+  }
+  return{st,tree,total};
+}
+
+/* ---------- render ---------- */
+function render(){
+  const s=steps[idx],n=s.arr.length,cols=n>8?8:n;
+  let h='';
+  for(let r=0;r<n;r+=cols){
+    for(let k=r;k<Math.min(r+cols,n);k++)h+=`<div class="th${k===r?' f0':''}">${k}</div>`;
+    for(let k=r;k<Math.min(r+cols,n);k++){
+      let c='td'+(k===r?' f0':'');
+      if(mode==='I'){if(k<=s.sorted)c+=' srt';if(k===s.A)c+=' a';if(k===s.B)c+=' b'}
+      else{if(s.seg&&k>=s.seg[0]&&k<=s.seg[1])c+=' seg';if(s.fin)c+=' srt'}
+      h+=`<div class="${c}">${s.arr[k]}</div>`;
+    }
+    if(r+cols<n)for(let k=0;k<cols;k++)h+=`<div style="height:6px;border:0"></div>`;
+  }
+  $('tbl').style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  $('tbl').innerHTML=h;
+  $('msg').innerHTML=s.msg;
+  if(mode==='I'){
+    $('code').innerHTML=codeI($('f4').checked,$('f6').checked).map(([ln,t])=>`<span class="ln${ln&&ln===s.line?' hot':''}">${t}${ln?`  <span class="c">// line ${ln}</span>`:''}</span>`).join('');
+    $('check').innerHTML=s.fin?(s.ok?'<span class="ok">✓ Sorted</span>':'<span class="bad">✗ Not sorted</span>'):(s.crash?'<span class="bad">✗ Out-of-bounds access</span>':'');
+  }else{
+    const isDef=N===16&&$('vals').value.replace(/\s/g,'')===DEF.M.replace(/\s/g,'');
+    $('check').innerHTML=s.before?(isDef?(s.arr.join()===KEYD.join()?'<span class="ok">✓ Matches the answer key row exactly</span>':'<span class="bad">✗ Differs from key</span>'):'Left and right halves each sorted, not yet merged.'):'';
+    const T=TREE;
+    $('tree').innerHTML=T.map(t=>{
+      const pad=`padding-left:${6+t.d*18}px`;
+      if(t.leaf)return `<div class="tn leaf" style="${pad}"><span class="n"></span>[${t.l}] ${s.arr[t.l]}</div>`;
+      const done=t.num<=s.cur,cur=t.num===s.cur;
+      return `<div class="tn${done?' done':''}${cur?' cur':''}${t.num===TOT?' last':''}" style="${pad}"><span class="n">#${t.num}</span>[${t.l}–${t.r}] ${done?s.arr.slice(t.l,t.r+1).join(' '):'split'}</div>`;
+    }).join('');
+  }
+  $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;
+  $('slider').max=steps.length-1;$('slider').value=idx;
+  $('count').textContent=`step ${idx+1} / ${steps.length}`;
+  const cur=[...steps.slice(0,idx+1)].reverse().find(x=>x.tag)?.tag;
+  document.querySelectorAll('#jumps button').forEach(b=>{b.classList.toggle('on',b.dataset.t===cur);b.disabled=!steps.some(x=>x.tag===b.dataset.t)});
+}
+
+let TOT=0;
+function run(){
+  const a=$('vals').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(a.length<2||a.some(x=>!Number.isInteger(x)||Math.abs(x)>999)){$('err').textContent='Enter at least 2 whole numbers (up to 3 digits).';return}
+  const max=mode==='I'?10:16;
+  if(a.length>max){$('err').textContent=`Use at most ${max} values here.`;return}
+  $('err').textContent='';N=a.length;let J;
+  if(mode==='I'){
+    steps=buildI(a,$('f4').checked,$('f6').checked);
+    J=[['start','Start'],...Array.from({length:a.length-1},(_,k)=>['i'+(k+1),'i = '+(k+1)]),['crash','array[-1] bug'],['done','Done']];
+  }else{
+    const r=buildM(a);steps=r.st;TREE=r.tree;TOT=r.total;
+    J=[['start','Start'],['left','Left half sorted'],['before','Before LAST merge'],['done','Done']];
+  }
+  idx=0;$('jumps').innerHTML=J.map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('');
+  render();
+}
+function setMode(m){
+  mode=m;$('tabI').classList.toggle('on',m==='I');$('tabM').classList.toggle('on',m==='M');
+  $('fixes').hidden=m!=='I';$('codeCard').hidden=m!=='I';$('treeCard').hidden=m!=='M';
+  $('vals').value=DEF[m];run();
+}
+$('tabI').addEventListener('click',()=>setMode('I'));
+$('tabM').addEventListener('click',()=>setMode('M'));
+$('go').addEventListener('click',run);$('f4').addEventListener('change',run);$('f6').addEventListener('change',run);
+$('vals').addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=steps.findIndex(s=>s.tag===b.dataset.t);if(k>=0){idx=k;render()}});
+$('next').addEventListener('click',()=>{if(idx<steps.length-1){idx++;render()}});
+$('back').addEventListener('click',()=>{if(idx>0){idx--;render()}});
+$('slider').addEventListener('input',e=>{idx=Number(e.target.value);render()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&idx<steps.length-1){idx++;render()}if(e.key==='ArrowLeft'&&idx>0){idx--;render()}});
+setMode('I');
+}
+</script>
+</body>
+</html>

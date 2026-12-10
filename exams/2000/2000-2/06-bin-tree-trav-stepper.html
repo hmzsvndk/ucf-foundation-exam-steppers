@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bin_Tree_Trav Stepper</title>
+<meta name="claude:search" content="Step-through tracer for a recursive binary tree traversal from a data structures exam that visits left, then right, then compares a running x with the node's data and prints. Next and Back walk the calls on a drawn tree with the call stack, the shared x value and the printed output as boxes. Includes the exam tree, the swapped version and a box to enter your own tree in level order.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact exam-prep tool; only what earns points.
+   IDEA: the exam's tree drawing, traced with a pencil in post-order while x is tallied in the margin.
+   PICTURE: the tree large, current node in safety yellow, finished nodes inked with their print order; output boxes underneath.
+   COLOUR and TYPE: white, black, concrete planes, safety yellow on the active node; Hanken Grotesk + JetBrains Mono.
+   LAYOUT: modest title, tabs, tree and x/stack side by side above 860px, output strip, then code. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5d5d5a,#a8a8a3);--plane:light-dark(#ececea,#262624);--plane2:light-dark(#d8d8d4,#34342f);--line:light-dark(#111,#cfcfca);--hi:#ffe600;--ok:light-dark(#0a7a3d,#5fd38f);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:72ch}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:0 0 20px}
+.key div{background:var(--plane);border-radius:8px;padding:10px 14px;font-size:15px}
+.key b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.opts{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin:0 0 18px;padding:12px 14px;background:var(--plane);border-radius:8px}
+.opts label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.opts input{min-height:44px;font-size:16px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);width:90px;font-family:"JetBrains Mono",monospace}
+.opts input.wide{width:min(320px,80vw)}
+.err{color:var(--bad);font-size:14px}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>Bin_Tree_Trav: post-order, with one shared x</h1>
+  <p class="sub">Order is <b>left, right, then this node</b> (post-order). x is passed by reference, so every call changes the <i>same</i> x. At each node: if x &lt; data, x ← x + data and print x; else print data.</p>
+  <div class="key">
+    <div><b>(a) x = 0</b><span class="mono">2, 6, 6, 21, 10, 45, 95, 75</span></div>
+    <div><b>(b) 2 and 75 swapped</b><span class="mono">75, 4, 6, 15, 10, 24, 50, 2</span></div>
+  </div>
+  <div class="tabs" role="group" aria-label="Part">
+    <button data-m="a" aria-pressed="true">(a) exam tree</button><button data-m="b" aria-pressed="false">(b) 2 ↔ 75 swapped</button><button data-m="u" aria-pressed="false">Your own tree</button>
+  </div>
+  <div class="opts" id="opts" hidden>
+    <label>Tree in level order (_ = empty)<input id="lv" class="wide" value="75 15 50 6 _ 10 24 2 4"></label>
+    <label>start x<input id="x0" type="number" value="0"></label>
+    <button id="go">Run</button><span class="err" id="err"></span>
+  </div>
+</header>
+
+<style>
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+@media(min-width:860px){.stage{grid-template-columns:minmax(0,1fr) 260px}}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.side h3{font-size:14px;color:var(--mute);font-weight:500;margin:0 0 4px}
+.xbox{font:700 clamp(32px,5vw,44px)/1 "JetBrains Mono",monospace;border:2px solid var(--line);display:inline-block;padding:10px 16px;margin-bottom:16px}
+.stack{list-style:none;margin:0;padding:0;display:flex;flex-direction:column-reverse;gap:3px;font:15px "JetBrains Mono",monospace}
+.stack li{border:1.5px solid var(--line);padding:5px 10px}
+.stack li:last-child{background:var(--hi);color:#111}
+.msg{font-size:17px;margin:14px 0 14px;min-height:3em;max-width:72ch}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .cnt{margin-left:auto;color:var(--mute);font-size:14px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{min-height:38px;font-size:14px;padding:0 12px;border-style:dashed}
+.out{display:flex;flex-wrap:wrap;border:2px solid var(--line);width:max-content;max-width:100%;margin-top:6px}
+.out div{min-width:52px;text-align:center;border-right:1.5px solid var(--line)}
+.out div:last-child{border-right:0}
+.out .v{font:600 20px/1 "JetBrains Mono",monospace;padding:12px 6px}
+.out .p{font-size:12px;border-top:1.5px solid var(--line);color:var(--mute);padding:2px 0}
+.out .new{background:var(--hi);color:#111}.out .new .p{color:#111}
+.res{margin-top:16px;padding:12px 16px;border-left:4px solid var(--ok);background:var(--plane);border-radius:0 8px 8px 0;max-width:80ch}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+</style>
+<main class="band" style="padding-top:4px">
+  <div class="stage">
+    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Binary tree"></svg></div>
+    <div class="side"><h3>x (shared, by reference)</h3><div class="xbox" id="x"></div><h3>Call stack (top = current)</h3><ul class="stack" id="stack"></ul></div>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="ctl"><button id="back">← Back</button><button id="next">Next →</button><button id="end">Jump to end</button><span class="cnt" id="cnt"></span></div>
+  <div class="jumps" id="jumps"></div>
+  <p style="font-size:14px;color:var(--mute);margin:18px 0 0">Printed output</p>
+  <div class="out" id="out"></div>
+  <div class="res" id="res"></div>
+</main>
+
+<style>
+h2{font-size:20px;margin:0 0 10px}
+pre{margin:0;background:var(--plane);border-radius:8px;padding:12px 0;font:14px/1.6 "JetBrains Mono",monospace;overflow-x:auto;max-width:760px}
+pre span{display:block;padding:0 14px;white-space:pre}pre span.on{background:var(--hi);color:#111}
+</style>
+<section class="band" style="padding-top:0"><h2>Procedure</h2><pre id="code"></pre></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const CODE=['Procedure Bin_Tree_Trav (current_ptr, x in/out)','   if (current_ptr <> NIL) then','      Bin_Tree_Trav(current_ptr^.left_child, x)','      Bin_Tree_Trav(current_ptr^.right_child, x)','      if ( x < current_ptr^.data ) then','         x <- x + current_ptr^.data','         print(x)','      else','         print(current_ptr^.data)','      endif','   endif','endprocedure'];
+const PRE={a:{lv:'75 15 50 6 _ 10 24 2 4',x0:0,key:[2,6,6,21,10,45,95,75]},b:{lv:'2 15 50 6 _ 10 24 75 4',x0:0,key:[75,4,6,15,10,24,50,2]}};
+const S={m:'a',at:0,nodes:[],root:null,steps:[],x0:0};
+
+function parse(str){
+  const t=str.trim().split(/[\s,]+/).filter(Boolean);
+  if(!t.length||t[0]==='_')throw new Error('Root must be a number.');
+  if(t.length>31)throw new Error('Keep it to 31 entries.');
+  const nodes=[],mk=v=>{if(!/^-?\d+$/.test(v))throw new Error(`“${v}” is not a number or _.`);const n={id:nodes.length,v:+v,l:null,r:null,d:0};nodes.push(n);return n};
+  const root=mk(t[0]),q=[root];let k=1;
+  while(q.length&&k<t.length){const p=q.shift();for(const side of ['l','r']){if(k>=t.length)break;const v=t[k++];if(v!=='_'){const c=mk(v);c.d=p.d+1;p[side]=c;q.push(c)}}}
+  return {nodes,root};
+}
+
+function gen(root,x0){
+  const steps=[],stack=[];let x=x0;const out=[];
+  const rec=n=>{
+    stack.push(n.id);
+    steps.push({cur:n.id,st:stack.slice(),x,out:out.slice(),ln:[1,2],msg:`Call on ${n.v}: not NIL → go to its left child ${n.l?n.l.v:'(NIL, returns at once)'} first.`});
+    if(n.l)rec(n.l);
+    steps.push({cur:n.id,st:stack.slice(),x,out:out.slice(),ln:[3],msg:`Back at ${n.v}: left done → go right ${n.r?n.r.v:'(NIL, returns at once)'}.`});
+    if(n.r)rec(n.r);
+    const xb=x;let line;
+    if(x<n.v){x+=n.v;out.push({v:x,id:n.id});line=[4,5,6];}else{out.push({v:n.v,id:n.id});line=[4,7,8];}
+    steps.push({cur:n.id,st:stack.slice(),x,out:out.slice(),ln:line,pr:1,msg:`Both children done at ${n.v}. Is x (${xb}) < ${n.v}? ${xb<n.v?`yes → x = ${xb} + ${n.v} = ${x}, print ${x}`:`no → print ${n.v} (x stays ${x})`}.`});
+    stack.pop();
+  };
+  rec(root);
+  steps.unshift({cur:-1,st:[],x:x0,out:[],ln:[0],msg:`Call Bin_Tree_Trav(head, x) with x = ${x0}.`});
+  steps.push({cur:-1,st:[],x,out:out.slice(),ln:[11],msg:`All calls returned. Output: ${out.map(o=>o.v).join(', ')}.`});
+  return steps;
+}
+
+function load(){
+  let lv,x0;
+  if(S.m==='u'){lv=$('#lv').value;x0=Math.round(+$('#x0').value)||0}else{lv=PRE[S.m].lv;x0=0}
+  try{Object.assign(S,parse(lv));$('#err').textContent=''}catch(e){$('#err').textContent=e.message;return}
+  S.x0=x0;S.steps=gen(S.root,x0);S.at=0;
+  // in-order index for horizontal position
+  let k=0;const io=n=>{if(!n)return;io(n.l);n.ix=k++;io(n.r)};io(S.root);S.cnt=k;S.depth=Math.max(...S.nodes.map(n=>n.d));
+  draw();render();
+}
+
+const svg=$('#svg');
+function draw(){
+  if(!S.root)return;const st=S.steps[S.at],W=svg.clientWidth||600,H=svg.clientHeight||340,pad=28;
+  const R=Math.max(16,Math.min(24,W/(S.cnt*2.6)));
+  const X=n=>pad+R+(S.cnt===1?(W-2*pad-2*R)/2:n.ix*(W-2*pad-2*R)/(S.cnt-1)),Y=n=>pad+R+(S.depth?n.d*(H-2*pad-2*R)/S.depth:0);
+  const printed=new Map();st.out.forEach((o,i)=>printed.set(o.id,i+1));
+  const inStack=new Set(st.st);
+  let e='',c='';
+  S.nodes.forEach(n=>{for(const ch of [n.l,n.r])if(ch)e+=`<line x1="${X(n)}" y1="${Y(n)}" x2="${X(ch)}" y2="${Y(ch)}" stroke="var(--line)" stroke-width="1.5"/>`});
+  S.nodes.forEach(n=>{
+    const cur=n.id===st.cur,pr=printed.get(n.id),on=inStack.has(n.id);
+    const fill=cur?'var(--hi)':pr?'var(--ink)':on?'var(--plane2)':'var(--bg)',tc=cur?'#111':pr?'var(--bg)':'var(--ink)';
+    c+=`<g><circle cx="${X(n)}" cy="${Y(n)}" r="${R}" fill="${fill}" stroke="var(--line)" stroke-width="${cur?3:1.5}"/><text x="${X(n)}" y="${Y(n)}" dy=".35em" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="600" font-size="${Math.round(R*.75)}" fill="${tc}">${n.v}</text>`+
+      (pr?`<text x="${X(n)+R*.95}" y="${Y(n)-R*.85}" font-size="12" font-family="Hanken Grotesk,sans-serif" font-weight="700" fill="var(--ok)">#${pr}</text>`:'')+`</g>`;
+  });
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=e+c;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function render(){
+  const st=S.steps[S.at],last=S.at===S.steps.length-1,byId=id=>S.nodes[id];
+  $('#x').textContent=st.x;
+  $('#stack').innerHTML=st.st.length?st.st.map(id=>`<li>Bin_Tree_Trav(${byId(id).v})</li>`).join(''):'<li style="background:none;color:var(--mute)">empty</li>';
+  $('#msg').textContent=st.msg;
+  $('#cnt').textContent=`Step ${S.at} / ${S.steps.length-1}`;$('#back').disabled=S.at===0;$('#next').disabled=last;
+  $('#code').innerHTML=CODE.map((l,i)=>`<span class="${st.ln.includes(i)?'on':''}">${l.replace(/</g,'&lt;')}</span>`).join('');
+  $('#out').innerHTML=st.out.length?st.out.map((o,i)=>`<div class="${st.pr&&i===st.out.length-1?'new':''}"><div class="v">${o.v}</div><div class="p">#${i+1}</div></div>`).join(''):'<div style="padding:12px 14px;color:var(--mute)">nothing yet</div>';
+  const J=[['Start',0]];S.steps.forEach((s,i)=>{if(s.pr)J.push([`print #${s.out.length}`,i])});J.push(['End',S.steps.length-1]);
+  $('#jumps').innerHTML=J.map(([t,i])=>`<button data-go="${i}">${t}</button>`).join('');
+  const fin=S.steps[S.steps.length-1].out.map(o=>o.v),k=PRE[S.m]&&PRE[S.m].key;
+  $('#res').innerHTML=`Output: <b class="mono">${fin.join(', ')}</b>`+(k?(JSON.stringify(k)===JSON.stringify(fin)?' · <span class="ok">✓ matches the key</span>':' · <span class="bad">✗ differs</span>'):'')+
+    (S.m==='b'?'<br>Why so different: 75 is now printed first, which makes x = 75. No later node is bigger than 75, so every other node just prints its own data.':'')+(last?'':' <span style="color:var(--mute)">(full output)</span>');
+  draw();
+}
+
+const go=i=>{S.at=Math.max(0,Math.min(S.steps.length-1,i));render()};
+$('#next').onclick=()=>go(S.at+1);$('#back').onclick=()=>go(S.at-1);$('#end').onclick=()=>go(S.steps.length-1);
+$('#go').onclick=load;$('#lv').onkeydown=$('#x0').onkeydown=e=>{if(e.key==='Enter')load()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go);const m=e.target.closest('[data-m]');if(m){S.m=m.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===m));$('#opts').hidden=S.m!=='u';load()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='ArrowRight')go(S.at+1);if(e.key==='ArrowLeft')go(S.at-1)});
+load();
+}
+</script>
+</body></html>

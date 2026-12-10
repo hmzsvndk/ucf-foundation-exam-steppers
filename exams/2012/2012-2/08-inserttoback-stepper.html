@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>insertToBack Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, same family as the remove_target stepper.
+   IDEA: the graded exam page beside a linked list on a whiteboard: build the node, walk iter, link.
+   PICTURE: [data|next] boxes with front/iter tags, the new temp node built field by field on its own row.
+   COLOUR and TYPE: paper white and ink, blue for iter, red pen for temp, points and the new link; IBM Plex Sans + Mono.
+   LAYOUT: list band on top, code left and explanation right, controls between; stacks on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf8,#15171b);--paper:light-dark(#ffffff,#1d2026);--ink:light-dark(#1b1b1b,#e9e7e2);
+--mute:light-dark(#62605b,#a3a09a);--line:light-dark(#d9d6cf,#363a42);
+--blue:light-dark(#1f5fbf,#7fb0ff);--bluebg:light-dark(#e6efff,#1d2f4f);
+--red:light-dark(#c8102e,#ff7b8c);--redbg:light-dark(#fde8eb,#4a1d25);
+--hl:light-dark(#fff4c2,#3d3518);--ok:light-dark(#1d6b3a,#7fd69c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:72ch}
+code{font-family:"IBM Plex Mono",ui-monospace,monospace}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+.lists{overflow-x:auto}
+.lrow{display:flex;align-items:center;gap:10px;padding:28px 0 12px;min-height:84px}
+.lname{font:600 15px "IBM Plex Mono",monospace;width:70px;flex:none}
+.lname small{display:block;font:13px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.list{display:flex;align-items:center}
+.cell{position:relative;display:flex;align-items:center;flex:none}
+.node{display:grid;grid-template-columns:auto auto;border:2px solid var(--ink);border-radius:6px;font-family:"IBM Plex Mono",monospace;background:var(--paper)}
+.node .d{padding:6px 12px;font-size:20px;font-weight:600;border-right:2px solid var(--ink);text-align:center;min-width:42px}
+.node .n{padding:6px 7px;font-size:13px;color:var(--mute);display:grid;place-items:center;min-width:44px}
+.arrow{width:26px;text-align:center;font-size:18px;color:var(--mute)}
+.arrow.new{color:var(--red);font-weight:700}
+.null{border:2px dashed var(--mute);border-radius:6px;padding:6px 9px;font-family:"IBM Plex Mono",monospace;color:var(--mute);font-size:14px}
+.tag{position:absolute;left:0;right:26px;top:-24px;text-align:center;font:600 13px "IBM Plex Mono",monospace;white-space:nowrap}
+.tag .f{color:var(--ink)}.tag .i{color:var(--blue)}.tag .t{color:var(--red)}
+.cell.last .tag{right:0}
+.cell.on .node{background:var(--bluebg);border-color:var(--blue)}
+.cell.on .node .d{border-color:var(--blue)}
+.cell.tmp .node{border-color:var(--red);background:var(--redbg)}
+.cell.tmp .node .d{border-color:var(--red)}
+.garb{color:var(--mute);font-style:italic}
+.fld{background:var(--hl)}
+.check{font:600 14px "IBM Plex Mono",monospace;color:var(--blue);margin-left:8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.count{font-size:14px;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.jumps button{font-weight:400;font-size:14px;border-color:var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.code{font:13.5px/1.45 "IBM Plex Mono",monospace;margin:0;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:2px 8px;border-radius:5px;white-space:pre}
+.ln.on{background:var(--hl);outline:1.5px solid light-dark(#e0c24a,#8a7426)}
+.pts{color:var(--red);font-weight:600;font-size:13px;font-family:"IBM Plex Sans",sans-serif}
+.explain{font-size:17px;margin:0 0 14px;min-height:3.2em}
+.explain b{font-family:"IBM Plex Mono",monospace}
+.vars{display:flex;flex-direction:column;gap:6px;font:14px "IBM Plex Mono",monospace}
+.var{border:1.5px solid var(--line);border-radius:7px;padding:6px 10px;display:flex;justify-content:space-between;gap:10px}
+.var b{color:var(--blue)}
+.result{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--redbg);font-weight:600;display:none}
+.try{margin-top:16px}
+.try form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.try input{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);width:200px}
+.try input.sm{width:90px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.key{font-size:15px;margin-top:10px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2012 Part B Q3: insertToBack</h1>
+  <p class="sub">10 pts. Three jobs: <b>build</b> the node (malloc, data, next = NULL), handle the <b>empty list</b>, then <b>walk to the last node</b> and link the new node after it. The exam gives no list, so <b>3 → 8 → 5</b> with num = <b>7</b> is loaded. Press “Empty list” to see the special case.</p>
+
+  <section class="card" aria-label="Linked list">
+    <div class="lists" id="lists"></div>
+  </section>
+
+  <div class="controls">
+    <button id="back">Back</button>
+    <button id="next" class="primary">Next</button>
+    <button id="reset">Restart</button>
+    <button id="empty">Empty list</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Answer key code (10 pts)</h2>
+      <pre class="code" id="code"></pre>
+    </section>
+    <section class="card">
+      <h2>What happens now</h2>
+      <p class="explain" id="explain"></p>
+      <h2>Variables</h2>
+      <div class="vars" id="vars"></div>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
+
+  <section class="card try">
+    <h2>Try your own list</h2>
+    <form id="form">
+      <label>List (front first, empty is fine)<input id="inL" value="3 8 5"></label>
+      <label>num<input id="inN" class="sm" value="7" inputmode="numeric"></label>
+      <button class="primary" type="submit">Load</button>
+    </form>
+    <p class="note">Up to 8 whole numbers. Try a one-node list too: the while loop runs 0 times.</p>
+    <div class="key" id="key"></div>
+  </section>
+</div>
+
+<script>
+{
+const CODE=[
+ ["struct node* insertToBack(",""],
+ ["      struct node *front, int num) {",""],
+ ["    struct node* temp = (struct node*)","3 pts"],
+ ["        malloc(sizeof(struct node));",""],
+ ["    temp->data = num;",""],
+ ["    temp->next = NULL;",""],
+ ["    if (front == NULL)","2 pts"],
+ ["        return temp;",""],
+ ["    struct node* iter = front;","3 pts"],
+ ["    while (iter->next != NULL)",""],
+ ["        iter = iter->next;",""],
+ ["    iter->next = temp;","1 pt"],
+ ["    return front;","1 pt"],
+ ["}",""]];
+const ROW={call:[0,1],mal:[2,3],data:[4],nx:[5],chk:[6],ret0:[6,7],iter:[8],wh:[9],mv:[9,10],stop:[9],link:[11],ret:[12],end:[]};
+const JUMPS=[["mal","malloc"],["built","Node built"],["empty","Empty-list case"],["iter","iter = front"],["last","Last node found"],["link","Link"],["final","Return"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+let V=[],NUM=0,steps=[],cur=0,out=[];
+
+function build(){
+  steps=[];
+  const st={tmp:null,iter:-1,linked:false,ret:null,iterSet:false};
+  const snap=(line,text,tag,o={})=>steps.push({line,text,tag:tag||"",tmp:st.tmp?{...st.tmp}:null,iter:st.iter,linked:st.linked,ret:st.ret,fld:o.fld||"",chk:o.chk||""});
+  snap("call",`Call <b>insertToBack(front, ${NUM})</b>. ${V.length?`front points to ${V[0]}, a list of ${V.length} node${V.length>1?"s":""}.`:"front is <b>NULL</b>: the list is empty."}`);
+  st.tmp={d:"?",n:"?"};
+  snap("mal",`<b>malloc</b> a new node and point temp at it. Its fields hold garbage until we set them.`,"mal");
+  st.tmp.d=NUM;snap("data",`<b>temp->data = ${NUM}</b>.`,"",{fld:"d"});
+  st.tmp.n="NULL";snap("nx",`<b>temp->next = NULL</b>. It will be the last node, so nothing comes after it. The node is fully built.`,"built",{fld:"n"});
+  if(!V.length){
+    st.ret="temp";
+    snap("ret0",`<b>front == NULL</b>: there is no last node to attach to, so the new node <i>is</i> the whole list. <b>return temp</b>. Without this check, iter->next would dereference NULL and crash.`,"empty");
+    out=[NUM];
+    snap("end",`Done. The function returns temp, so the caller's new front is ${NUM}: list = <b>${NUM} → NULL</b>.`,"final");
+    return;
+  }
+  snap("chk",`front == NULL? No, front points to ${V[0]}. Skip the special case.`);
+  st.iter=0;snap("iter",`<b>iter = front</b>, so iter starts at ${V[0]}. We move iter, never front, so we can still return the head.`,"iter");
+  for(let k=0;k<V.length-1;k++){
+    snap("wh",`iter->next points to ${V[k+1]}, not NULL, so ${V[k]} is not the last node. Keep going.`,"",{chk:`${V[k]}->next != NULL`});
+    st.iter=k+1;snap("mv",`<b>iter = iter->next</b>: iter moves to ${V[k+1]}.`);
+  }
+  snap("stop",`iter->next is <b>NULL</b>, so the loop stops with iter on the <b>last node</b> (${V[V.length-1]}). Checking iter->next (not iter) is what makes iter stop <i>on</i> the last node instead of falling off the end.`,"last",{chk:`${V[V.length-1]}->next == NULL`});
+  st.linked=true;snap("link",`<b>iter->next = temp</b>: ${V[V.length-1]} now points to the new node.`,"link");
+  st.ret="front";
+  snap("ret",`<b>return front</b>: the head didn't change.`);
+  out=[...V,NUM];
+  snap("end",`Done. List = <b>${out.join(" → ")} → NULL</b>.`,"final");
+}
+
+function render(){
+  const s=steps[cur];
+  const cells=V.map((d,k)=>{
+    const tags=[k===0?`<span class="f">front</span>`:"",k===s.iter?`<span class="i">iter</span>`:""].filter(Boolean).join(" ");
+    const last=k===V.length-1,nx=last?(s.linked?"temp":"/"):"•";
+    return `<div class="cell${k===s.iter?" on":""}">${tags?`<span class="tag">${tags}</span>`:""}<div class="node"><span class="d">${esc(d)}</span><span class="n">${nx}</span></div><span class="arrow${last&&s.linked?" new":""}" aria-hidden="true">→</span></div>`}).join("");
+  const tnode=s.tmp?`<div class="cell tmp${s.linked||!V.length&&s.ret?" last":""}"><span class="tag"><span class="t">temp</span>${!V.length&&s.ret?' <span class="f">(new front)</span>':""}</span><div class="node"><span class="d${s.fld==="d"?" fld":""}${s.tmp.d==="?"?" garb":""}">${esc(s.tmp.d)}</span><span class="n${s.fld==="n"?" fld":""}${s.tmp.n==="?"?" garb":""}">${s.tmp.n==="NULL"?"/":"?"}</span></div>${s.linked||(!V.length&&s.ret)?`<span class="arrow" aria-hidden="true">→</span>`:""}</div>`:"";
+  const nul=`<div class="cell last"><span class="null">NULL</span></div>`;
+  let main;
+  if(!V.length)main=`<div class="lrow"><div class="lname">list<small>${s.ret?"returned":"front = NULL"}</small></div><div class="list">${s.ret?tnode:""}${nul}</div></div>`;
+  else main=`<div class="lrow"><div class="lname">list<small>num = ${esc(NUM)}</small></div><div class="list">${cells}${s.linked?tnode:""}${s.linked?nul:nul}</div>${s.chk?`<span class="check">${esc(s.chk)}</span>`:""}</div>`;
+  const side=s.tmp&&!s.linked&&!(!V.length&&s.ret)?`<div class="lrow"><div class="lname">new<small>not linked yet</small></div><div class="list">${tnode}</div></div>`:"";
+  $("lists").innerHTML=main+side;
+  const on=ROW[s.line];
+  $("code").innerHTML=CODE.map((r,k)=>`<div class="ln${on.includes(k)?" on":""}"><span>${esc(r[0])}</span><span class="pts">${r[1]}</span></div>`).join("");
+  $("explain").innerHTML=s.text;
+  const vv=[["front",V.length?`→ ${V[0]}`:"NULL"],["num",NUM]];
+  if(s.tmp)vv.push(["temp",`→ new node (data ${s.tmp.d}, next ${s.tmp.n})`]);
+  if(s.iter>=0)vv.push(["iter",`→ ${V[s.iter]}`]);
+  if(s.ret)vv.push(["returns",s.ret]);
+  $("vars").innerHTML=vv.map(([a,b])=>`<div class="var"><b>${a}</b><span>${esc(b)}</span></div>`).join("");
+  const r=$("result");if(cur===steps.length-1){r.style.display="block";r.textContent=`Answer: ${out.join(" → ")} → NULL`}else r.style.display="none";
+  $("count").textContent=`Step ${cur+1} of ${steps.length}`;
+  $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+  $("jumps").innerHTML=JUMPS.filter(([t])=>steps.some(x=>x.tag===t)).map(([t,l])=>`<button data-t="${t}">${l}</button>`).join("");
+}
+function load(v,n){V=v;NUM=n;build();const exp=[...V,NUM].join(" → ");
+  $("key").innerHTML=`Expected: <b>${exp}</b>. Trace: <b>${out.join(" → ")}</b>. `+(exp===out.join(" → ")?`<span class="ok">Matches.</span>`:`<span class="bad">Mismatch.</span>`);
+  cur=0;render()}
+function go(k){cur=Math.max(0,Math.min(steps.length-1,k));render()}
+$("next").onclick=()=>go(cur+1);$("back").onclick=()=>go(cur-1);$("reset").onclick=()=>go(0);
+$("empty").onclick=()=>{$("inL").value="";load([],NUM)};
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=steps.findIndex(x=>x.tag===b.dataset.t);if(k>=0)go(k)};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+$("form").onsubmit=e=>{e.preventDefault();
+  const raw=$("inL").value.trim(),n=$("inN").value.trim(),t=raw?raw.split(/[\s,]+/).filter(Boolean):[];
+  if(t.length>8||!t.every(x=>/^-?\d{1,6}$/.test(x))||!/^-?\d{1,6}$/.test(n)){$("key").innerHTML=`<span class="bad">Use up to 8 whole numbers and a whole number for num.</span>`;return}
+  load(t.map(Number),Number(n))};
+load([3,8,5],7);
+}
+</script>
+</body>
+</html>

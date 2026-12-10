@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>T(N) = (N+1)T(N−1) stepper (Summer 2023 C3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f1f0f5; --panel:#ffffff; --ink:#1e1c2a; --muted:#625f74; --line:#d0cddc;
+  --hl:#ffe88a; --hl-ink:#3a2e00;
+  --acc:#5a3fb0; --acc-bg:#ece6fa; --f:#2a64b8; --f-bg:#e2ebfa; --gone:#b5382b; --gone-bg:#fbe5e2;
+  --ok:#1e7a4c; --ok-bg:#dff2e7;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14131b; --panel:#1c1b26; --ink:#e5e3ee; --muted:#9e9bb2; --line:#333044;
+    --hl:#57490f; --hl-ink:#fff1c0;
+    --acc:#bba5f6; --acc-bg:#2b2342; --f:#93b5f4; --f-bg:#1e2a44; --gone:#ff8b7d; --gone-bg:#3b1f1c;
+    --ok:#69d39d; --ok-bg:#163327;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14131b; --panel:#1c1b26; --ink:#e5e3ee; --muted:#9e9bb2; --line:#333044;
+  --hl:#57490f; --hl-ink:#fff1c0;
+  --acc:#bba5f6; --acc-bg:#2b2342; --f:#93b5f4; --f-bg:#1e2a44; --gone:#ff8b7d; --gone-bg:#3b1f1c;
+  --ok:#69d39d; --ok-bg:#163327;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.eq{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.45rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.85rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.88rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel);width:5em}
+.msg{color:var(--gone);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.15rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.rule{border-left:4px solid var(--acc);background:var(--acc-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--gone);background:var(--gone-bg)}
+.pts{font-size:.8rem;font-weight:600;background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.board .eq{padding:6px 10px;border-left:3px solid transparent;overflow-x:auto;white-space:nowrap;font-size:.93rem}
+.board .eq.cur{background:var(--hl);color:var(--hl-ink);border-left-color:var(--hl-ink)}
+.board .eq.hid{color:transparent;border-bottom:1px dashed var(--line);user-select:none}
+.board .eq.final{font-weight:700}
+.board .eq.note{font-family:"Plus Jakarta Sans",sans-serif;font-size:.88rem;color:var(--muted)}
+.board .eq.note.cur{color:var(--hl-ink)}
+.board .mark{color:var(--ok);font-family:"Plus Jakarta Sans",sans-serif;font-size:.8rem;font-weight:600;margin-left:10px}
+.board .eq.cur .mark{color:var(--hl-ink)}
+sup,sub{font-size:.72em}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:"JetBrains Mono",monospace}
+.fac{border:2px solid var(--f);background:var(--f-bg);border-radius:6px;padding:4px 10px;min-width:2.6em;text-align:center;font-weight:600}
+.fac.t{border-color:var(--acc);background:var(--acc-bg)}
+.fac.gone{border-style:dashed;border-color:var(--gone);background:var(--gone-bg);color:var(--gone);text-decoration:line-through}
+.fac.hid{visibility:hidden}
+.fac .i{display:block;font-size:.7rem;font-weight:400;color:var(--muted);text-decoration:none}
+.dot{color:var(--muted)}
+.chainnote{margin-top:10px;font-size:.92rem}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-family:"JetBrains Mono",monospace}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:right}
+th{color:var(--muted);font-weight:600;font-family:"Plus Jakarta Sans",sans-serif}
+tr.sel td{background:var(--hl);color:var(--hl-ink)}
+td.ok{color:var(--ok);font-weight:600}
+.tblw{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>T(N) = (N+1)·T(N−1), T(1) = 1</h1>
+  <p>Summer 2023, Section C, Q3 (10 pts). Iterate, find the k-th form, stop at T(1), then watch the last factor: it’s 3, not 1.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label>Example N <input id="nIn" value="6" aria-label="Example value of N"></label>
+    <button id="apply">Load N</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel full board">
+    <h2>Your answer sheet</h2>
+    <div id="board"></div>
+  </section>
+  <section class="panel">
+    <h2>Factors so far, for N = <span id="nLbl"></span></h2>
+    <div class="chain" id="chain"></div>
+    <div class="chainnote" id="chainNote"></div>
+  </section>
+  <section class="panel">
+    <h2>Check by direct computation</h2>
+    <div class="tblw" id="tbl"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const LINES=[
+  {t:'T(N) = (N+1)·T(N−1)'},
+  {t:'T(N−1) = (N−1+1)·T(N−1−1) = N·T(N−2)',m:'1 pt'},
+  {t:'T(N) = (N+1)(N)·T(N−2)',m:'2 pts'},
+  {t:'T(N−2) = (N−1)·T(N−3)'},
+  {t:'T(N) = (N+1)(N)(N−1)·T(N−3)',m:'2 pts'},
+  {t:'After k iterations: T(N) = T(N−k) · ∏<sub>i=1</sub><sup>k</sup> (N+2−i)',m:'2 pts'},
+  {t:'Stops when N−k = 1, so k = N−1',note:true},
+  {t:'T(N) = T(1) · ∏<sub>i=1</sub><sup>N−1</sup> (N+2−i)',m:'1 pt'},
+  {t:'Last factor, i = N−1: N+2−(N−1) = 3',note:true},
+  {t:'T(N) = 1·(N+1)(N)(N−1)…(3)'},
+  {t:'T(N) = (N+1)! / 2',m:'2 pts',final:true}];
+// show = number of factors revealed (from N+1 downward); tail: 'T(N-k)' label; mode
+const STEPS=[
+  {l:0,show:1,cp:'start',title:'Start from the recurrence',text:'Each step peels off one factor and lowers the argument by 1.',rule:'Iteration: substitute the recurrence into itself, one level at a time.'},
+  {l:1,show:1,title:'Write T(N−1) by replacing N with N−1',text:'Replace every N with N−1, including the (N+1): (N−1)+1 = N.',rule:'Replace N everywhere, then simplify.'},
+  {l:2,show:2,cp:'it1',title:'Substitute: T(N) = (N+1)(N)·T(N−2)',text:'Two factors now: N+1 and N.',rule:'Keep the remaining T(…) term as-is.'},
+  {l:3,show:2,title:'Write T(N−2) = (N−1)·T(N−3)',text:'Same trick with N−2 in place of N: (N−2)+1 = N−1.',rule:'Replace N everywhere, then simplify.'},
+  {l:4,show:3,cp:'it2',title:'Substitute: three factors',text:'(N+1)(N)(N−1). Each new factor is one less than the last.',rule:'Do at least two substitutions so the pattern is clear.'},
+  {l:5,show:3,cp:'gen',title:'General form after k iterations',text:'Factor number i is N+2−i: i = 1 gives N+1, i = 2 gives N, i = 3 gives N−1. After k iterations there are k factors and the argument is N−k.',rule:'Check the general form against k = 1, 2, 3 before moving on.'},
+  {l:6,show:3,title:'Stop when you reach the base case',text:'The base case is T(1), so set N−k = 1, giving k = N−1.',rule:'Stop condition: argument = base case argument, solve for k.'},
+  {l:7,show:'all',title:'Plug in k = N−1',text:'T(N−k) becomes T(1) = 1, and the product now runs from i = 1 to N−1.',rule:'Replace k everywhere, including the top of the ∏.'},
+  {l:8,show:'all',cp:'end',trap:true,title:'Trap: the last factor is 3',text:'At i = N−1 the factor is N+2−(N−1) = 3. So the product is (N+1)·N·…·3. The 2 and the 1 never appear. This is exactly what the question warns about.',rule:'Always evaluate the last term of the product explicitly.'},
+  {l:9,show:'all',gone:true,title:'Write out the product',text:'(N+1)! = (N+1)·N·…·3·2·1. Our product is missing the 2·1.',rule:'Compare the product to a full factorial and see what’s missing.'},
+  {l:10,show:'all',gone:true,cp:'ans',title:'T(N) = (N+1)! / 2',text:'Divide (N+1)! by the missing 2·1 = 2. Check: T(2) = 3·T(1) = 3, and 3!/2 = 3. ✓',rule:'Missing factors at the bottom of a factorial → divide them out.'}];
+let N=6,k=0;
+function fact(n){let r=1n;for(let i=2n;i<=BigInt(n);i++)r*=i;return r;}
+function render(){
+  const s=STEPS[k];
+  $('explain').className='panel explain full'+(s.trap?' trap':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.l===LINES.length-1||LINES[s.l].m?`<span class="pts">${LINES[s.l].m||''}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  if(!LINES[s.l].m) $('explain').querySelector('.pts')?.remove();
+  $('board').innerHTML=LINES.map((l,i)=>`<div class="eq${l.note?' note':''}${i===s.l?' cur':''}${i>s.l?' hid':''}${l.final?' final':''}">${i<=s.l?l.t:'&nbsp;'}${l.m&&i<=s.l?`<span class="mark">${l.m}</span>`:''}</div>`).join('');
+  $('nLbl').textContent=N;
+  const fs=[];for(let i=1;i<=N-1;i++)fs.push({i,v:N+2-i});
+  const show=s.show==='all'?fs.length:Math.min(s.show,fs.length);
+  let h='';
+  fs.forEach((f,j)=>{h+=`<span class="fac${j>=show?' hid':''}"><span class="i">i=${f.i}</span>${f.v}</span><span class="dot${j>=show?' fac hid':''}">·</span>`;});
+  const restArg=s.show==='all'?1:N-show;
+  h+=`<span class="fac t"><span class="i">${s.show==='all'?'base':'k='+show}</span>T(${restArg})</span>`;
+  if(s.gone) h+=`<span class="dot">  missing:</span><span class="fac gone"><span class="i">&nbsp;</span>2</span><span class="fac gone"><span class="i">&nbsp;</span>1</span>`;
+  $('chain').innerHTML=h;
+  const prod=fs.reduce((a,f)=>a*BigInt(f.v),1n);
+  $('chainNote').innerHTML=s.show==='all'?`Product = ${fs.map(f=>f.v).join('·')} = <b>${prod.toLocaleString('en-US')}</b>${s.gone?` = ${(N+1)}! / 2 = ${fact(N+1).toLocaleString('en-US')} / 2`:''}`:`After ${show} iteration${show===1?'':'s'}: argument is N − ${show} = ${N-show}.`;
+  // table
+  let t=1n, rows='';
+  for(let n=1;n<=Math.max(N,6);n++){
+    if(n>1)t=BigInt(n+1)*t;
+    const f=fact(n+1)/2n;
+    rows+=`<tr class="${n===N?'sel':''}"><td>${n}</td><td>${t.toLocaleString('en-US')}</td><td>${f.toLocaleString('en-US')}</td><td class="ok">${t===f?'✓':'✗'}</td></tr>`;
+  }
+  $('tbl').innerHTML=`<table><thead><tr><th>N</th><th>T(N) by recurrence</th><th>(N+1)!/2</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  $('count').textContent=`${k+1} / ${STEPS.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===STEPS.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+const NAMES={start:'Start',it1:'Iterate 1',it2:'Iterate 2',gen:'General k',end:'End trap',ans:'Answer'};
+$('jumps').innerHTML=STEPS.map((s,i)=>s.cp?`<button data-i="${i}">${NAMES[s.cp]}</button>`:'').join('');
+$('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=+b.dataset.i;render();});
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<STEPS.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+function load(){const v=Number($('nIn').value);if(!Number.isInteger(v)||v<2||v>14){$('msg').textContent='Use a whole number from 2 to 14.';return;}$('msg').textContent='';N=v;render();}
+$('apply').onclick=load;$('nIn').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+render();
+</script>
+</body>
+</html>

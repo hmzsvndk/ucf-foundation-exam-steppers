@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Base Conversion Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clean graded answer key, direct and exam-focused
+   IDEA: the division ladder and the bit regrouping exactly as you write them on paper
+   PICTURE: (a) the ladder with the current row lit and remainders read upward; (b) bits under hex digits, re-bracketed in threes
+   COLOUR and TYPE: white, black, vermilion; Sofia Sans Condensed + Instrument Sans, mono for digits
+   LAYOUT: title, part (a) ladder beside part (b) bits, step note, controls, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141110,#f3ece8);--mute:light-dark(#6b6460,#a39a95);--line:light-dark(#dcd6d2,#3a302b);--card:light-dark(#faf7f5,#1b1411);--acc:#ff4a1c;--soft:light-dark(#fff0ea,#2c1710);--alt:light-dark(#efe9e5,#2a221e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(4vw,14px);max-width:1100px;margin:0 auto}
+h1{font:800 clamp(30px,5vw,46px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0;font-size:15px}
+.head{padding-bottom:14px;border-bottom:2px solid var(--ink);margin-bottom:18px}
+.grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;transition:opacity .2s}
+.panel.dim{opacity:.45}
+.panel h2{font:600 13px "Instrument Sans";color:var(--mute);margin:0 0 10px}
+.lad{font:600 18px/1 "JetBrains Mono",monospace;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:0;width:max-content;max-width:100%}
+.lad span{padding:7px 10px;border-radius:0}
+.lad .b{color:var(--mute)}.lad .q{border-left:2px solid var(--ink);text-align:right;min-width:90px}
+.lad .r{color:var(--mute)}
+.lad .on{background:var(--soft)}.lad .r.on{color:var(--acc);font-weight:700}
+.lad .rd{color:var(--acc)}
+.out{margin-top:14px;font:800 clamp(28px,5vw,40px)/1 "Sofia Sans Condensed",sans-serif;color:var(--acc);min-height:1em}
+.out small{font:600 13px "Instrument Sans";color:var(--mute);margin-left:8px}
+.hex{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.hd{display:flex;flex-direction:column;align-items:center;gap:4px}
+.hd b{font:800 26px "Sofia Sans Condensed",sans-serif;width:100%;text-align:center;border-radius:5px}
+.hd.on b{background:var(--acc);color:#fff}
+.nib{display:flex;gap:2px}
+.bit{width:20px;height:28px;display:grid;place-items:center;font:600 15px "JetBrains Mono",monospace;border-radius:3px}
+.g0 .bit{background:var(--alt)}.g1 .bit{background:var(--soft)}
+.lab{font-size:13px;color:var(--mute);margin:8px 0 4px}
+.tri{display:flex;flex-wrap:wrap;gap:8px}
+.tg{display:flex;flex-direction:column;align-items:center;gap:4px}
+.tg .nib{border-bottom:2px solid var(--ink);padding-bottom:4px}
+.tg .bit.pad{color:var(--mute);background:transparent;border:1px dashed var(--mute)}
+.tg b{font:800 24px "Sofia Sans Condensed",sans-serif}
+.tg.on .nib{border-color:var(--acc)}.tg.on b{color:var(--acc)}
+.alt{font-size:14px;color:var(--mute);margin-top:12px}
+.pts{font-size:13px;color:var(--mute);margin-top:10px}
+.note{margin:18px 0 0;padding:14px 16px;border-left:4px solid var(--acc);background:var(--soft);border-radius:0 8px 8px 0;font-size:17px;min-height:3.6em}
+.note .cap{display:block;font-size:13px;color:var(--mute);margin-bottom:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button,input,select{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.jump button{border-width:1px;font-size:14px;min-height:40px}
+.jump button.here{border-color:var(--acc);color:var(--acc)}
+.lbl{font-size:13px;color:var(--mute);width:100%;margin-top:6px}
+input,select{min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg)}
+input{width:140px}
+.err{color:var(--acc);font-size:14px;width:100%}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:12px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);transition:width .2s}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main class="band">
+  <div class="head"><h1>Base conversion, the way the grader wants it</h1>
+  <p class="sub">Spring 2012 FE, Part B, Q5 (10 pts): (a) 7923₁₀ → base 16 by repeated division, (b) 3A76₁₆ → base 8 through base 2.</p></div>
+  <div class="grid">
+    <div class="panel" id="pa"><h2 id="ha"></h2><div class="lad" id="lad"></div><div class="out" id="oa"></div><div class="pts">1 pt per division row, 1 pt for the final answer.</div></div>
+    <div class="panel" id="pb"><h2 id="hb"></h2><div class="hex" id="hex"></div><div class="lab" id="tl"></div><div class="tri" id="tri"></div><div class="out" id="ob"></div><div class="alt" id="alt"></div><div class="pts">Binary 2 pts, regrouping 2 pts, final 1 pt. (Base-10 route: 2 pts for the decimal value, 3 for the final.)</div></div>
+  </div>
+  <p class="note" id="note"></p>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="ctl"><button id="back">Back</button><button id="next" class="pri">Next</button><span id="count" style="color:var(--mute);font-size:14px"></span></div>
+  <div class="ctl jump" id="jump"></div>
+  <form class="ctl" id="form">
+    <span class="lbl">(a) Your own: decimal number → base</span>
+    <input id="dn" inputmode="numeric" aria-label="Decimal number"><select id="db" aria-label="Target base"><option>2</option><option>8</option><option selected>16</option></select>
+    <span class="lbl">(b) Your own: hex number → base</span>
+    <input id="hn" aria-label="Hex number"><select id="hb2" aria-label="Target base"><option selected value="8">8 (groups of 3)</option><option value="4">4 (groups of 2)</option><option value="2">2 (just the bits)</option></select>
+    <button class="pri" type="submit">Run</button><button type="button" id="reset">Exam values</button>
+    <span class="err" id="err"></span>
+  </form>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DG='0123456789ABCDEF';
+let P={dn:7923,db:16,hx:'3A76',hb:8},S=[],k=0;
+
+function build(p){const st=[],rows=[];let n=p.dn;
+  const add=(o,tag)=>st.push({part:'a',rows:rows.map(r=>({...r})),on:-1,read:false,hon:-1,bits:0,tri:false,ton:-1,oct:'',alt:false,...o,tag});
+  add({msg:`(a) Divide by ${p.db} over and over, writing the remainder each time, until the quotient is 0. Then read the remainders from bottom to top.`});
+  if(n===0){rows.push({q:0,r:0});add({on:0,read:true,msg:'0 is 0 in every base.'},'aread')}
+  while(n>0){const q=Math.floor(n/p.db),r=n%p.db;rows.push({n,q,r});
+    add({on:rows.length-1,msg:`${n} ÷ ${p.db} = ${q} remainder ${r} (${p.db} × ${q} = ${p.db*q}; ${n} − ${p.db*q} = ${r}).${r>9?` Remainder ${r} is the digit ${DG[r]}.`:''}`},rows.length===1?'arow':'');n=q}
+  if(p.dn>0){rows.push({n:0});add({on:rows.length-1,msg:`The quotient is 0, so stop.`});
+    const ans=p.dn.toString(p.db).toUpperCase();
+    add({read:true,msg:`Read the remainders from the bottom up: ${rows.filter(r=>r.r!==undefined).map(r=>r.r).reverse().map(r=>r>9?`${r}→${DG[r]}`:r).join(', ')} = ${ans}₍${p.db}₎.${p.dn===7923&&p.db===16?(ans==='1EF3'?' ✓ Matches the key: 1EF3.':' ✗'):''}`},'aread')}
+  const hx=p.hx,gs=Math.log2(p.hb),v=parseInt(hx,16),bin=[...hx].map(c=>parseInt(c,16).toString(2).padStart(4,'0')).join('');
+  const B=(o,tag)=>add({part:'b',...o},tag);
+  B({bits:0,msg:`(b) Hex → binary is the easy direction: each hex digit becomes exactly 4 bits.`});
+  [...hx].forEach((c,i)=>B({hon:i,bits:i+1,msg:`${c} = ${parseInt(c,16)} = ${parseInt(c,16).toString(2).padStart(4,'0')} (8 4 2 1 place values).`},i===0?'bbin':''));
+  const L=bin.length,pad=(gs-L%gs)%gs,pb='0'.repeat(pad)+bin;const groups=[];for(let i=0;i<pb.length;i+=gs)groups.push(pb.slice(i,i+gs));
+  B({bits:hx.length,msg:`Binary: ${bin}. Now regroup in ${gs}s, starting from the RIGHT. ${pad?`Add ${pad} zero${pad>1?'s':''} on the left so the last group is full.`:''}`});
+  B({bits:hx.length,tri:true,pad,groups,msg:`Groups of ${gs}: ${groups.join(' ')}. Each group of ${gs} bits is one base-${p.hb} digit.`},'bgrp');
+  let oct='';groups.forEach((g,i)=>{oct+=parseInt(g,2).toString(p.hb);B({bits:hx.length,tri:true,pad,groups,ton:i,oct,msg:`${g} = ${parseInt(g,2)}.`})});
+  const ans=v.toString(p.hb);
+  B({bits:hx.length,tri:true,pad,groups,oct,alt:true,fin:ans,msg:`Drop leading zeros: ${ans}₍${p.hb}₎. Check through base 10: ${hx}₁₆ = ${v}₁₀, and ${v}₁₀ = ${ans}₍${p.hb}₎.${hx==='3A76'&&p.hb===8?(ans==='35166'?' ✓ Matches the key: 35166₈.':' ✗'):''}`},'bfin');
+  return st}
+
+function load(){S=build(P);k=0;
+  const lab={arow:'(a) First division',aread:'(a) Read upward',bbin:'(b) Hex → binary',bgrp:'(b) Regroup',bfin:'(b) Final answer'};
+  $('jump').innerHTML='<span class="lbl">Jump to checkpoint</span>'+S.map((s,i)=>s.tag?`<button data-j="${i}">${lab[s.tag]}</button>`:'').join('');
+  $('dn').value=P.dn;$('db').value=String(P.db);$('hn').value=P.hx;$('hb2').value=String(P.hb);draw()}
+
+function draw(){const s=S[k];
+  $('ha').textContent=`(a) ${P.dn}₁₀ → base ${P.db} · 5 pts`;$('hb').textContent=`(b) ${P.hx}₁₆ → base ${P.hb} · 5 pts`;
+  $('pa').classList.toggle('dim',s.part!=='a');$('pb').classList.toggle('dim',s.part!=='b');
+  const rows=s.part==='a'?s.rows:build(P).filter(x=>x.part==='a').at(-1).rows;
+  $('lad').innerHTML=rows.map((r,i)=>{const on=s.part==='a'&&i===s.on?' on':'',rd=s.read||s.part==='b'?' rd':'';
+    return `<span class="b${on}">${P.db}</span><span class="q${on}">${r.n??r.q}</span><span class="${on}"></span><span class="r${on}${r.r!==undefined?rd:''}">${r.r!==undefined?'R '+r.r+(r.r>9?' ('+DG[r.r]+')':''):''}</span>`}).join('');
+  const aDone=s.part==='b'||s.read;$('oa').innerHTML=aDone?`${P.dn.toString(P.db).toUpperCase()}<small>base ${P.db}, read ↑</small>`:'';
+  const bits=s.part==='b'?s.bits:0;
+  $('hex').innerHTML=[...P.hx].map((c,i)=>`<div class="hd ${s.part==='b'&&i===s.hon?'on':''} g${i%2}"><b>${c}</b><div class="nib">${i<bits?[...parseInt(c,16).toString(2).padStart(4,'0')].map(x=>`<span class="bit">${x}</span>`).join(''):'<span class="bit" style="background:transparent">·</span>'.repeat(4)}</div></div>`).join('');
+  if(s.part==='b'&&s.tri){let idx=0;const gs=s.groups[0].length;
+    $('tl').textContent=`Regrouped in ${gs}s from the right (dashed = padding):`;
+    $('tri').innerHTML=s.groups.map((g,i)=>`<div class="tg ${i===s.ton?'on':''}"><div class="nib">${[...g].map(x=>{const p=idx++<s.pad;return `<span class="bit ${p?'pad':''}" style="${p?'':'background:var(--alt)'}">${x}</span>`}).join('')}</div><b>${i<s.oct.length?s.oct[i]:''}</b></div>`).join('')}
+  else{$('tl').textContent='';$('tri').innerHTML=''}
+  $('ob').innerHTML=s.fin?`${s.fin}<small>base ${P.hb}</small>`:'';
+  $('alt').textContent=s.alt?`Alternative route via base 10: ${[...P.hx].map((c,i)=>`${parseInt(c,16)}×16^${P.hx.length-1-i}`).join(' + ')} = ${parseInt(P.hx,16)}₁₀, then divide by ${P.hb} like part (a).`:'';
+  $('note').innerHTML=`<span class="cap">Step ${k+1} of ${S.length}</span>`;$('note').append(document.createTextNode(s.msg));
+  $('count').textContent=`${k+1} / ${S.length}`;$('bar').style.width=`${(k+1)/S.length*100}%`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  for(const b of $('jump').querySelectorAll('button'))b.classList.toggle('here',+b.dataset.j===k)}
+
+const go=d=>{const j=k+d;if(j>=0&&j<S.length){k=j;draw()}};
+$('back').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+$('jump').addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}});
+$('form').addEventListener('submit',e=>{e.preventDefault();const d=$('dn').value.trim(),h=$('hn').value.trim().toUpperCase();
+  if(!/^\d{1,7}$/.test(d)){$('err').textContent='(a) needs a whole number up to 7 digits.';return}
+  if(!/^[0-9A-F]{1,5}$/.test(h)){$('err').textContent='(b) needs 1 to 5 hex digits (0–9, A–F).';return}
+  $('err').textContent='';P={dn:Number(d),db:Number($('db').value),hx:h,hb:Number($('hb2').value)};load()});
+$('reset').onclick=()=>{P={dn:7923,db:16,hx:'3A76',hb:8};$('err').textContent='';load()};
+load();
+}
+</script>
+</body></html>

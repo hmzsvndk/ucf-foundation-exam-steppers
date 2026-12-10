@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>modify() Recurrence by Iteration (Q4, 8 pts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the call chain unrolled level by level, each level paying findmax's scan, next to the key's iteration lines
+   PICTURE: one row per call (n, n−1 … 1), each with a strip of cells findmax scans: a staircase that adds up to a triangle
+   COLOUR and TYPE: white paper, blue-black ink, red pen for points; STIX for math, mono for code
+   LAYOUT: one narrow column: code, call levels, iteration lines, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--blue:light-dark(#1b3fbf,#8aa6ff);--hi:light-dark(#fff4d6,#2c2716);--scan:light-dark(#c9d6ff,#2b3d78);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:14px;box-shadow:0 8px 24px -16px #0004}
+.codes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+@media(max-width:620px){.codes{grid-template-columns:minmax(0,1fr)}}
+pre{margin:0;padding:10px 12px;border-radius:8px;background:var(--bg);font:13px/1.5 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 4px;border-radius:4px;opacity:.5}pre span.on{opacity:1;background:var(--hi);font-weight:600}
+.levels{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.lv{display:grid;grid-template-columns:44px 92px minmax(0,1fr) 64px;gap:8px;align-items:center;transition:opacity .2s}
+.lv.dim{opacity:.15}
+.lv .k{font:13px "JetBrains Mono",monospace;color:var(--mute)}
+.cb{padding:5px 6px;border:1.6px solid var(--ink);border-radius:6px;font:600 12.5px "JetBrains Mono",monospace;background:var(--paper);white-space:nowrap;text-align:center}
+.lv.cur .cb{background:var(--hi);border:2.6px solid var(--red)}
+.lv.base .cb{border-style:double;border-width:3px}
+.cells{display:flex;gap:2px}
+.cells i{flex:0 0 auto;width:min(26px,calc((100vw - 260px)/12));height:22px;border:1.4px solid var(--ink);border-radius:3px;background:var(--scan)}
+.cells i.max{background:var(--red);border-color:var(--red)}
+.cells em{font:12px "JetBrains Mono",monospace;color:var(--mute);font-style:normal;align-self:center;margin-left:4px}
+.lv .w{font:14px "JetBrains Mono",monospace;text-align:right;color:var(--red);white-space:nowrap}
+.tot{display:flex;justify-content:space-between;border-top:1.5px solid var(--ink);padding-top:6px;font:600 15px "JetBrains Mono",monospace}
+.math{border-top:1px solid var(--rule);padding-top:8px}
+.ml{display:flex;justify-content:space-between;gap:10px;font:600 18px/1.9 "STIX Two Text",serif;color:var(--blue);padding:0 6px;border-radius:6px;overflow-x:auto;white-space:nowrap}
+.ml.now{background:var(--hi)}
+.ml small{color:var(--red);font:700 13px "Atkinson Hyperlegible";flex:none}
+sup{font-size:.65em}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red);background:transparent}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px;max-width:200px;margin:10px 0}
+select{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+@media(max-width:520px){.lv{grid-template-columns:30px 74px minmax(0,1fr) 44px}.cb{font-size:11px;padding:4px 3px}}
+@media(prefers-reduced-motion:reduce){.lv{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Recurrence for modify(), solved by iteration</h1>
+  <p class="sub">Q4 (8 pts). Blue = what you write, red = points from the key. Each row is one call; the cells are what findmax scans in that call.</p>
+
+  <div class="paper">
+    <div class="codes"><pre id="code1"></pre><pre id="code2"></pre></div>
+    <div class="levels" id="levels"></div>
+    <div class="math" id="math"></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>Try a different n</summary>
+    <label>n for the picture<select id="inN"></select></label>
+    <p class="sub" id="real"></p>
+  </details>
+
+  <details>
+    <summary>Notes on the key's code</summary>
+    <p>findmax's loop is <span class="mono">i &lt;= n</span>, which reads A[n], one past the end. It should be <span class="mono">i &lt; n</span>. modify also overwrites ARRAYS[n−1] instead of swapping. Neither changes the count: findmax still does about n work per call.</p>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const C1=[
+ ['','int modify(int ARRAYS[], int n) {'],
+ ['','  int maximum;'],
+ ['b','  if (n==1) return ARRAYS[0];'],
+ ['','  else {'],
+ ['f','    maximum = findmax(ARRAYS, n);'],
+ ['c','    ARRAYS[n-1] = maximum;'],
+ ['r','    return modify(ARRAYS, n-1);'],
+ ['','  }'],
+ ['','}']];
+const C2=[
+ ['f','int findmax(int A[], int n) {'],
+ ['f','  max = A[0];'],
+ ['f','  for (i=1; i<=n; i++)'],
+ ['f','    if (A[i] > max) max = A[i];'],
+ ['f','  return max;'],
+ ['f','}']];
+const ML=[
+ `findmax is O(n) → cost n`,
+ `T(n) = T(n−1) + n,  T(1) = 1`,
+ `= T(n−2) + n + (n−1)`,
+ `= T(n−3) + n + (n−1) + (n−2)`,
+ `= T(n−k) + n + (n−1) + … + (n−k+1)`,
+ `n − k = 1 ⇒ k = n − 1`,
+ `T(n) = 1 + 2 + … + n = n(n+1)/2`,
+ `Time complexity = O(n<sup>2</sup>)`];
+const PTS=['2 pts','2 pts','','','','','3 pts','1 pt'];
+let N=6,cur=0,steps=[];
+
+function gen(){return [
+ {code:['f'],lv:[],ml:1,pts:'2 pts',t:'findmax: one loop over n elements',x:'<p>findmax looks at every element once to find the largest. That is O(n), so in the recurrence it costs simply <b>n</b>.</p>'},
+ {code:['b','r','f'],lv:[0],ml:2,pts:'2 pts',t:'Recurrence: T(n) = T(n−1) + n',x:`<p>One call on size n does: findmax (<b>n</b>) + one assignment (constant, absorbed) + <b>one</b> recursive call on <b>n−1</b>.</p><p>Base case: n == 1 returns right away, so T(1) = 1.</p>`},
+ {code:[],lv:[0,1],ml:3,t:'Iterate once: plug in T(n−1)',x:'<p>Use the recurrence on n−1: <span class="mono">T(n−1) = T(n−2) + (n−1)</span>. Substitute it into T(n).</p>'},
+ {code:[],lv:[0,1,2],ml:4,t:'Iterate again',x:'<p>T(n−2) = T(n−3) + (n−2). Each step adds the size of the call: n, then n−1, then n−2…</p>'},
+ {code:[],lv:'all',ml:5,t:'Pattern after k steps',x:'<p>After k substitutions the argument is <b>n−k</b>, and you have added n + (n−1) + … + (n−k+1): k terms.</p>'},
+ {code:[],lv:'all',base:1,ml:6,t:'Stop at the base case: n − k = 1',x:`<p>Set the argument equal to 1 so you can use T(1) = 1. That gives k = n − 1. For n = ${N}: k = ${N-1}.</p>`},
+ {code:[],lv:'all',base:1,tot:1,ml:7,pts:'3 pts',t:'Substitute k = n − 1 and add',x:`<p>T(n) = T(1) + n + (n−1) + … + 2 = 1 + 2 + … + n = <b>n(n+1)/2</b>.</p><p>Check with n = ${N}: the rows add to ${N*(N+1)/2} = ${N}·${N+1}/2 ✓ The staircase above is half of an n × (n+1) rectangle.</p>`},
+ {code:[],lv:'all',base:1,tot:1,ml:8,pts:'1 pt',t:'Drop to Big-O',x:'<p>n(n+1)/2 = n²/2 + n/2. Keep the highest power, drop the constant: <b class="r">O(n²)</b>.</p><p>Write all three answers the question asks for: the recurrence, the total n(n+1)/2, and O(n²).</p>'}];}
+
+function render(){
+  const s=steps[cur];
+  const cl=(C)=>C.map(([t,l])=>`<span class="${t&&s.code.includes(t)?'on':''}">${l.replace(/</g,'&lt;')}</span>`).join('');
+  $('code1').innerHTML=cl(C1);$('code2').innerHTML=cl(C2);
+  const show=s.lv==='all'?Array.from({length:N},(_,i)=>i):s.lv;
+  let rows='';
+  for(let k=0;k<N;k++){const sz=N-k,vis=show.includes(k),base=sz===1;
+    const cells=base?`<em>no findmax, returns</em>`:Array.from({length:sz},(_,j)=>`<i class="${j===sz-1?'max':''}"></i>`).join('');
+    rows+=`<div class="lv ${vis?'':'dim'} ${vis&&k===Math.max(...show)&&!s.tot?'cur':''} ${base?'base':''}"><span class="k">k=${k}</span><div class="cb">modify(${sz})</div><div class="cells">${cells}</div><span class="w">${base?'1':'+'+sz}</span></div>`;}
+  if(s.tot)rows+=`<div class="tot"><span>total work, n = ${N}</span><span class="r">${N*(N+1)/2}</span></div>`;
+  $('levels').innerHTML=show.length?rows:'<p class="sub">Read findmax first →</p>';
+  $('math').innerHTML=ML.slice(0,s.ml).map((l,i)=>`<div class="ml ${i===s.ml-1?'now':''}"><span>${l}</span><small>${PTS[i]}</small></div>`).join('');
+  $('rule').innerHTML=`<h2>${s.t}</h2>${s.x}${s.pts?`<p class="r">Key: ${s.pts}</p>`:''}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+  $('cnt').textContent=`Step ${cur+1} of ${steps.length}`;
+  $('jumps').innerHTML=steps.map((x,i)=>x.pts?`<button data-i="${i}" class="${i===cur?'on':''}">${['findmax','Recurrence','','','','','Solve','Big-O'][i]} (${x.pts})</button>`:'').join('');
+  $('real').textContent=`With n = ${N}: ${N} calls, findmax scans ${N}+${N-1}+…+2 cells, plus 1 for the base case = ${N*(N+1)/2}.`;}
+
+const build=()=>{steps=gen();cur=Math.min(cur,steps.length-1);render()};
+$('inN').innerHTML=[3,4,5,6,7,8,10].map(v=>`<option${v===N?' selected':''}>${v}</option>`).join('');
+$('inN').addEventListener('change',e=>{N=+e.target.value;build()});
+const go=d=>{cur=Math.max(0,Math.min(steps.length-1,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+build();
+}
+</script>
+</body>
+</html>

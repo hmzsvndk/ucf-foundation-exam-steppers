@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>printExtreme stepper (Spring 2023 D1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ecf0ea; --panel:#ffffff; --ink:#1f2a24; --muted:#5b685f; --line:#cdd6cf;
+  --code:#f5f7f4; --hl:#fff0c2; --mark:#f2b632; --mark-ink:#2a1e00;
+  --lo:#3b4cb8; --lo-bg:#e5e8fb; --hi:#a8327c; --hi-bg:#f8e3f0; --stale:#a3ada6;
+  --ok:#1d7a4f; --ok-bg:#ddf2e6; --bad:#c62828; --bad-bg:#fdeaea; --trap:#b03a2e;
+  --rule-bg:#dcf1f0; --rule:#2a8c8c;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131915; --panel:#1b231e; --ink:#e2eae4; --muted:#9aa89f; --line:#334039;
+    --code:#171e1a; --hl:#4a3f17; --mark:#f2b632; --mark-ink:#2a1e00;
+    --lo:#9eabff; --lo-bg:#232a4a; --hi:#f08cc8; --hi-bg:#40203a; --stale:#5d6861;
+    --ok:#6fd4a0; --ok-bg:#163527; --bad:#ff8a80; --bad-bg:#3b1f22; --trap:#ff8f80;
+    --rule-bg:#173434; --rule:#5fd0cf;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131915; --panel:#1b231e; --ink:#e2eae4; --muted:#9aa89f; --line:#334039;
+  --code:#171e1a; --hl:#4a3f17; --mark:#f2b632; --mark-ink:#2a1e00;
+  --lo:#9eabff; --lo-bg:#232a4a; --hi:#f08cc8; --hi-bg:#40203a; --stale:#5d6861;
+  --ok:#6fd4a0; --ok-bg:#163527; --bad:#ff8a80; --bad-bg:#3b1f22; --trap:#ff8f80;
+  --rule-bg:#173434; --rule:#5fd0cf;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font-size:1rem;margin:0 0 10px;font-weight:600}
+pre{margin:0;font:12.5px/1.65 "DM Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:flex;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln .t{flex:1}
+.ln .p{color:var(--muted);padding-left:12px;font-size:11px}
+.ln.on{background:var(--hl);border-left-color:var(--mark)}
+.ln.on .p{color:var(--ink);font-weight:500}
+.ln.cut{opacity:.35;text-decoration:line-through}
+
+.lab{font-size:13px;color:var(--muted);margin:10px 0 4px}
+.lab:first-child{margin-top:0}
+.arr{display:flex;overflow-x:auto}
+.cell{display:flex;flex-direction:column;align-items:center;flex:none}
+.cell .ix{font:400 11px "DM Mono",monospace;color:var(--muted);height:16px}
+.cell .bx{width:40px;height:34px;border:1.5px solid var(--ink);margin-left:-1.5px;display:flex;align-items:center;justify-content:center;font:500 16px "DM Mono",monospace}
+.cell:first-child .bx{margin-left:0}
+.bx.lo{background:var(--lo-bg);color:var(--lo)}
+.bx.hi{background:var(--hi-bg);color:var(--hi)}
+.bx.stale{color:var(--stale)}
+.bx.now{outline:3px solid var(--mark);outline-offset:-3px}
+.bx.kslot{box-shadow:inset 0 -4px var(--mark)}
+.pool{display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end}
+.pv{display:flex;flex-direction:column;align-items:center}
+.pv .tg{height:16px;font:600 11px "DM Mono",monospace}
+.pv .tg.l{color:var(--lo)} .pv .tg.h{color:var(--hi)}
+.pv .n{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font:500 14px "DM Mono",monospace}
+.pv .n.used{border-style:dashed;border-color:var(--line);color:var(--stale);text-decoration:line-through}
+.pv .n.l{background:var(--lo-bg);border-color:var(--lo);color:var(--lo)}
+.pv .n.h{background:var(--hi-bg);border-color:var(--hi);color:var(--hi)}
+.calls{display:flex;flex-direction:column-reverse;gap:3px}
+.fr{font:500 12px "DM Mono",monospace;padding:4px 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+.fr.top{border-color:var(--ink);color:var(--ink);background:var(--hl);font-weight:600}
+.outs{display:flex;flex-direction:column;gap:3px;max-height:230px;overflow-y:auto}
+.o{font:500 13px "DM Mono",monospace;padding:3px 8px;border-radius:5px;background:var(--ok-bg);color:var(--ok);display:flex;justify-content:space-between;gap:8px}
+.o.dup{background:var(--bad-bg);color:var(--bad)}
+.o.new{outline:2.5px solid var(--mark)}
+.o .path{opacity:.8}
+.empty{font-size:13px;color:var(--muted)}
+
+.step{margin-top:14px}
+.count{font:500 13px "DM Mono",monospace;color:var(--muted)}
+.step h3{font-size:1.25rem;margin:2px 0 6px;font-weight:600;line-height:1.3}
+.what{margin:0 0 10px;max-width:72ch}
+.rule{border-left:3px solid var(--rule);background:var(--rule-bg);padding:8px 12px;border-radius:0 6px 6px 0;max-width:72ch}
+.rule b{font-weight:600}
+.check{margin-top:10px;padding:8px 12px;border-radius:6px;font-weight:600;display:none}
+.check.ok{background:var(--ok-bg);color:var(--ok)}
+.check.bad{background:var(--bad-bg);color:var(--bad)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+button{font:600 15px "Bricolage Grotesque",system-ui,sans-serif;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 16px;cursor:pointer}
+button.primary{background:var(--ink);color:var(--panel)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{font-size:13px;padding:5px 10px;border-width:1px;border-color:var(--line);font-weight:500}
+.jumps button.cur{border-color:var(--ink);background:var(--hl)}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mark);width:0}
+.lower{margin-top:14px}
+.traps{margin:0;padding-left:18px}
+.traps li{margin:4px 0}
+.traps b{color:var(--trap);font-weight:600}
+.try{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.try input[type=number]{width:70px;font:500 15px "DM Mono",monospace;padding:7px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--panel);color:var(--ink)}
+.try label.cb{display:flex;gap:6px;align-items:center;flex-basis:100%;font-size:14px}
+.hint{font-size:13px;color:var(--muted);flex-basis:100%}
+.err{color:var(--trap);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>printExtreme: place the smallest or the largest, then recurse</h1>
+  <p class="sub">Spring 2023, Section D Q1 (10 pts). Each slot k gets either low or high from the unplaced range [low, high]. Shown with n = 4 (8 permutations) so every call fits; the exam’s n = 6 works the same way.</p>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Code (the lines with points are yours to write)</h2>
+      <pre id="code"></pre>
+      <div class="lab">Call stack (top = running)</div>
+      <div class="calls" id="calls"></div>
+    </section>
+    <section class="panel">
+      <h2>State</h2>
+      <div class="lab">perm[] (slots ≥ k are leftovers, grey)</div>
+      <div class="arr" id="arr"></div>
+      <div class="lab">Unplaced values: low … high</div>
+      <div class="pool" id="pool"></div>
+      <div class="lab" id="outlab">Printed</div>
+      <div class="outs" id="outs"></div>
+    </section>
+  </div>
+
+  <section class="panel step">
+    <div class="count" id="count"></div>
+    <h3 id="title"></h3>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+    <div class="check" id="check"></div>
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count">or use ← →</span>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <div class="grid lower">
+    <section class="panel">
+      <h2>Where points get lost</h2>
+      <ul class="traps">
+        <li><b>Missing if (low == high) return.</b> With one value left, low and high are the same number, so both branches print the same permutation (8/10). Tick the box on the right to watch it.</li>
+        <li><b>Wrong range update.</b> Placing low uses up low: recurse with low+1. Placing high: high−1. Both pass k+1.</li>
+        <li><b>Regular permutation code</b> (try every unused value) prints non-extreme perms too: 4/10.</li>
+        <li><b>A loop over all values</b> is fine only if it recurses just when the value is low or high.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Try your own n</h2>
+      <div class="try">
+        <label for="nin">n =</label>
+        <input id="nin" type="number" min="1" max="6" value="4">
+        <button id="go">Run</button>
+        <span class="err" id="err"></span>
+        <label class="cb"><input type="checkbox" id="bug"> Remove the low == high line (the 8/10 bug)</label>
+        <span class="hint">1 to 6. n = 6 is the exam’s size: 32 permutations and a few hundred steps, so use the jump buttons.</span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const CODE=[
+ {t:'void printExtreme(int* perm, int n,',p:''},
+ {t:'        int low, int high, int k) {',p:''},
+ {t:'  if (low > high) {',p:''},
+ {t:'    printPerm(perm, n);',p:''},
+ {t:'    return;',p:''},
+ {t:'  }',p:''},
+ {t:'  perm[k] = low;',p:'2'},
+ {t:'  printExtreme(perm, n, low+1, high, k+1);',p:'2'},
+ {t:'  if (low == high) return;',p:'2'},
+ {t:'  perm[k] = high;',p:'2'},
+ {t:'  printExtreme(perm, n, low, high-1, k+1);',p:'2'},
+ {t:'}',p:''}
+];
+
+function build(n,bug){
+  const perm=new Array(n).fill(null),S=[],stack=[],outs=[];let pc=0,firstEq=true;
+  const snap=o=>S.push(Object.assign({n,bug,perm:perm.slice(),stack:stack.map(f=>({...f})),outs:outs.map(x=>({...x})),lines:[]},o));
+  function rec(low,high,k,path){
+    stack.push({low,high,k,note:''});const f=stack[stack.length-1];
+    const fr=`low=${low}, high=${high}, k=${k}`;
+    if(low>high){
+      const p=perm.slice(0,n).join(', ');pc++;
+      const dup=outs.some(o=>o.p===p);
+      outs.push({p,path:path.join(''),dup});
+      snap({lines:[2,3,4],low,high,k,newOut:true,tag:pc<=12||dup?(dup&&!outs.slice(0,-1).some(o=>o.dup)?'First duplicate':`Perm ${pc}`):null,
+        title:`${fr}: low > high, print [${p}]`,
+        what:dup?`Every value is placed, so it prints, but [${p}] was already printed. That is the duplicate the missing line causes.`:
+          `Every value 0 to ${n-1} is placed (choices ${path.join(' ')}), so printPerm prints it and this call returns.`,
+        rule:'<b>Rule:</b> base case: low > high means the unplaced range is empty, so the permutation is complete.'});
+      stack.pop();return;
+    }
+    perm[k]=low;f.note='after low branch';
+    snap({lines:[6,7],low,high,k,slot:k,side:'l',tag:S.length===0?'Start':null,
+      title:`${fr}: perm[${k}] = ${low} (low), recurse`,
+      what:`Option 1 for slot ${k}: the smallest unplaced value, ${low}. Recurse with low+1 = ${low+1}, same high, next slot k+1 = ${k+1}.`,
+      rule:'<b>Rule:</b> placing low uses it up, so the next call starts at low+1.'});
+    rec(low+1,high,k+1,path.concat('L'));
+    f.note='';
+    if(low===high&&!bug){
+      snap({lines:[8],low,high,k,slot:k,tag:firstEq?'low == high':null,
+        title:`${fr}: low == high, return`,
+        what:`Only one value (${low}) was left, so “high” is the same number as “low”. That permutation was already printed by the low branch; return to avoid printing it twice.`,
+        rule:'<b>Rule:</b> when low == high there is one choice, not two.'});
+      firstEq=false;stack.pop();return;
+    }
+    if(low===high&&bug){
+      snap({lines:[9,10],low,high,k,slot:k,side:'h',bugNote:true,
+        title:`${fr}: no check, so perm[${k}] = ${high} again`,
+        what:`low == high here, but without the return the code tries “high” too. high is the same value ${high}, so the next call prints the same permutation again.`,
+        rule:'<b>Rule:</b> this is why the key gives 8/10 for always making both calls.'});
+    } else {
+      perm[k]=high;f.note='after high branch';
+      snap({lines:[9,10],low,high,k,slot:k,side:'h',
+        title:`${fr}: perm[${k}] = ${high} (high), recurse`,
+        what:`Option 2 for slot ${k}: the largest unplaced value, ${high}. Recurse with the same low, high−1 = ${high-1}, next slot k+1 = ${k+1}. perm[${k}] is overwritten; no need to undo.`,
+        rule:'<b>Rule:</b> placing high uses it up, so the next call ends at high−1.'});
+    }
+    perm[k]=high;
+    rec(low,high-1,k+1,path.concat('H'));
+    stack.pop();
+  }
+  rec(0,n-1,0,[]);
+  S.push(Object.assign({n,bug,perm:perm.slice(),stack:[],outs:outs.map(x=>({...x})),lines:[],done:true,tag:'Done',
+    title:`Done: ${outs.length} permutations printed`,
+    what:bug?`${outs.length} lines printed, but only ${new Set(outs.map(o=>o.p)).size} are different.`:
+      `Every slot except the last has 2 choices, so there are 2^(n−1) = ${Math.pow(2,n-1)} extreme permutations.`,
+    rule:'<b>Rule:</b> two recursive calls per level (low, high) with an early stop when only one value is left.'}));
+  return S;
+}
+
+function isExtreme(arr){let lo=0,hi=arr.length-1;for(const v of arr){if(v===lo)lo++;else if(v===hi)hi--;else return false;}return true;}
+
+let N=4,BUG=false,S=build(4,false),k=0;
+const $=id=>document.getElementById(id);
+function render(){
+  const s=S[k],top=s.stack[s.stack.length-1];
+  $('code').innerHTML=CODE.map((c,ix)=>`<div class="ln${s.lines.includes(ix)?' on':''}${s.bug&&ix===8?' cut':''}"><span class="t">${c.t.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span><span class="p">${c.p?'// '+c.p+' pts':''}</span></div>`).join('');
+  $('calls').innerHTML=s.stack.length?s.stack.map((f,i)=>`<div class="fr${i===s.stack.length-1?' top':''}">printExtreme(low=${f.low}, high=${f.high}, k=${f.k})${f.note&&i<s.stack.length-1?'  '+f.note:''}</div>`).join(''):'<div class="fr">no calls running</div>';
+  const kk=top?top.k:s.n;
+  $('arr').innerHTML=s.perm.map((v,i)=>{
+    let c='bx';
+    if(v===null)c+='';else if(i>=kk&&!(s.slot===i))c+=' stale';
+    if(s.slot===i){c+=' now '+(s.side==='h'?'hi':s.side==='l'?'lo':'');}
+    if(i===kk&&s.slot!==i&&top)c+=' kslot';
+    return `<div class="cell"><span class="ix">${i===kk&&top?'k='+i:i}</span><span class="${c}">${v===null?'':v}</span></div>`;
+  }).join('');
+  let pool='';
+  for(let v=0;v<s.n;v++){
+    const inR=top&&v>=s.low&&v<=s.high;
+    const tg=top&&s.low<=s.high?(v===s.low&&v===s.high?'<span class="tg l">low=high</span>':v===s.low?'<span class="tg l">low</span>':v===s.high?'<span class="tg h">high</span>':'<span class="tg"></span>'):'<span class="tg"></span>';
+    let c='n';if(!inR)c+=' used';else if(v===s.low&&s.side==='l')c+=' l';else if(v===s.high&&s.side==='h')c+=' h';
+    pool+=`<div class="pv">${tg}<span class="${c}">${v}</span></div>`;
+  }
+  $('pool').innerHTML=pool;
+  $('outlab').textContent=`Printed (${s.outs.length})`;
+  $('outs').innerHTML=s.outs.length?s.outs.map((o,i)=>`<div class="o${o.dup?' dup':''}${s.newOut&&i===s.outs.length-1?' new':''}"><span>[${o.p}]</span><span class="path">${o.path}${o.dup?' dup':''}</span></div>`).join(''):'<span class="empty">nothing yet</span>';
+  const ob=$('outs').lastElementChild;if(ob&&s.newOut)ob.scrollIntoView({block:'nearest'});
+  $('count').textContent=`Step ${k+1} of ${S.length}`;
+  $('title').textContent=s.title;$('what').textContent=s.what;$('rule').innerHTML=s.rule;
+  const ck=$('check');
+  if(s.done){
+    const ps=s.outs.map(o=>o.p),uniq=new Set(ps).size,allExt=s.outs.every(o=>isExtreme(o.p.split(', ').map(Number)));
+    const good=!s.bug&&uniq===ps.length&&ps.length===Math.pow(2,s.n-1)&&allExt;
+    let msg=good?`All ${ps.length} = 2^${s.n-1} outputs are extreme and distinct.`:`${ps.length} printed, ${uniq} distinct: duplicates, so this version loses points.`;
+    if(good&&s.n===6)msg+=ps.includes('0, 5, 1, 2, 3, 4')&&!ps.includes('0, 5, 2, 4, 1, 3')?' [0, 5, 1, 2, 3, 4] from the question is printed; [0, 5, 2, 4, 1, 3] is not.':'';
+    ck.className='check '+(good?'ok':'bad');ck.textContent=msg;ck.style.display='block';
+  } else ck.style.display='none';
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('bar').style.width=(k/(S.length-1)*100)+'%';
+  $('jumps').innerHTML=S.map((x,ix)=>x.tag?`<button data-k="${ix}" class="${ix===k?'cur':''}">${x.tag}</button>`:'').join('');
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.k;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+function run(){
+  const v=parseInt($('nin').value,10);
+  if(!(v>=1&&v<=6)){$('err').textContent='Pick n from 1 to 6.';return;}
+  $('err').textContent='';N=v;BUG=$('bug').checked;S=build(N,BUG);k=0;render();
+}
+$('go').onclick=run;$('bug').onchange=run;
+$('nin').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
+render();
+</script>
+</body>
+</html>

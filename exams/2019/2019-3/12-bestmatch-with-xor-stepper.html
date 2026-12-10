@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bestMatch with XOR — Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#d9d6cc;
+    --accent:#2f5bd3; --accentSoft:#e3eafc; --hl:#ffe58a; --warn:#d9822b; --bad:#c8372d;
+    --badSoft:#f8d9d6; --good:#2e8b57; --goodSoft:#d7f0e0; --codebg:#f1efe8; --activeLine:#fff1b8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#232326; --ink:#ecebe6; --muted:#a19f97; --line:#3a3a3e;
+      --accent:#7d9cff; --accentSoft:#2a3354; --hl:#7a6420; --warn:#e79a4c; --bad:#ff6b5e;
+      --badSoft:#4a2421; --good:#5fc48a; --goodSoft:#1f3d2b; --codebg:#1e1e21; --activeLine:#4a3f17;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:16px 12px 40px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;margin-left:auto}
+  .jumps{display:flex;flex-wrap:wrap;gap:6px}
+  .jumps button{font-size:12px;padding:4px 8px}
+  .jumps button.on{background:var(--accentSoft);border-color:var(--accent)}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .idea{font-size:14px;margin:0;padding-left:18px}
+  .idea li{margin:2px 0}
+  code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--codebg);padding:0 4px;border-radius:4px}
+  pre.code{margin:0;background:var(--codebg);border-radius:8px;padding:6px 0;overflow-x:auto;
+    font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .ln{display:flex;padding:0 8px;white-space:pre}
+  .ln .n{color:var(--muted);width:22px;flex:none;user-select:none}
+  .ln .t{flex:1}
+  .ln .p{flex:none;font-size:10.5px;font-weight:700;color:#fff;background:var(--bad);border-radius:8px;min-width:16px;
+    text-align:center;margin:2px 0 2px 6px;line-height:15px;height:15px}
+  .ln .p:empty{background:none}
+  .ln.on{background:var(--activeLine)}
+  .explain{font-size:15px;min-height:66px}
+  .explain b{color:var(--accent)}
+  .explain .calc{font:700 14px ui-monospace,Menlo,Consolas,monospace;background:var(--codebg);padding:1px 5px;border-radius:5px}
+  .explain .pt{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
+  .explain .ok{color:var(--good);font-weight:700}
+  .explain .no{color:var(--bad);font-weight:700}
+  /* bit rows */
+  .bits{display:grid;grid-template-columns:62px 1fr;row-gap:4px;align-items:center}
+  .rl{font:600 12px ui-monospace,Menlo,monospace;color:var(--muted);text-align:right;padding-right:6px}
+  .row{display:grid;grid-template-columns:repeat(20,1fr);gap:1px}
+  .row.q div{font:9.5px ui-monospace,Menlo,monospace;color:var(--muted);text-align:center;height:13px}
+  .b{height:24px;display:flex;align-items:center;justify-content:center;font:700 13px ui-monospace,Menlo,monospace;
+    border:1px solid var(--line);background:var(--codebg);border-radius:3px}
+  .b.one{background:var(--accentSoft);border-color:var(--accent);color:var(--accent)}
+  .b.diff{background:var(--badSoft);border-color:var(--bad);color:var(--bad)}
+  .b.same{color:var(--muted)}
+  .b.g{margin-left:3px}
+  .b.cnt{outline:2px solid var(--bad);outline-offset:-1px}
+  .dec{font:12px ui-monospace,Menlo,monospace;color:var(--muted);grid-column:2;margin:-2px 0 2px}
+  .vars{display:flex;flex-wrap:wrap;gap:6px;font:13px ui-monospace,Menlo,Consolas,monospace;margin-top:10px}
+  .var{border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--codebg)}
+  .var.ch{border-color:var(--accent);background:var(--accentSoft);font-weight:700}
+  table.t{width:100%;border-collapse:collapse;font:13px ui-monospace,Menlo,Consolas,monospace}
+  table.t th{font:600 11.5px -apple-system,sans-serif;color:var(--muted);text-align:left;padding:3px 6px;border-bottom:1px solid var(--line)}
+  table.t td{padding:3px 6px;border-bottom:1px solid var(--line)}
+  table.t tr.cur td{background:var(--hl)}
+  table.t tr.best td:last-child{color:var(--good);font-weight:700}
+  input[type=text]{width:100%;font:13px ui-monospace,Menlo,Consolas,monospace;padding:7px 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--codebg);color:var(--ink)}
+  .form{display:grid;grid-template-columns:110px 1fr;gap:8px}
+  .form label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>bestMatch — XOR + count</h1>
+  <p class="sub">FE Fall 2019, Algorithms &amp; Analysis Part B, Q3 (ALG, 10 pts) · 20 yes/no answers packed into bits 0–19 (question k ↔ bit k−1)</p>
+
+  <div class="card">
+    <div class="label">The idea</div>
+    <ul class="idea">
+      <li><code>client ^ matches[i]</code> has a <b>1 exactly where the two answers differ</b>.</li>
+      <li><code>count(…)</code> counts those 1s = number of disagreements.</li>
+      <li><code>20 − disagreements</code> = answers in common. Keep the index with the biggest one.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="label">Jump to exam checkpoint</div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="play">▶ Play</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Exam answer (red = rubric points, 10 total)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="explain" id="explain"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Bits (left = question 20, right = question 1)</div>
+    <div class="bits" id="bits"></div>
+    <div class="vars" id="vars"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">All matches</div>
+    <table class="t" id="tbl"></table>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="form">
+      <label>client<input type="text" id="cl" spellcheck="false"></label>
+      <label>matches<input type="text" id="ms" spellcheck="false"></label>
+    </div>
+    <div class="hint">Decimal (<code>13</code>) or binary with a <code>b</code> suffix (<code>1101b</code>). Values 0 to 1048575 (2²⁰−1). Up to 8 matches, separated by spaces.</div>
+    <div class="controls"><button id="load" class="primary">Load</button><button id="reset">Example</button></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "int bestMatch(int client, int* matches,",
+  "              int length) {",
+  "  int res = 0, best = -1, i;",
+  "  for (i=0; i<length; i++) {",
+  "    int tmp = 20-count(client^matches[i]);",
+  "    if (tmp > best) {",
+  "      best = tmp;",
+  "      res = i;",
+  "    }",
+  "  }",
+  "  return res;",
+  "}"
+];
+const PTS = {3:"1",4:"1",5:"5",6:"2",11:"1"};
+const DEF_C = "13", DEF_M = "6 1048575 12 29 0";
+let C, M, steps, cur = 0, timer = null;
+
+const pop = x => { let c = 0; for (let i = 0; i < 32; i++) if (x & (1 << i)) c++; return c; };
+const bin = x => x.toString(2).padStart(20, "0");
+function parseNum(t){
+  t = t.trim();
+  let v;
+  if (/^[01]+b$/i.test(t)) v = parseInt(t.slice(0,-1), 2);
+  else if (/^0b[01]+$/i.test(t)) v = parseInt(t.slice(2), 2);
+  else if (/^\d+$/.test(t)) v = +t;
+  else throw `Can't read "${t}".`;
+  if (v < 0 || v > 1048575) throw `${t} is outside 0 … 1048575.`;
+  return v;
+}
+
+function build(c, ms){
+  const out = [], seen = {};
+  let res = 0, best = -1, i = null;
+  const snap = (line, text, o={}) => {
+    let tag = o.tag || null; if (tag && seen[tag]) tag = null; if (tag) seen[tag] = 1;
+    out.push({line:[].concat(line), text, res, best, i, show:o.show ?? null, xor:o.xor||false, cnt:o.cnt||false, tmp:o.tmp ?? null, changed:o.changed||[], tag});
+  };
+  snap(3, `<b>res = 0, best = −1</b>. best starts below any real score (scores are 0–20), so the first match always becomes the current best.<span class="pt">1 pt</span>`, {tag:"init", changed:["res","best"]});
+  for (i = 0; i < ms.length; i++){
+    snap(4, `<b>i = ${i}</b> &lt; ${ms.length} → look at matches[${i}] = ${ms[i]}.${i === 0 ? '<span class="pt">1 pt</span>' : ""}`, {show:i, tag:"loop", changed:["i"]});
+    const x = c ^ ms[i], d = pop(x), tmp = 20 - d;
+    snap(5, `<b>client ^ matches[${i}]</b>: XOR gives 1 where the bits are different, 0 where they're the same. Red = a question they answered differently. <span class="calc">${c} ^ ${ms[i]} = ${x}</span>.<span class="pt">3 pts</span>`, {show:i, xor:true, tag:"xor"});
+    snap(5, `<b>count(${x})</b> = ${d} — ${d} disagreement${d===1?"":"s"}. So <b>tmp = 20 − ${d} = ${tmp}</b> answers in common.<span class="pt">2 pts</span>`, {show:i, xor:true, cnt:true, tmp, tag:"count", changed:["tmp"]});
+    if (tmp > best){
+      const old = best; best = tmp; res = i;
+      snap([6,7,8], `<span class="calc">${tmp} &gt; ${old}</span> → <span class="ok">new best!</span> best = ${tmp}, res = ${i}.<span class="pt">2 pts</span>`, {show:i, xor:true, cnt:true, tmp, tag:"update", changed:["best","res"]});
+    } else {
+      snap(6, `<span class="calc">${tmp} &gt; ${best}</span> is false${tmp === best ? ` — a <b>tie</b>. Because the test is <code>&gt;</code> (not <code>&gt;=</code>) the earlier index ${res} stays. The question says any best index is fine.` : ""} → <span class="no">keep res = ${res}</span>.`, {show:i, xor:true, cnt:true, tmp, tag: tmp === best ? "tie" : "keep"});
+    }
+  }
+  snap(4, `i = ${ms.length} is not &lt; ${ms.length} → the loop ends.`, {});
+  snap(11, `<b>return res</b> = ${res}. matches[${res}] = ${ms[res]} shares <b>${best}</b> of 20 answers with the client.<span class="pt">1 pt</span>`, {show:res, xor:true, tmp:best, tag:"ret"});
+  return out;
+}
+
+function bitRow(v, cls){
+  const s = bin(v);
+  return s.split("").map((ch, j) => `<div class="b${cls(ch, 19-j)}${j && j % 4 === 0 ? " g" : ""}">${ch}</div>`).join("");
+}
+function render(){
+  const s = steps[cur];
+  document.getElementById("code").innerHTML = CODE.map((t,i) => `<div class="ln${s.line.includes(i+1)?" on":""}"><span class="n">${i+1}</span><span class="t">${t.replace(/</g,"&lt;")}</span><span class="p">${PTS[i+1]||""}</span></div>`).join("");
+  document.getElementById("explain").innerHTML = s.text;
+
+  let h = `<div></div><div class="row q">${Array.from({length:20}, (_, j) => { const q = 20 - j; return `<div${j && j % 4 === 0 ? ' style="margin-left:3px"' : ""}>${q % 4 === 0 || q === 1 ? q : ""}</div>`; }).join("")}</div>`;
+  h += `<div class="rl">client</div><div class="row">${bitRow(C, ch => ch === "1" ? " one" : "")}</div><div class="dec">= ${C}</div>`;
+  if (s.show !== null){
+    const m = M[s.show], x = C ^ m;
+    h += `<div class="rl">m[${s.show}]</div><div class="row">${bitRow(m, ch => ch === "1" ? " one" : "")}</div><div class="dec">= ${m}</div>`;
+    if (s.xor) h += `<div class="rl">XOR</div><div class="row">${bitRow(x, ch => ch === "1" ? " diff" + (s.cnt ? " cnt" : "") : " same")}</div><div class="dec">= ${x}${s.cnt ? ` → count = ${pop(x)} → 20 − ${pop(x)} = ${20 - pop(x)}` : ""}</div>`;
+  }
+  document.getElementById("bits").innerHTML = h;
+  const V = [["i", s.i === null ? "?" : s.i], ["tmp", s.tmp === null ? "?" : s.tmp], ["best", s.best], ["res", s.res]];
+  document.getElementById("vars").innerHTML = V.map(([k,v]) => `<span class="var${s.changed.includes(k)?" ch":""}">${k} = ${v}</span>`).join("");
+
+  // table: reveal scores only up to the current i
+  const doneUpTo = s.tag === "ret" || cur === steps.length - 1 ? M.length - 1 : (s.cnt ? s.show : (s.show ?? -1) - 1);
+  let t = `<tr><th>i</th><th>matches[i]</th><th>differ</th><th>in common</th></tr>`;
+  M.forEach((m, i) => {
+    const known = i <= doneUpTo, d = pop(C ^ m);
+    const cls = (s.show === i && s.tag !== "ret" ? "cur" : "") + (known && i === s.res && s.best === 20 - d ? " best" : "");
+    t += `<tr class="${cls}"><td>${i}</td><td>${m}</td><td>${known ? d : "?"}</td><td>${known ? 20 - d + (i === s.res && s.best === 20 - d ? " ★" : "") : "?"}</td></tr>`;
+  });
+  document.getElementById("tbl").innerHTML = t;
+
+  document.getElementById("count").textContent = `step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("first").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("on", s.tag === b.dataset.tag));
+}
+function buildJumps(){
+  const list = [["init","init"],["loop","for loop"],["xor","XOR"],["count","count()"],["update","new best"],["tie","tie"],["keep","not better"],["ret","return"]];
+  const j = document.getElementById("jumps"); j.innerHTML = "";
+  for (const [tag, label] of list){
+    const idx = steps.findIndex(s => s.tag === tag);
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.tag = tag; b.disabled = idx === -1;
+    if (idx === -1) b.title = "Doesn't happen with this input";
+    b.onclick = () => { stop(); cur = idx; render(); };
+    j.appendChild(b);
+  }
+}
+function load(cs, msStr){
+  const c = parseNum(cs);
+  const toks = msStr.trim().split(/[\s,]+/).filter(Boolean);
+  if (!toks.length) throw "Give at least one match.";
+  if (toks.length > 8) throw "Use at most 8 matches.";
+  C = c; M = toks.map(parseNum);
+  steps = build(C, M); cur = 0; buildJumps(); render();
+}
+function stop(){ if (timer){ clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; } }
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+document.getElementById("next").onclick = () => { stop(); go(1); };
+document.getElementById("back").onclick = () => { stop(); go(-1); };
+document.getElementById("first").onclick = () => { stop(); cur = 0; render(); };
+document.getElementById("play").onclick = () => {
+  if (timer){ stop(); return; }
+  if (cur === steps.length-1) cur = 0;
+  document.getElementById("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (cur >= steps.length-1){ stop(); return; } go(1); }, 1100);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight"){ stop(); go(1); }
+  if (e.key === "ArrowLeft"){ stop(); go(-1); }
+});
+const cl = document.getElementById("cl"), ms = document.getElementById("ms");
+const doLoad = () => { stop(); try { load(cl.value, ms.value); document.getElementById("err").textContent = ""; } catch(e){ document.getElementById("err").textContent = e; } };
+document.getElementById("load").onclick = doLoad;
+[cl, ms].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") doLoad(); }));
+document.getElementById("reset").onclick = () => { cl.value = DEF_C; ms.value = DEF_M; doLoad(); };
+cl.value = DEF_C; ms.value = DEF_M; doLoad();
+</script>
+</body>
+</html>

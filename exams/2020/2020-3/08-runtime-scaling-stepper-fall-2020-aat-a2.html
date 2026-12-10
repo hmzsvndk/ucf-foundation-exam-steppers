@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime Scaling Stepper (Fall 2020 AAT A2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: explanation, the worked solution written line by line like exam paper, the T(n) curve; step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --known:#2a7a3b; --unknown:#b0331f; --good:#2a7a3b; --bad:#c0352b;
+  --hl:#fff1bd; --cellbg:#ffffff; --codebg:#f8f9fb; --paper:#fffdf7;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --math:"IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --known:#72cf86; --unknown:#ff8a72; --good:#72cf86; --bad:#ff7b6f;
+    --hl:#3b3416; --cellbg:#1d2631; --codebg:#131a22; --paper:#161d26;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --known:#72cf86; --unknown:#ff8a72; --good:#72cf86; --bad:#ff7b6f;
+  --hl:#3b3416; --cellbg:#1d2631; --codebg:#131a22; --paper:#161d26;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:680px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.ink{border-color:var(--ink);color:var(--ink)}
+
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.jumps button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+.board{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;overflow-x:auto}
+.mline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:3px 8px;border-radius:6px;font-family:var(--math);font-size:17px;white-space:nowrap}
+.mline.new{background:var(--hl)}
+.mline.note{font-family:var(--body);font-size:13px;color:var(--muted);white-space:normal}
+.mline .pt{font-family:var(--body);font-size:11px;font-weight:700;padding:0 7px;border-radius:999px;border:1px solid var(--good);color:var(--good)}
+.mline .ans{border-bottom:2px solid var(--ink);font-weight:600}
+.kn{color:var(--known);font-weight:600}
+.un{color:var(--unknown);font-weight:600}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.9em;line-height:1.15;margin:0 2px}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.frac>span:last-child{padding:0 3px}
+.sq{white-space:nowrap}
+.sq .rad{border-top:1px solid currentColor;padding:0 2px}
+.score{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:6px}
+.score b{color:var(--ink)}
+
+.chartbox{overflow-x:auto}
+.chartbox svg{display:block;margin:0 auto;max-width:100%;height:auto}
+
+.try form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}
+.try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.try input,.try select{font:inherit;font-family:var(--mono);font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;min-height:1em}
+
+.answer ul{margin:6px 0 0;padding-left:20px}
+.answer li{margin:4px 0}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:680px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>O(√n) lookup: 8,000,000 items take 10 ms. How many take 40 ms?</h1>
+    <p class="sub">Fall 2020 Algorithms Part A Q2 · Analysis (10 pts). The work below is written one line at a time, like the key. Use Next/Back or the arrow keys.</p>
+  </div>
+
+  <div>
+    <p class="rowlabel">Jump to a graded step</p>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div>
+    <div class="board" id="board" aria-label="Worked solution"></div>
+    <div class="score"><span><span class="kn">green</span> = known, <span class="un">red</span> = unknown</span><span>Points so far: <b id="pts">0</b> / <span id="ptsMax">10</span></span></div>
+  </div>
+
+  <div class="card">
+    <p class="rowlabel">T(n) = c · f(n)</p>
+    <div class="chartbox" id="chart"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own numbers</h2>
+    <form id="tryForm">
+      <label for="fSel">Runtime
+        <select id="fSel">
+          <option value="sqrt" selected>O(√n)</option>
+          <option value="n">O(n)</option>
+          <option value="n2">O(n²)</option>
+          <option value="n3">O(n³)</option>
+        </select>
+      </label>
+      <label for="n1In">Known n<input id="n1In" value="8000000" inputmode="numeric" autocomplete="off"></label>
+      <label for="t1In">Its time (ms)<input id="t1In" value="10" inputmode="decimal" autocomplete="off"></label>
+      <label for="t2In">New time (ms)<input id="t2In" value="40" inputmode="decimal" autocomplete="off"></label>
+      <button class="btn" type="submit">Solve</button>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+
+  <div class="card answer">
+    <h2>What to write</h2>
+    <ul>
+      <li><b>Find c (4 pts):</b> 10 = c√8,000,000 = c · 2000√2, so c = 1 / (200√2) ms.</li>
+      <li><b>Set up a variable (2 pts):</b> let m be the new number of items.</li>
+      <li><b>Plug in 40 ms (1 pt):</b> 40 = √m / (200√2), so √m = 8000√2.</li>
+      <li><b>Square both sides (2 pts):</b> m = 64,000,000 × 2.</li>
+      <li><b>Answer (1 pt): 128,000,000 items.</b></li>
+      <li>Check: the time went up 4×, and n sits under a square root, so n goes up 4² = 16×. 8,000,000 × 16 = 128,000,000.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var cfg = {f:"sqrt", n1:8000000, t1:10, t2:40, exam:true};
+  var steps = [], cur = 0;
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function fmt(x){
+    if (!isFinite(x)) return "∞";
+    var a = Math.abs(x);
+    if (a >= 1e15 || (a > 0 && a < 1e-6)) return x.toExponential(4);
+    if (a >= 1000) return Math.round(x).toLocaleString("en-US");
+    return (+x.toPrecision(6)).toString();
+  }
+  var F = {
+    sqrt:{name:"√n", f:Math.sqrt, of:function(v){ return '<span class="sq">√<span class="rad">' + v + '</span></span>'; }, inv:function(y){ return y*y; }},
+    n:{name:"n", f:function(x){ return x; }, of:function(v){ return v; }, inv:function(y){ return y; }},
+    n2:{name:"n²", f:function(x){ return x*x; }, of:function(v){ return '(' + v + ')²'; }, inv:function(y){ return Math.sqrt(y); }},
+    n3:{name:"n³", f:function(x){ return x*x*x; }, of:function(v){ return '(' + v + ')³'; }, inv:function(y){ return Math.cbrt(y); }}
+  };
+  function frac(a, b){ return '<span class="frac"><span>' + a + '</span><span>' + b + '</span></span>'; }
+  var K = function(s){ return '<span class="kn">' + s + '</span>'; };
+  var U = function(s){ return '<span class="un">' + s + '</span>'; };
+
+  function buildExam(){
+    var S = [];
+    S.push({title:"Write the run time as an equation",
+      text:"Big-O drops the constant, but the real time is that function times some constant c. So time = c√n. Two unknowns in total: c now, the new n later.",
+      lines:[{h:"T(n) = " + U("c") + ' <span class="sq">√<span class="rad">n</span></span>'}], cp:"model"});
+    S.push({title:"Plug in the data set you know",
+      text:"8,000,000 items took 10 ms, so put those in for n and T. The only unknown left is c.",
+      lines:[{h:K("10") + " = " + U("c") + ' <span class="sq">√<span class="rad">' + K("8,000,000") + '</span></span>'}]});
+    S.push({title:"Simplify √8,000,000 = 2000√2",
+      text:"8,000,000 = 4,000,000 × 2, and √4,000,000 = 2000. Keeping the √2 exact makes the squaring at the end clean.",
+      lines:[{h:K("10") + " = " + U("c") + " · 2000√2"}]});
+    S.push({title:"Solve for c",
+      text:"Divide both sides by 2000√2. c ≈ 0.003536 ms, the time per unit of √n. This is the 4-point step.",
+      lines:[{h:U("c") + " = " + frac("10", "2000√2") + " = " + frac("1", "200√2") + " ms", pt:4}], pts:4, cp:"c"});
+    S.push({title:"Name the unknown: let m = items in the new data set",
+      text:"Setting up a variable for what you're solving for is its own 2 points. Write it down explicitly.",
+      lines:[{h:"Let " + U("m") + " = number of items that take 40 ms", pt:2}], pts:2, cp:"m"});
+    S.push({title:"Plug in 40 ms",
+      text:"Same equation, now with the c you found, T = 40 and n = m.",
+      lines:[{h:K("40") + " = " + frac("1", "200√2") + ' <span class="sq">√<span class="rad">' + U("m") + '</span></span>', pt:1}], pts:1, cp:"plug"});
+    S.push({title:"Get √m alone",
+      text:"Multiply both sides by 200√2.",
+      lines:[{h:"40 × 200 × √2 = " + '<span class="sq">√<span class="rad">' + U("m") + '</span></span>'}, {h:"8000√2 = " + '<span class="sq">√<span class="rad">' + U("m") + '</span></span>'}]});
+    S.push({title:"Square both sides",
+      text:"(8000√2)² = 8000² × (√2)² = 64,000,000 × 2. The √2 squares away to a clean 2.",
+      lines:[{h:"40² · 200² · 2 = " + U("m"), pt:2}, {h:"1600 · 40,000 · 2 = " + U("m")}], pts:2, cp:"square"});
+    S.push({title:"Answer: 128,000,000 items",
+      text:"Write the final number clearly and underline it. It is worth 1 point.",
+      lines:[{h:'<span class="ans">128,000,000</span> = ' + U("m"), pt:1}], pts:1, cp:"answer", showM:true});
+    S.push({title:"Check it with the ratio shortcut",
+      text:"Time went from 10 to 40 ms: 4 times as long. Time grows like √n, so n has to grow 4² = 16 times. 8,000,000 × 16 = 128,000,000. Same answer. Use this to check, and still show the c work for the points.",
+      lines:[{h:frac("40", "10") + " = 4 = " + '<span class="sq">√<span class="rad">' + frac("m", "8,000,000") + '</span></span> ⇒ ' + frac("m", "8,000,000") + " = 16"}], cp:"check", showM:true});
+    return S;
+  }
+
+  function buildCustom(){
+    var S = [], g = F[cfg.f];
+    var fn1 = g.f(cfg.n1), c = cfg.t1 / fn1, m = g.inv(cfg.t2 / c), ratio = cfg.t2 / cfg.t1;
+    var undo = {sqrt:"Square both sides", n:"Nothing to undo", n2:"Take the square root of both sides", n3:"Take the cube root of both sides"}[cfg.f];
+    S.push({title:"Write the run time as an equation", text:"time = c · " + g.name + ". Find c from the known data set first.",
+      lines:[{h:"T(n) = " + U("c") + " · " + g.of("n")}], cp:"model"});
+    S.push({title:"Plug in the known data set", text:fmt(cfg.n1) + " items took " + fmt(cfg.t1) + " ms.",
+      lines:[{h:K(fmt(cfg.t1)) + " = " + U("c") + " · " + g.of(K(fmt(cfg.n1)))}, {h:K(fmt(cfg.t1)) + " = " + U("c") + " · " + fmt(fn1)}]});
+    S.push({title:"Solve for c", text:"Divide both sides by " + fmt(fn1) + ".",
+      lines:[{h:U("c") + " = " + frac(fmt(cfg.t1), fmt(fn1)) + " ≈ " + fmt(c) + " ms"}], cp:"c"});
+    S.push({title:"Let m be the unknown size and plug in the new time", text:"Same equation with T = " + fmt(cfg.t2) + ".",
+      lines:[{h:"Let " + U("m") + " = items that take " + fmt(cfg.t2) + " ms"}, {h:K(fmt(cfg.t2)) + " = " + fmt(c) + " · " + g.of(U("m"))}], cp:"m"});
+    S.push({title:undo, text:"Divide by c, then undo the " + g.name + ".",
+      lines:[{h:g.of(U("m")) + " = " + frac(fmt(cfg.t2), fmt(c)) + " = " + fmt(cfg.t2 / c)}, {h:U("m") + " ≈ " + '<span class="ans">' + fmt(m) + '</span>'}], cp:"answer", showM:true});
+    var growth = {sqrt:"squared: " + fmt(ratio) + "² = " + fmt(ratio*ratio), n:"the same: " + fmt(ratio), n2:"square-rooted: √" + fmt(ratio) + " = " + fmt(Math.sqrt(ratio)), n3:"cube-rooted: ∛" + fmt(ratio) + " = " + fmt(Math.cbrt(ratio))}[cfg.f];
+    S.push({title:"Check with the ratio shortcut", text:"Time changed by a factor of " + fmt(ratio) + ". For " + g.name + ", the size factor is that ratio " + growth + ". " + fmt(cfg.n1) + " × " + fmt(m / cfg.n1) + " ≈ " + fmt(m) + ".",
+      lines:[{h:"size factor = " + fmt(m / cfg.n1)}], cp:"check", showM:true});
+    return {steps:S, m:m, c:c};
+  }
+
+  var solved = {m:128000000, c:1/(200*Math.SQRT2)};
+  function build(){
+    if (cfg.exam){ steps = buildExam(); solved = {m:128000000, c:10/Math.sqrt(8000000)}; }
+    else { var r = buildCustom(); steps = r.steps; solved = {m:r.m, c:r.c}; }
+    cur = 0;
+  }
+
+  function renderBoard(){
+    var h = "", pts = 0;
+    for (var i = 0; i <= cur; i++){
+      var s = steps[i];
+      if (s.pts) pts += s.pts;
+      s.lines.forEach(function(l){
+        h += '<div class="mline' + (i === cur ? ' new' : '') + '"><span>' + l.h + '</span>' + (l.pt ? '<span class="pt">+' + l.pt + '</span>' : '<span></span>') + '</div>';
+      });
+    }
+    $("board").innerHTML = h;
+    $("pts").textContent = cfg.exam ? pts : "–";
+    $("ptsMax").textContent = cfg.exam ? "10" : "–";
+  }
+
+  function renderChart(){
+    var s = steps[cur], g = F[cfg.f];
+    var W = 340, H = 210, L = 48, R = 14, T = 14, B = 34;
+    var showM = !!s.showM;
+    var xmax = Math.max(cfg.n1, showM ? solved.m : cfg.n1) * 1.12;
+    var ymax = Math.max(cfg.t1, showM ? cfg.t2 : cfg.t1) * 1.18;
+    if (!isFinite(xmax) || xmax <= 0) xmax = 1;
+    var X = function(v){ return L + v / xmax * (W - L - R); };
+    var Y = function(v){ return H - B - v / ymax * (H - T - B); };
+    var c = solved.c;
+    var d = "";
+    for (var i = 0; i <= 80; i++){
+      var nv = xmax * i / 80, tv = c * g.f(nv);
+      if (tv > ymax * 1.05){ break; }
+      d += (i ? "L" : "M") + X(nv).toFixed(1) + " " + Y(tv).toFixed(1) + " ";
+    }
+    var sv = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Run time curve">';
+    for (var k = 0; k <= 4; k++){
+      var yv = ymax * k / 4;
+      sv += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(yv) + '" y2="' + Y(yv) + '" stroke="var(--line)" stroke-width="1"/>';
+      sv += '<text x="' + (L - 6) + '" y="' + (Y(yv) + 4) + '" text-anchor="end" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif">' + fmt(yv) + '</text>';
+    }
+    sv += '<text x="' + (L - 6) + '" y="' + (T - 2) + '" text-anchor="end" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif">ms</text>';
+    sv += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="var(--muted)"/>';
+    sv += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif">items n</text>';
+    sv += '<path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="2.5"/>';
+    function pt(nv, tv, col, label, below){
+      var x = X(nv), y = Y(tv);
+      var s2 = '<line x1="' + x + '" x2="' + x + '" y1="' + y + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-dasharray="3 3"/>';
+      s2 += '<line x1="' + L + '" x2="' + x + '" y1="' + y + '" y2="' + y + '" stroke="' + col + '" stroke-dasharray="3 3"/>';
+      s2 += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="' + col + '"/>';
+      s2 += '<text x="' + x + '" y="' + (H - B + 14) + '" text-anchor="middle" font-size="10" font-weight="600" fill="' + col + '" font-family="IBM Plex Sans, sans-serif">' + label + '</text>';
+      return s2;
+    }
+    sv += pt(cfg.n1, cfg.t1, "var(--known)", fmt(cfg.n1));
+    if (showM) sv += pt(solved.m, cfg.t2, "var(--unknown)", "m = " + fmt(solved.m));
+    sv += '</svg>';
+    $("chart").innerHTML = sv;
+  }
+
+  function renderExplain(){
+    var s = steps[cur];
+    var pills = s.pts ? '<span class="pill good">+' + s.pts + (s.pts === 1 ? ' pt' : ' pts') + '</span>' : '';
+    $("explain").innerHTML = '<h2>' + esc(s.title) + '</h2><p>' + esc(s.text) + '</p>' + (pills ? '<div class="pills">' + pills + '</div>' : '');
+  }
+
+  var CPS = [["model","Equation"],["c","Find c · 4"],["m","Variable · 2"],["plug","Plug in · 1"],["square","Square · 2"],["answer","Answer · 1"],["check","Shortcut check"]];
+  function renderJumps(){
+    var curCp = null;
+    for (var i = cur; i >= 0; i--){ if (steps[i].cp){ curCp = steps[i].cp; break; } }
+    var have = {}; steps.forEach(function(s){ if (s.cp) have[s.cp] = true; });
+    $("jumps").innerHTML = CPS.filter(function(c){ return have[c[0]]; }).map(function(c){
+      var lab = cfg.exam ? c[1] : c[1].replace(/ · \d+$/, "");
+      return '<button type="button" data-cp="' + c[0] + '" class="' + (c[0] === curCp ? 'cur' : '') + '">' + lab + '</button>';
+    }).join("");
+  }
+
+  function render(){
+    renderExplain(); renderBoard(); renderChart(); renderJumps();
+    $("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    $("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+  }
+
+  $("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  $("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "SELECT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  $("jumps").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cp]"); if (!b) return;
+    for (var i = 0; i < steps.length; i++){ if (steps[i].cp === b.getAttribute("data-cp")){ cur = i; render(); return; } }
+  });
+  $("tryForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var f = $("fSel").value;
+    var n1 = Number($("n1In").value.replace(/[,_\s]/g, "")), t1 = Number($("t1In").value), t2 = Number($("t2In").value);
+    if (!(n1 > 0) || !isFinite(n1)){ $("err").textContent = "Known n has to be a positive number."; return; }
+    if (!(t1 > 0) || !(t2 > 0)){ $("err").textContent = "Both times have to be positive numbers."; return; }
+    $("err").textContent = "";
+    cfg = {f:f, n1:n1, t1:t1, t2:t2, exam: f === "sqrt" && n1 === 8000000 && t1 === 10 && t2 === 40};
+    build(); render();
+  });
+
+  build(); render();
+})();
+</script>
+</body>
+</html>

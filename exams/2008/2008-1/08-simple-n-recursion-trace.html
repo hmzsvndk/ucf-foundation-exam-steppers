@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simple(n) Recursion Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the exam's expanding red trace lines, with n's binary digits peeled off one per call
+   PICTURE: n written in binary; each call strips the last bit (n%2) and shifts the rest (n/2)
+   COLOUR and TYPE: white paper, blue-black ink, red pen for the trace and points; mono throughout the trace
+   LAYOUT: one narrow column: code, binary strip, trace lines, call stack, rule card, controls */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--ok:light-dark(#137a3f,#4fd18a);--hi:light-dark(#fff4d6,#2c2716);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:14px;box-shadow:0 8px 24px -16px #0004}
+pre{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--bg);font:14px/1.5 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;border-radius:4px;padding:0 4px;opacity:.5}pre span.on{opacity:1;background:var(--hi);font-weight:600}
+.bin{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.bits{display:flex;gap:3px}
+.bit{width:34px;height:40px;border:1.6px solid var(--ink);border-radius:6px;display:grid;place-items:center;font:700 17px "JetBrains Mono",monospace;background:var(--paper)}
+.bit.last{background:var(--hi);border:3px solid var(--red);color:var(--red)}
+.bit.gone{opacity:.25;border-style:dashed}
+.binlab{font-size:13px;color:var(--mute)}
+.binlab b{font:700 17px "JetBrains Mono",monospace;color:var(--ink)}
+.trace{border-top:1px solid var(--rule);padding-top:8px}
+.tl{display:flex;justify-content:space-between;gap:10px;font:600 15px/1.9 "JetBrains Mono",monospace;color:var(--red);padding:0 6px;border-radius:6px;overflow-x:auto;white-space:nowrap}
+.tl.now{background:var(--hi)}
+.tl small{font:13px "Atkinson Hyperlegible";flex:none}
+.tl.fin span{font-size:20px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.box{background:var(--paper);border-radius:12px;padding:10px 12px}
+.box h3{margin:0 0 6px;font-size:13px;color:var(--mute)}
+.stack div{font:14px/1.5 "JetBrains Mono",monospace;padding:2px 6px;border-radius:6px;white-space:nowrap;display:flex;justify-content:space-between;gap:8px}
+.stack div.top{background:var(--hi);font-weight:600}
+.stack em{font-style:normal;color:var(--ok)}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red);background:transparent}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px;margin:10px 0;max-width:220px}
+input{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.err{color:var(--red);font-size:14px}
+@media(max-width:600px){.split{grid-template-columns:minmax(0,1fr)}.bit{width:28px;height:36px;font-size:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Trace simple(113)</h1>
+  <p class="sub">FE Summer 2008 · Part B · Q2 (8 pts): 1 pt per trace line after the first.</p>
+
+  <div class="paper">
+    <pre id="code"></pre>
+    <div class="bin" id="bin"></div>
+    <div class="trace" id="trace"></div>
+  </div>
+
+  <div class="split">
+    <div class="box"><h3>Call stack (top = running now)</h3><div class="stack" id="stack"></div></div>
+    <div class="box"><h3>The two operators</h3>
+      <p class="mono" style="margin:0">n % 2 → 0 if even, 1 if odd</p>
+      <p class="mono" style="margin:4px 0 0">n / 2 → int division, drop the .5</p>
+      <p class="sub" style="margin:6px 0 0">In binary: n % 2 is the last bit, n / 2 deletes it.</p></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>Try your own n</summary>
+    <label>n (0 to 1,000,000)<input id="inN" type="number" min="0" max="1000000"></label>
+    <p class="err" id="err"></p>
+    <button id="reset">Reset to simple(113)</button>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE=[['','int simple(int n) {'],['b','  if (n < 2)  return n;'],['e','  else'],['e','    return n%2 + simple(n/2);'],['','}']];
+let N=113,steps=[],cur=0;
+
+function gen(n){
+  const ns=[n];while(ns[ns.length-1]>=2)ns.push(Math.floor(ns[ns.length-1]/2));
+  const L=ns.length,terms=ns.slice(0,-1).map(x=>x%2),base=ns[L-1],S=[];
+  const bitsOf=n.toString(2),total=terms.reduce((a,b)=>a+b,0)+base;
+  const line=k=>k===0?`simple(${n}) =`:k<L?`${terms.slice(0,k).join(' + ')} + simple(${ns[k]}) =`:`${[...terms,base].join(' + ')} =`;
+  const frames=k=>ns.slice(0,Math.min(k,L-1)+1).map((x,i)=>({n:x}));
+  for(let k=0;k<L;k++){const x=ns[k],isB=x<2;
+    S.push({k,lines:k+1,code:isB?'b':'e',frames:frames(k),pt:k>0,
+      t:isB?`simple(${x}): ${x} < 2 → return ${x}`:k===0?`Call simple(${x})`:`simple(${ns[k-1]}) calls simple(${x})`,
+      x:isB?`<p>Base case. No more calls: write the last term as <b>${x}</b>.</p>`
+        :`<p>${x} ≥ 2 → else branch.</p><p class="mono">${x} % 2 = <span class="r">${x%2}</span> (${x%2?'odd':'even'}) &nbsp;·&nbsp; ${x} / 2 = ${Math.floor(x/2)}${x%2?` (not ${x/2})`:''}</p><p>Write ${x%2} as a term, keep simple(${Math.floor(x/2)}) for the next line.</p>`});
+  }
+  if(L>1)S.push({k:L,lines:L+1,code:'',frames:[],pt:true,t:'Replace the last call with its value',x:`<p>simple(${base}) returned ${base}, so the line has no calls left, only numbers.</p>`});
+  S.push({k:L+1,lines:L+(L>1?2:1),fin:true,code:'',frames:[],pt:L>1,t:`Add them up: ${total}`,
+    x:`<p>Final value returned to main: <b class="r">${total}</b>.</p><p>Shortcut to check: the terms are ${n}'s binary digits read right to left. ${n} = <span class="mono">${bitsOf}</span>₂ has <b>${total}</b> one-bit${total===1?'':'s'}, so simple counts the 1s in binary.</p>`});
+  for(let k=L-2;k>=0;k--){let r=base;for(let i=L-2;i>=k;i--)r+=terms[i];
+    S.push({k:L+1,lines:L+(L>1?2:1),code:'e',bonus:true,frames:ns.slice(0,k+1).map((x,i)=>({n:x,ret:i===k?r:undefined})),
+      t:`(Unwinding) simple(${ns[k]}) returns ${terms[k]} + ${r-terms[k]} = ${r}`,x:`<p>Not needed for points: this is how the return values climb back up the stack, top first.</p>`});}
+  return {S,ns,terms,base,line,L};}
+
+let G;
+function render(){
+  const s=G.S[cur],{ns,line,L}=G,k=Math.min(s.k,L-1),x=ns[k];
+  $('code').innerHTML=CODE.map(([t,l])=>`<span class="${t&&t===s.code?'on':''}">${l.replace(/</g,'&lt;')}</span>`).join('');
+  const bits=N.toString(2),gone=Math.min(s.k,L-1),cut=bits.length-gone;
+  $('bin').innerHTML=`<div class="bits">${[...bits].map((b,i)=>`<div class="bit ${i>=cut?'gone':i===cut-1&&s.k<L?'last':''}">${b}</div>`).join('')}</div>
+    <div class="binlab">${N} in binary<br>${s.k<L?`current n = <b>${x}</b> = ${x.toString(2)}₂`:'all bits used'}</div>`;
+  const total=G.terms.reduce((a,b)=>a+b,0)+G.base;
+  const lines=[];for(let i=0;i<s.lines;i++){const fin=L>1?i===L+1:i===1;lines.push({txt:fin?String(total):line(i),pt:L>1?i>0:i>0,fin})}
+  $('trace').innerHTML=lines.map((l,i)=>`<div class="tl ${i===lines.length-1&&!s.bonus?'now':''} ${l.fin?'fin':''}"><span>${l.txt}</span><small>${l.pt?'(1 pt)':''}</small></div>`).join('');
+  $('stack').innerHTML=s.frames.length?s.frames.map((f,i)=>`<div class="${i===s.frames.length-1?'top':''}"><span>simple(${f.n})</span>${f.ret!==undefined?`<em>returns ${f.ret}</em>`:''}</div>`).join(''):'<div>(empty: back in main)</div>';
+  $('rule').innerHTML=`<h2>${s.t}</h2>${s.x}`;
+  $('back').disabled=cur===0;$('next').disabled=cur===G.S.length-1;
+  $('cnt').textContent=s.bonus?`Bonus step ${cur+1} of ${G.S.length}`:`Step ${cur+1} of ${G.S.length}`;
+  $('jumps').innerHTML=G.S.map((x,i)=>x.pt&&!x.bonus?`<button data-i="${i}" class="${i===cur?'on':''}">Line ${x.lines} (1 pt)</button>`:'').join('');}
+
+function setup(){const v=parseInt($('inN').value,10);
+  if(!Number.isInteger(v)||v<0||v>1000000){$('err').textContent='Pick a whole number from 0 to 1,000,000.';return}
+  $('err').textContent='';N=v;G=gen(N);cur=0;document.querySelector('h1').textContent=`Trace simple(${N})`;render();}
+
+const go=d=>{cur=Math.max(0,Math.min(G.S.length-1,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+$('inN').addEventListener('input',setup);
+$('reset').onclick=()=>{$('inN').value=113;setup()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+$('inN').value=113;setup();
+}
+</script>
+</body>
+</html>

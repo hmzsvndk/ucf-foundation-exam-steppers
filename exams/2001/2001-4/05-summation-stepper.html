@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Summation Stepper</title>
+<meta name="claude:search" content="An interactive step-through page for a Foundation Exam summation question: turn sums of a·i + b with bounds like 0 to N, 1 to 3N+4 or N to M into closed form, one line of work at a time, then check the formula against adding every term. Enter your own coefficients and bounds to get the closed form. Looks like an exam answer sheet with blue-ink work.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study aid, exam-sheet precise
+   IDEA: the exam's answer sheet, each line of algebra written in blue ink one at a time
+   PICTURE: the work panel with real sigma notation, plus a live check that adds every term
+   COLOUR and TYPE: paper white, ink black, exam blue, highlighter yellow, red for traps; Hanken Grotesk + IBM Plex Mono
+   LAYOUT: one narrow column (max 760px) so nothing gets cut off */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14161b);--ink:light-dark(#16181d,#e9eaee);--mute:light-dark(#6b7080,#8b91a0);--line:light-dark(#16181d,#c9ccd4);--blue:light-dark(#1d3fd0,#8aa6ff);--hl:light-dark(#fff1a6,#5a4d12);--red:light-dark(#c8262b,#ff7a7e);--soft:light-dark(#f3f4f7,#1e2128);--ok:light-dark(#127a3c,#5fd48d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,14px)}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:21px;margin:30px 0 8px;padding-top:18px;border-top:2px solid var(--line)}
+button,input{font:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}.ans{color:var(--blue);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.sub{color:var(--mute);margin:0 0 14px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{min-height:38px;font-size:14px;border-width:1px}
+.tabs button.on{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.work{border:1.5px solid var(--line);border-radius:8px;padding:12px 10px;font:17px/1.4 "IBM Plex Mono",monospace;overflow-x:auto}
+.work>div{padding:6px 8px;border-radius:4px;color:var(--blue);white-space:nowrap}
+.work>div.cur{background:var(--hl)}
+.work>div.ghost{visibility:hidden}
+.work>div.res{font-weight:600;font-size:19px}
+.sg{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 2px}
+.sg small{font-size:11px}.sg span{font-size:24px}
+sup{font-size:.65em}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px;align-items:center}
+.ctrl .count{margin-left:auto;color:var(--mute);font-size:14px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.jumps button{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
+.jumps button.on{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.why{background:var(--soft);border-left:4px solid var(--blue);padding:12px 14px;border-radius:0 8px 8px 0;min-height:70px}
+.why .t{font-weight:700;margin-bottom:2px}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--red);font-weight:700}
+</style>
+<h1>Question 5: closed-form summations</h1>
+<p class="sub">Section I‑A. One step = one line of work. Use ← → keys too.</p>
+<div class="tabs" id="tabs"><button data-t="a" class="on">a) 0 to N</button><button data-t="b">b) 1 to 3N+4</button><button data-t="c">c) N to M</button><button data-t="u">Your own</button></div>
+<div class="work" id="work"></div>
+<div class="ctrl">
+  <button id="bk">← Back</button>
+  <button id="nx" class="primary">Next →</button>
+  <span class="count" id="cnt"></span>
+</div>
+<div class="jumps" id="jj"></div>
+<div class="why" id="why" aria-live="polite"></div>
+
+<style>
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}
+.row label{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
+.row input{min-height:44px;width:96px;font-size:16px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:"IBM Plex Mono",monospace}
+.err{color:var(--red);font-size:14px;margin-top:6px;min-height:1.2em}
+.chk{margin-top:14px;border:1.5px solid var(--line);border-radius:8px;padding:12px 14px}
+.chk .terms{font:15px/1.5 "IBM Plex Mono",monospace;overflow-wrap:anywhere;margin-top:6px}
+.rule{margin:12px 0 0;padding:12px 14px;border:1.5px dashed var(--red);border-radius:8px}
+#own[hidden]{display:none}
+</style>
+<div id="own" hidden>
+  <h2>Your own sum of (a·i + b)</h2>
+  <div class="row">
+    <label>a<input id="ia" value="2"></label>
+    <label>b<input id="ib" value="5"></label>
+    <label>i from<input id="iL" value="2"></label>
+    <label>to<input id="iU" value="2N-1"></label>
+    <button id="go" class="primary">Load</button>
+  </div>
+  <p class="sub" style="margin-top:6px">Bounds can be a number or a·N + b / a·M + b, like 0, N, 3N+4, N-1, M.</p>
+  <div class="err" id="err"></div>
+</div>
+<div class="chk">
+  <b>Check by adding every term</b>
+  <div class="row" style="margin-top:6px">
+    <label>N<input id="cN" value="38"></label>
+    <label id="mLab">M<input id="cM" value="68"></label>
+  </div>
+  <div class="terms" id="terms"></div>
+</div>
+<div class="rule"><b>Two traps.</b> A sum starting at i = 0 has <b>N + 1</b> terms, so Σ1 = N + 1, not N. A sum from i = N to M is Σ<sub>1..M</sub> − Σ<sub>1..N−1</sub>: subtract up to <b>N − 1</b>, not N.</div>
+
+<style>
+.key ol{padding-left:22px;margin:0}.key li{margin-bottom:10px}
+</style>
+<section class="key">
+  <h2>What to write (checked against the key)</h2>
+  <ol type="a">
+    <li><span class="ans mono">2N² − 2</span>; at N = 38: <span class="ans mono">2886</span></li>
+    <li><span class="ans mono">27N² + 90N + 72</span></li>
+    <li><span class="ans mono">5/2 M² − 3/2 M − 5/2 N² + 13/2 N − 4</span>; at N = 40, M = 68: <span class="ans mono">7714</span>
+      <br><span class="no">Key typo:</span> the key's work plugs in M = 65 (giving 6721), but the question says M = 68. With M = 68 the answer is 7714. Adding every term confirms both numbers.</li>
+  </ol>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+/* --- tiny polynomial in N, M: {mono:coef}, mono like '', 'N', 'MN', 'NN' --- */
+const P=o=>{const r={};for(const k in o)if(Math.abs(o[k])>1e-12)r[k]=o[k];return r};
+const add=(p,q)=>{const r={...p};for(const k in q)r[k]=(r[k]||0)+q[k];return P(r)};
+const sc=(p,c)=>{const r={};for(const k in p)r[k]=p[k]*c;return P(r)};
+const sub=(p,q)=>add(p,sc(q,-1));
+const mul=(p,q)=>{const r={};for(const a in p)for(const b in q){const k=(a+b).split('').sort().join('');r[k]=(r[k]||0)+p[a]*q[b]}return P(r)};
+const cst=c=>P({'':c});
+const ev=(p,v)=>{let s=0;for(const k in p){let t=p[k];for(const ch of k)t*=v[ch];s+=t}return s};
+const isC=p=>Object.keys(p).every(k=>k==='');
+const cval=p=>p['']||0;
+const frac=x=>Number.isInteger(x)?String(x):Number.isInteger(2*x)?`${2*x}/2`:String(+x.toFixed(4));
+const mono=k=>k.replace(/(.)\1/g,'$1<sup>2</sup>');
+function show(p){
+  const ks=Object.keys(p).sort((a,b)=>(a==='')-(b==='')||a[0].localeCompare(b[0])||b.length-a.length);
+  if(!ks.length)return'0';
+  return ks.map((k,i)=>{const c=p[k],neg=c<0,a=Math.abs(c);let body=k===''?frac(a):(a===1?'':frac(a)+(Number.isInteger(a)?'':' '))+mono(k);
+    return(i===0?(neg?'−':''):(neg?' − ':' + '))+body}).join('');
+}
+const par=p=>Object.keys(p).length>1?`(${show(p)})`:show(p);
+const sig=(L,U,body)=>`<span class="sg"><small>${show(U)}</small><span>Σ</span><small>i=${show(L)}</small></span>${body}`;
+function parseB(s){
+  s=s.replace(/\s/g,'').replace(/−/g,'-');
+  const m=s.match(/^([+-]?\d*)([NM])?([+-]\d+)?$/);
+  if(!m||(!m[1]&&!m[2])||(!m[2]&&m[1]&&/^[+-]?$/.test(m[1])))throw 'Bound must look like 0, N, 3N+4, N-1 or M.';
+  let r={};
+  if(m[2]){const c=m[1]===''||m[1]==='+'?1:m[1]==='-'?-1:+m[1];r[m[2]]=c;}else r['']=+m[1];
+  if(m[3])r['']=(r['']||0)+(+m[3]);
+  return P(r);
+}
+
+/* --- step generator --- */
+let cfg,S=[],k=0;
+const EX={
+  a:{a:4,b:-2,L:'0',U:'N',vals:{N:38},key:'2N<sup>2</sup> − 2',keyVal:2886},
+  b:{a:6,b:3,L:'1',U:'3N+4',vals:{N:2},key:'27N<sup>2</sup> + 90N + 72'},
+  c:{a:5,b:-4,L:'N',U:'M',vals:{N:40,M:68},key:'5/2 M<sup>2</sup> − 3/2 M − 5/2 N<sup>2</sup> + 13/2 N − 4',keyVal:7714}
+};
+function gen(c){
+  const L=parseB(c.L),U=parseB(c.U),a=c.a,b=c.b,out=[];
+  const term=`(${a===1?'':a}i ${b<0?'−':'+'} ${Math.abs(b)})`;
+  const Up1=add(U,cst(1)),Lm1=sub(L,cst(1));
+  const Si=sub(sc(mul(U,Up1),.5),sc(mul(Lm1,L),.5));
+  const cnt=add(sub(U,L),cst(1));
+  const res=add(sc(Si,a),sc(cnt,b));
+  const low=isC(L)&&cval(L)<=1;
+  out.push({t:'Split the sum',line:`${sig(L,U,term)} = ${a}${sig(L,U,'i')} ${b<0?'−':'+'} ${Math.abs(b)}${sig(L,U,'1')}`,msg:'Pull the constants out and split into a Σi part and a Σ1 part.'});
+  if(low)out.push({t:'Σi with the formula',line:`${sig(L,U,'i')} = ${par(U)}${par(Up1)}/2`,msg:`Use Σ i (i = 1…k) = k(k + 1)/2 with k = ${show(U)}.`+(cval(L)===0?' The i = 0 term adds 0, so starting at 0 changes nothing here.':'')});
+  else out.push({t:'Σi with shifted bounds',line:`${sig(L,U,'i')} = ${par(U)}${par(Up1)}/2 − ${par(Lm1)}${par(L)}/2`,msg:`Lower bound isn't 1: take Σ from 1 to ${show(U)} and subtract Σ from 1 to <b>${show(Lm1)}</b> (one below the lower bound).`});
+  out.push({t:'Count the terms',line:`${sig(L,U,'1')} = ${par(U)} − ${par(L)} + 1 = ${show(cnt)}`,msg:`Σ1 is just the number of terms: top − bottom + 1.`+(isC(L)&&cval(L)===0?' <b>Starting at 0 gives one extra term.</b>':'')});
+  out.push({t:'Expand Σi',line:`${sig(L,U,'i')} = ${show(Si)}`,msg:'Multiply out and halve.'});
+  out.push({t:'Multiply by the constants',line:`= ${a}·[${show(Si)}] ${b<0?'−':'+'} ${Math.abs(b)}·[${show(cnt)}]`,msg:`Put the two parts back with their constants a = ${a}, b = ${b}.`});
+  const keyOk=c.key&&show(res)===c.key;
+  out.push({t:'Closed form',res:1,line:`= ${show(res)}`,msg:'Collect like terms.'+(c.key?(keyOk?' <span class="ok">✓ Matches the key.</span>':' <span class="no">Differs from the key.</span>'):''),tag:'closed'});
+  if(c.keyVal!=null){const v=ev(res,c.vals),vs=Object.entries(c.vals).map(([x,y])=>`${x} = ${y}`).join(', ');
+    out.push({t:'Plug in',res:1,line:`${vs}: ${show(res)} = ${frac(v)}`,msg:`Substitute the values the question gives.`+(v===c.keyVal?` <span class="ok">✓ ${v}.</span>`:'')+(c===EX.c?' The key shows 6721 because its work used M = 65 instead of 68.':''),tag:'val'});}
+  return{steps:out,res,L,U,a,b};
+}
+
+let G;
+function render(){
+  const s=S[k];
+  $('work').innerHTML=S.map((x,i)=>`<div class="${i===k?'cur':''} ${i>k?'ghost':''} ${x.res?'res':''}">${x.line}</div>`).join('');
+  $('why').innerHTML=`<div class="t">${s.t}</div>${s.msg}`;
+  $('cnt').textContent=`Step ${k+1} / ${S.length}`;
+  $('bk').disabled=k===0;$('nx').disabled=k===S.length-1;
+  const J=[['Split',0]];const c=S.findIndex(x=>x.tag==='closed'),v=S.findIndex(x=>x.tag==='val');
+  J.push(['Closed form',c]);if(v>0)J.push(['Value',v]);
+  let cur=0;J.forEach((j,i)=>{if(j[1]<=k)cur=i});
+  $('jj').innerHTML=J.map((j,i)=>`<button data-k="${j[1]}" class="${i===cur?'on':''}">${j[0]}</button>`).join('');
+}
+function check(){
+  const usesM=[G.L,G.U].some(p=>'M' in p);
+  $('mLab').style.display=usesM?'':'none';
+  const N=+$('cN').value,M=+$('cM').value;
+  if(!Number.isInteger(N)||(usesM&&!Number.isInteger(M))){$('terms').textContent='Enter whole numbers.';return}
+  const v={N,M},lo=ev(G.L,v),hi=ev(G.U,v),f=ev(G.res,v);
+  if(hi<lo){$('terms').innerHTML=`Bounds give ${lo} to ${hi}: no terms (an empty sum). The formula only applies when the top bound is at least the bottom.`;return}
+  if(hi-lo>200000){$('terms').textContent='Too many terms to add here; try smaller values.';return}
+  const t=[];let s=0;for(let i=lo;i<=hi;i++){const x=G.a*i+G.b;s+=x;if(i-lo<3||hi-i<2)t.push({i,x})}
+  const parts=t.map((o,q)=>(q===3&&hi-lo>=5?'… + ':'')+String(o.x)).join(' + ').replace(/\+ -/g,'− ').replace(/^-/,'−');
+  $('terms').innerHTML=`i = ${lo} … ${hi} (${hi-lo+1} terms): ${parts} = <b>${s}</b><br>Closed form gives <b>${frac(f)}</b> ${s===f?'<span class="ok">✓ same</span>':'<span class="no">✗ different</span>'}`;
+}
+function load(c){try{G=gen(c);S=G.steps;k=0;$('err').textContent='';render();if(c.vals){$('cN').value=c.vals.N;if(c.vals.M!=null)$('cM').value=c.vals.M}check()}catch(e){$('err').textContent=e}}
+const go=n=>{k=Math.max(0,Math.min(S.length-1,n));render()};
+$('nx').onclick=()=>go(k+1);$('bk').onclick=()=>go(k-1);
+$('jj').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.k)};
+$('cN').oninput=check;$('cM').oninput=check;
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1)});
+const own=()=>{const a=+$('ia').value,b=+$('ib').value;if(!Number.isInteger(a)||!Number.isInteger(b)||a===0){$('err').textContent='a must be a nonzero whole number and b a whole number.';return}load({a,b,L:$('iL').value,U:$('iU').value,vals:{N:5,M:9}})};
+$('go').onclick=own;
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));const t=b.dataset.t;$('own').hidden=t!=='u';t==='u'?own():load(EX[t])};
+load(EX.a);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Q1 stepper: infix to postfix + circular queue</title>
+<meta name="claude:search" content="Interactive step-through for an exam question in two parts: converting an infix expression to postfix with an operator stack, and counting free slots in a circular queue array from head and tail indices. Next and Back buttons move one step at a time, with jump buttons to the exam's checkpoints and inputs to try your own expression or queue.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6; --mark:#c0392b; --fill:#c9d3e3;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a; --fill:#34405a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a; --mark:#ff8a7a; --fill:#34405a;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*,*::before,*::after{box-sizing:inherit;min-width:0}
+body{margin:0;background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;font-family:"Literata",Georgia,serif;line-height:1.6;font-size:16px;overflow-x:clip}
+code,.tok,.slot,.ob,.rules b,.qc,.qi,.qp{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+h2{font-size:1.15rem;margin:28px 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.lbl{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.expr{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:flex-end}
+.tw{display:flex;flex-direction:column;align-items:center}
+.mk{height:16px;font-size:.75rem;font-weight:600;color:var(--mark);line-height:16px}
+.tok{min-width:22px;padding:2px 4px;text-align:center;border-radius:4px;font-size:.92rem}
+.tok.done{color:var(--garb)} .tok.now{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.flag{width:2px;height:24px;background:var(--mark);align-self:flex-end;margin:0 1px;border-radius:1px}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.stackcol{display:flex;flex-direction:column;align-items:center}
+.stack{display:flex;flex-direction:column-reverse;border:1.5px solid var(--ink);border-top:none}
+.slot{width:64px;height:28px;border-top:1.5px solid var(--ink);display:grid;place-items:center;font-size:.95rem}
+.slot.top{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.slot.pop{background:var(--no-bg);color:var(--no);text-decoration:line-through}
+.slot.push{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.sname{font-size:.8rem;color:var(--muted);margin-top:4px}
+.out{display:flex;flex-wrap:wrap;align-content:flex-start}
+.ob{min-width:28px;height:28px;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;display:grid;place-items:center;font-size:.85rem;padding:0 3px}
+.ob.e{color:transparent} .ob.new{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.ob.op{color:var(--mark)} .ob.new.op{color:var(--amber-ink)}
+.cnt{font-size:.8rem;color:var(--muted);margin-top:8px}
+@media (max-width:420px){ .slot{width:54px} }
+.what{margin:0 0 8px} .what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.rules{list-style:none;margin:0;padding:0;font-size:.9rem}
+.rules li{padding:5px 10px;border-radius:6px} .rules li.on{background:var(--hl)}
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.own input{flex:1 1 220px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:16px;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.own .num{flex:0 0 auto;display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.own .num input{flex:none;width:80px}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:6px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+/* circular queue */
+.qstrip{display:flex;flex-wrap:wrap;gap:0;margin:4px 0 2px}
+.qcell{display:flex;flex-direction:column;align-items:center}
+.qi{font-size:.7rem;color:var(--muted);height:18px;line-height:18px;white-space:nowrap;padding:0 2px}
+.qc{min-width:40px;height:36px;border:1.5px solid var(--ink);margin-right:-1.5px;display:grid;place-items:center;font-size:.8rem;padding:0 6px;background:var(--sheet)}
+.qc.full{background:var(--fill)}
+.qc.hl{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.qc.fr{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.qc.dots{min-width:76px}
+.qp{font-size:.75rem;color:var(--ptr);font-weight:600;height:18px;line-height:18px}
+.qnone{font-size:.85rem;color:var(--ptr);margin:6px 0 0}
+.qsum{font-size:.95rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Q1, one step at a time</h1>
+  <p class="sub">Part a (10 pts): infix → postfix with the stack at points 1–4. Part b (10 pts): how many more elements the circular queue can hold.</p>
+
+  <h2>a) Infix → postfix</h2>
+  <p class="sub">Grading: box 1 = 1 pt, boxes 2–4 = 2 pts each, postfix = 3 pts. Red bars mark points 1–4.</p>
+
+  <section class="sheet">
+    <p class="lbl">Expression</p>
+    <div class="expr" id="expr"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="stage">
+      <div class="stackcol">
+        <div class="stack" id="stack"></div>
+        <span class="sname" id="sname">operator stack</span>
+      </div>
+      <div>
+        <p class="lbl" id="outlbl">Postfix output</p>
+        <div class="out" id="out"></div>
+        <div class="cnt" id="cnt"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The rules (yellow is the one used now)</p>
+    <ul class="rules" id="rules">
+      <li data-r="num"><b>operand</b>: write it to the output.</li>
+      <li data-r="open"><b>(</b>: push it. Nothing pops past a “(”.</li>
+      <li data-r="op"><b>+ − * /</b>: pop while the top is an operator with the same or higher rank, then push.</li>
+      <li data-r="close"><b>)</b>: pop to the output until “(”, then throw both parentheses away.</li>
+      <li data-r="end"><b>end</b>: pop everything left, top first.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <label for="exIn">Try your own expression (single letters or integers, + − * / and parentheses)</label>
+    <div class="row">
+      <input id="exIn" value="A / B / ( C - R - J * M + N ) - L / D * E * F" autocomplete="off">
+      <button id="load">Load</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+
+  <h2>b) Circular queue: how many more can it hold?</h2>
+  <p class="sub">Array of size N. <b>head</b> = index of the next element to delete (front). <b>tail</b> = index of the last element added. Empty queue: head = tail = −1.</p>
+
+  <section class="sheet">
+    <p class="lbl" id="qtitle"></p>
+    <div class="qstrip" id="qstrip"></div>
+    <p class="qnone" id="qnone"></p>
+    <p class="qsum" id="qsum"></p>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="qwhat"></p>
+    <p class="rule" id="qrule"></p>
+    <div class="badge" id="qbadge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="qback">Back</button>
+      <button id="qnext" class="main">Next</button>
+      <span class="count" id="qcount"></span>
+    </div>
+    <div class="jumps" id="qjumps"></div>
+  </section>
+
+  <section class="sheet">
+    <p class="lbl">The rule</p>
+    <ul class="rules">
+      <li><b>head = −1</b>: empty, so 0 elements and N free.</li>
+      <li><b>head ≤ tail</b>: elements = tail − head + 1.</li>
+      <li><b>head &gt; tail</b> (wrapped): elements = N − head + tail + 1.</li>
+      <li><b>free</b> = N − elements.</li>
+    </ul>
+  </section>
+
+  <section class="sheet own">
+    <label>Try your own queue (N up to 24), then enqueue or dequeue to watch head and tail move</label>
+    <div class="row">
+      <span class="num">N<input id="qN" type="number" value="8" min="1" max="24"></span>
+      <span class="num">head<input id="qH" type="number" value="5" min="-1"></span>
+      <span class="num">tail<input id="qT" type="number" value="1" min="-1"></span>
+      <button id="qload">Draw</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="qenq">Enqueue</button>
+      <button id="qdeq">Dequeue</button>
+    </div>
+    <div class="err" id="qerr" role="alert"></div>
+    <div class="qstrip" id="mystrip"></div>
+    <p class="qsum" id="mysum"></p>
+  </section>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const show = c => c === '-' ? '−' : String(c);
+
+  /* ---------- Part a ---------- */
+  const EXAM = "A / B / ( C - R - J * M + N ) - L / D * E * F";
+  const KEY = { '1':['/'], '2':['/','(','-'], '3':['-'], '4':['-','*'], post:'A B / C R - J M * - N + / L D / E * F * -' };
+  const EXAM_MARKS = {3:'1', 9:'2', 16:'3', 20:'4'};
+  const MARK_LIST = ['1','2','3','4'];
+  const PTS = {'1':1,'2':2,'3':2,'4':2};
+  const PREC = {'+':1,'-':1,'*':2,'/':2};
+  const isOpd = x => /^[A-Za-z]$|^\d+$/.test(x);
+  let S = [], cur = 0, toks = [], marks = {}, isExam = true, keyOK = true, jumps = [], total = 0, maxDepth = 0;
+
+  function tokenize(str){
+    const t = []; let i = 0;
+    while (i < str.length){
+      const c = str[i];
+      if (/\s/.test(c)){ i++; continue; }
+      if (/\d/.test(c)){ let j = i; while (j < str.length && /\d/.test(str[j])) j++; t.push(str.slice(i,j)); i = j; continue; }
+      if (/[A-Za-z]/.test(c)){ t.push(c.toUpperCase()); i++; continue; }
+      if ('+-*/()'.includes(c)){ t.push(c); i++; continue; }
+      if (c === '−' || c === '–'){ t.push('-'); i++; continue; }
+      if (c === '×'){ t.push('*'); i++; continue; }
+      if (c === '÷'){ t.push('/'); i++; continue; }
+      throw new Error(`“${c}” isn’t allowed. Use single letters or whole numbers, + − * / and parentheses.`);
+    }
+    let expectOpd = true, depth = 0;
+    for (const x of t){
+      if (isOpd(x)){ if (!expectOpd) throw new Error('Two operands in a row. Put an operator between them.'); expectOpd = false; }
+      else if (x === '('){ if (!expectOpd) throw new Error('A “(” right after an operand needs an operator before it.'); depth++; }
+      else if (x === ')'){ if (expectOpd) throw new Error('A “)” needs an operand before it.'); depth--; if (depth < 0) throw new Error('There’s a “)” with no matching “(”.'); }
+      else { if (expectOpd) throw new Error(`The operator “${show(x)}” needs an operand before it.`); expectOpd = true; }
+    }
+    if (!t.length) throw new Error('Type an expression first.');
+    if (expectOpd) throw new Error('The expression ends with an operator.');
+    if (depth) throw new Error('A “(” is never closed.');
+    if (t.length > 45) throw new Error('Keep it to 45 tokens or fewer so it fits on screen.');
+    return t;
+  }
+
+  function build(str, examMode){
+    toks = tokenize(str);
+    marks = examMode ? EXAM_MARKS : {};
+    total = toks.filter(x => x !== '(' && x !== ')').length;
+    S = []; jumps = []; maxDepth = 0;
+    const st = [], out = [];
+    const snap = o => { maxDepth = Math.max(maxDepth, st.length); S.push(Object.assign({st: st.slice(), out: out.slice()}, o)); };
+
+    snap({ti:-1, r:null, msg:`Start: empty stack, empty output. Read left to right.`,
+      rule:`<b>Rule:</b> operands never touch the operator stack; only operators and “(” do.`});
+    jumps.push(['Start', 0]);
+
+    toks.forEach((x, ti) => {
+      if (isOpd(x)){
+        out.push(x);
+        snap({ti, r:'num', newOut:true, msg:`Read <code>${x}</code> → output.`, rule:`<b>Rule:</b> operands go straight to the output.`});
+      } else if (x === '('){
+        st.push(x);
+        snap({ti, r:'open', push:true, msg:`Read <code>(</code> → push.`, rule:`<b>Rule:</b> always push “(”. It acts like a floor: operators below it are safe until the matching “)”.`});
+      } else if (x === ')'){
+        while (st[st.length-1] !== '('){
+          const top = st[st.length-1];
+          snap({ti, r:'close', popMark:true, msg:`Read <code>)</code>. Top is <code>${show(top)}</code>, not “(” → pop it to the output.`, rule:`<b>Rule:</b> “)” empties the stack down to its matching “(”.`});
+          out.push(st.pop());
+          snap({ti, r:'close', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> “)” empties the stack down to its matching “(”.`});
+        }
+        snap({ti, r:'close', popMark:true, msg:`Top is <code>(</code> → remove it. Parentheses never go in the output.`, rule:`<b>Rule:</b> both parentheses disappear.`});
+        st.pop();
+        snap({ti, r:'close', msg:`<code>)</code> done.`, rule:`<b>Rule:</b> both parentheses disappear.`});
+      } else {
+        while (st.length && st[st.length-1] !== '(' && PREC[st[st.length-1]] >= PREC[x]){
+          const top = st[st.length-1], same = PREC[top] === PREC[x];
+          snap({ti, r:'op', popMark:true,
+            msg:`Read <code>${show(x)}</code>. Top is <code>${show(top)}</code>, ${same ? 'same rank' : 'higher rank'} → pop it.`,
+            rule: same ? `<b>Rule:</b> same rank pops too (left to right): ${show(top)} came first, so it goes out first.`
+                       : `<b>Rule:</b> * and / outrank + and −, so they leave before a + or − goes on top.`});
+          out.push(st.pop());
+          snap({ti, r:'op', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> keep popping while the top has the same or higher rank.`});
+        }
+        const top = st[st.length-1];
+        const why = !st.length ? 'the stack is empty' : top === '(' ? 'the top is “(”' : `the top <code>${show(top)}</code> has lower rank`;
+        st.push(x);
+        snap({ti, r:'op', push:true, msg:`Push <code>${show(x)}</code> because ${why}.`,
+          rule: top === '(' ? `<b>Rule:</b> stop popping at “(”. Never pop past it.` : `<b>Rule:</b> stop when the top is lower rank, “(”, or nothing.`});
+      }
+      if (marks[ti] !== undefined){ S[S.length-1].cp = marks[ti]; jumps.push([`Box ${marks[ti]}`, S.length-1]); }
+    });
+
+    while (st.length){
+      const top = st[st.length-1];
+      snap({ti:toks.length, r:'end', popMark:true, msg:`End of input. Pop <code>${show(top)}</code>.`, rule:`<b>Rule:</b> at the end, pop everything, top first.`});
+      out.push(st.pop());
+      snap({ti:toks.length, r:'end', newOut:true, msg:`<code>${show(top)}</code> is now in the output.`, rule:`<b>Rule:</b> at the end, pop everything, top first.`});
+    }
+    const nOpd = out.filter(isOpd).length;
+    snap({ti:toks.length, r:'end', fin:true, msg:`Done: <code>${out.map(show).join(' ')}</code>`,
+      rule:`<b>Check:</b> ${nOpd} operands + ${out.length - nOpd} operators = ${out.length} boxes, and the operands are still in their original order.`});
+    jumps.push(['Postfix', S.length-1]);
+
+    isExam = examMode;
+    if (isExam){
+      const stackAt = L => S.find(s => s.cp === L).st;
+      keyOK = MARK_LIST.every(L => { const a = stackAt(L); return a.length === KEY[L].length && a.every((v,k) => v === KEY[L][k]); })
+        && out.join(' ') === KEY.post;
+    }
+    $('keynote').textContent = isExam
+      ? (keyOK ? 'Loaded with the exam’s expression. Boxes 1–4 and the postfix were checked against the answer key and all match.'
+               : 'Warning: something does not match the answer key.')
+      : `Your own expression: ${total} output boxes.`;
+    $('jumps').innerHTML = jumps.map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    go(0);
+  }
+
+  function render(){
+    const s = S[cur];
+    let h = '';
+    toks.forEach((x, i) => {
+      const cls = i === s.ti ? 'tok now' : i < s.ti ? 'tok done' : 'tok';
+      h += `<span class="tw"><span class="mk"></span><span class="${cls}">${show(x)}</span></span>`;
+      if (marks[i] !== undefined) h += `<span class="tw"><span class="mk">${marks[i]}</span><span class="flag"></span></span>`;
+    });
+    $('expr').innerHTML = h;
+    const rows = Math.max(5, maxDepth + 1);
+    let sh = '';
+    for (let k = 0; k < rows; k++){
+      const v = s.st[k];
+      let c = 'slot';
+      if (v !== undefined && k === s.st.length-1) c += s.popMark ? ' pop' : s.push ? ' push' : ' top';
+      sh += `<div class="${c}">${v === undefined ? '' : show(v)}</div>`;
+    }
+    $('stack').innerHTML = sh;
+    let oh = '';
+    for (let k = 0; k < total; k++){
+      const v = s.out[k];
+      if (v === undefined) oh += `<span class="ob e">.</span>`;
+      else oh += `<span class="ob${!isOpd(v) ? ' op' : ''}${s.newOut && k === s.out.length-1 ? ' new' : ''}">${show(v)}</span>`;
+    }
+    $('out').innerHTML = oh;
+    $('cnt').textContent = `${s.out.length} of ${total} boxes filled`;
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (isExam && keyOK && s.cp){
+      bd.textContent = `Box ${s.cp} (bottom to top): ${KEY[s.cp].map(show).join('  ')}, matches the answer key ✓ (${PTS[s.cp]} pt${PTS[s.cp] > 1 ? 's' : ''})`;
+      bd.classList.add('on');
+    } else if (isExam && keyOK && s.fin){
+      bd.textContent = `Postfix matches the answer key ✓ (3 pts)`;
+      bd.classList.add('on');
+    } else bd.classList.remove('on');
+    document.querySelectorAll('#rules li[data-r]').forEach(li => li.classList.toggle('on', li.dataset.r === s.r));
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  function load(){
+    const v = $('exIn').value;
+    try { const norm = s => s.replace(/\s+/g,'').toUpperCase(); build(v, norm(v) === norm(EXAM)); $('err').textContent = ''; }
+    catch (e){ $('err').textContent = e.message; }
+  }
+  $('load').onclick = load;
+  $('exIn').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+  build(EXAM, true);
+
+  /* ---------- Part b ---------- */
+  const CASES = [
+    {n:'i', head:'30', tail:'33', key:'N − 4', pts:3,
+     cells:[{i:'0 … 29',d:1},{i:'30',f:1,h:1},{i:'31',f:1},{i:'32',f:1},{i:'33',f:1,t:1},{i:'34 … N−1',d:1}],
+     m:[`head = 30 is the front, tail = 33 is the last one added.`,
+        `head ≤ tail, so no wraparound. Filled: 30, 31, 32, 33 → <code>33 − 30 + 1 = 4</code> elements.`,
+        `Every other slot is free: <code>N − 4</code>.`]},
+    {n:'ii', head:'3', tail:'3', key:'N − 1', pts:3,
+     cells:[{i:'0 … 2',d:1},{i:'3',f:1,h:1,t:1},{i:'4 … N−1',d:1}],
+     m:[`head = tail = 3. Both point at the same slot.`,
+        `head = tail ≠ −1 means exactly one element: <code>3 − 3 + 1 = 1</code>. (Empty would be −1, not equal indices.)`,
+        `Free: <code>N − 1</code>.`]},
+    {n:'iii', head:'1', tail:'N − 1', key:'1', pts:2,
+     cells:[{i:'0'},{i:'1',f:1,h:1},{i:'2 … N−2',f:1,d:1},{i:'N−1',f:1,t:1}],
+     m:[`head = 1, tail = N − 1 (the last index of the array).`,
+        `head ≤ tail, no wraparound. Filled: 1 through N − 1 → <code>(N − 1) − 1 + 1 = N − 1</code> elements.`,
+        `Only slot 0 is free: <code>N − (N − 1) = 1</code>. The next enqueue wraps tail to 0.`]},
+    {n:'iv', head:'−1', tail:'−1', key:'N', pts:2, none:true,
+     cells:[{i:'0 … N−1',d:1}],
+     m:[`tail = −1, head = −1: the starting state from the question.`,
+        `−1 is the “empty” signal, so there are <code>0</code> elements.`,
+        `The whole array is free: <code>N</code>.`]}
+  ];
+  const QR = [
+    `<b>Rule:</b> head = front (next to delete), tail = last added. Both −1 = empty.`,
+    `<b>Rule:</b> head ≤ tail → elements = tail − head + 1. (head &gt; tail would mean wrapped: N − head + tail + 1.)`,
+    `<b>Rule:</b> more it can hold = N − elements.`
+  ];
+  const QS = []; const QJ = [];
+  CASES.forEach((c, ci) => { QJ.push([c.n, QS.length]); for (let p = 0; p < 3; p++) QS.push({ci, p}); });
+  let qc = 0;
+  function qrender(){
+    const {ci, p} = QS[qc], c = CASES[ci];
+    $('qtitle').textContent = `Case ${c.n}: head = ${c.head}, tail = ${c.tail}`;
+    $('qstrip').innerHTML = c.cells.map(x => {
+      let cls = 'qc' + (x.d ? ' dots' : '') + (x.f ? ' full' : '');
+      if (p === 1 && x.f) cls += ' hl';
+      if (p === 2 && !x.f) cls += ' fr';
+      const ptr = [x.h ? 'head' : '', x.t ? 'tail' : ''].filter(Boolean).join(' ');
+      return `<div class="qcell"><span class="qi">${x.i}</span><span class="${cls}">${x.f ? (x.d ? '■ … ■' : '■') : (x.d ? '…' : '')}</span><span class="qp">${ptr}</span></div>`;
+    }).join('');
+    $('qnone').textContent = c.none ? 'head and tail point at no slot (−1).' : '';
+    $('qsum').innerHTML = p === 2 ? `Answer: <b>${c.key}</b>` : '';
+    $('qwhat').innerHTML = c.m[p];
+    $('qrule').innerHTML = QR[p];
+    const bd = $('qbadge');
+    if (p === 2){ bd.textContent = `${c.key}, matches the answer key ✓ (${c.pts} pts)`; bd.classList.add('on'); } else bd.classList.remove('on');
+    $('qcount').textContent = `Step ${qc+1} of ${QS.length}`;
+    $('qback').disabled = qc === 0;
+    $('qnext').disabled = qc === QS.length-1;
+    $('qjumps').innerHTML = QJ.map(([t,k]) => `<button data-k="${k}" class="${QS[qc].ci === QS[k].ci ? 'here' : ''}">Case ${t}</button>`).join('');
+    $('qjumps').querySelectorAll('button').forEach(bt => bt.onclick = () => qgo(+bt.dataset.k));
+  }
+  function qgo(k){ qc = Math.max(0, Math.min(QS.length-1, k)); qrender(); }
+  $('qback').onclick = () => qgo(qc-1);
+  $('qnext').onclick = () => qgo(qc+1);
+  qrender();
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  /* own queue */
+  let Q = {N:8, h:5, t:1};
+  const count = ({N,h,t}) => h < 0 ? 0 : h <= t ? t - h + 1 : N - h + t + 1;
+  const inQ = (k, {N,h,t}) => h >= 0 && (h <= t ? k >= h && k <= t : k >= h || k <= t);
+  function myrender(msg){
+    let s = '';
+    for (let k = 0; k < Q.N; k++){
+      const ptr = [k === Q.h ? 'head' : '', k === Q.t ? 'tail' : ''].filter(Boolean).join(' ');
+      s += `<div class="qcell"><span class="qi">${k}</span><span class="qc${inQ(k,Q) ? ' full' : ''}">${inQ(k,Q) ? '■' : ''}</span><span class="qp">${ptr}</span></div>`;
+    }
+    $('mystrip').innerHTML = s;
+    const n = count(Q);
+    const how = Q.h < 0 ? 'head = −1 → empty, 0 elements'
+      : Q.h <= Q.t ? `head ≤ tail → ${Q.t} − ${Q.h} + 1 = ${n} elements`
+      : `head &gt; tail (wrapped) → ${Q.N} − ${Q.h} + ${Q.t} + 1 = ${n} elements`;
+    $('mysum').innerHTML = `${how}. Can hold <b>${Q.N - n}</b> more.`;
+    $('qerr').textContent = msg || '';
+    $('qH').value = Q.h; $('qT').value = Q.t; $('qN').value = Q.N;
+  }
+  $('qload').onclick = () => {
+    const N = parseInt($('qN').value,10), h = parseInt($('qH').value,10), t = parseInt($('qT').value,10);
+    if (!(N >= 1 && N <= 24)) return void ($('qerr').textContent = 'N must be between 1 and 24.');
+    if (h === -1 && t === -1){ Q = {N,h,t}; return myrender(); }
+    if (h === -1 || t === -1) return void ($('qerr').textContent = 'Empty means both are −1; otherwise neither can be.');
+    if (!(h >= 0 && h < N && t >= 0 && t < N)) return void ($('qerr').textContent = `head and tail must be between 0 and ${N-1}.`);
+    Q = {N,h,t}; myrender();
+  };
+  $('qenq').onclick = () => {
+    if (count(Q) === Q.N) return myrender('Full: can’t enqueue.');
+    if (Q.h < 0){ Q.h = 0; Q.t = 0; return myrender('Was empty: head = tail = 0.'); }
+    Q.t = (Q.t + 1) % Q.N; myrender(Q.t === 0 ? 'tail wrapped around to 0.' : '');
+  };
+  $('qdeq').onclick = () => {
+    if (Q.h < 0) return myrender('Empty: nothing to dequeue.');
+    if (Q.h === Q.t){ Q.h = -1; Q.t = -1; return myrender('Removed the last element: back to −1, −1.'); }
+    Q.h = (Q.h + 1) % Q.N; myrender(Q.h === 0 ? 'head wrapped around to 0.' : '');
+  };
+  myrender();
+}
+</script>
+</body>
+</html>

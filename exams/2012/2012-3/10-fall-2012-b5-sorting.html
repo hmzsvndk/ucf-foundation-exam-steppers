@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fall 2012 B5 Sorting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, same family as the other Fall 2012 steppers.
+   IDEA: the exam's Index/Values table, redrawn after every merge or swap.
+   PICTURE: the table, plus the indented merge split-tree (#k = post-order merge number), the swap tally, or the pivot split bars.
+   COLOUR and TYPE: paper white and ink, blue for the active pair, red pen for points, green for sorted; IBM Plex Sans + Mono.
+   LAYOUT: three tabs (a)(b)(c), table card, stepper, side card; stacks on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf8,#15171b);--paper:light-dark(#ffffff,#1d2026);--ink:light-dark(#1b1b1b,#e9e7e2);
+--mute:light-dark(#62605b,#a3a09a);--line:light-dark(#d9d6cf,#363a42);
+--blue:light-dark(#1f5fbf,#7fb0ff);--bluebg:light-dark(#e6efff,#1d2f4f);
+--red:light-dark(#c8102e,#ff7b8c);--redbg:light-dark(#fde8eb,#4a1d25);
+--grn:light-dark(#1d6b3a,#7fd69c);--grnbg:light-dark(#e4f3e9,#183323);
+--hl:light-dark(#fff4c2,#3d3518)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 16px;max-width:72ch}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:14px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button{border-color:var(--line);font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.q{font-size:17px;margin:0}
+.pts{color:var(--red);font-weight:600;font-size:14px}
+.tblwrap{overflow-x:auto}
+.tbl{display:grid;border:2px solid var(--ink);border-radius:4px;width:max-content;min-width:100%}
+.th{font:600 12px "IBM Plex Mono",monospace;color:var(--mute);text-align:center;padding:3px 4px;border-left:1.5px solid var(--line);border-bottom:1.5px solid var(--ink)}
+.td{height:46px;min-width:40px;display:grid;place-items:center;font:600 17px "IBM Plex Mono",monospace;border-left:1.5px solid var(--line)}
+.th.f0,.td.f0{border-left:0}
+.td.srt{background:var(--grnbg);color:var(--grn)}
+.td.seg{background:var(--hl)}
+.td.a{background:var(--bluebg);box-shadow:inset 0 0 0 3px var(--blue);color:var(--blue)}
+.td.b{background:var(--redbg);box-shadow:inset 0 0 0 3px var(--red);color:var(--red)}
+.td.lo{background:var(--bluebg);color:var(--blue)}
+.td.hi{background:var(--redbg);color:var(--red)}
+.td.pv{background:var(--ink);color:var(--paper)}
+.msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:72px}
+.msg b{color:var(--blue)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.count{font-size:14px;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-weight:400;font-size:14px;border-color:var(--line);padding:0 12px}
+.tree{font:14px/1.9 "IBM Plex Mono",monospace;overflow-x:auto}
+.tn{white-space:nowrap;padding:0 6px;border-radius:4px;color:var(--mute)}
+.tn .n{display:inline-block;width:34px;color:var(--red);font-weight:600}
+.tn.done{color:var(--ink)}
+.tn.cur{background:var(--hl);font-weight:600}
+.tn.last{outline:1.5px dashed var(--red)}
+.tally{display:flex;align-items:baseline;gap:10px}
+.tally .big{font-size:40px;font-weight:700;color:var(--red);line-height:1}
+.inv{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.inv span{font:14px "IBM Plex Mono",monospace;border:1.5px solid var(--line);border-radius:6px;padding:2px 7px}
+.inv span.got{border-color:var(--red);color:var(--red)}
+.split{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.track{display:flex;height:30px;border-radius:6px;overflow:hidden;border:1.5px solid var(--line)}
+.track div{display:grid;place-items:center;font:600 13px "IBM Plex Mono",monospace;white-space:nowrap}
+.track .l{background:var(--bluebg);color:var(--blue)}.track .p{background:var(--ink);color:var(--paper);min-width:28px}.track .r{background:var(--redbg);color:var(--red)}
+.try{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+input{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)}
+#vals{width:min(480px,100%)}.small{width:90px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.ok{color:var(--grn);font-weight:600}.bad{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fall 2012 Part B Q5: merge sort, insertion swaps, pivot choice</h1>
+  <p class="sub">10 pts across three parts. Pick a part, then step through it.</p>
+  <div class="tabs" role="tablist">
+    <button id="tA" class="on">(a) Merge sort · 4 pts</button>
+    <button id="tB">(b) Insertion swaps · 3 pts</button>
+    <button id="tC">(c) Better pivot · 3 pts</button>
+  </div>
+
+  <div class="card">
+    <p class="q" id="q"></p>
+    <div class="tblwrap" style="margin-top:12px"><div class="tbl" id="tbl"></div></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card" id="side"></div>
+
+  <div class="card">
+    <h2>Try your own array</h2>
+    <div class="try">
+      <label>values<input id="vals"></label>
+      <label id="pvwrap" hidden>pivot 1<input id="p1" class="small"></label>
+      <label id="pvwrap2" hidden>pivot 2<input id="p2" class="small"></label>
+      <button class="primary" id="go">Load</button>
+      <button id="exam">Exam array</button>
+    </div>
+    <p class="note" id="err"></p>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={A:"13 2 8 7 14 6 19 1",B:"13 2 8 7 14 6 19 1",C:"13 2 8 7 14 6 19 1 99 5 57 44 3 31 83"};
+const Q={A:"What is the array right BEFORE the last merge?",B:"How many swaps does insertion sort perform in total?",C:"Which is the better pivot for Partition, 8 or 83? Why?"};
+let mode="A",steps=[],idx=0,arr=[],extra={},isExam=true;
+
+/* (a) merge sort with indented split tree */
+function buildA(a0){
+  const a=[...a0],st=[],tree=[];let num=0;
+  (function split(l,r,d){const t={l,r,d,leaf:l===r};tree.push(t);if(l===r)return;const m=Math.floor((l+r)/2);t.m=m;split(l,m,d+1);split(m+1,r,d+1);t.num=++num})(0,a.length-1,0);
+  const merges=tree.filter(t=>!t.leaf).sort((x,y)=>x.num-y.num),tot=merges.length,root=tree[0];
+  st.push({arr:[...a],cur:0,tag:"start",msg:`Split all the way down to single elements (the tree). Then merge in <b>post-order</b>: #1, #2, … #${tot}. Merge #${tot} is the last one: it joins the two halves.`});
+  for(const t of merges){
+    const L=a.slice(t.l,t.m+1),R=a.slice(t.m+1,t.r+1),M=[...L,...R].sort((x,y)=>x-y);
+    M.forEach((v,k)=>a[t.l+k]=v);
+    let tag="",x="";
+    if(root.m!==undefined&&t.l===root.l&&t.r===root.m){tag="left";x=" The <b>left half is now fully sorted</b>, but the right half hasn't been touched yet."}
+    if(t.num===tot-1){tag="before";x=" <b>This is the answer: right before the last merge.</b> Each half is sorted on its own."}
+    if(t.num===tot)tag="done";
+    st.push({arr:[...a],cur:t.num,seg:[t.l,t.r],tag,before:t.num===tot-1,fin:t.num===tot,msg:`<b>#${t.num}</b>: merge [${t.l}–${t.m}] (${L.join(" ")}) with [${t.m+1}–${t.r}] (${R.join(" ")}) → <b>${M.join(" ")}</b>.${x}${t.num===tot?" Fully sorted.":""}`});
+  }
+  extra={tree,tot};
+  return {st,J:[["start","Start"],["left","Left half sorted"],["before","Before LAST merge"],["done","Done"]]};
+}
+
+/* (b) insertion sort, counting swaps = inversions */
+function buildB(a0){
+  const a=[...a0],n=a.length,st=[];let sw=0;const fixed=[];
+  const inv=[];for(let x=0;x<n;x++)for(let y=x+1;y<n;y++)if(a0[x]>a0[y])inv.push([a0[x],a0[y]]);
+  const snap=(msg,tag,o={})=>st.push({arr:[...a],sw,fixed:fixed.slice(),msg,tag:tag||"",...o});
+  snap(`Each swap moves a value one spot left past a bigger value. That fixes exactly <b>one inversion</b> (a bigger number before a smaller one). So total swaps = number of inversions = <b>${inv.length}</b>.`,"start",{sorted:0});
+  for(let i=1;i<n;i++){
+    let j=i;
+    snap(`Round i = ${i}: insert <b>${a[i]}</b> into the sorted part (green).`,"i"+i,{sorted:i-1,A:i});
+    while(j>0&&a[j]<a[j-1]){
+      const big=a[j-1],small=a[j];[a[j],a[j-1]]=[a[j-1],a[j]];sw++;fixed.push(big+","+small);
+      snap(`${small} &lt; ${big}: <b>swap #${sw}</b>. Fixes the inversion (${big}, ${small}).`,"",{sorted:i-1,A:j-1,B:j});j--;
+    }
+    snap(j===0?`${a[0]} reached the front. Round done.`:`${a[j]} ≥ ${a[j-1]}: stop. Round done.`,"",{sorted:i,A:j});
+  }
+  snap(`Sorted after <b>${sw} swaps</b>.${isExam?(sw===15?" Matches the answer key (15).":""):""}`,"done",{sorted:n-1,fin:true});
+  extra={inv};
+  const J=[["start","Start"]];for(let i=1;i<n;i++)J.push(["i"+i,"i = "+i]);J.push(["done","Total"]);
+  return {st,J};
+}
+
+/* (c) pivot choice */
+function buildC(a0,p1,p2){
+  const n=a0.length,s=[...a0].sort((x,y)=>x-y),mid=Math.floor(n/2),med=s[mid];
+  const st=[],info=p=>({p,lo:a0.filter(v=>v<p).length,hi:a0.filter(v=>v>p).length});
+  const I1=info(p1),I2=info(p2);
+  st.push({arr:a0,msg:`A good pivot splits the array into <b>two roughly equal parts</b>, so the recursion is about lg n levels deep. So compare each pivot to the <b>median</b>.`,tag:"start"});
+  st.push({arr:s,sortedView:true,med:mid,msg:`Sorted (just to see ranks): the median is the middle value, <b>${med}</b> (position ${mid} of 0..${n-1}).`,tag:"median"});
+  for(const [I,tg] of [[I1,"p1"],[I2,"p2"]])
+    st.push({arr:a0,pivot:I.p,msg:`Partition around <b>${I.p}</b>: ${I.lo} smaller (blue) | ${I.hi} larger (red). ${Math.abs(I.lo-I.hi)<=2?"Nearly even: great split.":Math.min(I.lo,I.hi)<=1?"Almost everything lands on one side: close to quick sort's worst case.":"Uneven split."}`,tag:tg});
+  const better=Math.abs(I1.lo-I1.hi)<=Math.abs(I2.lo-I2.hi)?I1:I2,worse=better===I1?I2:I1;
+  st.push({arr:a0,pivot:better.p,msg:`<b>${better.p} is better</b>: it's closer to the median (${med}), so the two sides are closer in size (${better.lo} vs ${better.hi}). ${worse.p} gives ${worse.lo} vs ${worse.hi}.${isExam?" Matches the answer key (8).":""}`,tag:"ans"});
+  extra={I1,I2,n,med};
+  return {st,J:[["start","Idea"],["median","Find median"],["p1","Pivot "+p1],["p2","Pivot "+p2],["ans","Answer"]]};
+}
+
+function render(){
+  const s=steps[idx],n=s.arr.length;
+  let h="";
+  s.arr.forEach((_,k)=>h+=`<div class="th${k?"":" f0"}">${s.sortedView?"#"+k:k}</div>`);
+  s.arr.forEach((v,k)=>{let c="td"+(k?"":" f0");
+    if(mode==="A"){if(s.fin)c+=" srt";else if(s.seg&&k>=s.seg[0]&&k<=s.seg[1])c+=" seg"}
+    if(mode==="B"){if(k<=s.sorted)c+=" srt";if(k===s.A)c+=" a";if(k===s.B)c+=" b"}
+    if(mode==="C"){if(s.sortedView&&k===s.med)c+=" pv";else if(s.pivot!==undefined){c+=v===s.pivot?" pv":v<s.pivot?" lo":" hi"}}
+    h+=`<div class="${c}">${v}</div>`});
+  $("tbl").style.gridTemplateColumns=`repeat(${n},minmax(40px,1fr))`;$("tbl").innerHTML=h;
+  $("msg").innerHTML=s.msg;
+  $("count").textContent=`Step ${idx+1} of ${steps.length}`;
+  $("back").disabled=idx===0;$("next").disabled=idx===steps.length-1;
+  const side=$("side");
+  if(mode==="A"){
+    const {tree,tot}=extra;
+    side.innerHTML=`<h2>Split tree (indent = depth, #k = merge order)</h2><div class="tree">`+tree.map(t=>{const pad=`padding-left:${6+t.d*20}px`;
+      if(t.leaf)return `<div class="tn done" style="${pad}"><span class="n"></span>[${t.l}] ${s.arr[t.l]}</div>`;
+      const done=t.num<=s.cur;return `<div class="tn${done?" done":""}${t.num===s.cur?" cur":""}${t.num===tot?" last":""}" style="${pad}"><span class="n">#${t.num}</span>[${t.l}–${t.r}] ${done?s.arr.slice(t.l,t.r+1).join(" "):"waiting"}</div>`}).join("")+`</div>`+
+      (s.before&&isExam?`<p class="note"><span class="ok">Matches the answer key: 2 7 8 13 | 1 6 14 19.</span> Grading: 1 pt for 2, 7, 8, 13 in indexes 0–3, 1 pt for 1, 6, 14, 19 in 4–7, 2 pts for the order.</p>`:"");
+  } else if(mode==="B"){
+    const got=new Map();s.fixed.forEach(k=>got.set(k,(got.get(k)||0)+1));
+    side.innerHTML=`<h2>Swaps so far = inversions fixed</h2><div class="tally"><span class="big">${s.sw}</span><span>of ${extra.inv.length}</span></div><div class="inv">`+extra.inv.map(([x,y])=>{const k=x+","+y,g=got.get(k);if(g)got.set(k,g-1);return `<span class="${g?"got":""}">(${x},${y})</span>`}).join("")+`</div><p class="note">Fast count on the exam: for each number, count the smaller numbers to its right, then add those up. Here: 5+1+3+2+2+1+1+0 = 15.</p>`;
+  } else {
+    const {I1,I2,n,med}=extra;const bar=I=>`<div class="bar"><span>pivot ${I.p}</span><div class="track"><div class="l" style="flex:${I.lo||0.0001}">${I.lo?I.lo+" smaller":""}</div><div class="p">${I.p}</div><div class="r" style="flex:${I.hi||0.0001}">${I.hi?I.hi+" larger":""}</div></div></div>`;
+    side.innerHTML=`<h2>How evenly each pivot splits ${n} values (median ${med})</h2><div class="split">${bar(I1)}${bar(I2)}</div><p class="note">Exam answer (1 pt answer, 2 pts why): 8, because it's close to the median, so Partition splits the array into two roughly equal parts. 83 is the second-largest value, so almost everything goes to one side.</p>`;
+  }
+  document.querySelectorAll("#jumps button").forEach(b=>b.disabled=!steps.some(x=>x.tag===b.dataset.t));
+}
+
+function run(){
+  const a=$("vals").value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(a.length<2||a.length>16||a.some(x=>!Number.isInteger(x)||Math.abs(x)>999)){$("err").innerHTML=`<span class="bad">Enter 2 to 16 whole numbers (up to 3 digits).</span>`;return}
+  let r;isExam=a.join(" ")===DEF[mode];
+  if(mode==="C"){
+    if(new Set(a).size!==a.length){$("err").innerHTML=`<span class="bad">Use distinct values for the pivot part.</span>`;return}
+    const p1=+$("p1").value,p2=+$("p2").value;
+    if(!a.includes(p1)||!a.includes(p2)||p1===p2){$("err").innerHTML=`<span class="bad">Both pivots must be different values from the array.</span>`;return}
+    isExam=isExam&&p1===8&&p2===83;r=buildC(a,p1,p2);
+  } else r=mode==="A"?buildA(a):buildB(a);
+  $("err").textContent="";steps=r.st;idx=0;
+  $("jumps").innerHTML=r.J.map(([t,l])=>`<button data-t="${t}">${l}</button>`).join("");
+  render();
+}
+function setMode(m){mode=m;["A","B","C"].forEach(k=>$("t"+k).classList.toggle("on",k===m));
+  $("q").innerHTML=Q[m];$("pvwrap").hidden=$("pvwrap2").hidden=m!=="C";
+  $("vals").value=DEF[m];$("p1").value=8;$("p2").value=83;run()}
+["A","B","C"].forEach(k=>$("t"+k).onclick=()=>setMode(k));
+$("go").onclick=run;$("exam").onclick=()=>setMode(mode);
+$("next").onclick=()=>{if(idx<steps.length-1){idx++;render()}};
+$("back").onclick=()=>{if(idx>0){idx--;render()}};
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=steps.findIndex(x=>x.tag===b.dataset.t);if(k>=0){idx=k;render()}};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+setMode("A");
+}
+</script>
+</body>
+</html>

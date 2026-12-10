@@ -1,0 +1,295 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>T(n, m) Recurrence Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: recurrence banner on top, then code/explanation beside the indented call tree, then the cost-by-level table. */
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --fg:#1b2130; --muted:#5d6577; --line:#d9dde7;
+  --ink:#c8322b; --ink-soft:#fbe9e7; --acc:#1d7486; --acc-soft:#e3f2f5;
+  --hl:#fff4c2; --ok:#257a3e; --ok-soft:#e4f4e8;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.label{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-family:var(--mono);font-size:.78rem;padding:3px 9px;border-radius:99px}
+.chip.on{background:var(--ink-soft);border-color:var(--ink);color:var(--ink)}
+
+.rec{font-family:var(--mono);font-size:clamp(1.05rem,3.6vw,1.6rem);font-weight:600;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .35em;margin-top:6px}
+.pc{padding:1px 6px;border-radius:6px;border:2px solid transparent;color:var(--muted)}
+.pc.lit{color:var(--ink);background:var(--ink-soft);border-color:var(--ink)}
+.pc.got{color:var(--fg)}
+.pts{font-size:.78rem;color:var(--muted);margin-top:4px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.code{font-family:var(--mono);font-size:.82rem;overflow-x:auto;margin-top:8px}
+.blk{padding:2px 8px;border-left:3px solid transparent;border-radius:4px;white-space:pre}
+.blk.cur{background:var(--hl);border-left-color:var(--ink)}
+.step-title{font-weight:700;font-size:1.02rem;margin:4px 0 2px;font-family:var(--mono);word-break:break-word}
+.why{margin:0}
+.vars{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.var{border:2px solid var(--fg);border-radius:6px;font-family:var(--mono);overflow:hidden;min-width:64px}
+.var .n{font-size:.7rem;background:var(--fg);color:var(--bg);padding:1px 8px}
+.var .v{font-weight:700;padding:2px 8px;font-variant-numeric:tabular-nums}
+
+.calls{display:flex;flex-direction:column;gap:3px;margin-top:8px;font-family:var(--mono);font-size:.8rem;overflow-x:auto}
+.call{display:flex;gap:8px;align-items:center;padding:3px 8px;border-radius:5px;border:1px solid transparent;white-space:nowrap;cursor:pointer;color:var(--muted)}
+.call:hover{border-color:var(--line)}
+.call.seen{color:var(--fg)}
+.call.act{background:var(--hl);border-color:var(--ink);color:var(--fg)}
+.call.stack{border-color:var(--acc)}
+.call .loop{display:inline-flex;gap:2px}
+.call .loop i{width:9px;height:9px;border-radius:2px;border:1.5px solid var(--acc);display:inline-block}
+.call .loop i.f{background:var(--acc)}
+.call .ret{color:var(--ok);font-weight:600}
+
+.tbl{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;font-family:var(--mono);font-size:.82rem;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:right;white-space:nowrap}
+th{font-family:var(--sans);font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+td:first-child,th:first-child{text-align:left}
+.rule{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;padding-left:18px}
+.rule b{color:var(--ink)}
+form{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+@media (max-width:600px){form{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+input{font:inherit;font-family:var(--mono);font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.err{color:var(--ink);font-size:.85rem;margin:6px 0 0}
+@media (prefers-reduced-motion:no-preference){.blk,.pc,.call{transition:background .2s,color .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>T(n, m): read the recurrence off the code</h1>
+    <p class="sub">Spring 2026 · Section C Q1 (ANL, 5 pts). Example run: values = [5, 2, 8, 1], n = 4, m = 3.</p>
+  </header>
+
+  <div class="panel">
+    <div class="label">The answer, lit up by the part of the code that causes it</div>
+    <div class="rec" id="rec"></div>
+    <div class="pts">+1 T(n, m) · +1 the 2 · +1 n/2 · +1 m−1 · +1 O(m)</div>
+  </div>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chips" style="margin-top:10px"><span class="label">Jump to piece</span><span id="cpChips" class="chips"></span></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Exam code</div>
+      <div class="code" id="code"></div>
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="step-title" id="title"></div>
+        <p class="why" id="why"></p>
+        <div class="vars" id="vars"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="label">Every call (indent = depth, squares = loop passes)</div>
+      <div class="calls" id="calls"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="label">Loop work by level for this run</div>
+    <div class="tbl"><table id="lvl"></table></div>
+    <p class="why" style="margin-top:8px;font-size:.85rem;color:var(--muted)">Each level doubles the calls, halves n and lowers m by one. That is exactly 2 · T(n/2, m−1), plus the O(m) loop of the call itself.</p>
+  </div>
+
+  <div class="panel">
+    <div class="label">How to read any recurrence off code</div>
+    <ul class="rule">
+      <li><b>Count the recursive calls</b>: two calls here, so the coefficient is 2.</li>
+      <li><b>Copy what each call passes</b> for every parameter: n becomes n/2, m becomes m−1. Both parameters go in.</li>
+      <li><b>Add the non-recursive work</b>: the loop runs exactly m times (m drops by 1 every pass, whichever branch runs), each pass O(1), so + O(m).</li>
+      <li>The left/right values never change how many times the loop runs. Ignore them for timing.</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <div class="label">Try your own</div>
+    <form id="own">
+      <label for="fV">values (1–16 numbers; n = how many)<input id="fV" value="3, 9, 4, 7, 1, 6, 2, 8"></label>
+      <label for="fM">m (0–6)<input id="fM" value="4" inputmode="numeric"></label>
+      <button class="primary" type="submit">Run</button>
+    </form>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<script>
+var CODE = [
+  ['sig',  'int f(int* values, int n, int m) {'],
+  ['base', '    if (n == 1) return values[0];'],
+  ['left', '    int left = f(values, n/2, m-1);'],
+  ['right','    int right = f(values+n/2, n/2, m-1);'],
+  ['while','    while (m &gt; 0) {'],
+  ['if',   '        if (left &gt; right)\n            left--;\n        else\n            right++;\n        m--;'],
+  ['close','    }'],
+  ['ret',  '    return 2*(left+right);'],
+  ['end',  '}']
+];
+var PIECES = [['lhs','T(n, m)'],['eq','='],['two','2'],['rec','T(n/2, m−1)'],['plus','+ O(m)']];
+var steps = [], cur = 0, calls = [], VALS = [], M0 = 0;
+
+function build(vals, m0){
+  VALS = vals; M0 = m0; steps = []; calls = [];
+  var stack = [];
+  function push(o){ o.stack = stack.slice(); steps.push(o); return steps.length - 1; }
+  function f(off, n, m, depth){
+    var id = calls.length, c = {off:off, n:n, m:m, depth:depth, iters:0, ret:null, enter:0};
+    calls.push(c); stack.push(id);
+    var sl = '[' + vals.slice(off, off + n).join(', ') + ']';
+    c.enter = push({call:id, hl:'sig', lit:['lhs'], title:'f(n=' + n + ', m=' + m + ')  on ' + sl,
+      why:'This one call costs T(' + n + ', ' + m + '). Everything below is what that cost is made of.', vars:{n:n, m:m}});
+    if (n === 1){
+      c.ret = vals[off];
+      push({call:id, hl:'base', title:'n == 1: return ' + c.ret, why:'Base case. Constant work, no loop.', vars:{n:n, m:m}});
+      stack.pop(); return c.ret;
+    }
+    push({call:id, hl:'left', lit:['rec'], cp:'rec', title:'left = f(values, ' + n + '/2, ' + m + '-1)  →  f(' + (n >> 1) + ', ' + (m - 1) + ')',
+      why:'First recursive call. It gets n/2 = ' + (n >> 1) + ' and m−1 = ' + (m - 1) + ', so it costs T(n/2, m−1).', vars:{n:n, m:m}});
+    var L = f(off, n >> 1, m - 1, depth + 1);
+    push({call:id, hl:'left', title:'left = ' + L, why:'Back in f(' + n + ', ' + m + '). The first half returned ' + L + '.', vars:{n:n, m:m, left:L}});
+    push({call:id, hl:'right', lit:['two','rec'], cp:'two', title:'right = f(values+' + (n >> 1) + ', ' + n + '/2, ' + m + '-1)  →  f(' + (n >> 1) + ', ' + (m - 1) + ')',
+      why:'Second call, same n/2 and m−1, just on the other half. Two calls of T(n/2, m−1) → 2·T(n/2, m−1).', vars:{n:n, m:m, left:L}});
+    var R = f(off + (n >> 1), n >> 1, m - 1, depth + 1);
+    push({call:id, hl:'right', title:'right = ' + R, why:'The second half returned ' + R + '. Both recursive calls are done.', vars:{n:n, m:m, left:L, right:R}});
+    var mm = m, first = true;
+    while (mm > 0){
+      var br = L > R ? 'left > right, so left--' : 'left ≤ right, so right++';
+      if (L > R) L--; else R++;
+      mm--; c.iters++;
+      push({call:id, hl:'if', lit:['plus'], cp:first && depth === 0 ? 'plus' : null, title:'loop pass ' + c.iters + ' of ' + m + ': ' + br + ', m-- → ' + mm,
+        why:'Each pass is O(1) and m drops by exactly 1 no matter which branch runs. So the loop runs m = ' + m + ' times: O(m).', vars:{n:n, m:mm, left:L, right:R}});
+      first = false;
+    }
+    push({call:id, hl:'while', title:'m = ' + mm + ': loop ends after ' + c.iters + ' pass' + (c.iters === 1 ? '' : 'es'),
+      why: m > 0 ? 'Loop work for this call: ' + m + ' passes.' : 'm was already ≤ 0, so the loop never ran.', vars:{n:n, m:mm, left:L, right:R}});
+    c.ret = 2 * (L + R);
+    push({call:id, hl:'ret', title:'return 2*(' + L + '+' + R + ') = ' + c.ret, why:'Constant work. Return to the caller.', vars:{n:n, m:mm, left:L, right:R}});
+    stack.pop(); return c.ret;
+  }
+  var res = f(0, vals.length, m0, 0);
+  push({call:null, hl:null, lit:['lhs','eq','two','rec','plus'], final:true, title:'Done: f returns ' + res,
+    why:'Every call does 2 recursive calls on (n/2, m−1) plus an m-pass loop. So T(n, m) = 2T(n/2, m−1) + O(m).'});
+}
+
+function render(){
+  var s = steps[cur];
+  var seenLit = {};
+  for (var k = 0; k <= cur; k++) (steps[k].lit || []).forEach(function(p){ seenLit[p] = 1; });
+  document.getElementById('rec').innerHTML = PIECES.map(function(p){
+    var cls = 'pc' + ((s.lit || []).indexOf(p[0]) >= 0 ? ' lit' : (seenLit[p[0]] ? ' got' : ''));
+    return '<span class="' + cls + '">' + p[1] + '</span>';
+  }).join('');
+  document.getElementById('code').innerHTML = CODE.map(function(b){
+    return '<div class="blk' + (b[0] === s.hl ? ' cur' : '') + '">' + b[1] + '</div>';
+  }).join('');
+  var vars = s.vars || {};
+  document.getElementById('vars').innerHTML = ['n','m','left','right'].filter(function(k){ return vars[k] !== undefined; }).map(function(k){
+    return '<div class="var"><div class="n">' + k + '</div><div class="v">' + vars[k] + '</div></div>';
+  }).join('');
+
+  // call tree: progress of each call as of this step
+  var itersNow = {}, retNow = {}, seen = {};
+  for (var j = 0; j <= cur; j++){
+    var st = steps[j]; if (st.call === null) continue; seen[st.call] = 1;
+  }
+  calls.forEach(function(c, id){ itersNow[id] = 0; });
+  for (var j2 = 0; j2 <= cur; j2++){
+    var t = steps[j2];
+    if (t.call !== null && t.hl === 'if') itersNow[t.call]++;
+    if (t.call !== null && (t.hl === 'ret' || t.hl === 'base')) retNow[t.call] = calls[t.call].ret;
+  }
+  document.getElementById('calls').innerHTML = calls.map(function(c, id){
+    var cls = 'call' + (seen[id] ? ' seen' : '') + (s.call === id ? ' act' : (s.stack.indexOf(id) >= 0 ? ' stack' : ''));
+    var sq = '';
+    for (var q = 0; q < Math.max(c.m, 0); q++) sq += '<i class="' + (q < itersNow[id] ? 'f' : '') + '"></i>';
+    return '<div class="' + cls + '" data-i="' + c.enter + '">' + '&nbsp;&nbsp;&nbsp;&nbsp;'.repeat(c.depth) +
+      '<span>f(' + c.n + ', ' + c.m + ')</span>' + (c.n > 1 ? '<span class="loop">' + (sq || '<span>no loop</span>') + '</span>' : '<span>base</span>') +
+      (retNow[id] !== undefined ? '<span class="ret">→ ' + retNow[id] + '</span>' : '') + '</div>';
+  }).join('');
+
+  document.getElementById('cpChips').innerHTML = [['lhs','T(n, m)'],['rec','T(n/2, m−1)'],['two','2 ·'],['plus','+ O(m)'],['final','Full answer']].map(function(c){
+    var on = c[0] === 'final' ? s.final : s.cp === c[0] || (c[0] === 'lhs' && cur === 0);
+    return '<button class="chip' + (on ? ' on' : '') + '" data-cp="' + c[0] + '">' + c[1] + '</button>';
+  }).join('');
+
+  // level table
+  var lv = {};
+  calls.forEach(function(c){ var L = lv[c.depth] = lv[c.depth] || {k:c.depth, calls:0, n:c.n, m:c.m, work:0}; L.calls++; L.work += c.n > 1 ? Math.max(c.m, 0) : 0; });
+  var total = 0;
+  document.getElementById('lvl').innerHTML = '<tr><th>level</th><th>calls</th><th>each call</th><th>loop passes each</th><th>level total</th></tr>' +
+    Object.keys(lv).map(function(k){ var L = lv[k]; total += L.work;
+      return '<tr><td>' + L.k + '</td><td>' + L.calls + '</td><td>f(' + L.n + ', ' + L.m + ')</td><td>' + (L.n > 1 ? Math.max(L.m, 0) : 'base') + '</td><td>' + L.work + '</td></tr>';
+    }).join('') + '<tr><td><b>all</b></td><td>' + calls.length + '</td><td></td><td></td><td><b>' + total + '</b></td></tr>';
+
+  document.getElementById('count').textContent = 'step ' + (cur + 1) + ' / ' + steps.length;
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('why').textContent = s.why;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+}
+function go(i){ cur = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+document.getElementById('back').onclick = function(){ go(cur - 1); };
+document.getElementById('next').onclick = function(){ go(cur + 1); };
+document.getElementById('reset').onclick = function(){ go(0); };
+document.getElementById('cpChips').onclick = function(e){
+  var id = e.target.getAttribute && e.target.getAttribute('data-cp'); if (!id) return;
+  if (id === 'final') return go(steps.length - 1);
+  if (id === 'lhs') return go(0);
+  for (var k = 0; k < steps.length; k++) if (steps[k].cp === id){ go(k); return; }
+};
+document.getElementById('calls').onclick = function(e){
+  var el = e.target.closest ? e.target.closest('.call') : null; if (el) go(+el.getAttribute('data-i'));
+};
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+document.getElementById('own').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('err');
+  var parts = document.getElementById('fV').value.split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+  var m = document.getElementById('fM').value.trim(), msg = '';
+  if (!parts.length || parts.length > 16 || parts.some(function(x){ return !/^-?\d+$/.test(x); })) msg = 'Enter 1 to 16 whole numbers separated by commas.';
+  else if (!/^\d+$/.test(m) || +m > 6) msg = 'Use a whole number from 0 to 6 for m.';
+  if (msg){ err.textContent = msg; err.hidden = false; return; }
+  err.hidden = true; build(parts.map(Number), +m); go(0);
+});
+build([5, 2, 8, 1], 3); render();
+</script>
+
+</body></html>

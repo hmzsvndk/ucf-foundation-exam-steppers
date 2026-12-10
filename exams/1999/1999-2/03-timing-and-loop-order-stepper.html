@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timing and loop order stepper</title>
+<meta name="claude:search" content="A step-through solver for algorithm timing questions: given a Big-O order and one measured run, find the constant c, then predict a run time or the data size. A curve plots c·f(n) with both runs marked. A second part counts nested loop iterations as a grid of blocks to find the order and the final value of x. Visitors can enter their own order, sizes and times.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-desk study aid, precise, no fuss
+   IDEA: the worked line under an exam question, written one equals sign at a time
+   PICTURE: the big equation line + the c·f(n) curve with both runs, or the loop grid of iterations
+   COLOUR and TYPE: white paper, black ink, highlighter yellow for what just changed; Plex Sans + Plex Mono
+   LAYOUT: tabs a–e, equation, picture, rule, jumps; one column; controls sticky at bottom */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#111418,#eceff3);--mute:light-dark(#5b6470,#9aa3ad);--line:light-dark(#1d2228,#c9d0d8);--soft:light-dark(#f2f4f6,#1f2328);--hi:light-dark(#ffe45c,#7a6a12);--hiInk:light-dark(#111418,#fff8cc);--ok:light-dark(#0f7a3d,#6ee09a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:20px max(4vw,14px) 110px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button[disabled]{opacity:.35;cursor:default}
+code{font:600 14px "IBM Plex Mono",monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1 id="h">Timing questions, one step at a time</h1>
+<p class="sub" id="q"></p>
+
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{min-width:56px;font-weight:600}
+.tabs .cur{background:var(--ink);color:var(--bg)}
+.eq{border:2px solid var(--line);border-radius:10px;padding:14px 16px;font:600 clamp(18px,4.4vw,26px)/1.35 "IBM Plex Mono",monospace;margin-bottom:14px;overflow-wrap:anywhere}
+.eq mark{background:var(--hi);color:var(--hiInk);padding:0 4px;border-radius:4px}
+</style>
+<div class="tabs" id="tabs"></div>
+<div class="eq" id="eq" aria-live="polite"></div>
+
+<style>
+.pic{border:2px solid var(--line);border-radius:10px;padding:12px}
+.cap{font-weight:700;font-size:14px;margin-bottom:6px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cap span{font-weight:400;color:var(--mute)}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.loops{display:flex;flex-wrap:wrap;gap:4px}
+.blk{display:flex;gap:2px;padding:3px;border:1.5px solid var(--mute);border-radius:4px}
+.blk i{width:10px;height:10px;background:var(--soft);border:1px solid var(--line);display:block}
+.loops.on .blk i{background:var(--ink)}
+.loops .blk.one{border-color:var(--ink);background:var(--hi)}.loops .blk.one i{background:var(--ink)}
+.nrow{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.nrow input{width:160px}
+table{border-collapse:collapse;width:100%;font:14px "IBM Plex Mono",monospace;margin-top:10px}
+td,th{border:1px solid var(--line);padding:4px 8px;text-align:right}
+th{font-family:"IBM Plex Sans",sans-serif;font-weight:600}
+</style>
+<div class="pic"><div class="cap" id="pcap"></div><div id="pbody"></div></div>
+
+<style>
+.why{border:2px solid var(--line);border-radius:10px;padding:14px;margin-top:14px}
+.why h2{font-size:18px;margin:0 0 8px;line-height:1.2}
+.why ul{margin:0;padding-left:18px}.why li{margin:3px 0}
+.key{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft);font-size:15px}
+.key.ok b{color:var(--ok)}.key.bad b{color:var(--bad)}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 6px}
+.jumps button{min-height:40px;padding:0 12px;font-size:14px}
+.jumps .cur{background:var(--ink);color:var(--bg)}
+.lbl{font-size:13px;color:var(--mute);margin-top:12px}
+</style>
+<div class="why"><h2 id="t"></h2><ul id="txt"></ul><div id="key"></div></div>
+<div class="lbl">Jump to</div>
+<div class="jumps" id="jumps"></div>
+
+<style>
+.own{border-top:1.5px solid var(--line);margin-top:22px;padding-top:16px}
+.own h2{font-size:18px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.row input,.row select{min-height:44px;border:1.5px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);width:96px}
+.row select{width:auto}
+#err{color:var(--bad);font-size:14px;min-height:20px;margin-top:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding:10px max(4vw,14px)}
+.bar .in{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar .n{flex:1;text-align:center;font-size:14px;color:var(--mute)}
+#next{background:var(--ink);color:var(--bg);font-weight:600}
+</style>
+<div class="own">
+  <h2>Try your own timing question</h2>
+  <div class="row">
+    <label>Order<select id="oF"></select></label>
+    <label>Known n<input id="oN1" value="4" inputmode="decimal"></label>
+    <label>Known time<input id="oT1" value="10" inputmode="decimal"></label>
+    <label>Find<select id="oM"><option value="time">time for n =</option><option value="size">n for time =</option></select></label>
+    <label>Value<input id="oV" value="8" inputmode="decimal"></label>
+    <button id="run">Solve it</button>
+  </div>
+  <div id="err"></div>
+</div>
+</div>
+
+<div class="bar"><div class="in">
+  <button id="back">← Back</button><div class="n" id="cnt"></div><button id="next">Next →</button>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=v=>Number.isInteger(v)?String(v):(+v.toPrecision(5)).toString();
+const nlogInv=t=>{let lo=1,hi=2;while(hi*Math.log2(hi)<t)hi*=2;for(let i=0;i<80;i++){const m=(lo+hi)/2;m*Math.log2(m)<t?lo=m:hi=m}return (lo+hi)/2};
+const F={
+  "2^n":{l:"2ⁿ",f:n=>2**n,inv:v=>Math.log2(v),s:n=>`2^${n}`,u:v=>`n = log₂(${fmt(v)})`},
+  "n^3":{l:"n³",f:n=>n**3,inv:v=>Math.cbrt(v),s:n=>`${n}³`,u:v=>`n = ∛${fmt(v)}`},
+  "n^2":{l:"n²",f:n=>n*n,inv:v=>Math.sqrt(v),s:n=>`${n}²`,u:v=>`n = √${fmt(v)}`},
+  "nlog":{l:"n log₂n",f:n=>n*Math.log2(n),inv:nlogInv,s:n=>`${n}·log₂${n}`,u:v=>`solve n·log₂n = ${fmt(v)}`},
+  "n":{l:"n",f:n=>n,inv:v=>v,s:n=>`${n}`,u:v=>`n = ${fmt(v)}`},
+  "log":{l:"log₂n",f:n=>Math.log2(n),inv:v=>2**v,s:n=>`log₂${n}`,u:v=>`n = 2^${fmt(v)}`}
+};
+const Q={
+  a:{f:"2^n",n1:3,t1:16,m:"time",v:5,key:64,q:"O(2ⁿ): n = 3 takes 16 s. How long for n = 5?"},
+  b:{f:"n^2",n1:5,t1:75,m:"size",v:48,key:4,q:"O(n²): n = 5 takes 75 s. Which n takes 48 s?"},
+  c:{f:"log",n1:16,t1:32,m:"size",v:48,key:64,q:"O(log₂n): your n = 16 takes 32 s. Her run took 48 s. What was her n?"}
+};
+let steps=[],cur=0,tab="a",P=null,ln=5;
+
+function timing(p){
+  const g=F[p.f],c=p.t1/g.f(p.n1),S=[];let ans;
+  S.push({t:"Set up: time = c · f(n)",eq:`T(n) = c · ${g.l}`,L:[`For an O(${g.l}) algorithm, run time ≈ <b>c · ${g.l}</b>, where c depends on the machine, not on n.`,"One measured run lets you find c; then reuse c for the other run."],pts:0,cp:"Set up"});
+  S.push({t:"Plug in the known run",eq:`${fmt(p.t1)} = c · ${g.s(p.n1)} = c · ${fmt(g.f(p.n1))}`,L:[`Known: n = ${fmt(p.n1)} takes ${fmt(p.t1)} s.`,`${g.s(p.n1)} = <code>${fmt(g.f(p.n1))}</code>`],pts:1});
+  S.push({t:"Solve for c",eq:`c = ${fmt(p.t1)} / ${fmt(g.f(p.n1))} = <mark>${fmt(c)}</mark>`,L:[`Divide the time by f(n): <code>c = ${fmt(c)}</code>.`],pts:1,cp:"Find c"});
+  if(p.m==="time"){ans=c*g.f(p.v);
+    S.push({t:"Use c for the new size",eq:`T(${fmt(p.v)}) = ${fmt(c)} · ${g.s(p.v)} = ${fmt(c)} · ${fmt(g.f(p.v))}`,L:[`Same c, new n = ${fmt(p.v)}.`,`${g.s(p.v)} = <code>${fmt(g.f(p.v))}</code>`],pts:2});
+    S.push({t:`Answer: ${fmt(ans)} seconds`,eq:`T(${fmt(p.v)}) = <mark>${fmt(ans)} seconds</mark>`,L:[`Multiply: <code>${fmt(c)} × ${fmt(g.f(p.v))} = ${fmt(ans)}</code>.`,"Sanity check: a bigger n should take longer."],pts:2,cp:"Answer",ans});
+  }else{const fv=p.v/c;ans=g.inv(fv);
+    S.push({t:"Use c for the new time",eq:`${fmt(p.v)} = ${fmt(c)} · ${g.l} → ${g.l} = ${fmt(fv)}`,L:[`Same c, new time = ${fmt(p.v)} s.`,`Divide by c: <code>${g.l} = ${fmt(p.v)} / ${fmt(c)} = ${fmt(fv)}</code>.`],pts:2});
+    S.push({t:`Answer: n = ${fmt(ans)}`,eq:`${g.u(fv)} = <mark>${fmt(ans)}</mark>`,L:[`Undo ${g.l} to get n.`,p.v>p.t1?"More time than the known run, so n should be bigger.":"Less time than the known run, so n should be smaller."],pts:2,cp:"Answer",ans});
+  }
+  S.c=c;S.x2=p.m==="time"?p.v:ans;S.t2=p.m==="time"?ans:p.v;return S;
+}
+function loops(){
+  return [
+    {t:"Inner loop: n − 3 passes",eq:"for j ← 1 to (n−3): x ← x + 3",L:["j counts 1, 2, …, n−3, so the inner body runs <b>n − 3</b> times per outer pass.","Each run adds 3 to x. One highlighted block below is one outer pass; its squares are the inner passes."],g:"one",cp:"Inner"},
+    {t:"Outer loop: 2n² passes",eq:"for i ← 1 to 2n²  →  2n² blocks",L:["i counts 1 … 2·n·n, so there are <b>2n²</b> blocks.","The inner loop doesn't depend on i, so every block is the same size."],g:"all",cp:"Outer"},
+    {t:"d) Order: O(n³)",eq:"2n² · (n − 3) = 2n³ − 6n²  →  <mark>O(n³)</mark>",L:["Total inner passes = blocks × squares = 2n²(n − 3).","Keep the highest power, drop the constant 2: <b>O(n³)</b>."],g:"all",cp:"d) Order"},
+    {t:"e) Final value of x",eq:"x = 3 · 2n²(n − 3) = <mark>6n³ − 18n²</mark>",L:["x starts at 0 and gains 3 on every inner pass.","x = 3 × 2n²(n − 3) = <b>6n³ − 18n²</b>. Here the constants matter, so keep them."],g:"all",cp:"e) x"},
+    {t:"Check by actually running it",eq:"run the loops for n = 3 … 8",L:["The table runs the real loops and compares with 6n³ − 18n².","For n ≤ 3, the inner loop runs zero times, so x = 0 (the formula also gives 0 at n = 3)."],g:"all",tbl:1,cp:"Check"}
+  ];
+}
+function sim(n){let x=0;for(let i=1;i<=2*n*n;i++)for(let j=1;j<=n-3;j++)x+=3;return x}
+
+function drawChart(){
+  const s=document.querySelector("#pbody svg");if(!s||!P)return;
+  const W=s.clientWidth,H=s.clientHeight,g=F[P.f],st=steps[cur],m={l:44,r:14,t:14,b:30};
+  const xmax=Math.max(P.n1,steps.x2)*1.25,xmin=P.f==="log"||P.f==="nlog"?1:0;
+  const ymax=Math.max(P.t1,steps.t2)*1.2,X=x=>m.l+(x-xmin)/(xmax-xmin)*(W-m.l-m.r),Y=y=>H-m.b-y/ymax*(H-m.t-m.b);
+  let d="";for(let i=0;i<=120;i++){const x=xmin+(xmax-xmin)*i/120,y=steps.c*g.f(x);d+=(i?"L":"M")+X(x).toFixed(1)+","+Y(Math.min(Math.max(y,0),ymax*1.5)).toFixed(1)}
+  const pt=(x,y,lab,hi)=>`<line x1="${X(x)}" y1="${Y(y)}" x2="${X(x)}" y2="${H-m.b}" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/><circle cx="${X(x)}" cy="${Y(y)}" r="7" fill="${hi?"var(--hi)":"var(--ink)"}" stroke="var(--ink)" stroke-width="2"/><text x="${Math.min(X(x)+10,W-120)}" y="${Math.max(Y(y)-10,14)}" font-size="13" fill="currentColor" font-family="IBM Plex Mono">${lab}</text>`;
+  s.innerHTML=`<line x1="${m.l}" y1="${H-m.b}" x2="${W-m.r}" y2="${H-m.b}" stroke="currentColor"/><line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${H-m.b}" stroke="currentColor"/>
+  <text x="${W-m.r}" y="${H-8}" text-anchor="end" font-size="13" fill="currentColor">n</text><text x="6" y="${m.t+10}" font-size="13" fill="currentColor">time</text>
+  ${st.pts>=2?`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".75"/>`:""}
+  ${st.pts>=1?pt(P.n1,P.t1,`n=${fmt(P.n1)}, ${fmt(P.t1)}s`,false):""}
+  ${st.pts>=2&&st.ans!==undefined?pt(steps.x2,steps.t2,`n=${fmt(steps.x2)}, ${fmt(steps.t2)}s`,true):""}`;
+}
+const ro=new ResizeObserver(drawChart);
+
+function render(){
+  const s=steps[cur];
+  $("eq").innerHTML=s.eq;$("t").textContent=s.t;
+  $("txt").innerHTML=s.L.map(l=>`<li>${l}</li>`).join("");
+  if(P){drawChart()}else{
+    const per=Math.max(ln-3,0),blocks=2*ln*ln;
+    $("pcap").innerHTML=`Loop iterations <span>n = ${ln}: ${blocks} blocks × ${per} = ${blocks*per} passes, x = ${sim(ln)}</span>`;
+    const L=$("lp");L.className="loops"+(s.g==="all"?" on":"");
+    L.innerHTML=Array.from({length:blocks},(_,b)=>`<div class="blk${s.g==="one"&&b===0?" one":""}">${per?"<i></i>".repeat(per):"<span style='font-size:11px'>∅</span>"}</div>`).join("");
+    $("tb").innerHTML=s.tbl?`<table><tr><th>n</th><th>run loops</th><th>6n³−18n²</th></tr>${[3,4,5,6,7,8].map(n=>`<tr><td>${n}</td><td>${sim(n)}</td><td>${6*n**3-18*n*n}</td></tr>`).join("")}</table>`:"";
+  }
+  let k="";const last=cur===steps.length-1;
+  if(P&&last&&P.key!==undefined){const good=Math.abs(s.ans-P.key)<1e-9;k=`<div class="key ${good?"ok":"bad"}"><b>${good?"✓ Matches the answer key":"✗ Does not match"}</b> (key: ${P.key}${P.m==="time"?" seconds":""})</div>`}
+  if(!P&&(s.cp==="d) Order"||s.tbl)){const good=[3,4,5,6,7,8].every(n=>sim(n)===6*n**3-18*n*n);k=s.tbl?`<div class="key ${good?"ok":"bad"}"><b>${good?"✓ Formula matches every run":"✗ Mismatch"}</b> (key: d = O(n³), e = 6n³ − 18n²)</div>`:`<div class="key ok"><b>✓ Key: O(n³)</b></div>`}
+  $("key").innerHTML=k;
+  $("cnt").textContent=`Step ${cur+1} of ${steps.length}`;
+  $("back").disabled=cur===0;$("next").disabled=last;
+  document.querySelectorAll("#jumps button").forEach(b=>b.classList.toggle("cur",+b.dataset.i===cur));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("cur",b.dataset.q===tab));
+}
+function setPic(){
+  if(P){$("pcap").innerHTML=`time = c · ${F[P.f].l} <span>known run dark, answer yellow</span>`;$("pbody").innerHTML=`<div class="fig"><svg role="img" aria-label="Run time curve"></svg></div>`;ro.disconnect();ro.observe($("pbody").querySelector("svg"))}
+  else{ro.disconnect();$("pbody").innerHTML=`<div class="loops" id="lp"></div><div class="nrow"><label for="nS">Try n =</label><input id="nS" type="range" min="2" max="8" value="${ln}"><b id="nV">${ln}</b></div><div id="tb"></div>`;
+    $("nS").oninput=e=>{ln=+e.target.value;$("nV").textContent=ln;render()}}
+}
+function loadTiming(p,qtext){P=p;steps=timing(p);cur=0;$("h").textContent="Timing questions, one step at a time";$("q").textContent=qtext;setPic();jumps();render()}
+function loadLoops(start){P=null;steps=loops();cur=start;$("h").textContent="Count the loops, one step at a time";$("q").textContent="x ← 0; for i ← 1 to 2n²: for j ← 1 to n−3: x ← x + 3";setPic();jumps();render()}
+function jumps(){$("jumps").innerHTML=steps.map((s,i)=>s.cp?`<button data-i="${i}">${s.cp}</button>`:"").join("")}
+function go(q){tab=q;if(Q[q])loadTiming(Q[q],Q[q].q);else loadLoops(q==="e"?3:0)}
+
+$("tabs").innerHTML=["a","b","c","d","e"].map(q=>`<button data-q="${q}">${q})</button>`).join("")+`<button data-q="own">Own</button>`;
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.q==="own"){$("oF").focus();return}go(b.dataset.q)});
+$("jumps").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cur=+b.dataset.i;render()}});
+$("next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("back").onclick=()=>{if(cur>0){cur--;render()}};
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("back").click()});
+$("oF").innerHTML=Object.keys(F).map(k=>`<option value="${k}">O(${F[k].l})</option>`).join("");$("oF").value="n^2";
+$("run").onclick=()=>{
+  const f=$("oF").value,n1=+$("oN1").value,t1=+$("oT1").value,m=$("oM").value,v=+$("oV").value;$("err").textContent="";
+  const minN=f==="log"||f==="nlog"?2:1;
+  if(!(n1>=minN)||!(t1>0)||!(v>0))return $("err").textContent=`Use positive numbers${minN>1?" and n ≥ 2 for log orders":""}.`;
+  if(m==="time"&&v<minN)return $("err").textContent="The new n must be at least 2 for log orders.";
+  tab="own";loadTiming({f,n1,t1,m,v},`O(${F[f].l}): n = ${fmt(n1)} takes ${fmt(t1)} s. ${m==="time"?`How long for n = ${fmt(v)}?`:`Which n takes ${fmt(v)} s?`}`);
+};
+go("a");
+}
+</script>
+</body>
+</html>

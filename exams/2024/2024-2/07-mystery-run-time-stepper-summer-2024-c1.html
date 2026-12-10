@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mystery() run-time stepper (Summer 2024 C1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9;
+  --ii:#b45a00; --ii-bg:#ffe7cc; --jj:#2457c5; --jj-bg:#dde8f8; --bad:#b42318; --bad-bg:#fde8e6; --track:#e3e9ee;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+    --ii:#f0a54a; --ii-bg:#45300f; --jj:#86aaff; --jj-bg:#1d3047; --bad:#ff8a7a; --bad-bg:#3a1d1a; --track:#1c2b39;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+  --ii:#f0a54a; --ii-bg:#45300f; --jj:#86aaff; --jj-bg:#1d3047; --bad:#ff8a7a; --bad-bg:#3a1d1a; --track:#1c2b39;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+pre.code{margin:0;font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--ptr)}
+.ln.added{color:var(--bad);font-weight:600}
+.mode{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mode button{font-size:.85rem;padding:4px 11px}
+.mode button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.arrwrap{overflow-x:auto;padding:4px 0}
+.arr{display:flex;gap:4px;width:max-content}
+.cell{width:38px;text-align:center;font-family:"Fira Code",ui-monospace,monospace}
+.tag{height:18px;font-size:.78rem;font-weight:700}
+.tag.j{color:var(--jj)} .tag.i{color:var(--ii)}
+.box{border:1.5px solid var(--ink);border-radius:5px;padding:5px 0;font-weight:600;background:var(--panel)}
+.box.cmp-i{background:var(--ii-bg);border-color:var(--ii)}
+.box.cmp-j{background:var(--jj-bg);border-color:var(--jj)}
+.box.passed{color:var(--muted)}
+.idx{font-size:.7rem;color:var(--muted)}
+.meters{margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:.82rem}
+.meter{display:grid;grid-template-columns:120px 1fr 64px;gap:8px;align-items:center}
+.bar{height:12px;background:var(--track);border-radius:6px;overflow:hidden;position:relative}
+.fill{height:100%;border-radius:6px}
+.fill.i{background:var(--ii)} .fill.j{background:var(--jj)} .fill.over{background:var(--bad)}
+.mono{font-family:"Fira Code",ui-monospace,monospace}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.84rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.ans.bad{background:var(--bad-bg);color:var(--bad)}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input{font:inherit;font-family:"Fira Code",ui-monospace,monospace;font-size:.95rem;width:230px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>mystery(): why the nested loop is still O(n)</h1>
+  <p class="sub" id="sub">Summer 2024, Section C, question 1</p>
+
+  <div class="card">
+    <pre class="code" id="code"></pre>
+    <div class="mode" id="mode">
+      <button data-m="exam" class="cur">Exam code (i never resets)</button>
+      <button data-m="reset">Compare: i = 0 every pass</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="arrwrap"><div class="arr" id="arr"></div></div>
+    <div class="meters" id="meters"></div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own list</h2>
+    <div class="row">
+      <label>list (n = its length)<input id="inL" type="text" value="1, 2, 3, 4, 5, 6, 7, 8"></label>
+      <button id="load">Load list</button>
+      <button id="reset">Back to the example</button>
+    </div>
+    <p class="msg" id="msg">2 to 10 whole numbers. An increasing list makes the inner loop work hardest.</p>
+  </div>
+</main>
+
+<script>
+const EXAMPLE = [1, 2, 3, 4, 5, 6, 7, 8];
+let list = EXAMPLE.slice(), mode = 'exam', steps = [], cur = 0;
+
+function codeLines(){
+  const L = [
+    ['int i = 0, j = 1;', 0],
+    ['if (n < 2) return 0;', 1],
+    ['while (j < n) {', 2],
+  ];
+  if(mode === 'reset') L.push(['    i = 0;   // not in the exam code', 3]);
+  L.push(['    while (i < j && list[i] < list[j]) i++;', 4]);
+  L.push(['    j++;', 5]);
+  L.push(['}', 6]);
+  L.push(['return i;', 7]);
+  return L;
+}
+
+function simulate(){
+  const n = list.length, s = [];
+  let i = 0, j = 1, iInc = 0, jInc = 0, checks = 0, pass = 0;
+  const snap = o => s.push(Object.assign({i, j, iInc, jInc, checks, n}, o));
+  snap({lines:[0,1], title:'Start', text:`n = ${n}, so we don't return early. i = 0, j = 1. Watch the two counters at the bottom: they are the only work the loops do.`});
+  while(j < n){
+    pass++;
+    if(mode === 'reset' && i !== 0){
+      i = 0;
+      snap({lines:[3], cp:'p' + pass, title:`Pass ${pass}: i jumps back to 0`,
+        text:`In this version i restarts every pass, so the inner loop can redo up to j steps it already did. That is where n² comes from.`});
+    }
+    let first = !(mode === 'reset' && pass > 0 && s[s.length - 1].cp === 'p' + pass);
+    while(true){
+      checks++;
+      const ok = i < j && list[i] < list[j];
+      const cmp = {ci: i < j ? i : null, cj: j};
+      if(ok){
+        const before = i; i++; iInc++;
+        snap({lines:[2,4], ...cmp, ci: before, cp: first ? 'p' + pass : undefined,
+          title:`j = ${j}: list[${before}] = ${list[before]} < list[${j}] = ${list[j]}, so i++`,
+          text:`i moves from ${before} to ${i}. ` + (mode === 'exam' ? `i only ever moves right, and it can't pass j, which is at most n. So across the whole run i++ happens at most n − 1 = ${n - 1} times.` : `This is step ${i} of up to ${j} in this pass.`)});
+      } else {
+        const why = i >= j ? `i = ${i} is not < j = ${j}` : `list[${i}] = ${list[i]} is not < list[${j}] = ${list[j]}`;
+        j++; jInc++;
+        snap({lines:[2,4,5], ...cmp, cp: first ? 'p' + pass : undefined,
+          title:`Inner loop stops: ${why}`,
+          text:`So j++ (now ${j}). i stays at ${i} for the next pass` + (mode === 'exam' ? ', it does not restart.' : ' until the reset line runs.')});
+        break;
+      }
+      first = false;
+    }
+  }
+  const exam = mode === 'exam';
+  snap({lines:[2,7], cp:'end',
+    title:`j = ${n} is not < n: return i = ${i}`,
+    text: exam
+      ? `Outer loop ran ${jInc} times (n − 1). The inner i++ ran ${iInc} times total, never more than n − 1. Total work ≈ ${iInc} + ${jInc} + ${checks} checks, which is at most about 3n. That's linear.`
+      : `With the reset, the inner loop ran ${iInc} times total. For an increasing list that's 1 + 2 + … + (n − 1) = n(n−1)/2 = ${n*(n-1)/2}. That's quadratic.`,
+    ans: exam ? 'O(n) (matches answer key)' : 'O(n²): only because i resets',
+    bad: !exam,
+    rule: exam ? 'Count total work, not per-pass work: if a pointer only moves forward and is capped at n, the nested loop adds up to O(n).'
+      : 'A reset inside the outer loop is what makes nested loops n². No reset means add the moves, don\u2019t multiply.'});
+  return s;
+}
+
+function render(){
+  const s = steps[cur];
+  const code = document.getElementById('code'); code.innerHTML = '';
+  codeLines().forEach(([t, id]) => {
+    const sp = document.createElement('span');
+    sp.className = 'ln' + (s.lines.includes(id) ? ' on' : '') + (id === 3 ? ' added' : '');
+    sp.textContent = t; code.appendChild(sp);
+  });
+  const arr = document.getElementById('arr'); arr.innerHTML = '';
+  list.forEach((v, k) => {
+    const c = document.createElement('div'); c.className = 'cell';
+    const tj = document.createElement('div'); tj.className = 'tag j'; tj.textContent = s.j === k ? 'j ▼' : '';
+    const b = document.createElement('div');
+    b.className = 'box' + (s.ci === k ? ' cmp-i' : s.cj === k ? ' cmp-j' : k < s.i ? ' passed' : '');
+    b.textContent = v;
+    const ix = document.createElement('div'); ix.className = 'idx'; ix.textContent = k;
+    const ti = document.createElement('div'); ti.className = 'tag i'; ti.textContent = s.i === k ? 'i ▲' : '';
+    c.append(tj, b, ix, ti); arr.appendChild(c);
+  });
+  if(s.j >= s.n){ const c = document.createElement('div'); c.className = 'cell'; c.innerHTML = '<div class="tag j">j ▼</div><div class="box passed" style="border-style:dashed">n</div><div class="idx">' + s.n + '</div><div class="tag i">' + (s.i >= s.n ? 'i ▲' : '') + '</div>'; arr.appendChild(c); }
+
+  const m = document.getElementById('meters'); m.innerHTML = '';
+  const cap = s.n - 1;
+  const meter = (label, val, max, cls) => {
+    const row = document.createElement('div'); row.className = 'meter';
+    const l = document.createElement('span'); l.className = 'mono'; l.textContent = label;
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const f = document.createElement('div'); f.className = 'fill ' + (val > cap ? 'over' : cls);
+    f.style.width = Math.min(100, 100 * val / max) + '%'; bar.appendChild(f);
+    const v = document.createElement('span'); v.className = 'mono'; v.textContent = `${val} / ${cap}`;
+    row.append(l, bar, v); m.appendChild(row);
+  };
+  const maxScale = mode === 'reset' ? Math.max(cap, s.n * (s.n - 1) / 2) : cap;
+  meter('total i++', s.iInc, maxScale, 'i');
+  meter('total j++', s.jInc, maxScale, 'j');
+  const note = document.createElement('div'); note.style.color = 'var(--muted)';
+  note.textContent = `n − 1 = ${cap} is the cap. ` + (mode === 'reset' ? 'Red means i++ went past it.' : 'Neither bar can go past it.');
+  m.appendChild(note);
+
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans' + (s.bad ? ' bad' : ''); b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+
+  const marks = [['Start', 0]];
+  steps.forEach((x, idx) => { if(x.cp && x.cp[0] === 'p') marks.push([`j=${+x.cp.slice(1)}`, idx]); });
+  marks.push(['End', steps.findIndex(x => x.cp === 'end')]);
+  let active = 0; marks.forEach(([, idx], k) => { if(idx <= cur) active = k; });
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  marks.forEach(([label, idx], k) => {
+    const b = document.createElement('button'); b.textContent = label;
+    if(k === active) b.className = 'cur';
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+}
+
+function rebuild(){ steps = simulate(); cur = 0; render(); }
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => {
+  mode = b.dataset.m;
+  document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('cur', x === b));
+  rebuild();
+});
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const parts = document.getElementById('inL').value.split(',').map(x => x.trim()).filter(x => x !== '');
+  const vals = parts.map(Number), msg = document.getElementById('msg');
+  if(parts.length < 2 || parts.length > 10 || vals.some(v => !Number.isInteger(v))){ msg.textContent = 'Enter 2 to 10 whole numbers separated by commas.'; return; }
+  list = vals;
+  msg.textContent = `Loaded n = ${vals.length}. Try both buttons above the array to compare.`;
+  document.getElementById('sub').textContent = `Your list: [${vals.join(', ')}]`;
+  rebuild();
+};
+document.getElementById('reset').onclick = () => {
+  list = EXAMPLE.slice();
+  document.getElementById('inL').value = EXAMPLE.join(', ');
+  document.getElementById('msg').textContent = '2 to 10 whole numbers. An increasing list makes the inner loop work hardest.';
+  document.getElementById('sub').textContent = 'Summer 2024, Section C, question 1 (worst-case example list)';
+  rebuild();
+};
+document.getElementById('sub').textContent = 'Summer 2024, Section C, question 1 (worst-case example list)';
+rebuild();
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Sorting Big-O Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the exam's answer sheet: the array drawn as boxes, each pass of the sort replayed on it.
+   PICTURE: the array boxes plus a pass log (or the indented merge split-tree with merge-order numbers).
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for data, Plex Sans for text.
+   LAYOUT: part tabs + 8 one-point checkpoints, array | log, step card, then a growth table. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#4f4500);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input,select{font:inherit;color:inherit}
+.tabs,.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tab{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:none;border-radius:6px;cursor:pointer;font-weight:600}
+.tab.on{background:var(--ink);color:var(--bg)}
+.chip{min-height:36px;padding:0 10px;border:1px solid var(--line);background:var(--soft);border-radius:18px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font-style:normal;color:var(--red);font-weight:600}
+.chip.ok::after{content:" ✓";color:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mine{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.mine.on{display:flex}
+.mine input,.mine select{min-height:44px;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.mine input{width:min(22em,100%)}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:8px}
+.arr{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 10px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.box{width:42px;height:42px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:4px;font:600 17px "IBM Plex Mono",monospace;background:var(--bg)}
+.box.hl{background:var(--hl)}
+.box.dn{background:var(--ink);color:var(--bg)}
+.box.pv{outline:3px solid var(--red);outline-offset:2px}
+.ix{font:11px "IBM Plex Mono",monospace;color:var(--mut)}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:2px;margin-right:5px;vertical-align:-2px}
+.key .k1::before{background:var(--hl)}.key .k2::before{background:var(--ink)}.key .k3::before{outline:2px solid var(--red)}
+.cnt{margin-top:10px;font:15px "IBM Plex Mono",monospace}
+.cnt b{color:var(--red)}
+.log{font:13.5px/1.6 "IBM Plex Mono",monospace;margin:0;padding:0;list-style:none}
+.log li{padding:3px 6px;border-radius:4px;white-space:pre-wrap}
+.log li.cur{background:var(--hl)}
+.log li.fut{opacity:.35}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0}
+.ans{display:none;margin-top:6px;font:600 clamp(28px,5vw,40px)/1.1 "IBM Plex Mono",monospace;color:var(--red)}
+.ans.on{display:block}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.tip{margin-top:14px;padding:10px 14px;border-left:4px solid var(--red);background:var(--soft)}
+.grow{background:var(--soft);border-top:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;background:var(--bg)}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:right;font:14px "IBM Plex Mono",monospace;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.q{color:var(--red);font-weight:600}
+</style></head><body>
+<div class="band">
+  <h1>Q2 Sorting Big-O, 8 one-point answers</h1>
+  <p class="sub">Each algorithm runs on 8 elements, one pass per step. Count the comparisons: n(n−1)/2 = 28 means O(n²), n − 1 = 7 means O(n). ← → keys work too.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="chips" id="chips"></div>
+  <div class="mine" id="mine">
+    <input id="myarr" value="5, 2, 9, 1, 7, 3" aria-label="your array">
+    <select id="myalg" aria-label="algorithm"><option value="merge">Merge sort</option><option value="bubble">Bubble sort</option><option value="quick">Quick sort (first pivot)</option><option value="insertion">Insertion sort</option><option value="selection">Selection sort</option></select>
+  </div>
+  <div class="stage">
+    <div class="panel">
+      <div class="gt" id="arrT"></div>
+      <div class="arr" id="arr"></div>
+      <div class="key"><span class="k1">being compared</span><span class="k2">in final place</span><span class="k3">pivot</span></div>
+      <div class="cnt" id="cnt"></div>
+    </div>
+    <div class="panel"><div class="gt" id="logT"></div><ul class="log" id="log"></ul></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts">1 pt</span></div>
+    <p class="txt" id="txt"></p>
+    <div class="ans" id="ans"></div>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+  <div class="tip">Merge sort's time is the only one that never changes. Quick sort with a first-element pivot is worst case O(n²) on sorted <i>and</i> reverse-sorted arrays. Bubble sort is O(n) on sorted input only because of the "no swaps → stop" check.</div>
+</div>
+<div class="grow"><div class="band">
+  <h2>Doubling n: how the work grows</h2>
+  <p class="sub">Comparisons counted by the same code. When n doubles, O(n²) roughly ×4, O(n log n) a bit over ×2, and O(n) ×2.</p>
+  <div class="scroll"><table id="gtab"></table></div>
+</div></div>
+<script>
+{
+const NAMES={merge:"Merge sort",bubble:"Bubble sort",quick:"Quick sort",insertion:"Insertion sort",selection:"Selection sort"};
+const CK=[
+{p:"a",alg:"merge",ans:"O(n log n)",why:"It always splits in half: log₂n levels, and each level merges at most n elements. Reversed or not, the work is the same."},
+{p:"a",alg:"bubble",ans:"O(n²)",why:"Every neighbour pair is out of order, so every comparison is a swap and it needs n − 1 passes: (n−1) + (n−2) + … + 1 = n(n−1)/2."},
+{p:"a",alg:"quick",ans:"O(n²)",why:"The first element is the largest, so each partition puts everything on one side. That gives n − 1 levels: (n−1) + (n−2) + … + 1."},
+{p:"a",alg:"insertion",ans:"O(n²)",why:"Each new element is smaller than everything before it, so it shifts all the way to the front: 1 + 2 + … + (n−1)."},
+{p:"b",alg:"bubble",ans:"O(n)",why:"One pass of n − 1 comparisons and 0 swaps → the swapped flag stops it. This is bubble sort's best case."},
+{p:"b",alg:"selection",ans:"O(n²)",why:"Selection sort scans the whole unsorted part to find the minimum every pass, even if it's already sorted. It can't tell, so it's always n(n−1)/2."},
+{p:"b",alg:"quick",ans:"O(n²)",why:"Now the first element is the smallest, so everything goes to the right side. It's the same one-sided split as the reversed case."},
+{p:"b",alg:"merge",ans:"O(n log n)",why:"Same halving as always: log₂n levels × n."}];
+const REV=[8,7,6,5,4,3,2,1],SRT=[1,2,3,4,5,6,7,8];
+const rg=(a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push(i);return r};
+/* each trace: {frames:[{arr,hl,dn,pv,txt,log,cmp,k}], nodes?} */
+function bubble(a0){const a=[...a0],n=a.length,F=[];let cmp=0;const dn=new Set();
+  for(let p=0;p<n-1;p++){let c=0,s=0;for(let j=0;j<n-1-p;j++){cmp++;c++;if(a[j]>a[j+1]){[a[j],a[j+1]]=[a[j+1],a[j]];s++}}
+    dn.add(n-1-p);if(!s)rg(0,n-1).forEach(i=>dn.add(i));
+    F.push({arr:[...a],hl:rg(0,n-1-p),dn:[...dn],cmp,log:`Pass ${p+1}: ${c} cmp, ${s} swaps`,
+      txt:s?`Pass ${p+1}: compare neighbours across a[0..${n-1-p}] → ${c} comparisons, ${s} swaps. The largest unsorted value bubbles to index ${n-1-p}.`:`Pass ${p+1}: ${c} comparisons and 0 swaps → the array is already sorted, so the swapped flag stops the sort here.`});
+    if(!s)break}
+  if(dn.size<n)rg(0,n-1).forEach(i=>dn.add(i));return{frames:F}}
+function insertion(a0){const a=[...a0],n=a.length,F=[];let cmp=0;
+  for(let i=1;i<n;i++){const key=a[i];let j=i-1,c=0;while(j>=0){cmp++;c++;if(a[j]>key){a[j+1]=a[j];j--}else break}a[j+1]=key;
+    const sh=i-1-j;F.push({arr:[...a],hl:rg(j+1,i),pv:[j+1],dn:[],cmp,log:`Insert ${key}: ${c} cmp, ${sh} shift${sh===1?"":"s"}`,
+      txt:`Insert ${key}: compare with the sorted part a[0..${i-1}] from right to left → ${c} comparison${c>1?"s":""}, ${sh} shift${sh===1?"":"s"}. ${key} lands at index ${j+1}.`})}
+  return{frames:F}}
+function selection(a0){const a=[...a0],n=a.length,F=[];let cmp=0;const dn=[];
+  for(let i=0;i<n-1;i++){let m=i,c=0;for(let j=i+1;j<n;j++){cmp++;c++;if(a[j]<a[m])m=j}const moved=m!==i;if(moved)[a[i],a[m]]=[a[m],a[i]];dn.push(i);if(i===n-2)dn.push(n-1);
+    F.push({arr:[...a],hl:rg(i,n-1),pv:[i],dn:[...dn],cmp,log:`Pass ${i+1}: ${c} cmp, ${moved?"swap":"no swap"}`,
+      txt:`Pass ${i+1}: scan a[${i}..${n-1}] for the minimum → ${c} comparisons. ${moved?`Swap ${a[i]} into index ${i}.`:`${a[i]} is already at index ${i}, so there's no swap, but the scan still cost ${c} comparisons.`}`})}
+  return{frames:F}}
+function quick(a0){const a=[...a0],n=a.length,F=[];let cmp=0;const dn=new Set();
+  (function qs(lo,hi){if(lo>hi)return;if(lo===hi){dn.add(lo);return}
+    const pv=a[lo];let i=lo,c=0;for(let j=lo+1;j<=hi;j++){cmp++;c++;if(a[j]<pv){i++;[a[i],a[j]]=[a[j],a[i]]}}[a[lo],a[i]]=[a[i],a[lo]];dn.add(i);
+    const L=i-lo,R=hi-i;F.push({arr:[...a],hl:rg(lo,hi),pv:[i],dn:[...dn],cmp,log:`a[${lo}..${hi}] pivot ${pv}: ${c} cmp → ${L} | ${R}`,
+      txt:`Partition a[${lo}..${hi}] with pivot ${pv} (the first element): ${c} comparisons. ${pv} goes to index ${i}, with ${L} element${L===1?"":"s"} on the left and ${R} on the right.${(!L||!R)?" One side is empty, which is the worst-case split.":""}`});
+    qs(lo,i-1);qs(i+1,hi)})(0,n-1);
+  rg(0,n-1).forEach(i=>dn.add(i));return{frames:F}}
+function merge(a0){const a=[...a0],n=a.length,F=[],nodes=[];let cmp=0,k=0;
+  (function ms(lo,hi,d){const nd={lo,hi,d,orig:a.slice(lo,hi+1),num:0,res:null};nodes.push(nd);if(lo>=hi)return;const mid=(lo+hi)>>1;ms(lo,mid,d+1);ms(mid+1,hi,d+1);
+    const L=a.slice(lo,mid+1),R=a.slice(mid+1,hi+1);let i=0,j=0,t=lo,c=0;while(i<L.length&&j<R.length){cmp++;c++;a[t++]=L[i]<=R[j]?L[i++]:R[j++]}while(i<L.length)a[t++]=L[i++];while(j<R.length)a[t++]=R[j++];
+    nd.num=++k;nd.res=a.slice(lo,hi+1);
+    F.push({arr:[...a],hl:rg(lo,hi),dn:[],cmp,k,txt:`Merge #${k}: [${L.join(" ")}] + [${R.join(" ")}] → [${nd.res.join(" ")}], ${c} comparison${c===1?"":"s"}.`})})(0,n-1,0);
+  return{frames:F,nodes}}
+const ALG={bubble,insertion,selection,quick,merge};
+const count=(alg,a)=>{const f=ALG[alg](a).frames;return f.length?f[f.length-1].cmp:0};
+/* build the stepper's step list */
+function steps(){const S=[];
+  CK.forEach((c,ci)=>{const src=c.p==="a"?REV:SRT,tr=ALG[c.alg](src);
+    S.push({ci,tr,fi:-1,start:src});tr.frames.forEach((f,fi)=>S.push({ci,tr,fi,start:src}));S.push({ci,tr,fi:tr.frames.length-1,ans:1,start:src})});
+  return S}
+const STEPS=steps();let cur=0,mode="key",mySteps=[],mc=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function drawArr(arr,f){const hl=new Set(f.hl||[]),dn=new Set(f.dn||[]),pv=new Set(f.pv||[]);
+  $("arr").innerHTML=arr.map((v,i)=>`<div class="cell"><div class="box${dn.has(i)?" dn":hl.has(i)?" hl":""}${pv.has(i)?" pv":""}">${esc(v)}</div><span class="ix">${i}</span></div>`).join("")}
+function drawLog(s,alg){const fr=s.tr.frames,fi=s.fi;
+  if(alg==="merge"){$("logT").textContent="split tree (merge order number on each merge)";
+    const k=fi<0?0:fr[fi].k;
+    $("log").innerHTML=s.tr.nodes.map(nd=>{const leaf=nd.lo===nd.hi,done=nd.num&&nd.num<=k;
+      return`<li class="${nd.num===k&&k?"cur":""}">${"  ".repeat(nd.d)}[${nd.orig.join(" ")}]${leaf?"":done?`  #${nd.num} → [${nd.res.join(" ")}]`:`  #${nd.num}`}</li>`}).join("")}
+  else{$("logT").textContent="pass log";
+    $("log").innerHTML=fr.map((f,i)=>`<li class="${i===fi?"cur":i>fi?"fut":""}">${esc(f.log)}</li>`).join("")}}
+function show(s,alg,ck,label,list,idx){
+  const f=s.fi<0?{arr:s.start,hl:[],dn:[],cmp:0}:s.tr.frames[s.fi],n=s.start.length;
+  $("arrT").textContent=s.fi<0?`start: ${label}`:"array after this step";
+  drawArr(f.arr,s.ans?{dn:rg(0,n-1)}:f);drawLog(s,alg);
+  const tot=s.tr.frames.length?s.tr.frames[s.tr.frames.length-1].cmp:0,lg=Math.log2(n);
+  $("cnt").innerHTML=`comparisons so far: <b>${f.cmp}</b>`+(s.ans?` · n=${n}: n(n−1)/2 = ${n*(n-1)/2}, n·log₂n ≈ ${Math.round(n*lg)}, n = ${n}`:"");
+  $("st").textContent=`${NAMES[alg]}, ${label}`;
+  $("txt").textContent=s.ans?(ck?ck.why:`Total ${tot} comparisons for n = ${n}.`):s.fi<0?`Start: ${label} [${s.start.join(", ")}]. Press Next to run ${NAMES[alg].toLowerCase()} one ${alg==="merge"?"merge":alg==="quick"?"partition":alg==="insertion"?"insertion":"pass"} at a time.`:f.txt;
+  $("ans").textContent=s.ans&&ck?ck.ans:"";$("ans").classList.toggle("on",!!(s.ans&&ck));
+  $("pts").style.display=ck?"":"none";
+  $("back").disabled=idx===0;$("next").disabled=idx===list.length-1;
+  const own=list.filter(x=>x.ci===s.ci),pos=own.indexOf(s)+1;$("ctr").textContent=`step ${pos} of ${own.length}`}
+function render(){
+  $("mine").classList.toggle("on",mode==="mine");
+  const s=mode==="mine"?mySteps[mc]:STEPS[cur],p=mode==="mine"?"m":CK[s.ci].p;
+  $("tabs").innerHTML=[["a","a) reverse-sorted input"],["b","b) sorted input"],["m","Your own array"]].map(([q,t])=>`<button class="tab${q===p?" on":""}" data-p="${q}">${t}</button>`).join("");
+  if(mode==="mine"){$("chips").innerHTML="";if(!s){$("arr").innerHTML="";$("log").innerHTML="";$("txt").textContent="Enter 2–16 whole numbers, separated by commas.";return}
+    show(s,$("myalg").value,null,"your array",mySteps,mc);return}
+  $("chips").innerHTML=CK.map((c,i)=>[c,i]).filter(([c])=>c.p===p).map(([c,i])=>`<button class="chip${i===s.ci?" on":""}" data-c="${i}">${NAMES[c.alg]} <em>1 pt</em></button>`).join("");
+  const c=CK[s.ci];show(s,c.alg,c,c.p==="a"?"reverse-sorted":"already sorted",STEPS,cur)}
+function buildMine(){const v=$("myarr").value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if(v.length<2||v.length>16||v.some(x=>!Number.isInteger(x))){mySteps=[];mc=0;return}
+  const tr=ALG[$("myalg").value](v);mySteps=[{ci:0,tr,fi:-1,start:v},...tr.frames.map((f,fi)=>({ci:0,tr,fi,start:v})),{ci:0,tr,fi:tr.frames.length-1,ans:1,start:v}];mc=0}
+const go=d=>{if(mode==="mine"){mc=Math.max(0,Math.min(mySteps.length-1,mc+d))}else cur=Math.max(0,Math.min(STEPS.length-1,cur+d));render()};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;if(b.dataset.p==="m"){mode="mine";buildMine()}else{mode="key";cur=STEPS.findIndex(x=>CK[x.ci].p===b.dataset.p)}render()});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b){cur=STEPS.findIndex(x=>x.ci===+b.dataset.c);render()}});
+$("back").addEventListener("click",()=>go(-1));$("next").addEventListener("click",()=>go(1));
+$("myarr").addEventListener("input",()=>{buildMine();render()});$("myalg").addEventListener("change",()=>{buildMine();render()});
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});
+render();
+/* growth table */
+const NS=[8,16,32,64],rows=[["merge","reversed"],["bubble","reversed"],["quick","reversed"],["insertion","reversed"],["bubble","sorted"],["selection","sorted"],["quick","sorted"],["merge","sorted"]];
+$("gtab").innerHTML=`<tr><th>algorithm · input</th>${NS.map(n=>`<th>n=${n}</th>`).join("")}<th>Big-O</th></tr>`+rows.map(([al,inp],i)=>`<tr><td>${NAMES[al]} · ${inp}</td>${NS.map(n=>{const a=rg(1,n);return`<td>${count(al,inp==="reversed"?a.reverse():a)}</td>`}).join("")}<td class="q">${CK[i].ans}</td></tr>`).join("");
+}
+</script>
+</body></html>

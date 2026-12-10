@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timing: solve for n (Summer 2023 C2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eff2f1; --panel:#ffffff; --ink:#1b2422; --muted:#5b6865; --line:#cad4d1;
+  --code:#f4f7f6; --hl:#ffe98d; --hl-ink:#3a2e00;
+  --acc:#256a8f; --acc-bg:#ddeef7; --ok:#1e7a4c; --ok-bg:#dff2e7; --bad:#b5382b; --bad-bg:#fbe5e2;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121817; --panel:#1a2120; --ink:#e1e9e7; --muted:#99a8a4; --line:#2f3b39;
+    --code:#161d1c; --hl:#57490f; --hl-ink:#fff1c0;
+    --acc:#86c3e6; --acc-bg:#16303f; --ok:#69d39d; --ok-bg:#163327; --bad:#ff8b7d; --bad-bg:#3b1f1c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121817; --panel:#1a2120; --ink:#e1e9e7; --muted:#99a8a4; --line:#2f3b39;
+  --code:#161d1c; --hl:#57490f; --hl-ink:#fff1c0;
+  --acc:#86c3e6; --acc-bg:#16303f; --ok:#69d39d; --ok-bg:#163327; --bad:#ff8b7d; --bad-bg:#3b1f1c;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Lexend",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.eq{font-family:"DM Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.45rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.85rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.88rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.15rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.rule{border-left:4px solid var(--acc);background:var(--acc-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--bad);background:var(--bad-bg)}
+.pts{font-size:.8rem;font-weight:600;background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.board .eq{padding:6px 10px;border-left:3px solid transparent;overflow-x:auto;white-space:nowrap;font-size:.95rem}
+.board .eq.cur{background:var(--hl);color:var(--hl-ink);border-left-color:var(--hl-ink)}
+.board .eq.hid{color:transparent;border-bottom:1px dashed var(--line);user-select:none}
+.board .eq.final{font-weight:600}
+.board .mark{color:var(--ok);font-family:"Lexend",sans-serif;font-size:.8rem;font-weight:600;margin-left:10px}
+.board .eq.cur .mark{color:var(--hl-ink)}
+.given{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.card h4{margin:0;font-size:.9rem;color:var(--muted)}
+.card label{display:flex;gap:6px;align-items:center;font-size:.9rem;flex-wrap:wrap}
+.card input,.card select{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--panel);width:7.5em}
+.card select{width:auto}
+.msg{color:var(--bad);font-size:.9rem;margin:8px 0 0}
+.traps{display:flex;flex-direction:column;gap:6px}
+.trapr{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:.9rem}
+.trapr .v{font-family:"DM Mono",monospace;white-space:nowrap}
+.trapr.ok{border-color:var(--ok);background:var(--ok-bg)}
+.trapr.ok .v{color:var(--ok);font-weight:600}
+.trapr:not(.ok) .v{color:var(--bad)}
+sup{font-size:.72em}
+</style>
+</head>
+<body>
+<header>
+  <h1>Timing question: solve for n</h1>
+  <p>Summer 2023, Section C, Q2 (5 pts). An O(n²) sort takes 500 ms for n = 5,000. How big an array fits in 8 seconds?</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel full board">
+    <h2>Your answer sheet</h2>
+    <div id="board"></div>
+  </section>
+  <section class="panel">
+    <h2>Try your own numbers</h2>
+    <div class="given">
+      <div class="card"><h4>Known run</h4>
+        <label>Big-O <select id="pw"><option value="1">O(n)</option><option value="2" selected>O(n²)</option><option value="3">O(n³)</option></select></label>
+        <label>n₁ <input id="n1" value="5000"></label>
+        <label>time <input id="t1" value="500"><select id="u1"><option value="ms" selected>ms</option><option value="s">s</option></select></label>
+      </div>
+      <div class="card"><h4>New time budget</h4>
+        <label>time <input id="t2" value="8"><select id="u2"><option value="ms">ms</option><option value="s" selected>s</option></select></label>
+      </div>
+    </div>
+    <p class="msg" id="msg"></p>
+  </section>
+  <section class="panel">
+    <h2>Wrong answers you could land on</h2>
+    <div class="traps" id="traps"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=x=>{if(!isFinite(x))return '∞';const r=Math.round(x*1000)/1000;return r.toLocaleString('en-US',{maximumFractionDigits:3});};
+const SUP={1:'',2:'²',3:'³'};
+const ROOT={1:'',2:'√',3:'∛'};
+let L=[],S=[],k=0;
+function build(p,n1,t1,u1,t2,u2){
+  const T1=u1==='s'?t1*1000:t1, T2=u2==='s'?t2*1000:t2;
+  const ratio=T2/T1, nP=ratio*Math.pow(n1,p), ans=n1*Math.pow(ratio,1/p);
+  const e=SUP[p], N1=fmt(n1);
+  const rootR=Math.pow(ratio,1/p), clean=Math.abs(rootR-Math.round(rootR))<1e-9;
+  L=[
+    {t:`T(n) = c·n${e}`},
+    {t:`T(${N1}) = c·(${N1})${e} = ${fmt(T1)} ms`},
+    {t:`c = ${fmt(T1)} ms / (${N1})${e}`,m:'3 pts'},
+    {t:`${u2==='s'?fmt(t2)+' s = ':''}${fmt(T2)} ms`},
+    {t:`(${fmt(T1)} / (${N1})${e}) · n${e} = ${fmt(T2)}`},
+    {t:`n${e} = (${fmt(T2)} / ${fmt(T1)}) · (${N1})${e} = ${fmt(ratio)} · (${N1})${e}`},
+    {t:p===1?`n = ${fmt(ratio)} · ${N1}`:`n = ${ROOT[p]}${fmt(ratio)} · ${N1} = ${fmt(rootR)} · ${N1}`},
+    {t:`n = ${fmt(ans)}`,m:'2 pts',final:true}
+  ];
+  S=[
+    {l:0,cp:'setup',title:'Write the run time with an unknown constant',text:`O(n${e}) means the time is some constant c times n${e}.`,rule:'Timing questions: Big-O → T(n) = c · f(n).'},
+    {l:1,title:'Plug in the known run',text:`n = ${N1} took ${fmt(T1)} ms${u1==='s'?` (${fmt(t1)} s converted)`:''}.`,rule:'First equation always uses the run you were given.'},
+    {l:2,cp:'c',pts:'3 pts',title:'Solve for c',text:`Leave c as a fraction: ${fmt(T1)} / (${N1})${e}. Don’t multiply it out; it cancels nicely later.`,rule:'Keep c as a fraction; never round it to a decimal.'},
+    {l:3,cp:'units',trap:u1!==u2,title:u1!==u2?'Trap: convert the units':'Units already match',text:u1!==u2?`c is in ms, so the new time must be in ms too: ${fmt(t2)} s = ${fmt(T2)} ms. Using ${fmt(t2)} directly would give a tiny, wrong n.`:`Both times are in ${u1}, so no conversion.`,rule:'Same units on both sides before solving: 1 s = 1000 ms.'},
+    {l:4,title:'Set the formula equal to the new time',text:`Same c (same algorithm, same machine). Now n is the unknown.`,rule:'This time n is the unknown, not T.'},
+    {l:5,title:`Isolate n${e}`,text:`Multiply both sides by (${N1})${e} / ${fmt(T1)}. The time ratio ${fmt(T2)}/${fmt(T1)} = ${fmt(ratio)}.`,rule:`n${e} = (new time / old time) · old n${e}.`},
+    {l:6,cp:'root',trap:p>1,title:p===1?'Linear: no root needed':`Take the ${p===2?'square':'cube'} root`,text:p===1?'O(n), so n scales by the time ratio directly.':`${fmt(ratio)} = ${clean?fmt(rootR)+SUP[p]:'('+fmt(rootR)+')'+SUP[p]}, so ${ROOT[p]}(${fmt(ratio)} · ${N1}${e}) = ${fmt(rootR)} · ${N1}.${clean?' The exam picks numbers so the root is clean.':''} Forgetting the root gives ${fmt(ratio*n1)}.`,rule:p===1?'Linear: n scales like time.':`Time × ${fmt(ratio)} only lets n grow by ${ROOT[p]}${fmt(ratio)}.`},
+    {l:7,cp:'ans',pts:'2 pts',title:`Answer: ${fmt(ans)}`,text:`The same algorithm sorts about ${fmt(ans)} values in ${fmt(t2)} ${u2}.`,rule:'Sanity check: 16× the time with O(n²) → only 4× the size.'}
+  ];
+  const traps=[
+    ['Correct',ans,true],
+    ['Forgot the root (n = ratio · n₁)',ratio*n1,false],
+    ['Forgot s → ms',n1*Math.pow(t2/T1,1/p),false],
+    ['Squared instead of rooted',n1*Math.pow(ratio,p),false]];
+  $('traps').innerHTML=traps.filter((t,i)=>!(i===2&&u1===u2)&&!(p===1&&(i===1||i===3))).map(([d,v,ok])=>`<div class="trapr${ok?' ok':''}"><span>${d}</span><span class="v">${fmt(v)}</span></div>`).join('');
+  $('jumps').innerHTML=S.map((s,i)=>s.cp?`<button data-i="${i}">${{setup:'Set up',c:'Solve c',units:'Units',root:'Root',ans:'Answer'}[s.cp]}</button>`:'').join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=+b.dataset.i;render();});
+  k=0;render();
+}
+function render(){
+  const s=S[k];
+  $('explain').className='panel explain full'+(s.trap?' trap':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('board').innerHTML=L.map((l,i)=>`<div class="eq${i===s.l?' cur':''}${i>s.l?' hid':''}${l.final?' final':''}">${i<=s.l?l.t:'&nbsp;'}${l.m&&i<=s.l?`<span class="mark">${l.m}</span>`:''}</div>`).join('');
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+function rebuild(){
+  const p=+$('pw').value, n1=Number($('n1').value.replace(/,/g,'')), t1=Number($('t1').value), t2=Number($('t2').value);
+  if(!(n1>0)||!(t1>0)||!(t2>0)){$('msg').textContent='Use positive numbers.';return;}
+  $('msg').textContent='';build(p,n1,t1,$('u1').value,t2,$('u2').value);
+}
+['pw','u1','u2'].forEach(id=>$(id).onchange=rebuild);
+['n1','t1','t2'].forEach(id=>$(id).addEventListener('change',rebuild));
+['n1','t1','t2'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')rebuild();}));
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName))return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+rebuild();
+</script>
+</body>
+</html>

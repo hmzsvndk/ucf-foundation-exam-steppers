@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>num5Rec trie stepper (Summer 2024 B3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eff3; --panel:#fbfcfd; --ink:#17324a; --muted:#5a6f80; --line:#c4d1db;
+  --ptr:#2457c5; --hl:#ffe9a8; --ok:#1d7a4f; --ok-bg:#ddf2e6; --code:#f3f6f9;
+  --act-bg:#ffe9a8; --done-bg:#dde8f8; --cnt:#1d7a4f; --cnt-bg:#d6f0e1; --skip:#9aa8b4; --band:#fbe6dc; --bandline:#d0471f;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+    --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+    --act-bg:#4a3f15; --done-bg:#1d3047; --cnt:#6fd4a2; --cnt-bg:#163527; --skip:#55687a; --band:#2f1d16; --bandline:#ff8a5c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a24; --panel:#15222f; --ink:#dbe6ef; --muted:#93a7b8; --line:#2c3f50;
+  --ptr:#86aaff; --hl:#4a3f15; --ok:#6fd4a2; --ok-bg:#163527; --code:#122030;
+  --act-bg:#4a3f15; --done-bg:#1d3047; --cnt:#6fd4a2; --cnt-bg:#163527; --skip:#55687a; --band:#2f1d16; --bandline:#ff8a5c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.3rem;margin:4px 0 2px;line-height:1.25}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+pre.code{margin:0;font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;background:var(--code);border-radius:6px;padding:8px 0;overflow-x:auto}
+.ln{display:block;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--ptr)}
+.diagram svg{display:block;width:100%;height:auto;max-height:380px}
+svg text{font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace;fill:var(--ink)}
+.edge{stroke:var(--ink);stroke-width:1.3}
+.edge.skip{stroke:var(--skip);stroke-dasharray:3 3}
+.node{fill:var(--panel);stroke:var(--ink);stroke-width:1.3}
+.node.active{fill:var(--act-bg);stroke:var(--ptr);stroke-width:2.4}
+.node.done{fill:var(--done-bg)}
+.node.count{fill:var(--cnt-bg);stroke:var(--cnt);stroke-width:2.2}
+.node.skip{stroke:var(--skip);fill:var(--panel)}
+.ring{fill:none;stroke:var(--ink);stroke-width:1.1}
+.ring.skip{stroke:var(--skip)}
+.lt{font-size:12px;font-weight:600}
+.lt.skip{fill:var(--skip)}
+.ret{font-size:10px;font-weight:600;fill:var(--ptr)}
+.band{fill:var(--band)}
+.bandline{stroke:var(--bandline);stroke-dasharray:5 4;stroke-width:1.2}
+.bandtx{font-size:10px;fill:var(--bandline)}
+.depth{font-size:9px;fill:var(--muted)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid}
+.sw.a{background:var(--act-bg);border-color:var(--ptr)} .sw.d{background:var(--done-bg);border-color:var(--ink)} .sw.c{background:var(--cnt-bg);border-color:var(--cnt)}
+.sw.w{background:transparent;border:3px double var(--ink)}
+.stackbox{margin-top:10px}
+.stackbox p{font-size:.82rem;color:var(--muted);margin:0 0 4px}
+.frames{display:flex;flex-direction:column-reverse;gap:3px;font-family:"Fira Code",ui-monospace,monospace;font-size:.8rem}
+.frame{background:var(--code);border-radius:5px;padding:2px 8px}
+.frame.top{outline:2px solid var(--ptr)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:.95rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--ptr);border-color:var(--ptr);color:var(--panel);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.84rem}
+.jumps button.cur{border-color:var(--ptr);color:var(--ptr);font-weight:700}
+.step-title{font-weight:700;font-size:1.05rem;margin:0 0 4px}
+.step-text{margin:0}
+.ans{display:inline-block;margin-top:8px;background:var(--ok-bg);color:var(--ok);font-weight:700;border-radius:6px;padding:3px 10px}
+.rule{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--ptr);font-size:.93rem}
+.try h2{font-size:1rem;margin:0 0 8px}
+.try .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.try label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.try input{font:inherit;font-family:"Fira Code",ui-monospace,monospace;font-size:.95rem;width:260px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.msg{color:var(--muted);font-size:.88rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>num5Rec: counting five-letter words in a trie</h1>
+  <p class="sub" id="sub">Summer 2024, Section B, question 3</p>
+
+  <div class="card"><pre class="code" id="code"></pre></div>
+
+  <div class="card diagram">
+    <div id="diagram"></div>
+    <div class="legend">
+      <span><i class="sw w"></i>isWord = 1</span>
+      <span><i class="sw a"></i>current call</span>
+      <span><i class="sw d"></i>returned</span>
+      <span><i class="sw c"></i>counted (k == 5, isWord)</span>
+    </div>
+    <div class="stackbox">
+      <p>Call stack (top = running now)</p>
+      <div class="frames" id="frames"></div>
+    </div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <p class="step-title" id="stitle"></p>
+    <p class="step-text" id="stext"></p>
+    <div id="sans"></div>
+    <p class="rule" id="srule" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">Back</button>
+      <button id="next" class="primary">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own dictionary</h2>
+    <div class="row">
+      <label>Words, comma separated<input id="inW" type="text" value="ape, apple, apply, crane, cranes, crate"></label>
+      <button id="load">Build trie</button>
+      <button id="reset">Back to the example</button>
+    </div>
+    <p class="msg" id="msg">Up to 8 lowercase words, 1 to 7 letters each.</p>
+  </div>
+</main>
+
+<script>
+const CODE = [
+  'int num5Rec(trieNode* root, int k) {',
+  '    if (root == NULL) return 0;',
+  '    if (k == 5) return root->isWord;',
+  '    int res = 0;',
+  '    for (int i=0; i<26; i++)',
+  '        res += num5Rec(root->children[i], k+1);',
+  '    return res;',
+  '}'
+];
+const EXAMPLE = ['ape', 'apple', 'apply', 'crane', 'cranes', 'crate'];
+let words = EXAMPLE.slice(), trie = null, steps = [], cur = 0, nid = 0;
+
+function build(ws){
+  nid = 0;
+  const root = {id: nid++, ch: '', prefix: '', isWord: 0, kids: {}, depth: 0};
+  ws.forEach(w => {
+    let n = root;
+    for(const c of w){
+      if(!n.kids[c]) n.kids[c] = {id: nid++, ch: c, prefix: n.prefix + c, isWord: 0, kids: {}, depth: n.depth + 1};
+      n = n.kids[c];
+    }
+    n.isWord = 1;
+  });
+  return root;
+}
+const kidsOf = n => Object.keys(n.kids).sort().map(c => n.kids[c]);
+const name = n => n.prefix === '' ? 'root' : `"${n.prefix}"`;
+
+function simulate(){
+  const s = [], status = {}, ret = {}, frames = [];
+  const snap = o => s.push(Object.assign({status: {...status}, ret: {...ret}, frames: frames.map(f => ({...f}))}, o));
+  snap({lines:[], title:'Start: num5LetterWrapper calls num5Rec(root, 0)',
+    text:'k is the depth: how many letters the path from the root spells. A node at depth 5 is the end of a 5-letter path, so that is the only place a word gets counted.'});
+  let firstShort = true, firstDeep = true;
+  function rec(n, k, parent){
+    if(k === 5){
+      status[n.id] = n.isWord ? 'count' : 'done';
+      ret[n.id] = n.isWord;
+      if(parent) parent.res += n.isWord;
+      const deeper = kidsOf(n).length > 0;
+      frames.push({label: name(n), k, res: '-'});
+      snap({lines:[2], cur: n.id, cp: 'k5:' + n.id,
+        title:`num5Rec(${name(n)}, 5): k == 5`,
+        text:`Depth 5, so return isWord = ${n.isWord}` + (n.isWord ? `: "${n.prefix}" is a 5-letter word.` : `: "${n.prefix}" is only a prefix, not a word.`) +
+          (deeper ? ` The call stops here without looking at the children, so longer words below (like "${n.prefix}${kidsOf(n)[0].ch}…") are never counted.` : '') +
+          (parent ? ` Back in ${parent.label}: res = ${parent.res}.` : ''),
+        rule: deeper && firstDeep ? (firstDeep = false, 'Return at k == 5 before the loop. Going deeper would count 6+ letter words.') : undefined});
+      frames.pop();
+      return n.isWord;
+    }
+    const frame = {label: name(n), k, res: 0};
+    frames.push(frame);
+    status[n.id] = 'active';
+    const ks = kidsOf(n);
+    const short = n.isWord && k < 5;
+    snap({lines:[1,2,3,4], cur: n.id, cp: short && firstShort ? 'short' : undefined,
+      title:`num5Rec(${name(n)}, ${k})`,
+      text:`Not NULL, and k = ${k} isn't 5, so set res = 0 and loop over all 26 children. ` +
+        (ks.length ? `Non-NULL: ${ks.map(c => "'" + c.ch + "'").join(', ')}. The other ${26 - ks.length} are NULL and return 0 at line 1.` : 'All 26 children are NULL, so every call returns 0 at line 1.') +
+        (short ? ` "${n.prefix}" is a word (isWord = 1), but it has ${k} letters, so it is NOT counted. Never add root->isWord here.` : ''),
+      rule: short && firstShort ? (firstShort = false, 'Only look at isWord when k == 5. Shorter words are ignored.') : undefined});
+    for(const c of ks) rec(c, k + 1, frame);
+    status[n.id] = 'done';
+    ret[n.id] = frame.res;
+    if(parent) parent.res += frame.res;
+    snap({lines:[6], cur: n.id,
+      title:`num5Rec(${name(n)}, ${k}) returns ${frame.res}`,
+      text: (ks.length ? `res is the sum of what its children returned: ${ks.map(c => ret[c.id]).join(' + ')} = ${frame.res}.` : 'No children, so res stays 0.') +
+        (parent ? ` Back in ${parent.label}: res += ${frame.res}, so res = ${parent.res}.` : '')});
+    frames.pop();
+    return frame.res;
+  }
+  const total = rec(trie, 0, null);
+  const truth = new Set(words.filter(w => w.length === 5)).size;
+  const exact = words.join() === EXAMPLE.join();
+  snap({lines:[], cp:'ret', title:`num5LetterWrapper returns ${total}`,
+    text: exact ? 'Counted: apple, apply, crane, crate. Skipped: "ape" (3 letters) and "cranes" (6 letters, below depth 5).'
+      : `Five-letter words in your list: ${words.filter(w => w.length === 5).join(', ') || 'none'}.`,
+    ans: `Returns ${total}` + (total === truth ? ' (correct)' : ''),
+    rule:'NULL check, k == 5 returns isWord, otherwise sum all 26 children with k+1.'});
+  return s;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, text){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(text !== undefined) e.textContent = text; return e; }
+
+function draw(s){
+  const pos = new Map(); let leaf = 0, maxD = 0;
+  (function lay(n){
+    maxD = Math.max(maxD, n.depth);
+    const ks = kidsOf(n);
+    if(!ks.length){ pos.set(n.id, {x: 30 + leaf * 44, n}); leaf++; return; }
+    ks.forEach(lay);
+    const xs = ks.map(c => pos.get(c.id).x);
+    pos.set(n.id, {x: (Math.min(...xs) + Math.max(...xs)) / 2, n});
+  })(trie);
+  const DY = 40, Y = d => 20 + d * DY;
+  const W = Math.max(300, 30 + (leaf - 1) * 44 + 50), H = Y(maxD) + 26;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img'});
+  if(maxD >= 5){
+    svg.appendChild(el('rect', {x:0, y:Y(5) - 18, width:W, height:36, class:'band'}));
+    svg.appendChild(el('text', {x:W - 4, y:Y(5) - 6, 'text-anchor':'end', class:'bandtx'}, 'k = 5'));
+  }
+  for(let d = 0; d <= maxD; d++) svg.appendChild(el('text', {x:4, y:Y(d) + 3, class:'depth'}, 'k' + d));
+  const skip = n => n.depth > 5;
+  pos.forEach(({x, n}) => kidsOf(n).forEach(c => {
+    const q = pos.get(c.id);
+    svg.appendChild(el('line', {x1:x, y1:Y(n.depth), x2:q.x, y2:Y(c.depth), class:'edge' + (skip(c) ? ' skip' : '')}));
+  }));
+  pos.forEach(({x, n}) => {
+    const y = Y(n.depth);
+    let cls = 'node';
+    if(skip(n)) cls += ' skip';
+    const st = s.status[n.id];
+    if(st === 'done') cls = 'node done';
+    if(st === 'count') cls = 'node count';
+    if(st === 'active') cls = 'node active';
+    if(s.cur === n.id && st !== 'count') cls = 'node active';
+    svg.appendChild(el('circle', {cx:x, cy:y, r:13, class:cls}));
+    if(n.isWord) svg.appendChild(el('circle', {cx:x, cy:y, r:16.5, class:'ring' + (skip(n) ? ' skip' : '')}));
+    svg.appendChild(el('text', {x, y:y + 4, 'text-anchor':'middle', class:'lt' + (skip(n) ? ' skip' : '')}, n.ch || '·'));
+    if(s.ret[n.id] !== undefined) svg.appendChild(el('text', {x:x + 15, y:y + 15, class:'ret'}, '→' + s.ret[n.id]));
+  });
+  const box = document.getElementById('diagram'); box.innerHTML = ''; box.appendChild(svg);
+}
+
+function render(){
+  const s = steps[cur];
+  const code = document.getElementById('code'); code.innerHTML = '';
+  CODE.forEach((t, n) => { const sp = document.createElement('span'); sp.className = 'ln' + (s.lines.includes(n) ? ' on' : ''); sp.textContent = t; code.appendChild(sp); });
+  draw(s);
+  const fr = document.getElementById('frames'); fr.innerHTML = '';
+  if(!s.frames.length){ const d = document.createElement('div'); d.className = 'frame'; d.textContent = '(empty)'; fr.appendChild(d); }
+  s.frames.forEach((f, k) => {
+    const d = document.createElement('div');
+    d.className = 'frame' + (k === s.frames.length - 1 ? ' top' : '');
+    d.textContent = `num5Rec(${f.label}, k=${f.k})  res=${f.res}`;
+    fr.appendChild(d);
+  });
+  document.getElementById('stitle').textContent = s.title;
+  document.getElementById('stext').textContent = s.text;
+  const a = document.getElementById('sans'); a.innerHTML = '';
+  if(s.ans){ const b = document.createElement('span'); b.className = 'ans'; b.textContent = s.ans; a.appendChild(b); }
+  const r = document.getElementById('srule');
+  if(s.rule){ r.hidden = false; r.textContent = 'Rule: ' + s.rule; } else r.hidden = true;
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+  document.getElementById('count').textContent = `Step ${cur + 1} of ${steps.length}`;
+
+  const marks = [['Start', 0]];
+  steps.forEach((x, idx) => {
+    if(x.cp === 'short') marks.push(['Short word trap', idx]);
+    else if(x.cp && x.cp.startsWith('k5:')) marks.push([`k=5: ${x.title.match(/"([^"]+)"/)[1]}`, idx]);
+  });
+  marks.push(['Return', steps.findIndex(x => x.cp === 'ret')]);
+  let active = 0; marks.forEach(([, idx], m) => { if(idx <= cur) active = m; });
+  const jumps = document.getElementById('jumps'); jumps.innerHTML = '';
+  marks.forEach(([label, idx], m) => {
+    const b = document.createElement('button'); b.textContent = label;
+    if(m === active) b.className = 'cur';
+    b.onclick = () => { cur = idx; render(); };
+    jumps.appendChild(b);
+  });
+}
+
+function load(ws){ words = ws; trie = build(ws); steps = simulate(); cur = 0; render(); }
+
+document.getElementById('next').onclick = () => { if(cur < steps.length - 1){ cur++; render(); } };
+document.getElementById('back').onclick = () => { if(cur > 0){ cur--; render(); } };
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input')) return;
+  if(e.key === 'ArrowRight') document.getElementById('next').click();
+  if(e.key === 'ArrowLeft') document.getElementById('back').click();
+});
+document.getElementById('load').onclick = () => {
+  const ws = document.getElementById('inW').value.split(',').map(x => x.trim().toLowerCase()).filter(x => x !== '');
+  const msg = document.getElementById('msg');
+  if(!ws.length || ws.length > 8 || ws.some(w => !/^[a-z]{1,7}$/.test(w))){ msg.textContent = 'Use 1 to 8 words, letters a to z only, 1 to 7 letters each.'; return; }
+  const uniq = [...new Set(ws)];
+  msg.textContent = `Built a trie with ${uniq.length} words. Step through the recursion.`;
+  document.getElementById('sub').textContent = `Your dictionary: ${uniq.join(', ')}`;
+  load(uniq);
+};
+document.getElementById('reset').onclick = () => {
+  document.getElementById('inW').value = EXAMPLE.join(', ');
+  document.getElementById('msg').textContent = 'Up to 8 lowercase words, 1 to 7 letters each.';
+  document.getElementById('sub').textContent = 'Summer 2024, Section B, question 3 (example dictionary, since the exam gives none)';
+  load(EXAMPLE.slice());
+};
+document.getElementById('sub').textContent = 'Summer 2024, Section B, question 3 (example dictionary, since the exam gives none)';
+load(EXAMPLE.slice());
+</script>
+</body>
+</html>

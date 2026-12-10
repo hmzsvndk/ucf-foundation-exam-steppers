@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BST Stepper — tree from traversals (Summer 2020 B1)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --bad:#b91c1c; --bad-bg:#fdecec; --node:#eef4ff; --node-line:#9db4e8; --soft:#f5f3ee; --path:#2563eb;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --bad:#f87171; --bad-bg:#3a1a1a; --node:#1d2738; --node-line:#4c6699; --soft:#2a2a2d; --path:#60a5fa;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  .trav{display:grid;grid-template-columns:76px 1fr;gap:4px 8px;align-items:center;font:13px var(--mono)}
+  .trav .nm{color:var(--muted);font-family:system-ui,sans-serif;font-size:13px}
+  .seq{display:flex;gap:3px;flex-wrap:wrap}
+  .it{min-width:30px;padding:3px 5px;text-align:center;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+  .it.cur{border-color:var(--accent);background:var(--accent-bg);font-weight:700}
+  .it.done{color:var(--muted)}
+  .it.ok{border-color:var(--ok);background:var(--ok-bg);color:var(--ok);font-weight:700}
+  .it.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad);font-weight:700}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .row .tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+  .row button{font-size:12px;padding:4px 9px}
+  .row button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  svg{display:block;margin:0 auto;max-width:100%;height:auto}
+  .edge{stroke:var(--muted);stroke-width:1.6}
+  .edge.path{stroke:var(--path);stroke-width:3}
+  .nd circle{fill:var(--node);stroke:var(--node-line);stroke-width:2}
+  .nd.path circle{stroke:var(--path);stroke-width:3}
+  .nd.new circle{fill:var(--accent-bg);stroke:var(--accent);stroke-width:3}
+  .nd text{font:600 14px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .badge circle{fill:var(--ok);stroke:none}
+  .badge text{font:700 10px var(--mono);fill:#fff;text-anchor:middle;dominant-baseline:central}
+  .emptytree{font-size:13px;color:var(--muted);text-align:center;padding:20px}
+
+  .cond{font:13px var(--mono);background:var(--soft);border-radius:6px;padding:6px 8px;margin:6px 0;white-space:pre-wrap;overflow-x:auto}
+  .T{color:var(--ok);font-weight:700} .F{color:var(--bad);font-weight:700}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .verdict{font-weight:700;padding:6px 10px;border-radius:6px;margin:6px 0}
+  .verdict.yes{background:var(--ok-bg);color:var(--ok)}
+  .verdict.no{background:var(--bad-bg);color:var(--bad)}
+  code{font-family:var(--mono);font-size:.92em}
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:6px 0}
+
+  .try{display:grid;grid-template-columns:80px 1fr;gap:6px 8px;align-items:center}
+  .try label{font-size:13px;color:var(--muted)}
+  .try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;max-width:260px}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>One BST for all three traversals? (5 pts)</h1>
+  <div class="sub">Summer 2020 · Part B · Q1 · ALG (Binary Search Trees) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Given</div>
+    <div class="trav" id="trav"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"><span class="tag">Jump</span></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Tree</div>
+    <div id="tree"></div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <details open>
+      <summary>Fast method for the exam</summary>
+      <div class="trap">1. A BST's in-order is always <b>sorted</b>. If the given in-order isn't sorted, the answer is "not possible."</div>
+      <div class="trap">2. Insert the <b>pre-order</b> values into an empty BST one at a time, in order. Since it's a BST, the pre-order alone decides the tree.</div>
+      <div class="trap">3. Check the <b>post-order</b> of the tree you built (left, right, root). If it matches, draw the tree. If not, the answer is "not possible."</div>
+      <div class="trap">Quick sanity check: the root is the first value in pre-order <b>and</b> the last value in post-order.</div>
+      <div class="trap" style="color:var(--bad)">Grading: here the answer is YES. Arguing that it's impossible scores 0/5. One node out of place scores 3/5.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own traversals</div>
+    <div class="try">
+      <label>Pre-order</label><input id="inPre" value="7 2 9 14 16">
+      <label>Post-order</label><input id="inPost" value="2 16 14 9 7">
+      <label>In-order</label><input id="inIn" value="2 7 9 14 16">
+    </div>
+    <div class="row"><button id="load">Load &amp; restart</button><button id="ex2">Example: impossible</button></div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const B=v=>v?'<span class="T">✓</span>':'<span class="F">✗</span>';
+let PRE=[7,2,9,14,16], POST=[2,16,14,9,7], IN=[2,7,9,14,16];
+let STEPS=[], step=0;
+
+function postOrder(n,out=[]){ if(!n) return out; postOrder(n.l,out); postOrder(n.r,out); out.push(n.v); return out; }
+function inOrder(n,out=[]){ if(!n) return out; inOrder(n.l,out); out.push(n.v); inOrder(n.r,out); return out; }
+function clone(n){ return n?{v:n.v,l:clone(n.l),r:clone(n.r)}:null; }
+
+function build(){
+  const st=[];
+  const tr=(o)=>({pre:{},post:{},in:{},...o});
+  st.push({tags:["Start"], tree:null, hl:tr({}),
+    title:"Plan", body:`<div class="rule">In-order sorted? → build the BST from pre-order → check post-order.</div>`});
+
+  // set check
+  const s1=[...PRE].sort((a,b)=>a-b).join(), s2=[...POST].sort((a,b)=>a-b).join(), s3=[...IN].sort((a,b)=>a-b).join();
+  if(new Set(PRE).size!==PRE.length || s1!==s2 || s1!==s3){
+    st.push({tags:["Verdict"], tree:null, hl:tr({}), verdict:false,
+      title:"Not possible", body:`<div class="verdict no">✗ Not possible</div><p>The three lists don't contain the same values (or have duplicates), so no single tree can produce all three.</p>`});
+    return st;
+  }
+
+  // inorder sorted check
+  const sorted=[...IN].sort((a,b)=>a-b);
+  let badAt=-1; for(let k=1;k<IN.length;k++) if(IN[k]<=IN[k-1]){badAt=k;break;}
+  const inHl={}; IN.forEach((_,k)=>inHl[k]= badAt<0?"ok":(k===badAt||k===badAt-1?"bad":""));
+  st.push({tags:["In-order sorted?"], tree:null, hl:tr({in:inHl}),
+    title:"Step 1: is the in-order sorted?",
+    cond:`${IN.join(" ")}  →  sorted ${B(badAt<0)}`,
+    body: badAt<0 ? `<div class="rule">A BST's in-order always comes out smallest → largest. Sorted, so far so good.</div>`
+                  : `<div class="rule">${IN[badAt-1]} comes before ${IN[badAt]} — a BST's in-order is always sorted, so this is impossible.</div>`});
+  if(badAt>=0){
+    st.push({tags:["Verdict"], tree:null, hl:tr({in:inHl}), verdict:false,
+      title:"Not possible", body:`<div class="verdict no">✗ Not possible</div><p>Explain: in-order traversal of a BST always gives sorted order, and ${IN.join(" ")} is not sorted.</p>`});
+    return st;
+  }
+
+  // build from preorder
+  let root=null;
+  PRE.forEach((v,k)=>{
+    const preHl={}; for(let a=0;a<k;a++) preHl[a]="done"; preHl[k]="cur";
+    const path=[], lines=[];
+    if(!root){ root={v,l:null,r:null}; }
+    else{
+      let c=root;
+      while(true){
+        path.push(c.v);
+        if(v<c.v){ lines.push(`${v} < ${c.v} → go left`); if(!c.l){c.l={v,l:null,r:null};lines.push(`left of ${c.v} is empty → place ${v}`);break;} c=c.l; }
+        else     { lines.push(`${v} > ${c.v} → go right`); if(!c.r){c.r={v,l:null,r:null};lines.push(`right of ${c.v} is empty → place ${v}`);break;} c=c.r; }
+      }
+    }
+    st.push({tags:k===0?["Root"]:(k===1?["Build"]:[]), tree:clone(root), path, newV:v, hl:tr({pre:preHl}),
+      title: k===0?`Step 2: root = first pre-order value = ${v}`:`Insert ${v}`,
+      cond: k===0?null:lines.join("\n"),
+      body: k===0?`<div class="rule">Pre-order visits root first, so ${v} is the root. (Check: post-order ends with ${POST[POST.length-1]} ${B(POST[POST.length-1]===v)})</div>`
+                 :`<p>Normal BST insert, starting at the root each time.</p>`});
+  });
+
+  // verify postorder
+  const got=postOrder(root);
+  const postHl={}; let ok=true;
+  got.forEach((v,k)=>{ const m=POST[k]===v; postHl[k]=m?"ok":"bad"; if(!m) ok=false; });
+  st.push({tags:["Check post-order"], tree:clone(root), badges:got, hl:tr({post:postHl}),
+    title:"Step 3: check post-order (left, right, root)",
+    cond:`built tree: ${got.join(" ")}\ngiven:      ${POST.join(" ")}   ${B(ok)}`,
+    body:`<p>The green numbers on the nodes show the order post-order visits them.</p>${ok?"":`<div class="rule">First mismatch at position ${got.findIndex((v,k)=>v!==POST[k])+1}.</div>`}`});
+
+  const gotIn=inOrder(root), inOk=gotIn.join()===IN.join();
+  const inHl2={}; gotIn.forEach((v,k)=>inHl2[k]=IN[k]===v?"ok":"bad");
+  st.push({tags:["Check in-order"], tree:clone(root), badges:gotIn, hl:tr({post:postHl,in:inHl2}),
+    title:"Check in-order (left, root, right)",
+    cond:`built tree: ${gotIn.join(" ")}\ngiven:      ${IN.join(" ")}   ${B(inOk)}`,
+    body:`<p>For a BST this is always the sorted list, so it matches automatically.</p>`});
+
+  const yes=ok&&inOk;
+  st.push({tags:["Verdict"], tree:clone(root), hl:tr({post:postHl,in:inHl2}), verdict:yes,
+    title: yes?"Answer: YES — draw this tree":"Not possible",
+    body: yes?`<div class="verdict yes">✓ Possible — draw this tree for 5/5</div>`
+             :`<div class="verdict no">✗ Not possible</div><p>The BST built from the pre-order is the only BST that pre-order can give, and its post-order doesn't match the given one. So no single BST works.</p>`});
+  return st;
+}
+
+function renderTrav(s){
+  const row=(name,arr,key)=>`<div class="nm">${name}</div><div class="seq">${arr.map((v,k)=>`<span class="it ${s.hl[key][k]||""}">${v}</span>`).join("")}</div>`;
+  $("trav").innerHTML=row("Pre-order",PRE,"pre")+row("Post-order",POST,"post")+row("In-order",IN,"in");
+}
+
+function renderTree(s){
+  if(!s.tree){ $("tree").innerHTML=`<div class="emptytree">(no tree yet)</div>`; return; }
+  const vals=inOrder(s.tree); const rank={}; [...PRE].sort((a,b)=>a-b).forEach((v,k)=>rank[v]=k);
+  const N=PRE.length, dx=46, dy=58, R=17, pad=24;
+  let maxD=0; const nodes=[], edges=[];
+  (function walk(n,d,p){ if(!n) return; maxD=Math.max(maxD,d);
+    const x=pad+rank[n.v]*dx, y=pad+d*dy; nodes.push({v:n.v,x,y});
+    if(p) edges.push({x1:p.x,y1:p.y,x2:x,y2:y,to:n.v,from:p.v});
+    walk(n.l,d+1,{x,y,v:n.v}); walk(n.r,d+1,{x,y,v:n.v}); })(s.tree,0,null);
+  const W=pad*2+(N-1)*dx, H=pad*2+maxD*dy;
+  const onPath=new Set(s.path||[]);
+  const pathEdge=e=> (onPath.has(e.from) && (onPath.has(e.to)||e.to===s.newV));
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  edges.forEach(e=>svg+=`<line class="edge${pathEdge(e)?" path":""}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>`);
+  nodes.forEach(n=>{
+    const cls=n.v===s.newV?" new":(onPath.has(n.v)?" path":"");
+    svg+=`<g class="nd${cls}"><circle cx="${n.x}" cy="${n.y}" r="${R}"/><text x="${n.x}" y="${n.y}">${n.v}</text></g>`;
+    if(s.badges){ const k=s.badges.indexOf(n.v)+1;
+      svg+=`<g class="badge"><circle cx="${n.x+R-2}" cy="${n.y-R+2}" r="8"/><text x="${n.x+R-2}" y="${n.y-R+2}">${k}</text></g>`; }
+  });
+  $("tree").innerHTML=svg+"</svg>";
+}
+
+function render(){
+  const s=STEPS[step];
+  renderTrav(s); renderTree(s);
+  $("why").innerHTML=`<h2>${s.title}</h2>${s.cond?`<div class="cond">${s.cond}</div>`:""}${s.body||""}`;
+  $("stepno").textContent=`Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled=step===0; $("next").disabled=step===STEPS.length-1;
+  let act=0; STEPS.forEach((x,k)=>{ if(x.tags.length&&k<=step) act=k; });
+  $("jumps").querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.i===act));
+}
+function load(){
+  STEPS=build(); step=0;
+  $("jumps").innerHTML=`<span class="tag">Jump</span>`+STEPS.map((s,k)=>s.tags.map(t=>`<button data-i="${k}">${t}</button>`).join("")).join("");
+  render();
+}
+$("jumps").addEventListener("click",e=>{const k=e.target.dataset.i; if(k!==undefined){step=+k;render();}});
+$("next").onclick=()=>{if(step<STEPS.length-1){step++;render();}};
+$("back").onclick=()=>{if(step>0){step--;render();}};
+document.addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")$("next").click(); if(e.key==="ArrowLeft")$("back").click(); });
+const parse=s=>s.trim()?s.trim().split(/[\s,]+/).map(Number):[];
+$("load").onclick=()=>{
+  const a=parse($("inPre").value), b=parse($("inPost").value), c=parse($("inIn").value);
+  if([a,b,c].some(x=>!x.length)) return $("warn").textContent="Fill in all three.";
+  if([a,b,c].flat().some(x=>!Number.isFinite(x))) return $("warn").textContent="Numbers only.";
+  if(a.length>12) return $("warn").textContent="Keep it to 12 values or fewer.";
+  $("warn").textContent=""; PRE=a; POST=b; IN=c; load();
+};
+$("ex2").onclick=()=>{ $("inPre").value="7 2 9 14 16"; $("inPost").value="2 14 16 9 7"; $("inIn").value="2 7 9 14 16"; $("load").click(); };
+load();
+</script>
+</body>
+</html>

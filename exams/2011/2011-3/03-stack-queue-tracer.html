@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stack &amp; Queue Tracer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the trace you'd scribble in the margin — a stack bin, a queue pipe, and the exam's output boxes
+   PICTURE: stack (top up) beside queue (front left), output boxes underneath, all live
+   COLOUR and TYPE: land #fbfbf2, sea panels, magenta for what just moved, brown for removed; Overpass + Overpass Mono
+   LAYOUT: picture on top, controls + rule, then the program listing | test yourself, stacked on phones */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c);
+ --ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.map{background:var(--sea);border-radius:14px;padding:16px clamp(12px,3vw,24px);margin-top:16px}
+.ds{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,4vw,48px);align-items:end}
+.lbl{font-weight:800;font-size:15px;margin-bottom:6px}.lbl span{font-weight:400;color:var(--mute);font-size:13px}
+.bin{width:84px;min-height:250px;border:2.5px solid var(--ink);border-top:0;border-radius:0 0 10px 10px;display:flex;flex-direction:column-reverse;gap:4px;padding:5px;background:color-mix(in srgb,var(--node) 50%,transparent)}
+.it{height:38px;border-radius:6px;border:1.8px solid var(--ink);background:var(--node);display:grid;place-items:center;font:600 19px 'Overpass Mono',monospace;flex:none;position:relative}
+.it.new{border-color:var(--mag);background:color-mix(in srgb,var(--mag) 16%,var(--node))}
+.bin .it.top::after{content:'top';position:absolute;right:-40px;font:600 12px Overpass,sans-serif;color:var(--mute)}
+.pipe{display:flex;align-items:center;gap:8px}
+.pipe .end{font-size:13px;color:var(--mute);font-weight:600;flex:none;text-align:center;line-height:1.2}
+.qrow{flex:1;display:flex;gap:5px;min-height:56px;border-block:2.5px solid var(--ink);padding:7px 6px;overflow-x:auto;background:color-mix(in srgb,var(--node) 50%,transparent)}
+.qrow .it{width:44px}
+.empty{color:var(--mute);font-size:14px;align-self:center;padding:0 6px}
+.gone{margin-top:12px;min-height:28px;font-size:15px}
+.chip{display:inline-block;border:1.8px dashed var(--brown);color:var(--brown);border-radius:6px;padding:0 8px;font:600 16px 'Overpass Mono',monospace;margin-left:4px}
+.outs{display:grid;border:2.5px solid var(--ink);margin-top:14px;background:var(--node)}
+.ob{border-right:1px solid var(--ink);text-align:center}.ob:last-child{border-right:0}
+.ob b{display:block;font:800 24px/44px 'Overpass Mono',monospace;border-bottom:1px solid var(--ink);min-height:46px}
+.ob b.new{color:var(--mag)}
+.ob small{font-size:12px;color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line)}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:900px}
+.explain.err{border-color:var(--brown)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:19px;margin:0 0 8px}
+.prog{background:var(--node);border:1px solid var(--line);border-radius:10px;padding:6px 0;font:14px/1.5 'Overpass Mono',monospace;max-height:520px;overflow:auto}
+.pl{display:grid;grid-template-columns:2.2em 1fr;padding:1px 10px;white-space:pre;cursor:pointer}
+.pl .n{color:var(--mute)}.pl.done{color:var(--mute)}
+.pl.on{background:color-mix(in srgb,var(--mag) 16%,transparent);box-shadow:inset 4px 0 var(--mag);color:var(--ink)}
+textarea{width:100%;min-height:200px;font:14px/1.5 'Overpass Mono',monospace;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);padding:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ti{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ti input{width:52px;min-height:44px;text-align:center;font:600 18px 'Overpass Mono',monospace;border-radius:8px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink)}
+.ti input.good{border-color:var(--ok);box-shadow:inset 0 -3px var(--ok)}.ti input.wrong{border-color:var(--brown);box-shadow:inset 0 -3px var(--brown)}
+label{font-size:14px;font-weight:600}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.res{margin-top:8px;font-weight:600}
+.ob .sh{display:none}@media(max-width:520px){.ob .fl{display:none}.ob .sh{display:inline}.ob b{font-size:20px}.bin{width:66px}.bin .it.top::after{right:-34px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Stacks &amp; queues: trace every line</h1>
+  <p class="sub">Fall 2011, Part A Q3 (10 pts). Stack = last in, first out (top only). Queue = first in, first out (enter at back, leave from front).</p>
+
+  <div class="map">
+    <div class="ds">
+      <div><div class="lbl">Stack S <span id="sn"></span></div><div class="bin" id="stack"></div></div>
+      <div><div class="lbl">Queue Q <span id="qn"></span></div>
+        <div class="pipe"><span class="end">front<br>(leaves)</span><div class="qrow" id="queue"></div><span class="end">back<br>(enters)</span></div>
+        <div class="gone" id="gone"></div>
+      </div>
+    </div>
+    <div class="outs" id="outs"></div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+
+  <div class="grid">
+    <div>
+      <h2>Program (click a line to jump)</h2>
+      <div class="prog" id="prog"></div>
+    </div>
+    <div>
+      <h2>Test yourself first</h2>
+      <p class="note" style="margin-top:0">Fill these in before stepping, then check.</p>
+      <label>Outputs, in order</label>
+      <div class="ti" id="guessOut"></div>
+      <div class="row">
+        <label style="display:grid;gap:4px">Items left in S<div class="ti" style="margin:0"><input id="gS" maxlength="2" inputmode="numeric"></div></label>
+        <label style="display:grid;gap:4px">Items left in Q<div class="ti" style="margin:0"><input id="gQ" maxlength="2" inputmode="numeric"></div></label>
+      </div>
+      <div class="row"><button id="checkG" class="pri">Check my answers</button><button id="clearG">Clear</button></div>
+      <div class="res" id="gres" aria-live="polite"></div>
+
+      <h2 style="margin-top:22px">Your own program</h2>
+      <textarea id="src" spellcheck="false" aria-label="Program"></textarea>
+      <div class="row"><button id="load" class="pri">Load</button><button id="rand">New random problem</button><button id="exam">Exam program</button></div>
+      <p class="note">Understands push(S, 'x'), pop(S), enqueue(Q, 'x'), dequeue(Q), print(...), nested any way, e.g. enqueue(Q, pop(S)). Straight or curly quotes both work.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+/*LOGIC*/
+const EXAM=`push(S, 'O');
+enqueue(Q, '-');
+push(S, 'G');
+enqueue(Q, 'F');
+print(pop(S));
+enqueue(Q, 'C');
+print(pop(S));
+print(dequeue(Q));
+enqueue(Q, 'U');
+push(S, 'G');
+push(S, 'H');
+push(S, dequeue(Q));
+enqueue(Q, 'K');
+push(S, dequeue(Q));
+enqueue(Q, 'N');
+push(S, dequeue(Q));
+print(pop(S));
+enqueue(Q, 'I');
+print(pop(S));
+enqueue(Q, 'T');
+print(pop(S));`;
+function tokenize(src){
+  const t=[];let k=0;const Q=`'"‘’“”`;
+  while(k<src.length){const c=src[k];
+    if(/\s/.test(c)){k++;continue;}
+    if('(),;'.includes(c)){t.push({ty:c});k++;continue;}
+    if(Q.includes(c)){let j=k+1;while(j<src.length&&!Q.includes(src[j]))j++;if(j>=src.length)throw Error('Missing closing quote');t.push({ty:'ch',v:src.slice(k+1,j)});k=j+1;continue;}
+    if(/[A-Za-z_]/.test(c)){let j=k;while(j<src.length&&/\w/.test(src[j]))j++;t.push({ty:'id',v:src.slice(k,j)});k=j;continue;}
+    throw Error(`Unexpected character "${c}"`);}
+  return t;
+}
+function parse(src){
+  const t=tokenize(src);let p=0;
+  const expr=()=>{const a=t[p++];if(!a)throw Error('Unexpected end');
+    if(a.ty==='ch')return{k:'ch',v:a.v};
+    if(a.ty!=='id')throw Error('Expected a name or a quoted value');
+    if(t[p]&&t[p].ty==='('){p++;const args=[];if(t[p]&&t[p].ty!==')'){args.push(expr());while(t[p]&&t[p].ty===','){p++;args.push(expr());}}
+      if(!t[p]||t[p].ty!==')')throw Error(`Missing ")" after ${a.v}(`);p++;return{k:'call',f:a.v.toLowerCase(),args};}
+    return{k:'id',v:a.v};};
+  const out=[];while(p<t.length){if(t[p].ty===';'){p++;continue;}out.push(expr());if(t[p]&&t[p].ty===';')p++;}
+  return out;
+}
+const show=n=>n.k==='ch'?`'${n.v}'`:n.k==='id'?n.v:`${n.f}(${n.args.map(show).join(', ')})`;
+function run(src){
+  const stmts=parse(src),S=[],Q=[],out=[],steps=[{line:-1,S:[],Q:[],out:[],text:'Start: S and Q are empty. Press Next to run the first line.',newS:-1,newQ:-1,gone:[]}];
+  let err=null;
+  for(let li=0;li<stmts.length&&!err;li++){
+    const msgs=[],gone=[];let newS=-1,newQ=-1,newOut=-1;
+    const ev=n=>{
+      if(n.k==='ch')return n.v;
+      if(n.k==='id')return n.v;
+      const f=n.f,a=n.args;
+      if(f==='push'){if(a.length!==2)throw Error('push needs (S, value)');const v=ev(a[1]);S.push(v);newS=S.length-1;msgs.push(`push ${v} on TOP of S.`);return v;}
+      if(f==='enqueue'){if(a.length!==2)throw Error('enqueue needs (Q, value)');const v=ev(a[1]);Q.push(v);newQ=Q.length-1;msgs.push(`enqueue ${v} at the BACK of Q.`);return v;}
+      if(f==='pop'){if(!S.length)throw Error('pop(S) on an empty stack: nothing to remove.');const v=S.pop();gone.push(['S',v]);msgs.push(`pop removes the TOP of S, which is ${v} (last in, first out).`);return v;}
+      if(f==='dequeue'){if(!Q.length)throw Error('dequeue(Q) on an empty queue: nothing to remove.');const v=Q.shift();if(newQ>=0)newQ--;gone.push(['Q',v]);msgs.push(`dequeue removes the FRONT of Q, which is ${v} (first in, first out).`);return v;}
+      if(f==='print'){if(a.length!==1)throw Error('print needs one argument');const v=ev(a[0]);out.push(v);newOut=out.length-1;msgs.push(`print ${v} → output #${out.length}.`);return v;}
+      throw Error(`Unknown function "${n.f}"`);
+    };
+    try{ev(stmts[li]);}catch(e){err=e.message;msgs.push('Error: '+e.message);}
+    steps.push({line:li,S:S.slice(),Q:Q.slice(),out:out.slice(),text:msgs.join(' Then '),newS,newQ,newOut,gone:gone.slice(),err:!!err});
+  }
+  return{lines:stmts.map(show),steps,out,S,Q,err};
+}
+/*ENDLOGIC*/
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let R,i=0;
+const ORD=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
+function render(){
+  const s=R.steps[i],nP=R.out.length;
+  $('stack').innerHTML=s.S.length?s.S.map((v,k)=>`<div class="it${k===s.newS?' new':''}${k===s.S.length-1?' top':''}">${esc(v)}</div>`).join(''):'<span class="empty">empty</span>';
+  $('queue').innerHTML=s.Q.length?s.Q.map((v,k)=>`<div class="it${k===s.newQ?' new':''}">${esc(v)}</div>`).join(''):'<span class="empty">empty</span>';
+  $('sn').textContent=`· ${s.S.length} item${s.S.length===1?'':'s'}`;$('qn').textContent=`· ${s.Q.length} item${s.Q.length===1?'':'s'}`;
+  $('gone').innerHTML=s.gone.length?'Just moved out: '+s.gone.map(([w,v])=>`<span class="chip">${esc(v)}</span> from ${w}`).join(', '):'';
+  $('outs').style.gridTemplateColumns=`repeat(${Math.max(nP,1)},minmax(0,1fr))`;$('outs').innerHTML=Array.from({length:Math.max(nP,1)},(_,k)=>`<div class="ob"><b class="${k===s.newOut?'new':''}">${s.out[k]!==undefined?esc(s.out[k]):''}</b><small><span class="fl">${ORD[k]||k+1+'th'} output</span><span class="sh">#${k+1}</span></small></div>`).join('');
+  const ex=$('explain');ex.textContent=(s.line>=0?`Line ${s.line+1}: `:'')+s.text;ex.classList.toggle('err',!!s.err);
+  if(i===R.steps.length-1&&!R.err)ex.textContent+=` Done: S has ${s.S.length} item${s.S.length===1?'':'s'}, Q has ${s.Q.length}.`;
+  $('count').textContent=`Step ${i} / ${R.steps.length-1}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===R.steps.length-1;
+  $('prog').innerHTML=R.lines.map((l,k)=>`<div class="pl${k===s.line?' on':k<s.line?' done':''}" data-k="${k+1}"><span class="n">${k+1}</span><span>${esc(l)};</span></div>`).join('');
+  const on=$('prog').querySelector('.on');if(on){const p=$('prog');const t=on.offsetTop-p.clientHeight/2;p.scrollTop=Math.max(0,t);}
+  const J=[['Start',0]];R.steps.forEach((st,k)=>{if(st.newOut>=0)J.push([`Output ${st.newOut+1}`,k]);});J.push(['End',R.steps.length-1]);
+  $('jumps').innerHTML=J.map(([l,k])=>`<button data-j="${k}" class="${k===i?'cur':''}">${l}</button>`).join('');
+}
+function buildGuess(){$('guessOut').innerHTML=R.out.map((_,k)=>`<input maxlength="3" aria-label="${ORD[k]||k+1} output">`).join('');$('gres').textContent='';$('gS').value='';$('gQ').value='';$('gS').className='';$('gQ').className='';}
+function load(){
+  try{R=run($('src').value);}catch(e){$('explain').textContent='Could not read the program: '+e.message;$('explain').classList.add('err');return;}
+  i=0;render();buildGuess();
+}
+function rand(){
+  const L='ABCDEFGHIJKLMNOPRSTUVWXYZ'.split(''),r=n=>Math.floor(Math.random()*n),ch=()=>L[r(L.length)];
+  let s=0,q=0,p=0;const lines=[];
+  while(p<6&&lines.length<26){
+    const opts=['ps','eq','ps','eq'];if(s)opts.push('pp','pp','qs');if(q)opts.push('pd','pd','sd');
+    const o=opts[r(opts.length)];
+    if(o==='ps'){lines.push(`push(S, '${ch()}');`);s++;}
+    if(o==='eq'){lines.push(`enqueue(Q, '${ch()}');`);q++;}
+    if(o==='pp'){lines.push('print(pop(S));');s--;p++;}
+    if(o==='pd'){lines.push('print(dequeue(Q));');q--;p++;}
+    if(o==='sd'){lines.push('push(S, dequeue(Q));');q--;s++;}
+    if(o==='qs'){lines.push('enqueue(Q, pop(S));');s--;q++;}
+  }
+  $('src').value=lines.join('\n');load();
+}
+$('nextb').onclick=()=>{if(i<R.steps.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('prog').onclick=e=>{const l=e.target.closest('.pl');if(l){i=Math.min(+l.dataset.k,R.steps.length-1);render();}};
+$('load').onclick=load;$('rand').onclick=rand;
+$('exam').onclick=()=>{$('src').value=EXAM;load();};
+$('checkG').onclick=()=>{
+  let right=0,total=0;const ins=[...$('guessOut').querySelectorAll('input')];
+  ins.forEach((el,k)=>{total++;const g=el.value.trim().replace(/['"‘’]/g,'');const ok=g.toUpperCase()===String(R.out[k]).toUpperCase();el.className=ok?'good':'wrong';if(ok)right++;});
+  [['gS',R.S.length],['gQ',R.Q.length]].forEach(([id,v])=>{total++;const ok=$(id).value.trim()===String(v);$(id).className=ok?'good':'wrong';if(ok)right++;});
+  $('gres').textContent=R.err?'This program has an error; fix it first.':right===total?`All ${total} correct.`:`${right} of ${total} correct. Step through to see where it went wrong.`;
+};
+$('clearG').onclick=buildGuess;
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(e.target.tagName))return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+$('src').value=EXAM;load();
+}
+</script>
+</body>
+</html>

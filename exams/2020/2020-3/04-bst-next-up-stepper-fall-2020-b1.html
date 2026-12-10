@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BST next_up Stepper (Fall 2020 B1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one narrow column: code, call picker, explanation, tree drawing + variables; step bar sticks to the bottom */
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#17202a; --muted:#5b6876; --line:#d3dae2;
+  --accent:#1f5fbf; --parent:#7a3fb0; --good:#2a7a3b; --bad:#c0352b; --gold:#b07800;
+  --hl:#fff1bd; --codebg:#f8f9fb; --cellbg:#ffffff; --visit:#e6edf7; --fm:#dff2e5;
+  --body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+    --accent:#70a3ff; --parent:#c39af5; --good:#72cf86; --bad:#ff7b6f; --gold:#f0c04f;
+    --hl:#3b3416; --codebg:#131a22; --cellbg:#1d2631; --visit:#1f2c40; --fm:#183526;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151b; --surface:#18202a; --ink:#e3e8ee; --muted:#94a2b1; --line:#2b3642;
+  --accent:#70a3ff; --parent:#c39af5; --good:#72cf86; --bad:#ff7b6f; --gold:#f0c04f;
+  --hl:#3b3416; --codebg:#131a22; --cellbg:#1d2631; --visit:#1f2c40; --fm:#183526;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+code,.mono{font-family:var(--mono)}
+.rowlabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-family:var(--mono);font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.chips button.badmode[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.chips button span{color:inherit;opacity:.65}
+
+.code{background:var(--codebg);border:1px solid var(--line);border-radius:10px;padding:8px 0;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6}
+.ln{display:flex;align-items:center;gap:10px;padding:0 12px;white-space:pre;min-width:max-content;border-left:3px solid transparent}
+.ln.on{background:var(--hl);border-left-color:var(--accent)}
+.ln .badge{font-family:var(--body);font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);line-height:18px}
+.ln .badge.minus{border-color:var(--bad);color:var(--bad)}
+.ln.wrong .t{color:var(--bad)}
+.ln .fill{color:var(--good);font-weight:600}
+.ln.wrong .fill{color:var(--bad)}
+.ln .blankc{color:var(--muted);font-style:italic}
+
+.explain{border-left:4px solid var(--accent)}
+.explain h2{font-size:16px;margin-bottom:4px}
+.explain p{margin:0;max-width:65ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.bad{border-color:var(--bad);color:var(--bad)}
+
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.jumps button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+@media (max-width:600px){.stage{grid-template-columns:minmax(0,1fr)}}
+.region{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.region>header{font-size:13px;color:var(--muted)}
+.treebox{overflow-x:auto}
+.treebox svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.var{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 6px;border-radius:6px;font-family:var(--mono);font-size:13px}
+.var .name{color:var(--muted)}
+.var .val{font-weight:600}
+.v-root{color:var(--accent)}
+.v-parent{color:var(--parent)}
+.v-res{color:var(--gold)}
+.hl{background:var(--hl)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+
+.try{display:flex;flex-direction:column;gap:10px}
+.try form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try label{font-size:13px;color:var(--muted);flex-basis:100%}
+.try input{flex:1 1 200px;font:inherit;font-family:var(--mono);font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--cellbg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:13px;margin:0;min-height:1em}
+
+.answer pre{margin:8px 0 0;background:var(--codebg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6}
+.answer ul{margin:8px 0 0;padding-left:20px}
+.answer li{margin:3px 0}
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.bar .count{flex:1;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.bar .count b{color:var(--ink)}
+.prog{height:3px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>next_up: smallest value bigger than key</h1>
+    <p class="sub">Fall 2020 Part B Q1 · BST (10 pts, 1 per blank, one blank stays empty). Pick a call, then use Next/Back or the arrow keys.</p>
+  </div>
+
+  <div>
+    <p class="rowlabel">The exam's calls</p>
+    <div class="chips" id="calls"></div>
+  </div>
+
+  <div>
+    <p class="rowlabel">Version of the code</p>
+    <div class="chips" id="modes" role="group" aria-label="Code version">
+      <button data-mode="correct" aria-pressed="true">Answer key</button>
+      <button class="badmode" data-mode="fillblank" aria-pressed="false">Mistake: parent = root in the empty blank</button>
+    </div>
+  </div>
+
+  <div id="code" class="code" aria-label="Code"></div>
+
+  <div>
+    <p class="rowlabel">Jump to</p>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain" aria-live="polite"></div>
+
+  <div class="stage">
+    <section class="region">
+      <header>The BST</header>
+      <div class="treebox" id="tree"></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>root (current)</span>
+        <span><i style="background:var(--parent)"></i>parent</span>
+        <span><i style="background:var(--visit);border:1px solid var(--line)"></i>visited</span>
+        <span><i style="background:var(--fm);border:1px solid var(--good)"></i>find_min path</span>
+      </div>
+    </section>
+    <section class="region" id="vars"></section>
+  </div>
+
+  <div class="card try">
+    <h2>Try your own</h2>
+    <form id="keyForm">
+      <label for="keyInput">Any key on this tree (in the tree or not)</label>
+      <input id="keyInput" value="15" autocomplete="off" inputmode="numeric">
+      <button class="btn" type="submit">Run</button>
+    </form>
+    <form id="treeForm">
+      <label for="treeInput">A different tree: values inserted in this order, no duplicates, up to 12</label>
+      <input id="treeInput" value="18 4 20 1 10 7" autocomplete="off">
+      <button class="btn ghost" type="submit">Build tree</button>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+
+  <div class="card answer">
+    <div class="ahead"><h2>What to write (answer key)</h2><button class="btn ghost" id="copyBtn" type="button">Copy code</button></div>
+<pre id="answerCode">node *parent = NULL;
+while (root != NULL) {
+    if (key &lt; root-&gt;data) {
+        parent = root;
+        root = root-&gt;left;
+    }
+    else if (key &gt; root-&gt;data) {
+        root = root-&gt;right;
+        ;                       // leave this blank empty
+    }
+    else {
+        if (root-&gt;right != NULL)
+            return find_min(root-&gt;right);
+        else if (parent != NULL)
+            return parent-&gt;data;
+        else
+            return INT_MIN;
+    }
+}
+return INT_MIN;</pre>
+    <ul>
+      <li>parent only changes when you go <b>left</b>. That makes it the last node bigger than key on the path.</li>
+      <li>Found key with a right subtree: the answer is the smallest node in it, find_min(root-&gt;right).</li>
+      <li>Found key with no right subtree: the answer is parent, or INT_MIN if parent is NULL.</li>
+      <li>Loop ends with root NULL: key is not in the tree, so return INT_MIN.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn ghost" id="back" type="button">Back</button>
+    <div class="count"><span id="count"></span><div class="prog"><i id="prog"></i></div></div>
+    <button class="btn" id="next" type="button">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var EXAM_TREE = [18, 4, 20, 1, 10, 7];
+  var EXAM_CALLS = [[18,"20"],[1,"4"],[4,"7"],[10,"18"],[20,"INT_MIN"],[9,"INT_MIN"]];
+  var order = EXAM_TREE.slice();
+  var isExamTree = true;
+  var tree = null, layout = {}, W = 320, H = 240;
+  var key = 18, mode = "correct";
+  var steps = [], cur = 0;
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function buildTree(vals){
+    var r = null;
+    function ins(n, v){ if (!n) return {v:v, l:null, r:null}; if (v < n.v) n.l = ins(n.l, v); else n.r = ins(n.r, v); return n; }
+    vals.forEach(function(v){ r = ins(r, v); });
+    var list = [], maxD = 0;
+    (function walk(n, d){ if (!n) return; walk(n.l, d+1); list.push({n:n, d:d}); maxD = Math.max(maxD, d); walk(n.r, d+1); })(r, 0);
+    var gap = 44;
+    W = Math.max(280, list.length * gap + 40); H = 60 + maxD * 62 + 50;
+    layout = {};
+    list.forEach(function(it, i){ layout[it.n.v] = {x: 20 + gap/2 + i * gap + (W - 40 - list.length*gap)/2, y: 30 + it.d * 62}; });
+    return r;
+  }
+
+  function expected(k){
+    if (order.indexOf(k) < 0) return "INT_MIN";
+    var bigger = order.filter(function(v){ return v > k; });
+    return bigger.length ? String(Math.min.apply(null, bigger)) : "INT_MIN";
+  }
+
+  function codeLines(){
+    return [
+      {k:"sig", h:"int next_up(node *root, int key) {"},
+      {k:"p0", h:"    node *parent = <span class=\"fill\">NULL</span>;", b:"1"},
+      {k:"wh", h:"    while (root != NULL) {"},
+      {k:"ifl", h:"        if (key &lt; root-&gt;data) {"},
+      {k:"pl", h:"            <span class=\"fill\">parent = root</span>;", b:"1"},
+      {k:"rl", h:"            <span class=\"fill\">root = root-&gt;left</span>;", b:"1"},
+      {k:"eif", h:"        } else if (key &gt; root-&gt;data) {"},
+      {k:"rr", h:"            <span class=\"fill\">root = root-&gt;right</span>;", b:"1"},
+      mode === "fillblank"
+        ? {k:"blank", h:"            <span class=\"fill\">parent = root</span>;", b:"−1", bad:true}
+        : {k:"blank", h:"            <span class=\"blankc\">(leave blank)</span>;", b:"1"},
+      {k:"els", h:"        } else {"},
+      {k:"ifr", h:"            if (<span class=\"fill\">root-&gt;right != NULL</span>)", b:"1"},
+      {k:"fm", h:"                return <span class=\"fill\">find_min(root-&gt;right)</span>;", b:"1"},
+      {k:"eip", h:"            else if (parent != NULL)"},
+      {k:"rp", h:"                return <span class=\"fill\">parent-&gt;data</span>;", b:"1"},
+      {k:"el2", h:"            else"},
+      {k:"rm", h:"                return <span class=\"fill\">INT_MIN</span>;", b:"1"},
+      {k:"c1", h:"        }"},
+      {k:"c2", h:"    }"},
+      {k:"ret", h:"    return <span class=\"fill\">INT_MIN</span>;", b:"1"},
+      {k:"end", h:"}"}
+    ];
+  }
+
+  function build(){
+    var S = [];
+    var st = {lines:[], cur: tree ? tree.v : null, parent:null, visited:[], fm:[], result:null, title:"", text:"", cp:null, hl:[], bad:""};
+    function snap(o){ for (var k in o) st[k] = o[k]; S.push(JSON.parse(JSON.stringify(st))); st.cp = null; st.hl = []; st.bad = ""; }
+    var node = tree, parent = null;
+
+    snap({lines:["sig","p0"], title:"next_up(root, " + key + "): parent = NULL",
+      text:"parent remembers the last node where we went LEFT. Going left means that node is bigger than key, so it is the best answer seen so far. Nothing qualifies yet, so it starts as NULL.",
+      cur: node ? node.v : null, cp:"start", hl:["parent","root"]});
+
+    var guard = 0;
+    while (guard++ < 40){
+      if (!node){
+        snap({lines:["wh","ret"], title:"root is NULL: " + key + " is not in the tree",
+          text:"The search fell off the tree, so key isn't in it. The question says to return INT_MIN in that case, even though a bigger value may exist.",
+          cur:null, result:"INT_MIN", cp:"ret", hl:["res","root"]});
+        break;
+      }
+      st.visited.push(node.v);
+      if (key < node.v){
+        snap({lines:["wh","ifl"], title: key + " < " + node.v + ": go left", text:"key is smaller, so it can only be in the left subtree.", cur:node.v, hl:["root"]});
+        parent = node;
+        snap({lines:["pl"], title:"parent = " + node.v,
+          text: node.v + " is bigger than " + key + ", so it is a candidate answer. Everything to its left is smaller than " + node.v + ", so if nothing closer turns up, " + node.v + " is the answer.",
+          parent:node.v, hl:["parent"]});
+        node = node.l;
+        snap({lines:["rl"], title:"root = root->left" + (node ? " (" + node.v + ")" : " (NULL)"), text:"Move down to the left child.", cur: node ? node.v : null, hl:["root"]});
+      } else if (key > node.v){
+        snap({lines:["wh","eif"], title: key + " > " + node.v + ": go right", text:"key is bigger, so it can only be in the right subtree.", cur:node.v, hl:["root"]});
+        node = node.r;
+        snap({lines:["rr"], title:"root = root->right" + (node ? " (" + node.v + ")" : " (NULL)"), text:"Move down to the right child.", cur: node ? node.v : null, hl:["root"]});
+        if (mode === "fillblank"){
+          parent = node;
+          snap({lines:["blank"], title:"parent = root: wrong",
+            text:"root already moved, so parent becomes " + (node ? node.v : "NULL") + ". A node we pass while going right is smaller than key, so it must never become the answer. This line breaks the parent rule.",
+            parent: node ? node.v : null, hl:["parent"], bad:"−1 and wrong answers"});
+        } else {
+          snap({lines:["blank"], title:"The empty blank: do nothing",
+            text:"The node we just left is smaller than key, so it can never be the answer. parent stays as it is. This is the blank you leave empty.",
+            hl:["parent"]});
+        }
+      } else {
+        snap({lines:["wh","els"], title:"Found " + key, text:"Now pick where the next bigger value lives.", cur:node.v, cp:"found", hl:["root"]});
+        if (node.r){
+          var p = node.r, path = [p.v];
+          while (p.l){ p = p.l; path.push(p.v); }
+          snap({lines:["ifr"], title:"root->right is not NULL",
+            text:"Everything in the right subtree is bigger than " + key + ". The smallest of those is the answer, and it is closer than any ancestor in parent.", hl:["root"]});
+          snap({lines:["fm"], title:"return find_min(root->right) = " + p.v,
+            text:"find_min goes to the right child, then left as far as possible: " + path.join(" → ") + ". That is the single helper call the question allows.",
+            fm:path, result:String(p.v), cp:"ret", hl:["res"]});
+        } else {
+          snap({lines:["ifr"], title:"root->right is NULL",
+            text:"No right subtree, so nothing below " + key + " is bigger. The answer has to be an ancestor: the last one where we went left, which parent holds.", hl:["root"]});
+          if (parent){
+            snap({lines:["eip","rp"], title:"return parent->data = " + parent.v,
+              text: parent.v + " is the last node where the path went left.", result:String(parent.v), cp:"ret", hl:["res","parent"]});
+          } else {
+            snap({lines:["eip","el2","rm"], title:"parent is NULL: return INT_MIN",
+              text:"We never went left, so every ancestor is smaller. " + key + " is the largest value in the tree.", result:"INT_MIN", cp:"ret", hl:["res"]});
+          }
+        }
+        break;
+      }
+    }
+    return S;
+  }
+
+  function renderTree(st){
+    if (!tree){ $("tree").innerHTML = '<p style="color:var(--muted);margin:0">Empty tree (root is NULL).</p>'; return; }
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Binary search tree">';
+    (function edges(n){ if (!n) return; [n.l, n.r].forEach(function(c){ if (c){ var a = layout[n.v], b = layout[c.v]; s += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="var(--line)" stroke-width="2"/>'; edges(c); } }); })(tree);
+    Object.keys(layout).forEach(function(k){
+      var v = +k, p = layout[k];
+      var fill = "var(--surface)", stroke = "var(--muted)", sw = 1.5;
+      if (st.visited.indexOf(v) >= 0) fill = "var(--visit)";
+      if (st.fm.indexOf(v) >= 0){ fill = "var(--fm)"; stroke = "var(--good)"; sw = 2; }
+      if (st.parent === v){ stroke = "var(--parent)"; sw = 3; }
+      if (st.cur === v){ stroke = "var(--accent)"; sw = 3; }
+      if (st.result !== null && String(v) === st.result){ stroke = "var(--gold)"; sw = 3.5; }
+      s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="17" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+      s += '<text x="' + p.x + '" y="' + (p.y + 5) + '" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="14" font-weight="600" fill="var(--ink)">' + v + '</text>';
+      var tags = [];
+      if (st.cur === v) tags.push(['root', 'var(--accent)']);
+      if (st.parent === v) tags.push(['parent', 'var(--parent)']);
+      tags.forEach(function(t, i){
+        s += '<text x="' + p.x + '" y="' + (p.y + 32 + i * 12) + '" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="700" fill="' + t[1] + '">' + t[0] + '</text>';
+      });
+    });
+    s += '</svg>';
+    $("tree").innerHTML = s;
+  }
+
+  function renderVars(st){
+    var hl = function(k){ return st.hl.indexOf(k) >= 0 ? " hl" : ""; };
+    var exp = expected(key);
+    var h = '<header>Variables</header>' +
+      '<div class="var"><span class="name">key</span><span class="val">' + key + '</span></div>' +
+      '<div class="var' + hl("root") + '"><span class="name">root</span><span class="val v-root">' + (st.cur === null ? "NULL" : "node " + st.cur) + '</span></div>' +
+      '<div class="var' + hl("parent") + '"><span class="name">parent</span><span class="val v-parent">' + (st.parent === null ? "NULL" : "node " + st.parent) + '</span></div>' +
+      '<div class="var' + hl("res") + '"><span class="name">returns</span><span class="val v-res">' + (st.result === null ? "…" : st.result) + '</span></div>' +
+      '<div class="var"><span class="name">correct answer</span><span class="val">' + exp + '</span></div>';
+    $("vars").innerHTML = h;
+  }
+
+  function renderExplain(st){
+    var pills = "";
+    if (st.bad) pills += '<span class="pill bad">' + esc(st.bad) + '</span>';
+    if (st.result !== null){
+      var exp = expected(key);
+      pills += st.result === exp ? '<span class="pill good">Correct: ' + exp + (isExamTree && examCall(key) ? ', same as the exam' : '') + '</span>'
+                                 : '<span class="pill bad">Wrong: should be ' + exp + '</span>';
+    }
+    $("explain").innerHTML = '<h2>' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p>' + (pills ? '<div class="pills">' + pills + '</div>' : '');
+  }
+  function examCall(k){ for (var i = 0; i < EXAM_CALLS.length; i++) if (EXAM_CALLS[i][0] === k) return true; return false; }
+
+  function renderCode(st){
+    $("code").innerHTML = codeLines().map(function(l){
+      var on = st.lines.indexOf(l.k) >= 0;
+      var badge = l.b ? '<span class="badge' + (l.bad ? ' minus' : '') + '">' + (l.bad ? l.b : l.b + ' pt') + '</span>' : '';
+      return '<div class="ln' + (on ? ' on' : '') + (l.bad ? ' wrong' : '') + '"><span class="t">' + l.h + '</span>' + badge + '</div>';
+    }).join("");
+  }
+
+  var CPS = [["start","Start"],["found","Found key"],["ret","Return"]];
+  function renderJumps(){
+    var curCp = null;
+    for (var i = cur; i >= 0; i--){ if (steps[i].cp){ curCp = steps[i].cp; break; } }
+    var have = {}; steps.forEach(function(s){ if (s.cp) have[s.cp] = true; });
+    $("jumps").innerHTML = CPS.filter(function(c){ return have[c[0]]; }).map(function(c){
+      return '<button type="button" data-cp="' + c[0] + '" class="' + (c[0] === curCp ? 'cur' : '') + '">' + c[1] + '</button>';
+    }).join("");
+  }
+
+  function renderCalls(){
+    if (!isExamTree){ $("calls").innerHTML = '<span style="font-size:13px;color:var(--muted)">Your own tree is loaded. Use the key box below, or rebuild 18 4 20 1 10 7 to get the exam calls back.</span>'; return; }
+    $("calls").innerHTML = EXAM_CALLS.map(function(c){
+      return '<button type="button" data-key="' + c[0] + '" aria-pressed="' + (c[0] === key ? 'true' : 'false') + '">next_up(root, ' + c[0] + ') <span>→ ' + c[1] + '</span></button>';
+    }).join("");
+  }
+
+  function render(){
+    var st = steps[cur];
+    renderCode(st); renderExplain(st); renderTree(st); renderVars(st); renderJumps(); renderCalls();
+    $("count").innerHTML = 'Step <b>' + (cur+1) + '</b> of ' + steps.length;
+    $("prog").style.width = ((cur+1) / steps.length * 100) + "%";
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+  }
+  function rerun(){ steps = build(); cur = 0; render(); }
+
+  $("next").addEventListener("click", function(){ if (cur < steps.length - 1){ cur++; render(); } });
+  $("back").addEventListener("click", function(){ if (cur > 0){ cur--; render(); } });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1){ cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0){ cur--; render(); }
+  });
+  $("jumps").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cp]"); if (!b) return;
+    for (var i = 0; i < steps.length; i++){ if (steps[i].cp === b.getAttribute("data-cp")){ cur = i; render(); return; } }
+  });
+  $("calls").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-key]"); if (!b) return;
+    key = +b.getAttribute("data-key"); $("keyInput").value = key; rerun();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#modes button"), function(btn){
+    btn.addEventListener("click", function(){
+      mode = btn.getAttribute("data-mode");
+      Array.prototype.forEach.call(document.querySelectorAll("#modes button"), function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      rerun();
+    });
+  });
+  $("keyForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var v = $("keyInput").value.trim();
+    if (!/^-?\d{1,6}$/.test(v)){ $("err").textContent = "The key has to be a whole number (up to 6 digits)."; return; }
+    $("err").textContent = ""; key = parseInt(v, 10); rerun();
+  });
+  $("treeForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var parts = $("treeInput").value.trim().split(/[\s,]+/).filter(Boolean);
+    if (parts.length < 1 || parts.length > 12){ $("err").textContent = "Enter between 1 and 12 values."; return; }
+    var vals = [];
+    for (var i = 0; i < parts.length; i++){
+      if (!/^-?\d{1,4}$/.test(parts[i])){ $("err").textContent = "\"" + parts[i] + "\" is not a whole number (up to 4 digits)."; return; }
+      var n = parseInt(parts[i], 10);
+      if (vals.indexOf(n) >= 0){ $("err").textContent = n + " appears twice. The question says no duplicates."; return; }
+      vals.push(n);
+    }
+    $("err").textContent = "";
+    order = vals; tree = buildTree(order);
+    isExamTree = order.join(" ") === EXAM_TREE.join(" ");
+    rerun();
+  });
+  $("copyBtn").addEventListener("click", function(){
+    var btn = this, txt = $("answerCode").textContent;
+    try {
+      navigator.clipboard.writeText(txt).then(function(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy code"; }, 1500); },
+        function(){ btn.textContent = "Select and copy manually"; });
+    } catch(ex){ btn.textContent = "Select and copy manually"; }
+  });
+
+  tree = buildTree(order);
+  rerun();
+})();
+</script>
+</body>
+</html>

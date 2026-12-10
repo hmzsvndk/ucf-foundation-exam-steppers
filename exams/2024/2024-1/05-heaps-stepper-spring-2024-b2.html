@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heaps stepper (Spring 2024 B2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f7; --sheet:#ffffff; --ink:#1c2740; --muted:#5f6b80; --rule:#d3dbe6; --grid:rgba(28,39,64,.05);
+  --amber:#f4c542; --amber-ink:#4a3700; --teal:#1f8a7e; --teal-bg:#d9f0ec; --ptr:#2b4c9b; --ptr-bg:#e2e9f8; --garb:#9aa5b6;
+  --code:#f5f7fb; --hl:#ffefb3; --ctx:#e9eef6; --ok:#1d7a4f; --ok-bg:#dff2e7; --no:#b42318; --no-bg:#fde8e6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+    --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+    --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10151d; --sheet:#18202b; --ink:#e2e8f1; --muted:#9aa6b8; --rule:#2c3646; --grid:rgba(226,232,241,.035);
+  --amber:#e0b23a; --amber-ink:#1c1400; --teal:#5fd0c2; --teal-bg:#173a37; --ptr:#8fb0ff; --ptr-bg:#1d2a44; --garb:#5d6878;
+  --code:#141b24; --hl:#4a3f1c; --ctx:#1f2836; --ok:#62d39b; --ok-bg:#163327; --no:#ff8a7a; --no-bg:#3a1d1a;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  margin:0; background-color:var(--paper); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;
+  font-family:"Literata",Georgia,"Times New Roman",serif; line-height:1.6; font-size:16px;
+}
+code,svg text,.arr td,.arr th{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:680px;margin:0 auto;padding:22px 14px 48px}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:12px}
+.part{font-size:1rem;font-weight:600;margin:0 0 10px}
+
+/* array table */
+.arrwrap{overflow-x:auto;margin-bottom:12px}
+.arr{border-collapse:collapse;font-size:.85rem}
+.arr th,.arr td{border:1.5px solid var(--ink);min-width:32px;height:28px;text-align:center;padding:0 3px}
+.arr th{font-weight:400;color:var(--muted);font-size:.75rem}
+.arr th.lab,.arr td.lab{font-family:"Literata",Georgia,serif;font-size:.78rem;color:var(--muted);padding:0 6px}
+.arr td.cur{background:var(--amber);color:var(--amber-ink);font-weight:600}
+.arr td.ans{background:var(--teal-bg);color:var(--teal);font-weight:600}
+.arr td.par{background:var(--ptr-bg);color:var(--ptr);font-weight:600}
+.arr td.gap{background:var(--no-bg);color:var(--no)}
+.arr td.bad{box-shadow:inset 0 0 0 2px var(--no)}
+.arr td.emp{color:var(--garb)}
+
+/* tree */
+svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.edge{stroke:var(--ink);stroke-width:1.5}
+.edge.ok{stroke:var(--ok);stroke-width:2.5}
+.edge.hot{stroke:var(--amber);stroke-width:3}
+.nd circle{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5}
+.nd text.v{fill:var(--ink);font-size:12px;text-anchor:middle;dominant-baseline:central}
+.nd text.i{fill:var(--muted);font-size:9px;text-anchor:middle}
+.nd.cur circle{fill:var(--amber)} .nd.cur text.v{fill:var(--amber-ink);font-weight:600}
+.nd.ans circle{fill:var(--teal-bg);stroke:var(--teal);stroke-width:2.5} .nd.ans text.v{fill:var(--teal);font-weight:600}
+.nd.par circle{fill:var(--ptr-bg);stroke:var(--ptr);stroke-width:2.5} .nd.par text.v{fill:var(--ptr);font-weight:600}
+.nd.bad circle{stroke:var(--no);stroke-width:2.5}
+.ghost circle{fill:var(--no-bg);stroke:var(--no);stroke-width:1.5;stroke-dasharray:3 3}
+.ghost text{fill:var(--no);font-size:9px;text-anchor:middle}
+.formula{margin-top:10px;font-size:.9rem;text-align:center;color:var(--muted)}
+.formula code{color:var(--ink)}
+
+/* explanation */
+.what{margin:0 0 8px}
+.what code{font-size:.88em}
+.rule{margin:0;padding:8px 10px;border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:0 6px 6px 0;font-size:.95rem}
+.badge{display:none;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--ok-bg);color:var(--ok);font-size:.9rem}
+.badge.on{display:block}
+
+/* controls */
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:.92rem;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.main{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.here{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* code */
+.codebox{background:var(--code);border:1px solid var(--rule);border-radius:10px;padding:10px 0;overflow-x:auto;margin-bottom:12px}
+.ln{display:grid;grid-template-columns:34px 1fr;font-size:.8rem;line-height:1.7}
+.ln .pt{text-align:center;color:var(--teal);font-weight:600;font-family:"JetBrains Mono",ui-monospace,monospace}
+.ln code{white-space:pre;padding-right:12px}
+.ln.ctx{background:var(--ctx)}
+.ln.on{background:var(--hl)}
+.cap{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+
+/* own input */
+.own label{display:block;font-size:.92rem;margin-bottom:6px}
+.own .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.own input{flex:1 1 200px;font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9rem;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--code);color:var(--ink)}
+.own input.small{flex:0 1 90px}
+.err{color:var(--no);font-size:.88rem;min-height:1.2em;margin-top:2px}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Heaps: index math, validity and percolate up</h1>
+  <p class="sub">Spring 2024, Section B Q2 (10 pts). Array starts at index 1, so left = 2i, right = 2i + 1, parent = i / 2.</p>
+
+  <section class="sheet" aria-label="Heap picture">
+    <p class="part" id="part"></p>
+    <div class="arrwrap" id="arr"></div>
+    <div id="tree"></div>
+    <div class="formula" id="formula"></div>
+  </section>
+
+  <section class="sheet" aria-live="polite">
+    <p class="what" id="what"></p>
+    <p class="rule" id="rule"></p>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section class="sheet">
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="next" class="main">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </section>
+
+  <p class="cap">Part (c) answer key with points per line (5 total). Yellow is the line running now.</p>
+  <div class="codebox" id="code"></div>
+
+  <section class="sheet own">
+    <label for="heapIn">Try percolate up on your own min-heap (1 to 14 values, index 1 first)</label>
+    <div class="row">
+      <input id="heapIn" value="7 11 13 16 18 19 24 21 20 35" autocomplete="off" aria-label="Heap values">
+      <input id="insIn" class="small" value="8" autocomplete="off" aria-label="Value to insert">
+      <button id="load">Insert</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note" id="keynote"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const A = [null,7,11,13,16,18,19,24,21,20,35];
+  const B = [null,11,21,31,51,41,65,48,101,90,null,null,71];
+  const CODE = [
+    ['L0','', 'void percolateUp(int idx) {'],
+    ['L1','1','    if (idx > 1) {'],
+    ['L2','1','        if (heaparray[idx/2] > heaparray[idx]) {'],
+    ['L3','2','            swap(&heaparray[idx], &heaparray[idx/2]);'],
+    ['L4','1','            percolateUp(idx/2);'],
+    ['L5','', '        }'],
+    ['L6','', '    }'],
+    ['L7','', '}']
+  ];
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  $('code').innerHTML = CODE.map(([id,pt,txt]) =>
+    `<div class="ln" data-l="${id}"><span class="pt">${pt}</span><code>${esc(txt)}</code></div>`).join('');
+
+  let S = [], cur = 0, jumps = [], usingExam = true;
+
+  // ---------- fixed parts (a) and (b) ----------
+  function partsAB(){
+    const st = [];
+    st.push({part:'(a) Read the array as a tree', arr:A, hi:{},
+      msg:`Index 1 is the root. Every index i has its children at 2i and 2i + 1, and its parent at i / 2 (C integer division).`,
+      rule:`<b>Rule:</b> the question asks for the <i>data</i>, so find the index first, then read the value below it.`, j:'(a)'});
+    st.push({part:'(a) i. Left child of 13', arr:A, hi:{3:'cur',6:'ans'}, edge:[3,6],
+      formula:`13 is at index <code>3</code> → left = <code>2·3 = 6</code> → data <code>19</code>`,
+      msg:`13 sits at index 3. Left child index = 2 × 3 = 6, which holds <b>19</b>.`,
+      rule:`<b>Rule:</b> left child = 2i.`, badge:'i. 19 matches the key ✓', j:'(a) i'});
+    st.push({part:'(a) ii. Right child of 16', arr:A, hi:{4:'cur',9:'ans'}, edge:[4,9],
+      formula:`16 is at index <code>4</code> → right = <code>2·4 + 1 = 9</code> → data <code>20</code>`,
+      msg:`16 sits at index 4. Right child index = 2 × 4 + 1 = 9, which holds <b>20</b>.`,
+      rule:`<b>Rule:</b> right child = 2i + 1.`, badge:'ii. 20 matches the key ✓', j:'(a) ii'});
+    st.push({part:'(a) iii. Parent of 24', arr:A, hi:{7:'cur',3:'ans'}, edge:[3,7],
+      formula:`24 is at index <code>7</code> → parent = <code>7 / 2 = 3</code> → data <code>13</code>`,
+      msg:`24 sits at index 7. Parent index = 7 / 2 = 3 (3.5 truncates to 3), which holds <b>13</b>.`,
+      rule:`<b>Rule:</b> parent = i / 2, rounded down. Both children 6 and 7 give parent 3.`, badge:'iii. 13 matches the key ✓, all 3 points', j:'(a) iii'});
+
+    const okEdges = [];
+    for (let i = 2; i < B.length; i++) if (B[i] !== null) okEdges.push([Math.floor(i/2), i]);
+    st.push({part:'(b) Is this a valid minheap?', arr:B, hi:{},
+      msg:`A min-heap needs two things: (1) every parent ≤ its children, and (2) a <b>complete</b> tree, filled level by level, left to right, with no gaps.`,
+      rule:`<b>Rule:</b> check both properties. Yes or no alone gets 0 points; you must name the property that fails.`, j:'(b)'});
+    st.push({part:'(b) Check 1: order', arr:B, hi:{}, okEdges,
+      msg:`Every parent is smaller than its children: 11 < 21, 31; 21 < 51, 41; 31 < 65, 48; 51 < 101, 90; 65 < 71. Order is fine.`,
+      rule:`<b>Rule:</b> heap order only compares parent to child, never siblings or cousins.`});
+    st.push({part:'(b) Check 2: shape', arr:B, hi:{10:'gap',11:'gap',12:'bad'}, ghosts:[10,11],
+      msg:`Number the nodes as an array: 41 is at index 5, so its children would be at 10 and 11. Both are empty, but 71 sits at index 12. That leaves a gap in the array.`,
+      rule:`<b>Rule:</b> a complete tree has no empty slot before the last filled index.`});
+    st.push({part:'(b) Answer', arr:B, hi:{10:'gap',11:'gap',12:'bad'}, ghosts:[10,11],
+      msg:`<b>Not a valid minheap.</b> It isn’t a complete binary tree: 41 has no left child but 65 has a child, so the bottom level isn’t filled left to right.`,
+      rule:`<b>Rule:</b> write the property that fails and point to the exact spot (41 empty, 65 has 71).`, badge:'(b) matches the key: not complete ✓', j:'(b) answer'});
+    return st;
+  }
+
+  // ---------- part (c) ----------
+  function partC(heap, val, exam){
+    const arr = [null, ...heap, val];
+    const st = [];
+    const cp = () => arr.slice();
+    let idx = arr.length - 1;
+    st.push({part:'(c) percolateUp', arr:cp(), hi:{[idx]:'cur'}, line:'L0',
+      msg:`${exam ? 'Example (the question gives no data, so this uses part (a)’s heap): ' : ''}insert ${val} at the next free slot, index ${idx}, then call <code>percolateUp(${idx})</code>.`,
+      rule:`<b>Rule:</b> a new item always goes in the first empty slot, which keeps the tree complete. Then it moves up.`, j:'(c) start'});
+    let n = 0;
+    while (true){
+      const p = Math.floor(idx/2);
+      if (!(idx > 1)){
+        st.push({part:`(c) percolateUp(${idx})`, arr:cp(), hi:{[idx]:'cur'}, line:'L1',
+          msg:`<code>idx = 1 &gt; 1</code> is false: ${arr[idx]} reached the root. Stop.`,
+          rule:`<b>Rule:</b> base case: index 1 has no parent. Without this check, idx/2 = 0 reads outside the heap.`});
+        break;
+      }
+      st.push({part:`(c) percolateUp(${idx})`, arr:cp(), hi:{[idx]:'cur'}, line:'L1',
+        msg:`<code>idx = ${idx} &gt; 1</code> ✓, so ${arr[idx]} has a parent.`,
+        rule:`<b>Rule:</b> check idx > 1 first (1 pt).`});
+      const bigger = arr[p] > arr[idx];
+      st.push({part:`(c) percolateUp(${idx})`, arr:cp(), hi:{[idx]:'cur',[p]:'par'}, edge:[p,idx], line:'L2', ctx:['L1'],
+        formula:`parent index = <code>${idx} / 2 = ${p}</code>`,
+        msg: bigger
+          ? `Parent at index ${p} is ${arr[p]}. <code>${arr[p]} &gt; ${arr[idx]}</code> ✓, the parent is bigger, so they’re out of order.`
+          : `Parent at index ${p} is ${arr[p]}. <code>${arr[p]} &gt; ${arr[idx]}</code> is false, so the order is fine. Stop here.`,
+        rule: bigger
+          ? `<b>Rule:</b> min-heap: a bigger parent must swap down.`
+          : `<b>Rule:</b> once the parent is smaller or equal, nothing above can be out of order. No recursive call.`});
+      if (!bigger) break;
+      [arr[p], arr[idx]] = [arr[idx], arr[p]]; n++;
+      st.push({part:`(c) percolateUp(${idx})`, arr:cp(), hi:{[p]:'cur',[idx]:'par'}, edge:[p,idx], line:'L3', ctx:['L1','L2'],
+        msg:`Swap → ${arr[p]} moves up to index ${p}, ${arr[idx]} moves down to index ${idx}.`,
+        rule:`<b>Rule:</b> pass addresses: <code>swap(&amp;heaparray[idx], &amp;heaparray[idx/2])</code> (2 pts).`});
+      st.push({part:`(c) percolateUp(${idx})`, arr:cp(), hi:{[p]:'cur'}, line:'L4', ctx:['L1','L2'],
+        msg:`Call <code>percolateUp(${p})</code>: keep going from the new spot.`,
+        rule:`<b>Rule:</b> recurse on idx/2, where the item is now, not on idx.`});
+      idx = p;
+    }
+    st.push({part:'(c) Done', arr:cp(), hi:{[idx]:'ans'}, line:'L7', fin:true,
+      msg:`${val} stops at index ${idx} after ${n} swap${n === 1 ? '' : 's'}. The heap is valid again.`,
+      rule:`<b>Rule:</b> idx > 1, compare with idx/2, swap, recurse on idx/2. Four lines, five points.`, j:'(c) done'});
+    return st;
+  }
+
+  function build(heap, val, exam){
+    S = partsAB().concat(partC(heap, val, exam));
+    usingExam = exam;
+    jumps = S.map((s,k) => s.j ? [s.j, k] : null).filter(Boolean);
+    $('jumps').innerHTML = jumps.map(([t,k]) => `<button data-k="${k}">${t}</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(bt => bt.onclick = () => go(+bt.dataset.k));
+    $('keynote').textContent = exam
+      ? 'Parts (a) and (b) were checked against the answer key and match. Part (c) has no fixed data, so it inserts 8 into part (a)’s heap.'
+      : `Your heap: inserting ${val} at index ${heap.length + 1}.`;
+    go(exam ? 0 : S.findIndex(s => s.j === '(c) start'));
+  }
+
+  // ---------- drawing ----------
+  function treeSVG(arr, hi, s){
+    const last = arr.length - 1;
+    const depth = Math.floor(Math.log2(Math.max(1, last)));
+    const W = Math.max(240, Math.pow(2, depth) * 44), H = 30 + depth * 62 + 36;
+    const P = i => { const d = Math.floor(Math.log2(i)), off = i - Math.pow(2, d); return {x: (off + .5) * W / Math.pow(2, d), y: 24 + d * 62}; };
+    const okSet = new Set((s.okEdges || []).map(e => e.join('-')));
+    let g = '';
+    for (let i = 2; i <= last; i++){
+      if (arr[i] === null || arr[Math.floor(i/2)] === null) continue;
+      const a = P(Math.floor(i/2)), b = P(i);
+      let c = 'edge';
+      if (okSet.has(`${Math.floor(i/2)}-${i}`)) c += ' ok';
+      if (s.edge && s.edge[0] === Math.floor(i/2) && s.edge[1] === i) c += ' hot';
+      g += `<line class="${c}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+    }
+    (s.ghosts || []).forEach(i => {
+      const a = P(Math.floor(i/2)), b = P(i);
+      g += `<line class="edge" style="stroke-dasharray:3 3;opacity:.5" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+      g += `<g class="ghost"><circle cx="${b.x}" cy="${b.y}" r="15"/><text x="${b.x}" y="${b.y+3}">empty</text><text x="${b.x}" y="${b.y+28}">[${i}]</text></g>`;
+    });
+    for (let i = 1; i <= last; i++){
+      if (arr[i] === null) continue;
+      const p = P(i);
+      g += `<g class="nd ${hi[i] || ''}"><circle cx="${p.x}" cy="${p.y}" r="15"/><text class="v" x="${p.x}" y="${p.y}">${arr[i]}</text><text class="i" x="${p.x}" y="${p.y+27}">[${i}]</text></g>`;
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Heap as a tree">${g}</svg>`;
+  }
+
+  function render(){
+    const s = S[cur];
+    $('part').textContent = s.part;
+    const last = s.arr.length - 1;
+    let th = '<th class="lab">index</th>', td = '<td class="lab">data</td>';
+    for (let i = 1; i <= last; i++){
+      th += `<th>${i}</th>`;
+      const v = s.arr[i];
+      td += `<td class="${(s.hi[i] || '') + (v === null ? ' emp' : '')}">${v === null ? '–' : v}</td>`;
+    }
+    $('arr').innerHTML = `<table class="arr"><tr>${th}</tr><tr>${td}</tr></table>`;
+    $('tree').innerHTML = treeSVG(s.arr, s.hi, s);
+    $('formula').innerHTML = s.formula || '';
+    $('what').innerHTML = s.msg;
+    $('rule').innerHTML = s.rule;
+    const bd = $('badge');
+    if (s.badge){ bd.textContent = s.badge; bd.classList.add('on'); } else bd.classList.remove('on');
+    document.querySelectorAll('.ln').forEach(el => {
+      el.classList.toggle('on', el.dataset.l === s.line);
+      el.classList.toggle('ctx', el.dataset.l !== s.line && (s.ctx || []).includes(el.dataset.l));
+    });
+    $('count').textContent = `Step ${cur+1} of ${S.length}`;
+    $('back').disabled = cur === 0;
+    $('next').disabled = cur === S.length-1;
+    $('jumps').querySelectorAll('button').forEach(bt => bt.classList.toggle('here', +bt.dataset.k === cur));
+  }
+
+  function go(k){ cur = Math.max(0, Math.min(S.length-1, k)); render(); }
+  $('back').onclick = () => go(cur-1);
+  $('next').onclick = () => go(cur+1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') go(cur+1);
+    if (e.key === 'ArrowLeft') go(cur-1);
+  });
+
+  function load(){
+    const err = $('err');
+    const parts = $('heapIn').value.trim().split(/[\s,]+/).filter(Boolean);
+    const vs = $('insIn').value.trim();
+    if (!parts.length){ err.textContent = 'Type at least one heap value, for example 3 5 9.'; return; }
+    if (parts.length > 14){ err.textContent = `That’s ${parts.length} values. Use 14 or fewer so the tree fits.`; return; }
+    const nums = parts.map(Number);
+    if (nums.some(x => !Number.isInteger(x) || Math.abs(x) > 999)){ err.textContent = 'Heap values must be whole numbers between −999 and 999.'; return; }
+    const v = Number(vs);
+    if (vs === '' || !Number.isInteger(v) || Math.abs(v) > 999){ err.textContent = 'The value to insert must be a whole number between −999 and 999.'; return; }
+    const h = [null, ...nums];
+    for (let i = 2; i < h.length; i++) if (h[Math.floor(i/2)] > h[i]){
+      err.textContent = `That isn’t a min-heap: index ${Math.floor(i/2)} (${h[Math.floor(i/2)]}) is bigger than its child at index ${i} (${h[i]}).`; return;
+    }
+    err.textContent = '';
+    const exam = nums.join() === A.slice(1).join() && v === 8;
+    build(nums, v, exam);
+  }
+  $('load').onclick = load;
+  [$('heapIn'), $('insIn')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
+
+  build(A.slice(1), 8, true);
+})();
+</script>
+</body>
+</html>

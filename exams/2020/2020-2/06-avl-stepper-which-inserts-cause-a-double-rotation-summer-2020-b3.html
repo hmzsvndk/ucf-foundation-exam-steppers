@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Stepper — which inserts cause a double rotation? (Summer 2020 B3)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --bad:#b91c1c; --bad-bg:#fdecec; --node:#eef4ff; --node-line:#9db4e8; --soft:#f5f3ee; --path:#2563eb;
+    --dbl:#7c3aed; --dbl-bg:#f3edff; --sgl:#0369a1; --sgl-bg:#e8f4fb;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --bad:#f87171; --bad-bg:#3a1a1a; --node:#1d2738; --node-line:#4c6699; --soft:#2a2a2d; --path:#60a5fa;
+      --dbl:#a78bfa; --dbl-bg:#2a2140; --sgl:#38bdf8; --sgl-bg:#14283a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .row .tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+  .row button{font-size:12px;padding:4px 9px}
+  .row button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  /* gaps strip */
+  .gaps{display:flex;flex-wrap:wrap;gap:3px;align-items:center;font:12px var(--mono)}
+  .g{padding:4px 6px;border-radius:5px;border:1px solid var(--line);cursor:pointer;white-space:nowrap}
+  .g.none{color:var(--muted)}
+  .g.single{background:var(--sgl-bg);color:var(--sgl);border-color:var(--sgl)}
+  .g.double{background:var(--dbl-bg);color:var(--dbl);border-color:var(--dbl);font-weight:700}
+  .g.cur{outline:2px solid var(--accent);outline-offset:1px}
+  .kv{font-weight:700;color:var(--ink);padding:0 2px}
+  .legend{font-size:12px;color:var(--muted);margin-top:6px}
+  .legend span{display:inline-block;padding:0 6px;border-radius:4px;margin-right:4px}
+
+  .trees{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:640px){ .trees.two{grid-template-columns:1fr 1fr} }
+  .tbox h3{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:600}
+  svg{display:block;margin:0 auto;max-width:100%;height:auto}
+  .edge{stroke:var(--muted);stroke-width:1.6}
+  .edge.path{stroke:var(--path);stroke-width:3}
+  .nd circle{fill:var(--node);stroke:var(--node-line);stroke-width:2}
+  .nd.path circle{stroke:var(--path);stroke-width:2.5}
+  .nd.new circle{fill:var(--accent-bg);stroke:var(--accent);stroke-width:3}
+  .nd.z circle{stroke:var(--bad);stroke-width:3.5}
+  .nd text.v{font:600 13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .bf{font:700 10px var(--mono);fill:var(--muted);text-anchor:start}
+  .bf.badbf{fill:var(--bad)}
+  .role{font:700 11px system-ui,sans-serif;text-anchor:middle}
+  .role.z{fill:var(--bad)} .role.y{fill:var(--accent)} .role.x{fill:var(--dbl)}
+
+  .cond{font:13px var(--mono);background:var(--soft);border-radius:6px;padding:6px 8px;margin:6px 0;white-space:pre-wrap;overflow-x:auto}
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px}
+  .pill.double{background:var(--dbl-bg);color:var(--dbl)} .pill.single{background:var(--sgl-bg);color:var(--sgl)} .pill.none{background:var(--soft);color:var(--muted)}
+  .ans{font-weight:700;padding:6px 10px;border-radius:6px;margin:6px 0;background:var(--ok-bg);color:var(--ok)}
+  code{font-family:var(--mono);font-size:.92em}
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:6px 0}
+
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  .warn{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Which inserts cause a double rotation? (10 pts)</h1>
+  <div class="sub">Summer 2020 · Part B · Q3 · ALG (AVL Trees) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Every gap between the tree's values (click one)</div>
+    <div class="gaps" id="gaps"></div>
+    <div class="legend"><span style="background:var(--dbl-bg);color:var(--dbl)">double</span><span style="background:var(--sgl-bg);color:var(--sgl)">single</span><span>no rotation</span></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="row" id="jumps"><span class="tag">Jump</span></div>
+  </div>
+
+  <div class="card">
+    <div class="trees" id="trees"></div>
+    <div class="legend">Small numbers = balance factor (left height − right height). Red = |bf| ≥ 2. <b style="color:var(--bad)">z</b> = first node out of balance, <b style="color:var(--accent)">y</b> = its child toward the insert, <b style="color:var(--dbl)">x</b> = the next node down.</div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <details open>
+      <summary>Fast method for the exam</summary>
+      <div class="trap">1. Every value inside the same gap (between two neighbors in sorted order) lands in the <b>same empty spot</b>, so you only need to test one value per gap.</div>
+      <div class="trap">2. Only gaps that make the tree taller next to an already-lopsided node can cause a rotation. Here that's under <b>12</b> (left-heavy) and <b>48</b> (right-heavy).</div>
+      <div class="trap">3. Insert on the <b>outside</b> (LL or RR) → single rotation. Insert on the <b>inside</b> (LR or RL, a zig-zag) → double rotation.</div>
+      <div class="trap">Under 12: values &lt; −10 go outside (single). Values −9 to 11 go inside (double). Under 48: values 49 to 92 go inside (double). Values &gt; 93 go outside (single).</div>
+      <div class="ans">Answer: −9 through 11, and 49 through 92 (+5 each)</div>
+      <div class="trap" style="color:var(--bad)">Grading: each range that's off by one at an end costs 1 pt. Each extra range you list costs 2 pts. Don't add the single-rotation ranges.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own</div>
+    <div class="try">
+      <label>Insert a value into this tree<input id="inV" type="number" value="5" style="width:110px"></label>
+      <button id="test">Test it</button>
+    </div>
+    <div class="try" style="margin-top:10px">
+      <label>Or a new tree (values in pre-order)<input id="inT" value="34 20 12 -10 25 48 93" style="width:240px"></label>
+      <button id="loadT">Load tree</button>
+      <button id="resetT">Exam tree</button>
+    </div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const EXAM=[34,20,12,-10,25,48,93];
+let ROOT=null, STEPS=[], step=0, GAPS=[], EXTRA=null;
+
+// ---- tree helpers ----
+const mk=v=>({v,l:null,r:null});
+const h=n=>n?1+Math.max(h(n.l),h(n.r)):-1;
+const bf=n=>h(n.l)-h(n.r);
+const clone=n=>n?{v:n.v,l:clone(n.l),r:clone(n.r)}:null;
+const inorder=(n,o=[])=>{ if(n){inorder(n.l,o);o.push(n.v);inorder(n.r,o);} return o; };
+function bstInsert(root,v){ if(!root) return mk(v); let c=root; while(true){ if(v<c.v){ if(!c.l){c.l=mk(v);break;} c=c.l; } else { if(!c.r){c.r=mk(v);break;} c=c.r; } } return root; }
+function isAVL(n){ if(!n) return true; return Math.abs(bf(n))<=1 && isAVL(n.l) && isAVL(n.r); }
+const rotR=z=>{const y=z.l; z.l=y.r; y.r=z; return y;};
+const rotL=z=>{const y=z.r; z.r=y.l; y.l=z; return y;};
+function avlInsert(n,v){
+  if(!n) return mk(v);
+  if(v<n.v) n.l=avlInsert(n.l,v); else n.r=avlInsert(n.r,v);
+  const b=bf(n);
+  if(b>1 && v<n.l.v) return rotR(n);
+  if(b>1 && v>n.l.v){ n.l=rotL(n.l); return rotR(n); }
+  if(b<-1 && v>n.r.v) return rotL(n);
+  if(b<-1 && v<n.r.v){ n.r=rotR(n.r); return rotL(n); }
+  return n;
+}
+
+function analyze(v){
+  const before=bstInsert(clone(ROOT),v);
+  const path=[]; let c=before; while(c){ path.push(c); if(c.v===v) break; c = v<c.v?c.l:c.r; }
+  let z=null, zi=-1;
+  for(let k=path.length-2;k>=0;k--){ if(Math.abs(bf(path[k]))>1){ z=path[k]; zi=k; break; } }
+  let type="none", y=null, x=null, d1="", d2="";
+  if(z){ y=path[zi+1]; x=path[zi+2]; d1 = y===z.l?"L":"R"; d2 = x===y.l?"L":"R"; type = d1===d2?"single":"double"; }
+  const after=avlInsert(clone(ROOT),v);
+  return {v,before,after,path:path.map(n=>n.v),z:z&&z.v,y:y&&y.v,x:x&&x.v,type,kase:d1+d2,
+          heights:path.map(n=>({v:n.v,bf:bf(n)}))};
+}
+
+function computeGaps(){
+  const vals=inorder(ROOT); const gaps=[];
+  const add=(lo,hi,rep)=>{ if(lo!==null&&hi!==null&&lo>hi) return; gaps.push({lo,hi,rep,res:analyze(rep)}); };
+  add(null,vals[0]-1,vals[0]-1);
+  for(let k=0;k<vals.length-1;k++){ if(vals[k+1]-vals[k]>=2) add(vals[k]+1,vals[k+1]-1,vals[k]+1); }
+  add(vals[vals.length-1]+1,null,vals[vals.length-1]+1);
+  return gaps;
+}
+const gapLabel=g=> g.lo===null?`≤ ${g.hi}`: g.hi===null?`≥ ${g.lo}`: g.lo===g.hi?`${g.lo}`:`${g.lo}…${g.hi}`;
+const gapRange=g=> g.lo===null?`any value ≤ ${g.hi}`: g.hi===null?`any value ≥ ${g.lo}`: g.lo===g.hi?`${g.lo}`:`${g.lo} through ${g.hi}`;
+
+// ---- steps ----
+function build(){
+  GAPS=computeGaps();
+  const st=[];
+  st.push({tags:["Start"], kind:"start",
+    title:"Plan",
+    body:`<p>Put the tree's values in order: <code>${inorder(ROOT).join("  ")}</code>. A new value always falls into one of the <b>gaps</b> between them. Test one value per gap.</p>
+      <div class="rule">Double rotation = the insert path zig-zags below the first node that goes out of balance (LR or RL). Straight path (LL or RR) = single rotation.</div>`});
+  GAPS.forEach((g,k)=>{
+    const r=g.res;
+    const lines=r.heights.slice().reverse().map(o=>`${String(o.v).padStart(4)}: bf = ${o.bf>0?"+":""}${o.bf}${Math.abs(o.bf)>1?"  ← out of balance":""}`).join("\n");
+    const tagd = r.type==="double" && !st.some(s=>s.tags.includes("1st double")) ? ["1st double"] : (r.type==="double"?["2nd double"]:[]);
+    st.push({tags:[...(k===0?["Gaps"]:[]),...tagd], kind:"gap", gi:k, res:r, showAfter:false,
+      title:`Gap ${gapLabel(g)}: insert ${g.rep}<span class="pill ${r.type}">${r.type==="none"?"no rotation":r.type}</span>`,
+      cond:`path: ${r.path.join(" → ")}\nbalance factors walking back up:\n${lines}`,
+      body: r.type==="none"
+        ? `<p>No node reaches ±2, so nothing rotates.</p>`
+        : `<p>First node out of balance: <b>z = ${r.z}</b>. Going down toward the insert: z → y = ${r.y} is <b>${r.kase[0]==="L"?"left":"right"}</b>, then y → x = ${r.x} is <b>${r.kase[1]==="L"?"left":"right"}</b> → <b>${r.kase}</b> case.</p>
+           <div class="rule">${r.type==="double"?`${r.kase} is a zig-zag → <b>double rotation</b>. x = ${r.x} becomes the new subtree root (it was 2 levels below z).`:`${r.kase} is a straight line → <b>single rotation</b>. y = ${r.y} becomes the new subtree root.`}</div>`});
+    if(r.type!=="none"){
+      st.push({tags:[], kind:"gap", gi:k, res:r, showAfter:true,
+        title:`After the ${r.type} rotation`,
+        body:`<p>${[r.x,r.y,r.z].sort((a,b)=>a-b).join(" < ")} → the middle value, <b>${[r.x,r.y,r.z].sort((a,b)=>a-b)[1]}</b>, becomes the subtree root, and the other two become its children.</p>
+          <p>Whole range: <b>${gapRange(g)}</b> → ${r.type} rotation.</p>`});
+    }
+  });
+  const dbl=GAPS.filter(g=>g.res.type==="double");
+  st.push({tags:["Answer"], kind:"answer",
+    title:"Answer",
+    body: dbl.length? `<div class="ans">${dbl.map(g=>"All values from "+gapRange(g).replace("any value ","")).join("<br>")}</div>
+       <p>Leave out the single-rotation gaps (${GAPS.filter(g=>g.res.type==="single").map(gapLabel).join(", ")||"none"}). Listing an extra range costs 2 pts.</p>`
+       : `<div class="ans">No insert causes a double rotation in this tree.</div>`});
+  if(EXTRA!==null){
+    const r=analyze(EXTRA);
+    st.push({tags:["Your value"], kind:"gap", gi:null, res:r, showAfter:false,
+      title:`Insert ${EXTRA}<span class="pill ${r.type}">${r.type==="none"?"no rotation":r.type}</span>`,
+      cond:`path: ${r.path.join(" → ")}${r.z!==null?`\nz = ${r.z}, y = ${r.y}, x = ${r.x} → ${r.kase}`:""}`,
+      body: r.type==="none"?`<p>Still balanced.</p>`:`<p>${r.kase} → ${r.type} rotation.</p>`});
+    if(r.type!=="none") st.push({tags:[], kind:"gap", gi:null, res:r, showAfter:true, title:`After the ${r.type} rotation`, body:""});
+  }
+  return st;
+}
+
+// ---- drawing ----
+function drawTree(root, opts){
+  const vals=inorder(root); const rank={}; vals.forEach((v,k)=>rank[v]=k);
+  const dx=42, dy=54, R=16, padX=26, padY=26;
+  const nodes=[], edges=[]; let maxD=0;
+  (function walk(n,d,p){ if(!n) return; maxD=Math.max(maxD,d);
+    const x=padX+rank[n.v]*dx, y=padY+d*dy; nodes.push({n,x,y});
+    if(p) edges.push({x1:p.x,y1:p.y,x2:x,y2:y,from:p.v,to:n.v});
+    walk(n.l,d+1,{x,y,v:n.v}); walk(n.r,d+1,{x,y,v:n.v}); })(root,0,null);
+  const W=padX*2+(vals.length-1)*dx+16, H=padY*2+maxD*dy;
+  const onPath=new Set(opts.path||[]);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  edges.forEach(e=>s+=`<line class="edge${onPath.has(e.from)&&onPath.has(e.to)?" path":""}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>`);
+  nodes.forEach(({n,x,y})=>{
+    const b=bf(n);
+    let cls="nd"; if(n.v===opts.newV) cls+=" new"; else if(onPath.has(n.v)) cls+=" path";
+    if(opts.roles && n.v===opts.roles.z) cls+=" z";
+    s+=`<g class="${cls}"><circle cx="${x}" cy="${y}" r="${R}"/><text class="v" x="${x}" y="${y}">${n.v}</text></g>`;
+    s+=`<text class="bf${Math.abs(b)>1?" badbf":""}" x="${x+R+1}" y="${y-R+6}">${b>0?"+":""}${b}</text>`;
+    if(opts.roles){ for(const k of ["z","y","x"]) if(opts.roles[k]===n.v) s+=`<text class="role ${k}" x="${x-R-5}" y="${y-R+4}">${k}</text>`; }
+  });
+  return s+"</svg>";
+}
+
+function renderGaps(cur){
+  const vals=inorder(ROOT);
+  let html=""; let gi=0;
+  const gapAt=(lo,hi)=>GAPS.findIndex(g=>g.lo===lo&&g.hi===hi);
+  const chip=k=>{ if(k<0) return ""; const g=GAPS[k]; return `<span class="g ${g.res.type}${k===cur?" cur":""}" data-g="${k}">${gapLabel(g)}</span>`; };
+  html+=chip(gapAt(null,vals[0]-1));
+  vals.forEach((v,k)=>{ html+=`<span class="kv">${v}</span>`; if(k<vals.length-1 && vals[k+1]-v>=2) html+=chip(gapAt(v+1,vals[k+1]-1)); });
+  html+=chip(gapAt(vals[vals.length-1]+1,null));
+  $("gaps").innerHTML=html;
+}
+
+function render(){
+  const s=STEPS[step];
+  renderGaps(s.gi!==undefined && s.gi!==null ? s.gi : -1);
+  let trees="";
+  if(s.kind==="gap"){
+    const r=s.res, roles=r.z!==null?{z:r.z,y:r.y,x:r.x}:null;
+    trees=`<div class="tbox"><h3>After the BST insert of ${r.v} (before fixing)</h3>${drawTree(r.before,{path:r.path,newV:r.v,roles})}</div>`;
+    if(s.showAfter) trees+=`<div class="tbox"><h3>After the ${r.type} rotation</h3>${drawTree(r.after,{newV:r.v,roles})}</div>`;
+    $("trees").className="trees"+(s.showAfter?" two":"");
+  } else {
+    trees=`<div class="tbox"><h3>Original tree</h3>${drawTree(ROOT,{})}</div>`; $("trees").className="trees";
+  }
+  $("trees").innerHTML=trees;
+  $("why").innerHTML=`<h2>${s.title}</h2>${s.cond?`<div class="cond">${s.cond}</div>`:""}${s.body||""}`;
+  $("stepno").textContent=`Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled=step===0; $("next").disabled=step===STEPS.length-1;
+  let act=0; STEPS.forEach((x,k)=>{ if(x.tags.length&&k<=step) act=k; });
+  $("jumps").querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.i===act));
+}
+function load(){
+  STEPS=build(); step=0;
+  $("jumps").innerHTML=`<span class="tag">Jump</span>`+STEPS.map((s,k)=>s.tags.map(t=>`<button data-i="${k}">${t}</button>`).join("")).join("");
+  render();
+}
+function setTree(vals){ ROOT=null; vals.forEach(v=>ROOT=bstInsert(ROOT,v)); }
+
+$("jumps").addEventListener("click",e=>{const k=e.target.dataset.i; if(k!==undefined){step=+k;render();}});
+$("gaps").addEventListener("click",e=>{const g=e.target.dataset.g; if(g===undefined) return; step=STEPS.findIndex(s=>s.gi===+g && !s.showAfter); render();});
+$("next").onclick=()=>{if(step<STEPS.length-1){step++;render();}};
+$("back").onclick=()=>{if(step>0){step--;render();}};
+document.addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")$("next").click(); if(e.key==="ArrowLeft")$("back").click(); });
+$("test").onclick=()=>{
+  const v=Number($("inV").value);
+  if(!Number.isInteger(v)) return $("warn").textContent="Enter an integer.";
+  if(inorder(ROOT).includes(v)) return $("warn").textContent=`${v} is already in the tree (no duplicates allowed).`;
+  $("warn").textContent=""; EXTRA=v; load(); step=STEPS.findIndex(s=>s.tags.includes("Your value")); render();
+};
+$("loadT").onclick=()=>{
+  const vals=$("inT").value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!vals.length||vals.some(x=>!Number.isInteger(x))) return $("warn").textContent="Integers only.";
+  if(new Set(vals).size!==vals.length) return $("warn").textContent="No duplicates.";
+  if(vals.length>12) return $("warn").textContent="Keep it to 12 values or fewer.";
+  const save=ROOT; setTree(vals);
+  if(!isAVL(ROOT)){ ROOT=save; return $("warn").textContent="That tree isn't AVL-balanced. Enter the values in pre-order of a valid AVL tree."; }
+  $("warn").textContent=""; EXTRA=null; load();
+};
+$("resetT").onclick=()=>{ $("inT").value=EXAM.join(" "); setTree(EXAM); EXTRA=null; $("warn").textContent=""; load(); };
+setTree(EXAM); load();
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Sorting Passes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: the FE "array as the sort progresses" table, filled in live
+   PICTURE: the working array as exam boxes with the compared pair lit, the pass table growing below
+   COLOUR and TYPE: white paper, black ink, key cyan for final spots, blue for compares, red-pen for key errors; Public Sans
+   LAYOUT: one narrow column: algorithm tabs, chosen box, array, rule, nav, pass table, own array */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#cfd3da,#343944);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#e6ecff,#1d2747);--cyan:light-dark(#cdf6fb,#173e45);--red:light-dark(#c42b1f,#ff7f73);--cell:light-dark(#eef0f3,#23272f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:780px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 16px}
+.tabs,.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.tabs button.on,.jumps button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.jumps button{min-width:44px;padding:0 10px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.chosen{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.chosen .box{border:1.5px solid var(--ink);padding:8px 14px;color:var(--blue);min-width:240px}
+.ded{margin:10px 0 0;font-size:14px;color:var(--red)}
+.arr{display:flex;gap:6px;margin:22px 0 4px;flex-wrap:nowrap;overflow-x:auto;padding:4px 2px 2px}
+.cell{flex:none;width:clamp(30px,8.5vw,52px);text-align:center}
+.v{height:clamp(38px,9vw,52px);display:grid;place-items:center;font-size:clamp(17px,4.4vw,22px);background:var(--cell);border:2px solid transparent;border-radius:6px;transition:transform .25s}
+.v.fin{background:var(--cyan)}
+.v.cmp{border-color:var(--blue);background:var(--blueBg);font-weight:700}
+.v.key{border-color:var(--ink);border-style:dashed}
+.v.sw{animation:swp .3s ease}
+@keyframes swp{from{transform:translateY(-8px)}}
+.ix{font-size:12px;color:var(--mute)}
+.tag{font-size:12px;color:var(--blue);font-weight:700;height:18px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.rule{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.nav label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:44px;cursor:pointer}
+.nav input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+h3{font-size:16px;margin:22px 0 6px}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:3px;font-size:15px}
+td,th{text-align:center;padding:0;height:30px}
+th{font-weight:600;font-size:13px;color:var(--mute);padding:0 8px;text-align:left;white-space:nowrap}
+td{width:34px;background:var(--cell);border-radius:4px}
+td.fin{background:var(--cyan)}
+tr.now td{outline:2px solid var(--blue)}
+tr.bad th{color:var(--red)}
+tr.build td{background:none;color:var(--mute);border:1px dashed var(--line)}
+.keynote{color:var(--red);font-size:14px;margin:8px 0 0}
+.own{margin-top:30px}.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+form label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+form input{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.err{color:var(--red);margin:6px 0 0;min-height:1em}
+@media(prefers-reduced-motion:reduce){.v.sw{animation:none}}
+</style></head><body>
+<div class="wrap">
+<h1>Sorting passes, one comparison at a time</h1>
+<p class="sub">Q3 with all five answer-key versions, each checked pass by pass. Pick an algorithm, then Next/Back or arrow keys.</p>
+<div class="tabs" id="tabs"></div>
+<div class="sheet">
+  <div class="chosen"><span>I have chosen the</span><span class="box" id="chosen"></span></div>
+  <p class="ded">−3 to 4 if no algorithm is named · −4 to 5 if you name one and do another · −1 to 2 per wrong row</p>
+  <div class="arr" id="arr"></div>
+  <div class="legend"><span><i style="background:var(--blueBg);border:2px solid var(--blue)"></i>being compared</span><span><i style="background:var(--cyan)"></i><span id="lgfin">in final spot</span></span><span id="lgkey"><i style="border:2px dashed var(--ink)"></i><span id="lgk"></span></span></div>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><label><input type="checkbox" id="fine" checked>every comparison</label><span class="count" id="count"></span></div>
+  <h3>The array as the sort progresses</h3>
+  <div class="jumps" id="jumps"></div>
+  <div class="scroll"><table id="tbl"></table></div>
+  <p class="keynote" id="keynote"></p>
+</div>
+<section class="own">
+  <h2>Try your own array</h2>
+  <p class="sub">Up to 12 whole numbers, separated by spaces or commas. Uses the algorithm selected above.</p>
+  <form id="own"><label>Array<input id="inp" value="5 1 4 2 8 3" inputmode="numeric"></label><button type="submit">Load it</button></form>
+  <p class="err" id="err"></p>
+  <button id="reset" type="button">Back to the exam array</button>
+</section>
+</div>
+<script>
+{
+/*ENGINE*/
+const isSorted=a=>a.every((v,i)=>!i||a[i-1]<=v);
+const rng=(a,b)=>Array.from({length:Math.max(0,b-a)},(_,k)=>a+k);
+function bubbleFront(a){const n=a.length,ev=[];let p=0;
+ while(p<n-1&&!isSorted(a)){
+  for(let j=n-1;j>p;j--){const x=a[j-1],y=a[j],s=y<x;if(s)[a[j-1],a[j]]=[y,x];
+   ev.push({a:[...a],cmp:[j-1,j],sw:s,pass:p+1,fin:rng(0,p),t:`Pass ${p+1}: compare ${x} and ${y}`,m:s?`${x} > ${y}, so swap. The smaller value keeps moving left.`:`${x} ≤ ${y}, already in order, no swap.`})}
+  p++;const d=isSorted(a);
+  ev.push({a:[...a],end:true,pass:p,fin:d?rng(0,n):rng(0,p),t:`End of pass ${p}`,m:`${a[p-1]} reached index ${p-1}, its final spot. ${d?'The array is sorted, so stop here.':'Write this row.'}`})}
+ return ev}
+function bubbleEnd(a){const n=a.length,ev=[];let p=0;
+ while(p<n-1&&!isSorted(a)){
+  for(let j=0;j<n-1-p;j++){const x=a[j],y=a[j+1],s=x>y;if(s)[a[j],a[j+1]]=[y,x];
+   ev.push({a:[...a],cmp:[j,j+1],sw:s,pass:p+1,fin:rng(n-p,n),t:`Pass ${p+1}: compare ${x} and ${y}`,m:s?`${x} > ${y}, so swap. The bigger value keeps moving right.`:`${x} ≤ ${y}, already in order, no swap.`})}
+  p++;const d=isSorted(a);
+  ev.push({a:[...a],end:true,pass:p,fin:d?rng(0,n):rng(n-p,n),t:`End of pass ${p}`,m:`${a[n-p]} reached index ${n-p}, its final spot. ${d?'The array is sorted, so stop here.':'Write this row.'}`})}
+ return ev}
+function insertion(a){const n=a.length,ev=[];
+ for(let i=1;i<n;i++){const k=a[i];let j=i;
+  ev.push({a:[...a],key:i,pass:i,fin:rng(0,i),t:`Pass ${i}: take ${k}`,m:`Take a[${i}] = ${k} and slide it left into the sorted part a[0..${i-1}].`});
+  while(j>0&&a[j-1]>k){const v=a[j-1];[a[j-1],a[j]]=[k,v];j--;
+   ev.push({a:[...a],cmp:[j,j+1],key:j,sw:true,pass:i,fin:rng(0,i+1).filter(x=>x!==j),t:`Pass ${i}: ${v} > ${k}`,m:`${v} is bigger, so it shifts right and ${k} moves to index ${j}.`})}
+  ev.push({a:[...a],cmp:j>0?[j-1,j]:null,key:j,pass:i,fin:rng(0,i+1).filter(x=>x!==j),t:`Pass ${i}: stop`,m:j>0?`${a[j-1]} ≤ ${k}, so ${k} stays at index ${j}.`:`${k} reached the front.`});
+  ev.push({a:[...a],end:true,pass:i,fin:rng(0,i+1),t:`End of pass ${i}`,m:`a[0..${i}] is sorted among itself, but not final yet. ${i===n-1?'Last pass, array is sorted.':'Write this row, even if nothing moved.'}`})}
+ return ev}
+function selMin(a){const n=a.length,ev=[];
+ for(let i=0;i<n-1;i++){let m=i;
+  ev.push({a:[...a],key:m,pass:i+1,fin:rng(0,i),t:`Pass ${i+1}: scan a[${i}..${n-1}]`,m:`Start with min = a[${i}] = ${a[i]}.`});
+  for(let j=i+1;j<n;j++){const nw=a[j]<a[m];const old=a[m];if(nw)m=j;
+   ev.push({a:[...a],cmp:[nw?j:m,j],key:m,pass:i+1,fin:rng(0,i),t:`Pass ${i+1}: check ${a[j]}`,m:nw?`${a[j]} < ${old}, new min is ${a[j]} at index ${j}.`:`${a[j]} ≥ ${a[m]}, min stays ${a[m]}.`})}
+  const v=a[m],w=a[i];[a[i],a[m]]=[a[m],a[i]];const d=isSorted(a);
+  ev.push({a:[...a],end:true,sw:m!==i,cmp:m!==i?[i,m]:null,pass:i+1,fin:d?rng(0,n):rng(0,i+1),t:`End of pass ${i+1}`,m:(m!==i?`Swap the min ${v} with ${w} at index ${i}.`:`${v} is already at index ${i}, no swap, but it still counts as a row.`)+(d?' The array is sorted, so stop here.':'')});
+  if(d)break}
+ return ev}
+function selMax(a){const n=a.length,ev=[];
+ for(let e=n-1;e>0;e--){let m=0;const p=n-e;
+  ev.push({a:[...a],key:0,pass:p,fin:rng(e+1,n),t:`Pass ${p}: scan a[0..${e}]`,m:`Start with max = a[0] = ${a[0]}.`});
+  for(let j=1;j<=e;j++){const nw=a[j]>a[m];const old=a[m];if(nw)m=j;
+   ev.push({a:[...a],cmp:[nw?j:m,j],key:m,pass:p,fin:rng(e+1,n),t:`Pass ${p}: check ${a[j]}`,m:nw?`${a[j]} > ${old}, new max is ${a[j]} at index ${j}.`:`${a[j]} ≤ ${a[m]}, max stays ${a[m]}.`})}
+  const v=a[m],w=a[e];[a[e],a[m]]=[a[m],a[e]];const d=isSorted(a);
+  ev.push({a:[...a],end:true,sw:m!==e,cmp:m!==e?[m,e]:null,pass:p,fin:d?rng(0,n):rng(e,n),t:`End of pass ${p}`,m:(m!==e?`Swap the max ${v} with ${w} at index ${e}.`:`${v} is already at index ${e}, no swap, but it still counts as a row.`)+(d?' The array is sorted, so stop here.':'')});
+  if(d)break}
+ return ev}
+const ALG=[
+ {id:'bf',name:'Bubble Sort – smallest to largest',f:bubbleFront,fin:'in final spot',key:'',how:'Walk right to left swapping out-of-order neighbours; the smallest left over ends up at the front each pass.',
+  keyRows:[[1,7,3,9,8,6,5,4,2],[1,2,7,3,9,8,6,5,4],[1,2,3,7,4,9,8,6,5],[1,2,3,4,7,5,9,8,6],[1,2,3,4,5,7,6,9,8],[1,2,3,4,5,6,7,8,9]]},
+ {id:'be',name:'Bubble Sort – largest to smallest',f:bubbleEnd,fin:'in final spot',key:'',how:'Walk left to right swapping out-of-order neighbours; the largest left over ends up at the end each pass.',
+  keyRows:[[3,7,8,6,5,4,1,2,9],[3,7,6,5,4,1,2,8,9],[3,6,5,4,1,2,7,8,9],[3,5,4,1,2,6,7,8,9],[3,4,1,2,5,6,7,8,9],[3,1,2,4,5,6,7,8,9],[1,2,3,4,5,6,7,8,9]]},
+ {id:'in',name:'Insertion Sort',f:insertion,fin:'sorted part (not final)',key:'value being inserted',how:'Each pass takes the next value and slides it left until the value before it is not bigger.',
+  keyRows:[[3,7,9,8,6,5,4,1,2],[3,7,9,8,6,5,4,1,2],[3,7,8,9,6,5,4,1,2],[3,6,7,8,9,5,4,1,2],[3,5,6,7,8,9,4,1,2],[3,4,5,6,7,8,9,1,2],[1,3,4,5,6,7,8,9,2],[1,2,3,4,5,6,7,8,9]]},
+ {id:'sn',name:'Selection Sort – smallest to largest',f:selMin,fin:'in final spot',key:'current min',how:'Each pass finds the smallest unsorted value and makes one swap to put it at the front of the unsorted part.',
+  keyRows:[[1,3,9,8,6,5,4,7,2],[1,2,9,8,6,5,4,7,3],[1,2,3,8,6,5,4,7,9],[1,2,3,4,6,5,8,7,9],[1,2,3,4,5,6,8,7,9],[1,2,3,4,5,6,8,7,9],[1,2,3,4,5,6,7,8,9]]},
+ {id:'sx',name:'Selection Sort – largest to smallest',f:selMax,fin:'in final spot',key:'current max',how:'Each pass finds the largest unsorted value and makes one swap to put it at the end of the unsorted part.',
+  keyRows:[[7,3,2,1,6,5,4,8,9],[7,3,2,1,6,5,4,8,9],[4,3,2,1,6,5,7,8,9],[4,3,2,1,5,6,7,8,9],[4,3,2,1,5,6,7,8,9],[1,3,2,4,5,6,7,8,9],[1,2,3,4,5,6,7,8,9]]}
+];
+/*END*/
+const EXAM=[7,3,9,8,6,5,4,1,2];
+let arr=[...EXAM],alg=ALG[0],all=[],steps=[],idx=0,fine=true;
+const $=id=>document.getElementById(id);
+const same=(x,y)=>x&&y&&x.length===y.length&&x.every((v,i)=>v===y[i]);
+function build(keepPass){
+ all=[{a:[...arr],end:true,pass:0,fin:[],t:'Initial array',m:alg.how}].concat(alg.f([...arr]));
+ steps=fine?all:all.filter(e=>e.end);
+ idx=0;if(keepPass!=null){const k=steps.findIndex(e=>e.end&&e.pass===keepPass);if(k>=0)idx=k}
+ $('tabs').innerHTML=ALG.map(x=>`<button data-a="${x.id}" class="${x===alg?'on':''}">${x.name.replace(' Sort','').replace('smallest to largest','small first').replace('largest to smallest','large first')}</button>`).join('');
+ $('chosen').textContent=alg.name;$('lgfin').textContent=alg.fin;
+ $('lgkey').hidden=!alg.key;$('lgk').textContent=alg.key;
+ const ends=steps.filter(e=>e.end);
+ $('jumps').innerHTML=ends.map(e=>`<button data-p="${e.pass}">${e.pass?e.pass:'Init'}</button>`).join('');
+ render()}
+function render(){
+ const e=steps[idx],cmp=e.cmp||[],fin=new Set(e.fin);
+ $('arr').innerHTML=e.a.map((v,i)=>`<div class="cell"><div class="v${fin.has(i)?' fin':''}${cmp.includes(i)?' cmp':''}${e.key===i?' key':''}${e.sw&&cmp.includes(i)?' sw':''}">${v}</div><div class="ix">${i}</div></div>`).join('');
+ $('rt').textContent=e.t;$('rp').textContent=e.m;
+ $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;$('count').textContent=`${idx+1} / ${steps.length}`;
+ const pos=all.indexOf(e),done=all.slice(0,pos+1).filter(x=>x.end),exam=same(arr,EXAM);
+ let bad=[];
+ const rows=done.map(r=>{const kr=exam&&r.pass?alg.keyRows[r.pass-1]:null,off=kr&&!same(kr,r.a);if(off)bad.push({p:r.pass,kr,a:r.a});const f=new Set(r.fin);
+  return `<tr class="${r===e?'now':''}${off?' bad':''}"><th>${r.pass?r.pass:'Initial'}${off?' ✗':''}</th>${r.a.map((v,i)=>`<td class="${f.has(i)&&r.pass?'fin':''}">${v}</td>`).join('')}</tr>`});
+ if(!e.end)rows.push(`<tr class="build"><th>${e.pass} …</th>${e.a.map(v=>`<td>${v}</td>`).join('')}</tr>`);
+ $('tbl').innerHTML=`<tr><th>Pass</th>${e.a.map((_,i)=>`<th style="text-align:center;padding:0">${i}</th>`).join('')}</tr>`+rows.join('');
+ $('keynote').textContent=bad.map(b=>`Row ${b.p}: the printed key shows ${b.kr.join(' ')}, but pass ${b.p} gives ${b.a.join(' ')}. The key's row ${b.p} is really the result after pass ${b.p+1}; it skipped pass ${b.p} and wrote that row twice.`).join(' ');
+ for(const b of $('jumps').children)b.classList.toggle('on',e.end&&+b.dataset.p===e.pass);
+}
+const go=i=>{idx=Math.max(0,Math.min(steps.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('fine').onchange=()=>{const p=steps[idx].pass;fine=$('fine').checked;build(p)};
+$('tabs').onclick=e=>{const a=ALG.find(x=>x.id===e.target.dataset.a);if(a){alg=a;build()}};
+$('jumps').onclick=e=>{const p=e.target.dataset.p;if(p==null)return;go(steps.findIndex(s=>s.end&&s.pass===+p))};
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+$('own').onsubmit=e=>{e.preventDefault();const v=$('inp').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+ if(v.length<2||v.length>12||!v.every(Number.isInteger)){$('err').textContent='Enter 2 to 12 whole numbers.';return}
+ $('err').textContent='';arr=v;build();$('arr').scrollIntoView({behavior:'smooth',block:'center'})};
+$('reset').onclick=()=>{arr=[...EXAM];$('err').textContent='';build()};
+build();
+}
+</script>
+</body></html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mysterious(x) Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA the exam's two-column output written line by line, next to the stack of calls that produced it
+   PICTURE call frames stacking down (x halving each time) beside the printed output; a bit strip shows x % 2 is the last binary digit
+   COLOUR white / near-black, Roman red for the running call and the newest line, blue for x % 2
+   TYPE Archivo 800 titles, Inter text, JetBrains Mono code, output and bits
+   LAYOUT red title band; controls; frames | output | code; explanation; sticky step bar */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#151515,#ececec);--mut:light-dark(#62636a,#a1a2a8);--line:light-dark(#dcdde1,#33343a);--pan:light-dark(#f6f6f7,#1b1c20);--red:light-dark(#b3202a,#ff5a62);--redbg:light-dark(#fbe7e8,#3a1619);--band:#8f1d24;--blue:light-dark(#1f4fbf,#7ea2ff);--bluebg:light-dark(#e8eefc,#18223d);--ok:light-dark(#1d7a3a,#5fd48a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,36px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--band);color:#fff}
+.top h1{font:800 clamp(30px,4.4vw,46px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.top p{margin:0;opacity:.92;max-width:66ch}
+.wrap{max-width:1240px;margin:0 auto}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+form{display:flex;gap:8px;align-items:center}
+form label{font-weight:600}
+input{font:500 16px "JetBrains Mono",monospace;height:44px;width:6em;padding:0 12px;border:1px solid var(--mut);border-radius:10px;background:var(--bg);color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+h2{font:800 18px/1.2 Archivo,sans-serif;margin:0 0 8px}
+.frames{display:flex;flex-direction:column;gap:6px}
+.fr{font:500 15px "JetBrains Mono",monospace;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--pan);display:flex;justify-content:space-between;gap:8px}
+.fr.top{border:2px solid var(--red);background:var(--redbg);font-weight:700}
+.fr.gone{opacity:.35;text-decoration:line-through}
+.fr span{color:var(--mut);font-weight:500;white-space:nowrap}
+.paper{border:2px solid var(--ink);border-radius:8px;padding:10px 14px;min-height:220px;background:var(--bg)}
+.row{display:grid;grid-template-columns:3ch 6ch minmax(0,1fr);gap:10px;font:700 20px/1.6 "JetBrains Mono",monospace}
+.row .a{color:var(--blue)}
+.row small{font:500 13px Inter,sans-serif;color:var(--mut);align-self:center}
+.row.new{background:var(--redbg);border-radius:4px}
+.hd{font:600 13px Inter,sans-serif;color:var(--mut);display:grid;grid-template-columns:3ch 6ch;gap:10px;margin-bottom:4px}
+.code{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 0;overflow-x:auto}
+.code div{font:500 14px/1.9 "JetBrains Mono",monospace;white-space:pre;padding:0 16px;border-left:5px solid transparent}
+.code div.hl{background:var(--redbg);border-left-color:var(--red);font-weight:700}
+.bits{display:flex;gap:4px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.bits b{width:30px;height:36px;display:grid;place-items:center;border:1.5px solid var(--ink);border-radius:4px;font:700 18px "JetBrains Mono",monospace}
+.bits b.last{background:var(--blue);border-color:var(--blue);color:#fff}
+.bits span{font-size:14px;color:var(--mut);margin-left:6px}
+.msg{font-size:17.5px;line-height:1.5;min-height:4.5em;padding:14px 18px;border-left:5px solid var(--red);background:var(--redbg);border-radius:0 12px 12px 0;margin:18px 0 10px}
+.msg code{font:500 15px "JetBrains Mono",monospace}
+.rub{display:flex;flex-wrap:wrap;gap:8px}
+.rub span{font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mut)}
+.rub span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ok{color:var(--ok);font-weight:600;font-size:15px;margin-top:8px;min-height:1.5em}
+.bar{position:sticky;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px max(5vw,16px);z-index:2}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.nav{display:flex;gap:8px;align-items:center}
+#next{background:var(--red);color:#fff;border-color:var(--red);min-width:96px}
+#cnt{font:500 14px "JetBrains Mono",monospace;white-space:nowrap;color:var(--mut);min-width:7.5em;text-align:center}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.jumps button{font-weight:500;font-size:14px;padding:0 12px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid>:last-child{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.jumps{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Tracing mysterious(x)</h1>
+<p>FE Recursion (10 points, 5 per part: 2 left column, 2 right column, 1 otherwise correct). Each call prints x % 2 and x, then calls itself on x / 2 with integer division.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="ctl">
+  <div class="seg" role="group" aria-label="Exam part">
+    <button data-x="6" aria-pressed="true">(a) mysterious(6)</button>
+    <button data-x="42" aria-pressed="false">(b) mysterious(42)</button>
+  </div>
+  <div class="seg" role="group" aria-label="Line order">
+    <button id="o1" aria-pressed="true">Exam: print, then recurse</button>
+    <button id="o2" aria-pressed="false">What if: recurse, then print</button>
+  </div>
+  <form id="xf"><label for="xi">x =</label><input id="xi" type="number" min="0" max="100000" value="6"><button type="submit">Run</button></form>
+</div>
+
+<div class="grid">
+  <section><h2>Calls (top = first call)</h2><div class="frames" id="frames"></div></section>
+  <section>
+    <h2>Printed output</h2>
+    <div class="paper"><div class="hd"><span>x%2</span><span>x</span></div><div id="out"></div></div>
+    <div class="bits" id="bits"></div>
+    <div class="ok" id="ok"></div>
+  </section>
+  <section><h2>Code</h2><div class="code" id="code"></div></section>
+</div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="rub" id="rub"><span data-r="l">Left column · 2</span><span data-r="r">Right column · 2</span><span data-r="o">Otherwise correct · 1</span></div>
+</div></main>
+
+<nav class="bar" aria-label="Stepping"><div class="wrap">
+  <div class="nav"><button id="back">Back</button><span id="cnt"></span><button id="next">Next</button></div>
+  <div class="jumps" id="jumps"></div>
+</div></nav>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CODE={pre:['void mysterious(int x) {','    if(x == 0)','        return;','    printf("%d %d\\n", x % 2, x);','    mysterious(x/2);','}'],
+post:['void mysterious(int x) {','    if(x == 0)','        return;','    mysterious(x/2);','    printf("%d %d\\n", x % 2, x);','}']};
+const KEY={6:'0 6|1 3|1 1',42:'0 42|1 21|0 10|1 5|0 2|1 1'};
+let X=6,ord='pre',S=[],i=0;
+function build(x0,o){
+  const S=[],fr=[],out=[];
+  const snap=p=>S.push(Object.assign({fr:fr.map(f=>Object.assign({},f)),out:out.slice(),line:null,rub:null,tag:null,bx:null},p));
+  snap({msg:`main calls <code>mysterious(${x0})</code>.`});
+  (function call(x){
+    fr.push({x,st:'running'});const f=fr[fr.length-1];
+    snap({line:0,bx:x,msg:`New call with <b>x = ${x}</b>.`});
+    if(x===0){snap({line:1,tag:'base',msg:'<code>x == 0</code> is true: base case.'});snap({line:2,msg:'<code>return;</code> Nothing is printed for 0.'});f.st='returned';fr.pop();return}
+    snap({line:1,bx:x,msg:`<code>x == 0</code>? ${x} isn't 0, keep going.`});
+    const pr=()=>{out.push([x%2,x]);snap({line:o==='pre'?3:4,bx:x,rub:'l',tag:out.length===1?'first':null,msg:`<code>printf</code>: ${x} % 2 = <b>${x%2}</b> (${x%2?'odd':'even'}), then x = <b>${x}</b>. Line ${out.length}: <code>${x%2} ${x}</code>.`})};
+    if(o==='pre')pr();
+    f.st=`waiting on mysterious(${Math.floor(x/2)})`;
+    snap({line:o==='pre'?4:3,bx:x,rub:'r',msg:`<code>mysterious(x/2)</code>: ${x} / 2 = <b>${Math.floor(x/2)}</b>${x%2?` (integer division drops the .5)`:''}.${o==='post'?' This call has <b>not printed yet</b>; its print waits until the call returns.':''}`});
+    call(Math.floor(x/2));
+    f.st='running';
+    if(o==='post'){snap({line:3,bx:x,tag:'unwind',msg:`Back in mysterious(${x}). Now its print runs.`});pr()}
+    snap({line:5,bx:x,msg:`mysterious(${x}) reaches <code>}</code> and returns.${o==='pre'?' Nothing was left to do after the recursive call.':''}`});
+    fr.pop();
+  })(x0);
+  snap({tag:'done',msg:!out.length?'Done: x was 0, so nothing is printed at all.':`Done: ${out.length} line${out.length===1?'':'s'} printed. Read the left column from the <b>bottom up</b>: ${out.map(r=>r[0]).reverse().join('')} is ${x0} in binary.`,done:1});
+  return S;
+}
+function render(){
+  const s=S[i];
+  const all=[];let x=X;while(x>0){all.push(x);x=Math.floor(x/2)}all.push(0);
+  $('frames').innerHTML=all.map((v,k)=>{const f=s.fr[k];return f?`<div class="fr ${k===s.fr.length-1?'top':''}">mysterious(${v})<span>${f.st}</span></div>`:''}).join('')||'<div class="fr"><span>No calls running</span></div>';
+  $('out').innerHTML=s.out.map((r,k)=>`<div class="row ${k===s.out.length-1&&s.rub==='l'?'new':''}"><span class="a">${r[0]}</span><span>${r[1]}</span><small>${r[1]%2?'odd':'even'}</small></div>`).join('');
+  if(s.bx!==null&&s.bx>0){const b=s.bx.toString(2).split('');$('bits').innerHTML=b.map((d,k)=>`<b class="${k===b.length-1?'last':''}">${d}</b>`).join('')+`<span>${s.bx} in binary: x % 2 is the last bit, x / 2 chops it off</span>`}else $('bits').innerHTML='';
+  const key=KEY[X];$('ok').textContent=s.done&&key&&ord==='pre'?(s.out.map(r=>r.join(' ')).join('|')===key?'✓ Matches the answer key.':'✗ Does not match the key.'):'';
+  $('code').innerHTML=CODE[ord].map((l,k)=>`<div class="${k===s.line?'hl':''}">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join('');
+  $('msg').innerHTML=s.msg;
+  for(const r of $('rub').children)r.classList.toggle('on',r.dataset.r===s.rub||(s.done&&r.dataset.r==='o'));
+  $('cnt').textContent=`Step ${i+1} / ${S.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===S.length-1;
+  const J=[['Start',0],['First print',S.findIndex(x=>x.tag==='first')],['Base case',S.findIndex(x=>x.tag==='base')],['Unwinding',S.findIndex(x=>x.tag==='unwind')],['Done',S.length-1]].filter(x=>x[1]>=0);
+  $('jumps').innerHTML=J.map(([t,k])=>`<button data-k="${k}">${t}</button>`).join('');
+}
+function load(){S=build(X,ord);i=0;$('xi').value=X;for(const b of document.querySelectorAll('[data-x]'))b.setAttribute('aria-pressed',+b.dataset.x===X);render()}
+for(const b of document.querySelectorAll('[data-x]'))b.addEventListener('click',()=>{X=+b.dataset.x;load()});
+$('o1').addEventListener('click',()=>{ord='pre';$('o1').setAttribute('aria-pressed',true);$('o2').setAttribute('aria-pressed',false);load()});
+$('o2').addEventListener('click',()=>{ord='post';$('o2').setAttribute('aria-pressed',true);$('o1').setAttribute('aria-pressed',false);load()});
+$('xf').addEventListener('submit',e=>{e.preventDefault();const v=Math.max(0,Math.min(100000,Math.floor(+$('xi').value||0)));X=v;load()});
+$('back').addEventListener('click',()=>{if(i>0){i--;render()}});
+$('next').addEventListener('click',()=>{if(i<S.length-1){i++;render()}});
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){i=+b.dataset.k;render()}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&i<S.length-1){i++;render()}if(e.key==='ArrowLeft'&&i>0){i--;render()}});
+load();
+}
+</script>
+</body>
+</html>

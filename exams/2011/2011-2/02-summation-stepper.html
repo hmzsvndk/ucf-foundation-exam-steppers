@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summation Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<style>
+/* VOICE: calm study tool, exam-paper precise
+   IDEA: the exam's answer box, written one line at a time with the grader's checkpoints marked
+   PICTURE: the derivation itself plus one picture per rule (copies of 2j, the struck-out number row)
+   COLOUR and TYPE: exam-blue band, paper white, green check / red strike; IBM Plex Sans + Mono, MathML for the maths
+   LAYOUT: answer box + picture + controls left; brute-force check and your-own-numbers right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#333845);
+--blue:light-dark(#1f5fd6,#78a3ff);--wait:light-dark(#dbe6ff,#243659);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#d9f1e3,#163826);
+--bad:light-dark(#c5302a,#ff6c63);--badbg:light-dark(#fbdfdc,#4a1e1c);
+--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 0;color:#c9d6f2;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.side{display:grid;gap:16px}
+.lines{list-style:none;margin:0;padding:0}
+.lines li{display:flex;gap:10px;align-items:center;padding:4px 10px;border-left:4px solid transparent;border-radius:6px}
+.lines li.on{background:var(--hl);border-left-color:var(--blue)}
+.lines li.fut{display:none}
+.lines .m{flex:1 1 auto;overflow-x:auto;font-size:19px;padding:2px 0}
+.lines .pts{flex:none;font:600 13px "IBM Plex Sans";color:var(--ok);background:var(--okbg);padding:2px 8px;border-radius:99px;white-space:nowrap}
+math{font-size:1.05em}
+.why{margin-top:14px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.warn{margin:10px 0 0;font-size:14px;padding:8px 10px;border-radius:8px;background:var(--badbg);color:var(--ink)}
+.vis{margin-top:14px;min-height:120px}
+.vis:empty{display:none}
+pre{overflow-x:auto;margin:0;font:14px/1.6 "IBM Plex Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 12px}
+.boxes{display:flex;flex-wrap:wrap;gap:4px}
+.boxes span{font:600 13px "IBM Plex Mono",monospace;padding:4px 6px;border:1.5px solid var(--blue);background:var(--wait);border-radius:6px}
+.row{display:flex;flex-wrap:wrap;gap:4px}
+.row span{width:38px;text-align:center;font:600 13px "IBM Plex Mono",monospace;padding:6px 0;border-radius:6px;border:1.5px solid var(--ok);background:var(--okbg)}
+.row span.x{border-color:var(--line);background:transparent;color:var(--mut);text-decoration:line-through}
+.cap{font-size:14px;color:var(--mut);margin:8px 0 0}.cap b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--blue);min-height:44px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;padding:0 12px}
+.jumps small{font-weight:400;color:var(--mut);margin-left:4px}
+.f{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.f label{font-size:14px;font-weight:600}
+input[type=number]{display:block;width:100%;font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+.chk{font:15px "IBM Plex Mono",monospace;margin:10px 0 0;display:grid;gap:4px}
+.chk div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chk b{font-variant-numeric:tabular-nums}
+.verdict{margin-top:10px;font-weight:700;padding:8px 10px;border-radius:8px}
+.verdict.y{background:var(--okbg);color:var(--ok)}.verdict.n{background:var(--badbg);color:var(--bad)}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.nrow{display:flex;gap:10px;align-items:end}.nrow label{flex:1}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Closed form of a double summation</h1>
+  <p>FE Summer 2011 · Part A, Q2 · Summations (10 pts) — the answer key's work, one line at a time</p>
+</header>
+<div class="wrap">
+  <div class="main">
+    <div>
+      <section class="card">
+        <h2>Answer box</h2>
+        <ul class="lines" id="lines"></ul>
+      </section>
+      <section class="card why" aria-live="polite">
+        <p class="msg" id="msg"></p>
+        <p class="rule" id="rule"></p>
+        <div id="warn"></div>
+        <div class="vis" id="vis"></div>
+      </section>
+      <div class="ctl">
+        <button id="first" aria-label="First step">⏮</button>
+        <button id="back">◀ Back</button>
+        <button id="next" class="on">Next ▶</button>
+        <span class="cnt" id="cnt"></span>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+    <div class="side">
+      <section class="card">
+        <h2>Check it with a real n</h2>
+        <div class="nrow"><label>n<input type="number" id="n" value="15" min="1" max="60"></label></div>
+        <div class="chk" id="chk"></div>
+        <p class="note">Brute force runs the two loops exactly like C would. Your closed form must match it for every n.</p>
+      </section>
+      <section class="card">
+        <h2>Your own version (same shape of question)</h2>
+        <p class="note" style="margin:0 0 10px">The sum of (c · Σ<sub>i=1..k·n</sub> d·j) for j = n−a to n. The exam uses c=4, d=2, k=3, a=10.</p>
+        <div class="f">
+          <label>c<input type="number" id="pc" value="4" min="1" max="9"></label>
+          <label>d<input type="number" id="pd" value="2" min="1" max="9"></label>
+          <label>k<input type="number" id="pk" value="3" min="1" max="9"></label>
+          <label>a<input type="number" id="pa" value="10" min="0" max="20"></label>
+        </div>
+        <div class="ctl" style="margin-top:10px"><button id="exam">Reset to exam values</button></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const JUMPS=[['inner','Inner sum (4 pts)'],['limits','Change limits (2 pts)'],['formula','Sum formulas (2 pts)'],['final','Simplify (2 pts)'],['shortcut','Shortcut']];
+let P={c:4,d:2,k:3,a:10},steps=[],cur=0;
+
+const co=(x,v)=>x===1?v:x+v;                       // 1n -> n
+const minus=(v,x)=>x===0?v:`${v}-${x}`;             // n-0 -> n
+function poly2(A,B,C){                              // A n^2 + B n + C, B and C may be negative
+  let s=(A===1?'':A)+'n^2';
+  if(B) s+=(B>0?'+':'-')+(Math.abs(B)===1?'':Math.abs(B))+'n';
+  if(C) s+=(C>0?'+':'-')+Math.abs(C);
+  return s;
+}
+function lin(B,C){let s=(B===1?'':B)+'n';if(C) s+=(C>0?'+':'-')+Math.abs(C);return s}
+
+function build(p){
+  const {c,d,k,a}=p,cd=c*d,C=c*d*k,kn=co(k,'n'),lo=minus('n',a),sub=minus('n',a+1),sub1=minus('n',a);
+  const half=C%2?`\\frac{${C}n}{2}`:`${C/2}n`;
+  const A2=C*(a+1),B1=C*a*(a+1)/2;
+  const fac=a===0?'':(a%2===0?`=${A2}n(${minus('n',a/2)})`:`=${A2/2}n(2n-${a})`);
+  const exam=p.c===4&&p.d===2&&p.k===3&&p.a===10;
+  const S=[];
+  S.push({tex:`\\sum_{j=${lo}}^{n}\\left(${c===1?'':c}\\sum_{i=1}^{${kn}} ${co(d,'j')}\\right)`,vis:'loops',
+    msg:'The problem. Work from the <b>inside out</b>: the inner Σ runs over <b>i</b>, the outer Σ over <b>j</b>.',
+    rule:'<b>Read it as nested loops:</b> the inner loop adds its term 3n times; the outer loop runs j from n−10 up to n.'.replace('3n',kn).replace('n−10',lo.replace('-','−'))});
+  S.push({tex:`=\\sum_{j=${lo}}^{n}\\left(${co(cd,'j')}\\sum_{i=1}^{${kn}} 1\\right)`,vis:'inner',
+    msg:`Move the ${c} inside and notice the term ${co(d,'j')} has <b>no i</b> in it.`,
+    rule:`<b>Rule:</b> a term without the loop variable is a constant for that loop. Pull ${co(cd,'j')} out; what is left, Σ 1 for i = 1 to ${kn}, just counts the iterations.`});
+  S.push({tex:`=\\sum_{j=${lo}}^{n} ${co(cd,'j')}\\cdot ${kn}=\\sum_{j=${lo}}^{n} ${co(C,'jn')}`,tag:'inner',pts:'4 pts',vis:'inner',
+    msg:`Σ 1 for i = 1 to ${kn} equals <b>${kn}</b>, so the inner sum is ${co(cd,'j')} · ${kn} = <b>${co(C,'jn')}</b>.`,
+    rule:'<b>Checkpoint:</b> this is the 4 points for solving the inner summation.'});
+  S.push({tex:`=${co(C,'n')}\\sum_{j=${lo}}^{n} j`,
+    msg:`n has no j in it, so ${co(C,'n')} comes out of the outer sum as well.`,
+    rule:'<b>Rule:</b> constants (anything without the loop variable) can always be pulled in front of a Σ.',
+    warn:exam?'Heads-up: the answer key\'s second line writes Σ 24j = 24 Σ j and drops the n. It is a typo; the n is back in the next line (24n(…)). Keep the n the whole way.':''});
+  S.push({tex:`=${co(C,'n')}\\left(\\sum_{j=1}^{n} j-\\sum_{j=1}^{${sub}} j\\right)`,tag:'limits',pts:'2 pts',vis:'limits',
+    msg:`The formula needs a sum that <b>starts at 1</b>. Sum 1 to n, then subtract 1 to <b>${sub.replace('-','−')}</b>.`,
+    rule:`<b>Rule:</b> the subtracted sum stops one below the real lower limit: ${lo.replace('-','−')} − 1 = ${sub.replace('-','−')}. Writing ${lo.replace('-','−')} there is the classic mistake (it removes a term you need).`});
+  S.push({tex:`=${co(C,'n')}\\left(\\frac{n(n+1)}{2}-\\frac{(${sub})(${sub1})}{2}\\right)`,tag:'formula',pts:'2 pts',vis:'formula',
+    msg:'Apply the sum formula to both pieces.',
+    rule:`<b>Rule:</b> Σ j for j = 1 to m = m(m+1)/2. Use m = n, then m = ${sub.replace('-','−')} (so m+1 = ${sub1.replace('-','−')}).`});
+  S.push({tex:`=${half}\\left(n^2+n-(${poly2(1,-(2*a+1),a*(a+1))})\\right)`,
+    msg:`Pull the ½ out front (${co(C,'n')}/2 = ${C%2?C+'n/2':co(C/2,'n')}) and multiply out (${sub.replace('-','−')})(${sub1.replace('-','−')}).`,
+    rule:`<b>FOIL:</b> (${sub.replace('-','−')})(${sub1.replace('-','−')}) = ${poly2(1,-(2*a+1),a*(a+1)).replace(/\^2/,'²').replace(/-/g,'−')}. Keep the brackets: the minus sign applies to every term.`});
+  S.push({tex:`=${half}\\left(${lin(2*a+2,-a*(a+1))}\\right)`,
+    msg:'Distribute the minus. The n² terms cancel.',
+    rule:`<b>Algebra:</b> n² − n² = 0, n + ${2*a+1}n = ${2*a+2}n, and −${a*(a+1)} stays.`});
+  S.push({tex:`=${poly2(A2,-B1,0)}${fac}`,tag:'final',pts:'2 pts',vis:'check',
+    msg:`Multiply through: <b>${poly2(A2,-B1,0).replace('^2','²').replace(/-/g,' − ')}</b>${fac?' = <b>'+fac.slice(1).replace(/-/g,' − ')+'</b>':''}.`,
+    rule:'<b>Checkpoint:</b> any of these forms gets the last 2 points. Stop once it is simplified; the brute-force check on the right confirms it.'+(exam?' Matches the key: 264n(n − 5) = 264n² − 1320n.':'')});
+  S.push({tex:`\\text{Shortcut: }\\sum_{j=${lo}}^{n} j=\\underbrace{${a+1}}_{\\text{terms}}\\cdot\\frac{(${lo})+n}{2}=${a+1}\\cdot\\frac{${lin(2,-a)}}{2}`,tag:'shortcut',vis:'shortcut',
+    msg:'Faster route the key also accepts: the arithmetic series formula, no change of limits needed.',
+    rule:`<b>Rule:</b> sum = (number of terms) × (first + last) / 2. Terms = n − (${lo.replace('-','−')}) + 1 = ${a+1}. Then multiply by ${co(C,'n')} like before.`});
+  return S;
+}
+
+function tex(t){
+  try{return katex.renderToString(t,{output:'mathml',displayMode:true,throwOnError:false})}
+  catch(e){const s=document.createElement('code');s.textContent=t;return s.outerHTML}
+}
+function bf(p,n){let t=0;for(let j=n-p.a;j<=n;j++){let inner=0;for(let i=1;i<=p.k*n;i++) inner+=p.d*j;t+=p.c*inner}return t}
+const fmt=x=>x.toLocaleString('en-US');
+
+function vis(kind){
+  const p=P,n=+$('n').value||15,kn=p.k*n;
+  if(kind==='loops') return `<pre>total = 0;
+for (j = n-${p.a}; j &lt;= n; j++) {
+    inner = 0;
+    for (i = 1; i &lt;= ${p.k}*n; i++)
+        inner += ${p.d}*j;     /* no i here! */
+    total += ${p.c} * inner;
+}</pre>`.replace('n-0','n');
+  if(kind==='inner'){
+    const show=Math.min(kn,48);
+    return `<div class="boxes">${Array.from({length:show},()=>`<span>${p.d===1?'':p.d}j</span>`).join('')}${kn>show?'<span>…</span>':''}</div><p class="cap">With n = ${n}: the inner loop adds the <b>same</b> ${p.d===1?'':p.d}j exactly ${p.k===1?'':p.k}n = <b>${kn}</b> times, so it equals ${p.d===1?'':p.d}j · ${kn}.</p>`;
+  }
+  if(kind==='limits'||kind==='formula'){
+    const lo=n-p.a,cut=lo-1;
+    if(lo<1) return `<p class="cap">Pick n ≥ ${p.a+1} above to see the number row (then every j is positive).</p>`;
+    const cells=Array.from({length:n},(_,i)=>`<span class="${i+1<=cut?'x':''}">${i+1}</span>`).join('');
+    const sA=n*(n+1)/2,sB=cut*(cut+1)/2;
+    return `<div class="row">${cells}</div><p class="cap">n = ${n}: we want j = <b>${lo}</b> to <b>${n}</b> (green). Take 1…${n}, strike out 1…${cut} (= n − ${p.a+1}).`+
+      (kind==='formula'?` Formula: ${n}·${n+1}/2 − ${cut}·${cut+1}/2 = ${sA} − ${sB} = <b>${sA-sB}</b>.`:'')+`</p>`;
+  }
+  if(kind==='check'){const A2=p.c*p.d*p.k*(p.a+1),B1=p.c*p.d*p.k*p.a*(p.a+1)/2,v=A2*n*n-B1*n;
+    return `<p class="cap">n = ${n}: ${A2}·${n}² − ${B1}·${n} = <b>${fmt(v)}</b>; brute force = <b>${fmt(bf(p,n))}</b>.</p>`}
+  if(kind==='shortcut'){const lo=n-p.a;return `<p class="cap">n = ${n}: terms ${lo}…${n} → ${p.a+1} terms, (${lo} + ${n})/2 = ${(lo+n)/2} on average, sum = <b>${(p.a+1)*(lo+n)/2}</b>.</p>`}
+  return '';
+}
+function render(){
+  const s=steps[cur];
+  $('lines').innerHTML=steps.map((x,i)=>`<li class="${i===cur?'on':''}${i>cur?' fut':''}"><div class="m">${tex(x.tex)}</div>${x.pts?`<span class="pts">${x.pts}</span>`:''}</li>`).join('');
+  $('msg').innerHTML=s.msg;$('rule').innerHTML=s.rule;
+  $('warn').innerHTML=s.warn?`<p class="warn">${s.warn}</p>`:'';
+  $('vis').innerHTML=vis(s.vis);
+  $('cnt').textContent=`Step ${cur+1} / ${steps.length}`;$('scrub').value=cur;
+  $('back').disabled=$('first').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+}
+function check(){
+  const n=Math.max(1,Math.min(60,+$('n').value||1)),p=P;
+  const A2=p.c*p.d*p.k*(p.a+1),B1=p.c*p.d*p.k*p.a*(p.a+1)/2,v=A2*n*n-B1*n,b=bf(p,n);
+  $('chk').innerHTML=`<div><span>Brute force (two loops)</span><b>${fmt(b)}</b></div><div><span>${A2}n² − ${B1}n</span><b>${fmt(v)}</b></div>`+
+    `<div class="verdict ${b===v?'y':'n'}">${b===v?'✓ Match':'✗ Mismatch'}</div>`;
+}
+function jumps(){$('jumps').innerHTML=JUMPS.map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('')}
+function load(){
+  const g=(id,lo,hi,def)=>{let v=parseInt($(id).value,10);if(isNaN(v))v=def;v=Math.max(lo,Math.min(hi,v));$(id).value=v;return v};
+  P={c:g('pc',1,9,4),d:g('pd',1,9,2),k:g('pk',1,9,3),a:g('pa',0,20,10)};
+  steps=build(P);cur=Math.min(cur,steps.length-1);$('scrub').max=steps.length-1;render();check();
+}
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('first').onclick=()=>{cur=0;render()};
+$('scrub').oninput=e=>{cur=+e.target.value;render()};
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=steps.findIndex(s=>s.tag===b.dataset.t);if(i>=0){cur=i;render()}});
+for(const id of ['pc','pd','pk','pa']) $(id).addEventListener('change',load);
+$('n').addEventListener('input',()=>{check();render()});
+$('exam').onclick=()=>{$('pc').value=4;$('pd').value=2;$('pk').value=3;$('pa').value=10;load()};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}
+});
+jumps();load();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DMA Stepper: Fall 2026 Q1 (freeing the enemies)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E8EEF2; --surface:#FFFFFF; --ink:#18222E; --muted:#5B6B7B; --line:#B4C2CF;
+  --ptr:#2563C9; --freed:#C2362B; --hatch:#F6DCD9; --hl:#D98A0B; --ok:#2F7D4F; --hdr:#EEF2F6;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121A22; --surface:#1B2631; --ink:#E6EDF3; --muted:#93A4B5; --line:#34465A;
+    --ptr:#6EA2F5; --freed:#F0776C; --hatch:#3A2324; --hl:#F2B544; --ok:#5CC08A; --hdr:#22303D;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121A22; --surface:#1B2631; --ink:#E6EDF3; --muted:#93A4B5; --line:#34465A;
+  --ptr:#6EA2F5; --freed:#F0776C; --hatch:#3A2324; --hl:#F2B544; --ok:#5CC08A; --hdr:#22303D;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;font-size:16px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+main{max-width:620px;margin:0 auto;padding:18px 14px 28px}
+h1{font-size:1.45rem;line-height:1.2;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.95rem}
+h2{font-size:1.15rem;margin:0 0 6px;line-height:1.3}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.code{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow-x:auto;padding:6px 0;font-size:12.5px;margin-bottom:12px}
+.ln{white-space:pre;padding:1px 10px;border-left:3px solid transparent}
+.ln.todo{opacity:.45}
+.ln.cur{background:color-mix(in srgb,var(--hl) 20%,transparent);border-left-color:var(--hl);opacity:1}
+.divider{font-family:"Atkinson Hyperlegible",system-ui,sans-serif;font-size:12px;color:var(--muted);padding:6px 10px 2px;border-top:1px dashed var(--line);margin-top:4px}
+.svgwrap{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
+svg{display:block;width:100%;min-width:320px;height:auto}
+.t{fill:var(--ink);font-size:12px}
+.tm{fill:var(--muted);font-size:11px}
+.tc{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+.cellbox,.blk,.val,.gcell{fill:var(--surface);stroke:var(--ink);stroke-width:1.4}
+.gcell{stroke-width:.8;stroke:var(--line)}
+.hdr{fill:var(--hdr)}
+.ghost{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+.fr .blk{fill:var(--hatch);stroke:var(--freed)}
+.fr .hdr{fill:transparent}
+.fr .val,.fr .gcell{fill:transparent}
+.fr .hatchfill{display:block}
+.hatchfill{display:none}
+.hl{stroke:var(--hl)!important;stroke-width:3.2!important}
+.dot{fill:var(--ptr)}
+.dot.dang{fill:var(--freed)}
+.ar{fill:none;stroke:var(--ptr);stroke-width:2}
+.ar.dang{stroke:var(--freed);stroke-dasharray:5 4}
+.frtag{fill:var(--freed);font-size:11px;font-weight:700}
+.counts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:.9rem}
+.count{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.count b{font-variant-numeric:tabular-nums}
+.steptext{margin:14px 0 4px}
+.stepnum{color:var(--muted);font-size:.85rem;margin-bottom:2px}
+.why{margin:0 0 8px}
+.rule{margin:0;padding:8px 12px;border-left:4px solid var(--ink);background:var(--surface);border-radius:0 6px 6px 0}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.jumps span{color:var(--muted);font-size:.85rem;align-self:center;margin-right:2px}
+button{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--ink);border-radius:6px;padding:7px 14px;cursor:pointer}
+button:hover{background:color-mix(in srgb,var(--ink) 7%,var(--surface))}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--bg)}
+button.small{padding:4px 10px;font-size:.88rem;border-width:1px}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.bar{position:sticky;bottom:0;background:var(--bg);display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);margin-top:12px;z-index:5}
+.bar .grow{flex:1;text-align:center;color:var(--muted);font-size:.9rem}
+.sandbox{margin-top:30px;padding-top:18px;border-top:2px solid var(--ink)}
+.sandbox p{margin:0 0 10px}
+.inputs{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:6px}
+.inputs label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.inputs input{font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:6px;padding:6px 8px;width:7.5rem}
+.inputs input#inName{width:12rem}
+.err{color:var(--freed);font-size:.9rem;min-height:1.2em}
+.frees{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.frees button{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.presets span{color:var(--muted);font-size:.85rem}
+.log{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;margin-bottom:10px}
+.log ol{margin:0;padding-left:1.4rem}
+.log li{margin:3px 0}
+.log li code{font-size:13px}
+.ok{color:var(--ok);font-weight:700}
+.bad{color:var(--freed);font-weight:700}
+.verdict{padding:10px 12px;border-radius:8px;border:2px solid var(--ink);background:var(--surface)}
+.verdict .score{font-size:1.3rem;font-weight:700}
+.note{color:var(--muted);font-size:.85rem;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Free everything the enemies use</h1>
+  <p class="sub">Fall 2026 FE, Section A Q1 (5 pts). Sample input: <code>koopa 12 5</code></p>
+
+  <div class="code" id="code" aria-label="Exam code"></div>
+
+  <div class="svgwrap"><svg id="mainsvg" viewBox="0 0 380 305" role="img" aria-label="Stack and heap diagram"></svg></div>
+  <div class="counts" id="counts"></div>
+
+  <section class="steptext" aria-live="polite">
+    <div class="stepnum" id="stepnum"></div>
+    <h2 id="title"></h2>
+    <p class="why" id="why"></p>
+    <p class="rule" id="rule"></p>
+  </section>
+
+  <div class="jumps" id="jumps"><span>Jump to:</span></div>
+
+  <div class="bar">
+    <button id="back">Back</button>
+    <div class="grow" id="barpos"></div>
+    <button id="next" class="primary">Next</button>
+  </div>
+
+  <section class="sandbox">
+    <h2>Try your own</h2>
+    <p>Change the input and run the setup code, then click free lines in the order you’d write them. Each line runs on the heap, and you get the rubric score.</p>
+    <div class="inputs">
+      <label>name<input id="inName" value="goomba" autocomplete="off" spellcheck="false"></label>
+      <label>id<input id="inId" type="number" value="4"></label>
+      <label>coins<input id="inCoins" type="number" value="1"></label>
+      <button id="run">Run lines 1–7</button>
+    </div>
+    <p class="err" id="inErr"></p>
+    <div class="svgwrap"><svg id="sbsvg" viewBox="0 0 380 305" role="img" aria-label="Your heap"></svg></div>
+
+    <div class="frees" id="frees">
+      <button data-c="n1">free(ptr1-&gt;name);</button>
+      <button data-c="n2">free(ptr2-&gt;name);</button>
+      <button data-c="p1">free(ptr1);</button>
+      <button data-c="p2">free(ptr2);</button>
+    </div>
+    <div class="presets">
+      <button class="small" id="undo">Undo</button>
+      <button class="small" id="clear">Clear</button>
+      <span>Load:</span>
+      <button class="small" data-p="n1,p1,p2">Answer key</button>
+      <button class="small" data-p="p1,n1,p2">Struct freed first</button>
+      <button class="small" data-p="n1,n2,p1,p2">Both names freed</button>
+      <button class="small" data-p="p1,p2">Name forgotten</button>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="verdict" id="verdict"></div>
+    <p class="note">The answer key’s rubric says “free(ptr1-&gt;next)”: that’s a typo for <code>free(ptr1-&gt;name)</code>. Scores here follow the rubric; using <code>free(ptr2-&gt;name)</code> before <code>free(ptr2)</code> is treated as the same correct line, as the key’s comment allows.</p>
+  </section>
+</main>
+
+<script>
+const LINES = [
+ 'enemy_t* ptr1 = malloc(sizeof(enemy_t));',
+ 'enemy_t* ptr2 = malloc(sizeof(enemy_t));',
+ 'ptr1->name = calloc(20, sizeof(char));',
+ 'scanf("%s%d%d", ptr1->name, &(ptr1->id), &(ptr1->coins));',
+ 'ptr2->name = ptr1->name;',
+ 'ptr2->id = ptr1->id+1;',
+ 'ptr2->coins = ptr1->coins + 10;',
+ '// Work with the structs here.',
+ 'free(ptr1->name);   // or free(ptr2->name);',
+ 'free(ptr1);',
+ 'free(ptr2);'
+];
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function init(){
+  return {ptr1:false, ptr2:false,
+    S1:{ex:false,fr:false,name:'?',id:'?',coins:'?'},
+    S2:{ex:false,fr:false,name:'?',id:'?',coins:'?'},
+    N:{ex:false,fr:false,text:''}};
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+const OPS = {
+  m1:s=>{s.ptr1=true;s.S1.ex=true},
+  m2:s=>{s.ptr2=true;s.S2.ex=true},
+  c3:s=>{s.N.ex=true;s.S1.name='N'},
+  sc:(s,v)=>{s.N.text=v.name;s.S1.id=v.id;s.S1.coins=v.coins},
+  al:s=>{s.S2.name='N'},
+  id:s=>{s.S2.id=s.S1.id+1},
+  co:s=>{s.S2.coins=s.S1.coins+10},
+  fN:s=>{s.N.fr=true}, f1:s=>{s.S1.fr=true}, f2:s=>{s.S2.fr=true}
+};
+
+const STEPS = [
+ {line:-1, op:null, hl:[], title:'Before anything runs',
+  why:'The stack will hold the two pointer variables. The heap is empty. At the end you must free every block that malloc or calloc creates, once each.',
+  rule:'Count the allocations first. That number is how many free lines you write.'},
+ {line:0, op:'m1', hl:['ptr1','S1'], title:'malloc #1: the struct ptr1 points to',
+  why:'A new enemy_t block appears on the heap. Its fields are garbage (?) because malloc doesn’t clear memory. ptr1 stores its address.',
+  rule:'One malloc = one block = one future free(ptr1).'},
+ {line:1, op:'m2', hl:['ptr2','S2'], title:'malloc #2: a separate struct for ptr2',
+  why:'A second block, completely separate from the first. ptr2 points to it.',
+  rule:'Two structs, so two frees: free(ptr1) and free(ptr2).'},
+ {line:2, op:'c3', hl:['N','S1.name'], title:'calloc #3: the name buffer',
+  why:'calloc(20, sizeof(char)) gives 20 bytes, every one set to \\0. The address goes into ptr1->name, a field inside block #1.',
+  rule:'calloc is an allocation too. It needs its own free, done while you can still reach it.'},
+ {line:3, op:'sc', hl:['N','S1.id','S1.coins'], title:'scanf fills in the data',
+  why:'“koopa” is copied into the char[20] block. ptr1->name has no & because it’s already an address; id and coins need & because they’re ints. No memory is created here.',
+  rule:'scanf never allocates. The count stays at 3.'},
+ {line:4, op:'al', hl:['S2.name'], title:'The trap: a pointer copy, not a string copy',
+  why:'ptr2->name = ptr1->name copies the address only. Both name fields now point to the same 20-byte block. There is no second string.',
+  rule:'Assigning a pointer makes an alias. One block with two names gets freed exactly once.'},
+ {line:5, op:'id', hl:['S2.id'], title:'ptr2->id becomes 13',
+  why:'An int copied and increased by 1. It lives inside block #2, so nothing new on the heap.',
+  rule:'Ints stored inside the struct are freed with the struct.'},
+ {line:6, op:'co', hl:['S2.coins'], title:'ptr2->coins becomes 15',
+  why:'Same idea: 5 + 10 stored inside block #2.',
+  rule:'Only malloc, calloc and realloc create things you must free.'},
+ {line:7, op:null, hl:['S1','S2','N'], title:'Count before you free',
+  why:'3 blocks: struct #1, struct #2, and the char[20]. The char block can be reached through ptr1->name or ptr2->name, but it is still one block.',
+  rule:'3 allocations means exactly 3 free lines. A 4th line is a double free (3/5).'},
+ {line:8, op:'fN', hl:['N'], title:'free(ptr1->name)',
+  why:'The char[20] block is released. Both name fields now dangle (red dashed), which is fine because nobody uses them again. This line must come first: block #1 has to still exist so ptr1->name can be read.',
+  rule:'Free the inside memory before the struct that holds its address.'},
+ {line:9, op:'f1', hl:['S1'], title:'free(ptr1)',
+  why:'Block #1 is released. ptr1 still holds the old address (it dangles), but we never use it again.',
+  rule:'free releases the block. It does not change the pointer variable.'},
+ {line:10, op:'f2', hl:['S2'], title:'free(ptr2): done, 5/5',
+  why:'Block #2 is released. 3 allocations, 3 frees, no leak, no double free.',
+  rule:'Answer: free(ptr1->name); free(ptr1); free(ptr2);'}
+];
+const CHECKPOINTS = [['Start',0],['3 allocations',3],['The alias',5],['Before freeing',8],['Answer',11]];
+const SAMPLE = {name:'koopa', id:12, coins:5};
+
+const snaps = [init()];
+for(let i=1;i<STEPS.length;i++){
+  const s = clone(snaps[i-1]);
+  if(STEPS[i].op) OPS[STEPS[i].op](s, SAMPLE);
+  snaps.push(s);
+}
+
+function svgFor(s, hl, id){
+  const h = k => hl.includes(k) ? ' hl' : '';
+  let o = `<defs>
+   <marker id="${id}aB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ptr)"/></marker>
+   <marker id="${id}aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--freed)"/></marker>
+   <pattern id="${id}hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" style="stroke:var(--freed);stroke-width:2;opacity:.35"/></pattern>
+  </defs>
+  <text x="8" y="12" class="tm">Stack</text><text x="104" y="12" class="tm">Heap</text>`;
+
+  function block(key, y, num){
+    const b = s[key];
+    if(!b.ex) return `<rect x="104" y="${y}" width="130" height="110" rx="4" class="ghost"/>`;
+    let g = `<g class="${b.fr?'fr':''}">
+      <rect x="104" y="${y}" width="130" height="110" rx="4" class="blk${h(key)}"/>
+      <rect x="105" y="${y+1}" width="128" height="19" class="hdr"/>
+      <rect class="hatchfill" x="104" y="${y}" width="130" height="110" style="fill:url(#${id}hatch)"/>
+      <text x="112" y="${y+14}" class="tm">#${num} enemy_t</text>
+      ${b.fr?`<text x="226" y="${y+14}" text-anchor="end" class="frtag">freed</text>`:''}`;
+    ['name','id','coins'].forEach((f,i)=>{
+      const ry = y+20+i*30;
+      g += `<line x1="104" y1="${ry}" x2="234" y2="${ry}" style="stroke:var(--line)"/>
+        <text x="112" y="${ry+19}" class="t tc">${f}</text>
+        <rect x="158" y="${ry+5}" width="68" height="20" rx="2" class="val${h(key+'.'+f)}"/>`;
+      if(f==='name' && b.name==='N'){
+        g += `<circle cx="192" cy="${ry+15}" r="4" class="dot${s.N.fr?' dang':''}"/>`;
+      } else {
+        const v = b[f];
+        g += `<text x="192" y="${ry+19}" text-anchor="middle" class="${v==='?'?'tm':'t'} tc">${v}</text>`;
+      }
+    });
+    return g + '</g>';
+  }
+
+  function ptr(name, y, key){
+    const ex = s[name];
+    let g = `<text x="8" y="${y-6}" class="t tc">${name}</text>
+      <rect x="8" y="${y}" width="60" height="30" rx="3" class="cellbox${h(name)}" ${ex?'':'style="stroke-dasharray:4 3;opacity:.45"'}/>`;
+    if(ex){
+      const d = s[key].fr;
+      g += `<circle cx="48" cy="${y+15}" r="4" class="dot${d?' dang':''}"/>
+        <path d="M52 ${y+15} L101 ${y+15}" class="ar${d?' dang':''}" marker-end="url(#${id}${d?'aR':'aB'})"/>`;
+    }
+    return g;
+  }
+
+  o += block('S1', 20, 1) + block('S2', 190, 2);
+
+  if(s.N.ex){
+    const d = s.N.fr;
+    o += `<g class="${d?'fr':''}">
+      <rect x="262" y="110" width="110" height="100" rx="4" class="blk${h('N')}"/>
+      <rect x="263" y="111" width="108" height="19" class="hdr"/>
+      <rect class="hatchfill" x="262" y="110" width="110" height="100" style="fill:url(#${id}hatch)"/>
+      <text x="268" y="124" class="tm">#3 char[20]</text>
+      ${d?`<text x="366" y="124" text-anchor="end" class="frtag">freed</text>`:''}`;
+    for(let i=0;i<20;i++){
+      const cx = 262 + (i%5)*22, cy = 130 + Math.floor(i/5)*20;
+      const ch = s.N.text[i];
+      o += `<rect x="${cx}" y="${cy}" width="22" height="20" class="gcell"/>`;
+      o += ch ? `<text x="${cx+11}" y="${cy+14}" text-anchor="middle" class="t tc">${ch}</text>`
+              : `<text x="${cx+11}" y="${cy+13}" text-anchor="middle" class="tm tc" style="font-size:8.5px">\\0</text>`;
+    }
+    o += `</g>`;
+  } else {
+    o += `<rect x="262" y="110" width="110" height="100" rx="4" class="ghost"/>`;
+  }
+
+  o += ptr('ptr1', 40, 'S1') + ptr('ptr2', 210, 'S2');
+
+  const d = s.N.fr;
+  if(s.S1.ex && s.S1.name==='N')
+    o += `<path d="M196 55 C 240 55, 232 145, 260 145" class="ar${d?' dang':''}" marker-end="url(#${id}${d?'aR':'aB'})"/>`;
+  if(s.S2.ex && s.S2.name==='N')
+    o += `<path d="M196 225 C 240 225, 232 192, 260 192" class="ar${d?' dang':''}" marker-end="url(#${id}${d?'aR':'aB'})"/>`;
+  return o;
+}
+
+function countsHTML(s){
+  const blocks = [s.S1,s.S2,s.N];
+  const a = blocks.filter(b=>b.ex).length, f = blocks.filter(b=>b.ex&&b.fr).length;
+  return `<span class="count">Allocated: <b>${a}</b></span><span class="count">Freed: <b>${f}</b></span><span class="count">Still need: <b>${a-f}</b></span>`;
+}
+
+/* ---------- main stepper ---------- */
+let cur = 0;
+const $ = id => document.getElementById(id);
+
+function renderCode(line){
+  let html = '';
+  LINES.forEach((l,i)=>{
+    if(i===8) html += `<div class="divider">Answer: the code you write</div>`;
+    const cls = i===line ? 'cur' : (i>line ? 'todo' : '');
+    html += `<div class="ln ${cls}">${esc(l)}</div>`;
+  });
+  $('code').innerHTML = html;
+}
+
+function show(i){
+  cur = Math.max(0, Math.min(STEPS.length-1, i));
+  const st = STEPS[cur], s = snaps[cur];
+  renderCode(st.line);
+  $('mainsvg').innerHTML = svgFor(s, st.hl, 'm');
+  $('counts').innerHTML = countsHTML(s);
+  $('stepnum').textContent = `Step ${cur} of ${STEPS.length-1}`;
+  $('title').textContent = st.title;
+  $('why').textContent = st.why;
+  $('rule').innerHTML = '<b>Rule:</b> ' + esc(st.rule);
+  $('barpos').textContent = `${cur} / ${STEPS.length-1}`;
+  $('back').disabled = cur===0;
+  $('next').disabled = cur===STEPS.length-1;
+  document.querySelectorAll('#jumps button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.s===cur)));
+}
+CHECKPOINTS.forEach(([label,i])=>{
+  const b = document.createElement('button');
+  b.className='small'; b.textContent=label; b.dataset.s=i;
+  b.onclick=()=>show(i);
+  $('jumps').appendChild(b);
+});
+$('back').onclick=()=>show(cur-1);
+$('next').onclick=()=>show(cur+1);
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if(e.key==='ArrowRight') show(cur+1);
+  if(e.key==='ArrowLeft') show(cur-1);
+});
+show(0);
+
+/* ---------- sandbox ---------- */
+const LABEL = {n1:'free(ptr1->name);', n2:'free(ptr2->name);', p1:'free(ptr1);', p2:'free(ptr2);'};
+let sbVals = {name:'goomba', id:4, coins:1};
+let seq = [];
+
+function baseState(v){
+  const s = init();
+  ['m1','m2','c3','sc','al','id','co'].forEach(k=>OPS[k](s,v));
+  return s;
+}
+function doFree(s,c){
+  if(c==='n1'||c==='n2'){
+    const S = c==='n1'?s.S1:s.S2, p = c==='n1'?'ptr1':'ptr2';
+    if(S.fr) return {ok:false, hl:[c==='n1'?'S1':'S2'],
+      msg:`Use after free: ${p}’s struct is already freed, so reading ${p}->name is undefined behavior. The name block is shown as not freed.`};
+    if(s.N.fr) return {ok:false, hl:['N'],
+      msg:'Double free: the char[20] block was already freed. ptr1->name and ptr2->name hold the same address.'};
+    s.N.fr = true; return {ok:true, hl:['N'], msg:'Frees the char[20] block (#3).'};
+  }
+  const k = c==='p1'?'S1':'S2', p = c==='p1'?'ptr1':'ptr2';
+  if(s[k].fr) return {ok:false, hl:[k], msg:`Double free: ${p}’s struct is already freed.`};
+  s[k].fr = true; return {ok:true, hl:[k], msg:`Frees ${p}’s struct (#${k==='S1'?1:2}).`};
+}
+function grade(q){
+  const n = q.length, cnt = c => q.filter(x=>x===c).length;
+  if(n===0) return [0,'No free lines yet.'];
+  if(n>=5) return [1,'5 or more lines.'];
+  if(n===1) return [1,'Only one free.'];
+  if(n===3 && cnt('p1')===1 && cnt('p2')===1 && cnt('n1')+cnt('n2')===1){
+    const nm = cnt('n1') ? 'n1' : 'n2', st = nm==='n1' ? 'p1' : 'p2';
+    return q.indexOf(nm) < q.indexOf(st)
+      ? [5,'Exactly the three lines, name freed first.']
+      : [4,'Right three lines, but the name is freed after the struct it’s read from.'];
+  }
+  if(n===4 && ['n1','n2','p1','p2'].every(c=>cnt(c)===1)) return [3,'Four lines: both names freed (a double free).'];
+  if(n===2 && cnt('p1')===1 && cnt('p2')===1) return [2,'Only free(ptr1) and free(ptr2): the name block leaks.'];
+  return [0,'Doesn’t match any rubric case.'];
+}
+function renderSandbox(){
+  const s = baseState(sbVals);
+  let hl = [], items = '';
+  seq.forEach(c=>{
+    const r = doFree(s,c); hl = r.hl;
+    items += `<li><code>${esc(LABEL[c])}</code> <span class="${r.ok?'ok':'bad'}">${r.ok?'OK':'Error'}</span> ${esc(r.msg)}</li>`;
+  });
+  $('sbsvg').innerHTML = svgFor(s, hl, 's');
+  $('log').innerHTML = seq.length ? `<ol>${items}</ol>` : '<span style="color:var(--muted)">Click a free line above to start.</span>';
+  const leaks = [];
+  if(!s.S1.fr) leaks.push('#1 struct'); if(!s.S2.fr) leaks.push('#2 struct'); if(!s.N.fr) leaks.push('#3 char[20]');
+  const [score, why] = grade(seq);
+  const mem = leaks.length ? `Leaked: ${leaks.join(', ')}.` : 'All 3 blocks freed.';
+  $('verdict').innerHTML = `<div class="score">Rubric score: ${score}/5</div><div>${esc(why)}</div><div style="color:var(--muted)">${esc(mem)}</div>`;
+  document.querySelectorAll('#frees button').forEach(b=>b.disabled = seq.length>=7);
+}
+$('run').onclick = ()=>{
+  const name = $('inName').value.trim(), id = parseInt($('inId').value,10), coins = parseInt($('inCoins').value,10);
+  if(!/^[a-z]+$/.test(name)){ $('inErr').textContent='Use lowercase letters only, as the exam promises.'; return; }
+  if(name.length>19){ $('inErr').textContent=`${name.length} letters won’t fit: char[20] needs one byte left for \\0, so 19 letters is the max.`; return; }
+  if(isNaN(id)||isNaN(coins)){ $('inErr').textContent='id and coins must be whole numbers.'; return; }
+  $('inErr').textContent=''; sbVals = {name,id,coins}; seq = []; renderSandbox();
+};
+document.querySelectorAll('#frees button').forEach(b=>b.onclick=()=>{ if(seq.length<7){ seq.push(b.dataset.c); renderSandbox(); } });
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ seq = b.dataset.p.split(','); renderSandbox(); });
+$('undo').onclick=()=>{ seq.pop(); renderSandbox(); };
+$('clear').onclick=()=>{ seq=[]; renderSandbox(); };
+renderSandbox();
+</script>
+</body>
+</html>

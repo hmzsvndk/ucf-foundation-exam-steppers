@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>buildOddStarLog — Step-Through</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+
+    --bg:        #f6f7f9;
+    --panel:     #ffffff;
+    --ink:       #1b1f24;
+    --muted:     #5c6673;
+    --line:      #dfe3e8;
+    --code-bg:   #0f1419;
+    --code-ink:  #c9d4e0;
+    --hl:        #2d4b6b;
+    --accent:    #2563eb;
+    --accent-ink:#ffffff;
+    --read:      #f59e0b;   /* current read position */
+    --write:     #10b981;   /* current write position */
+    --sent:      #ef4444;   /* sentinel */
+    --cell:      #eef1f5;
+    --cell-line: #c7cdd6;
+    --badge-bg:  #eaf1ff;
+    --badge-ink: #1d4ed8;
+  }
+  :root:not([data-theme="light"]){
+    @media (prefers-color-scheme: dark){
+      --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2;
+      --line:#2b313a; --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f;
+      --accent:#3b82f6; --accent-ink:#ffffff; --read:#f59e0b; --write:#10b981;
+      --sent:#f87171; --cell:#242a32; --cell-line:#3a424d; --badge-bg:#17233b; --badge-ink:#93b4ff;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#14171c; --panel:#1c2026; --ink:#e7ebf0; --muted:#9aa4b2;
+    --line:#2b313a; --code-bg:#0b0e12; --code-ink:#c9d4e0; --hl:#1e3a5f;
+    --accent:#3b82f6; --accent-ink:#ffffff; --read:#f59e0b; --write:#10b981;
+    --sent:#f87171; --cell:#242a32; --cell-line:#3a424d; --badge-bg:#17233b; --badge-ink:#93b4ff;
+  }
+
+  *{box-sizing:inherit}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5; -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:18px 14px 40px;}
+
+  h1{font-size:1.15rem; margin:.2rem 0 .1rem; letter-spacing:-.01em;}
+  .sub{color:var(--muted); font-size:.82rem; margin:0 0 14px;}
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:12px;}
+  .panel h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:700;}
+
+  /* input */
+  .inrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .inrow input[type=text]{
+    flex:1 1 180px; min-width:0; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:.9rem; padding:8px 10px; border:1px solid var(--cell-line); border-radius:8px;
+    background:var(--bg); color:var(--ink);
+  }
+  button{font:inherit; cursor:pointer;}
+  .btn{background:var(--accent); color:var(--accent-ink); border:none; border-radius:8px; padding:8px 14px; font-size:.86rem; font-weight:600;}
+  .btn:active{transform:translateY(1px);}
+  .presets{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px;}
+  .chip{background:var(--cell); color:var(--ink); border:1px solid var(--cell-line); border-radius:999px; padding:5px 11px; font-size:.78rem;}
+  .hint{color:var(--muted); font-size:.74rem; margin-top:8px;}
+
+  /* code */
+  pre.code{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:10px 0; margin:0; overflow-x:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.78rem; line-height:1.55;}
+  pre.code .ln{display:block; padding:0 12px; white-space:pre; border-left:3px solid transparent;}
+  pre.code .ln.on{background:var(--hl); border-left-color:var(--read);}
+  .tok-k{color:#79c0ff;} .tok-t{color:#7ee787;} .tok-f{color:#d2a8ff;}
+  .tok-c{color:#8b949e; font-style:italic;} .tok-n{color:#ffa657;}
+
+  /* variables */
+  .vars{display:grid; grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); gap:7px;}
+  .vbox{background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; padding:6px 8px; text-align:center;}
+  .vbox .vk{font-size:.66rem; color:var(--muted); font-family:ui-monospace,monospace;}
+  .vbox .vv{font-size:1.05rem; font-weight:700; font-family:ui-monospace,monospace; min-height:1.3em;}
+
+  /* arrays */
+  .arrblock{margin-top:4px;}
+  .arrlabel{font-size:.74rem; color:var(--muted); margin:2px 0 5px; font-family:ui-monospace,monospace;}
+  .cells{display:flex; gap:5px; flex-wrap:wrap;}
+  .cell{display:flex; flex-direction:column; align-items:center; min-width:34px;}
+  .cell .idx{font-size:.6rem; color:var(--muted); font-family:ui-monospace,monospace; margin-bottom:2px;}
+  .cell .box{width:34px; height:34px; display:flex; align-items:center; justify-content:center;
+    border:1.5px solid var(--cell-line); border-radius:7px; background:var(--cell);
+    font-family:ui-monospace,monospace; font-size:.9rem; font-weight:600;}
+  .cell.read .box{border-color:var(--read); box-shadow:0 0 0 2px color-mix(in srgb,var(--read) 28%,transparent);}
+  .cell.write .box{border-color:var(--write); box-shadow:0 0 0 2px color-mix(in srgb,var(--write) 28%,transparent);}
+  .cell.sent .box{border-color:var(--sent); color:var(--sent);}
+  .cell.ghost .box{opacity:.4; border-style:dashed;}
+  .noalloc{font-family:ui-monospace,monospace; font-size:.8rem; color:var(--muted); padding:6px 0;}
+
+  .legend{display:flex; gap:12px; flex-wrap:wrap; margin-top:9px; font-size:.7rem; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:4px;}
+  .dot{width:10px; height:10px; border-radius:3px; border:1.5px solid;}
+  .dot.r{border-color:var(--read);} .dot.w{border-color:var(--write);} .dot.s{border-color:var(--sent);}
+
+  /* explanation */
+  .explain{font-size:.9rem;}
+  .phasetag{display:inline-block; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--accent); margin-bottom:5px;}
+  .badge{display:inline-block; background:var(--badge-bg); color:var(--badge-ink); font-size:.7rem; font-weight:700;
+    border-radius:6px; padding:2px 7px; margin-top:8px;}
+
+  /* controls */
+  .nav{display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top:2px;}
+  .nav .navbtns{display:flex; gap:8px;}
+  .nav button.sec{background:var(--panel); color:var(--ink); border:1px solid var(--cell-line); border-radius:8px; padding:9px 16px; font-size:.9rem; font-weight:600;}
+  .nav button:disabled{opacity:.4; cursor:default;}
+  .counter{font-size:.76rem; color:var(--muted); font-family:ui-monospace,monospace;}
+
+  .cps{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+  .cp{background:var(--cell); border:1px solid var(--cell-line); border-radius:7px; padding:5px 9px; font-size:.74rem; color:var(--ink);}
+  .cp.active{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+
+  .progress{height:4px; background:var(--cell); border-radius:999px; overflow:hidden; margin-top:12px;}
+  .progress .bar{height:100%; background:var(--accent); width:0%; transition:width .15s;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>buildOddStarLog — Step-Through</h1>
+  <p class="sub">Summer 2026 · Section A · DSN. Walk the filter-and-sentinel pattern one line at a time.</p>
+
+  <div class="panel">
+    <h2>Star counts along the route</h2>
+    <div class="inrow">
+      <input id="inp" type="text" value="3, 4, 7, 2, 9" inputmode="numeric" autocomplete="off" spellcheck="false">
+      <button class="btn" id="load">Load</button>
+    </div>
+    <div class="presets">
+      <button class="chip" data-v="3, 4, 7, 2, 9">Exam-style</button>
+      <button class="chip" data-v="1, 3, 5, 7">All odd</button>
+      <button class="chip" data-v="2, 4, 6">All even</button>
+      <button class="chip" data-v="5">Single</button>
+      <button class="chip" data-v="8, 3, 8, 3, 8, 3, 8">Alternating</button>
+    </div>
+    <p class="hint">These stand in for <code>getStarsOnPlanet(route[i])</code>. Enter whatever star counts you want to trace.</p>
+  </div>
+
+  <div class="panel">
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>State</h2>
+    <div class="vars" id="vars"></div>
+    <div class="arrblock">
+      <div class="arrlabel">route star counts</div>
+      <div class="cells" id="route"></div>
+    </div>
+    <div class="arrblock">
+      <div class="arrlabel">int* a  (the array you return)</div>
+      <div id="arr"></div>
+    </div>
+    <div class="legend">
+      <span><span class="dot r"></span> reading</span>
+      <span><span class="dot w"></span> writing (k)</span>
+      <span><span class="dot s"></span> sentinel</span>
+    </div>
+  </div>
+
+  <div class="panel explain">
+    <div class="phasetag" id="phase"></div>
+    <div id="explain"></div>
+    <div id="badge"></div>
+  </div>
+
+  <div class="nav">
+    <div class="counter" id="counter"></div>
+    <div class="navbtns">
+      <button class="sec" id="back">‹ Back</button>
+      <button class="sec" id="next">Next ›</button>
+    </div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+
+  <div class="cps" id="cps"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- code rendering ----------
+  // each line: [keys that light it, html]
+  const CODE = [
+    [[], '<span class="tok-t">int</span>* <span class="tok-f">buildOddStarLog</span>(<span class="tok-t">int</span>* route, <span class="tok-t">int</span> routeLen, <span class="tok-t">int</span>* outSize) {'],
+    [['count'], '    <span class="tok-t">int</span> cnt = <span class="tok-n">0</span>;'],
+    [['count'], '    <span class="tok-k">for</span> (<span class="tok-t">int</span> i = <span class="tok-n">0</span>; i &lt; routeLen; i++)'],
+    [['count'], '        <span class="tok-k">if</span> (<span class="tok-f">getStarsOnPlanet</span>(route[i]) % <span class="tok-n">2</span> == <span class="tok-n">1</span>)'],
+    [['count'], '            cnt++;'],
+    [[], ''],
+    [['alloc'], '    <span class="tok-t">int</span>* a = <span class="tok-f">malloc</span>((cnt + <span class="tok-n">1</span>) * <span class="tok-k">sizeof</span>(<span class="tok-t">int</span>));'],
+    [['null'], '    <span class="tok-k">if</span> (a == <span class="tok-n">NULL</span>) { *outSize = <span class="tok-n">0</span>; <span class="tok-k">return</span> <span class="tok-n">NULL</span>; }'],
+    [[], ''],
+    [['fillinit'], '    <span class="tok-t">int</span> k = <span class="tok-n">0</span>;'],
+    [['fill'], '    <span class="tok-k">for</span> (<span class="tok-t">int</span> i = <span class="tok-n">0</span>; i &lt; routeLen; i++) {'],
+    [['fill'], '        <span class="tok-t">int</span> s = <span class="tok-f">getStarsOnPlanet</span>(route[i]);'],
+    [['fill'], '        <span class="tok-k">if</span> (s % <span class="tok-n">2</span> == <span class="tok-n">1</span>)'],
+    [['store'], '            a[k++] = s;'],
+    [['fill'], '    }'],
+    [[], ''],
+    [['sent'], '    a[k] = <span class="tok-n">-1</span>;'],
+    [['outsize'], '    *outSize = k;'],
+    [['ret'], '    <span class="tok-k">return</span> a;'],
+    [[], '}']
+  ];
+
+  function renderCode(hlKeys){
+    const set = new Set(hlKeys);
+    return CODE.map(([keys,html])=>{
+      const on = keys.some(k=>set.has(k)) ? ' on' : '';
+      return '<span class="ln'+on+'">'+(html||' ')+'</span>';
+    }).join('');
+  }
+
+  // ---------- step builder ----------
+  function isOdd(x){ return Math.abs(x % 2) === 1; }
+
+  function build(stars){
+    const n = stars.length;
+    const steps = [];
+    const CP = ['count','alloc','fill','sent','done'];
+    const cpFirst = {};
+
+    function push(st){
+      if(st.cp && cpFirst[st.cp]===undefined) cpFirst[st.cp]=steps.length;
+      steps.push(st);
+    }
+
+    // ----- Phase 1: count -----
+    let cnt=0;
+    push({
+      cp:'count', phase:'Count pass', hl:['count'],
+      vars:{cnt:0}, routeActive:null, arr:null,
+      explain:'Walk the route first just to <b>count</b> the odd-star planets. You can’t <code>malloc</code> until you know the exact size — that’s why every build-an-array question starts with a counting loop.',
+    });
+    for(let i=0;i<n;i++){
+      const s=stars[i], odd=isOdd(s);
+      if(odd) cnt++;
+      push({
+        phase:'Count pass', hl:['count'],
+        vars:{cnt, i}, routeActive:i, routeMode:'read', arr:null,
+        explain:`Planet ${i} has <b>${s}</b> star${s===1?'':'s'}. ${s} is <b>${odd?'odd':'even'}</b> → ${odd?'<code>cnt++</code>':'skip'}. Running count = <b>${cnt}</b>.`,
+        badge: i===0 ? '1 pt — loop through route · 1 pt — check odd' : null
+      });
+    }
+    push({
+      phase:'Count pass', hl:['count'],
+      vars:{cnt}, routeActive:null, arr:null,
+      explain:`Count pass done: <b>${cnt}</b> odd planet${cnt===1?'':'s'}. Next we allocate room for <b>${cnt} value${cnt===1?'':'s'} + 1 sentinel</b>.`
+    });
+
+    // ----- Phase 2: allocate -----
+    const size = cnt+1;
+    const cells = new Array(size).fill('?');
+    push({
+      cp:'alloc', phase:'Allocate', hl:['alloc'],
+      vars:{cnt}, routeActive:null,
+      arr:{cells:cells.slice(), size, write:null, sentinel:null},
+      explain:`<code>malloc((cnt + 1) * sizeof(int))</code> → an int array of size <b>${size}</b>. The <b>+ 1</b> is the whole ballgame: it reserves the slot the sentinel will live in. Allocate only <code>cnt</code> and <code>a[k] = -1</code> later writes out of bounds.`,
+      badge:'2 pts — allocate int array (+1 for sentinel) and return it'
+    });
+    push({
+      phase:'Allocate', hl:['null'],
+      vars:{cnt}, routeActive:null,
+      arr:{cells:cells.slice(), size, write:null, sentinel:null},
+      explain:`Null-check. If <code>malloc</code> had failed you’d <code>return NULL</code> <b>and</b> <code>*outSize = 0</code> — two side effects, both required. Here it succeeded, so continue.`,
+      badge:'2 pts — on failure: return NULL AND set *outSize = 0'
+    });
+
+    // ----- Phase 3: fill -----
+    let k=0;
+    push({
+      cp:'fill', phase:'Fill pass', hl:['fillinit'],
+      vars:{cnt, k:0}, routeActive:null,
+      arr:{cells:cells.slice(), size, write:0, sentinel:null},
+      explain:`Set <code>k = 0</code>. Second walk of the route — but now two indices move at <b>different speeds</b>: <code>i</code> visits every planet, <code>k</code> only advances when you actually store. That split is the real trick of the question.`
+    });
+    for(let i=0;i<n;i++){
+      const s=stars[i], odd=isOdd(s);
+      if(odd){
+        cells[k]=s;
+        push({
+          phase:'Fill pass', hl:['store'],
+          vars:{cnt, i, k:k+1, s}, routeActive:i, routeMode:'read',
+          arr:{cells:cells.slice(), size, write:k, sentinel:null},
+          explain:`Planet ${i} = <b>${s}</b>, odd → store at <code>a[${k}]</code>, then <code>k++</code> → k = <b>${k+1}</b>. <code>i</code> moved, <code>k</code> moved.`,
+          badge: 'copy odd value + bump write index'
+        });
+        k++;
+      } else {
+        push({
+          phase:'Fill pass', hl:['fill'],
+          vars:{cnt, i, k, s}, routeActive:i, routeMode:'read',
+          arr:{cells:cells.slice(), size, write:k, sentinel:null},
+          explain:`Planet ${i} = <b>${s}</b>, even → skip. <code>i</code> advances but <code>k</code> stays at <b>${k}</b> — no hole left in <code>a</code>.`
+        });
+      }
+    }
+    push({
+      phase:'Fill pass', hl:['fill'],
+      vars:{cnt, k}, routeActive:null,
+      arr:{cells:cells.slice(), size, write:k, sentinel:null},
+      explain:`Route exhausted. <b>${k}</b> value${k===1?'':'s'} stored. <code>k</code> now points at the next free slot — exactly where the sentinel goes.`,
+      badge:'2 pts — copy odd values and maintain the write index'
+    });
+
+    // ----- Phase 4: sentinel + return -----
+    cells[k]=-1;
+    push({
+      cp:'sent', phase:'Sentinel + return', hl:['sent'],
+      vars:{cnt, k}, routeActive:null,
+      arr:{cells:cells.slice(), size, write:null, sentinel:k},
+      explain:`<code>a[k] = -1</code> drops the sentinel — and notice <b>k is NOT incremented</b>. That keeps <code>k</code> equal to the true element count, so the next line reports the right size.`,
+      badge:'2 pts — write the sentinel value'
+    });
+    push({
+      phase:'Sentinel + return', hl:['outsize'],
+      vars:{cnt, k, outSize:k}, routeActive:null,
+      arr:{cells:cells.slice(), size, write:null, sentinel:k},
+      explain:`<code>*outSize = k</code> → <b>${k}</b>. Because you wrote the sentinel without bumping <code>k</code>, this count correctly <b>excludes</b> the sentinel, just as the prompt demands.`
+    });
+    push({
+      cp:'done', phase:'Done', hl:['ret'],
+      vars:{cnt, k, outSize:k}, routeActive:null,
+      arr:{cells:cells.slice(), size, write:null, sentinel:k},
+      explain:`<code>return a</code>. Final array = <b>[${cells.join(', ')}]</b>, <code>*outSize = ${k}</code>. All 10 points banked. ✅`
+    });
+
+    return {steps, cpFirst, CP, stars};
+  }
+
+  // ---------- rendering ----------
+  let model=null, idx=0;
+
+  const $code=document.getElementById('code');
+  const $vars=document.getElementById('vars');
+  const $route=document.getElementById('route');
+  const $arr=document.getElementById('arr');
+  const $phase=document.getElementById('phase');
+  const $explain=document.getElementById('explain');
+  const $badge=document.getElementById('badge');
+  const $counter=document.getElementById('counter');
+  const $bar=document.getElementById('bar');
+  const $cps=document.getElementById('cps');
+  const $back=document.getElementById('back');
+  const $next=document.getElementById('next');
+
+  const CP_LABEL={count:'Count', alloc:'Allocate', fill:'Fill', sent:'Sentinel', done:'Done'};
+
+  function varBoxes(v){
+    const order=['cnt','i','k','s','outSize'];
+    const label={cnt:'cnt',i:'i',k:'k',s:'s',outSize:'*outSize'};
+    return order.filter(key=>v[key]!==undefined).map(key=>{
+      return '<div class="vbox"><div class="vk">'+label[key]+'</div><div class="vv">'+v[key]+'</div></div>';
+    }).join('');
+  }
+
+  function routeCells(active, mode){
+    return model.stars.map((s,i)=>{
+      const cls = (i===active) ? ' '+(mode==='read'?'read':'write') : '';
+      return '<div class="cell'+cls+'"><div class="idx">'+i+'</div><div class="box">'+s+'</div></div>';
+    }).join('');
+  }
+
+  function arrCells(a){
+    if(!a) return '<div class="noalloc">— not allocated yet —</div>';
+    let html='<div class="cells">';
+    for(let i=0;i<a.size;i++){
+      let cls='';
+      let val=a.cells[i];
+      if(a.sentinel===i){ cls=' sent'; }
+      else if(a.write===i){ cls=' write'; }
+      if(val==='?'){ cls+=' ghost'; }
+      html+='<div class="cell'+cls+'"><div class="idx">'+i+'</div><div class="box">'+val+'</div></div>';
+    }
+    html+='</div>';
+    return html;
+  }
+
+  function render(){
+    const s=model.steps[idx];
+    $code.innerHTML=renderCode(s.hl);
+    $vars.innerHTML=varBoxes(s.vars);
+    $route.innerHTML=routeCells(s.routeActive, s.routeMode);
+    $arr.innerHTML=arrCells(s.arr);
+    $phase.textContent=s.phase;
+    $explain.innerHTML=s.explain;
+    $badge.innerHTML = s.badge ? '<span class="badge">'+s.badge+'</span>' : '';
+    $counter.textContent='Step '+(idx+1)+' / '+model.steps.length;
+    $bar.style.width=((idx)/(model.steps.length-1)*100)+'%';
+    $back.disabled=(idx===0);
+    $next.disabled=(idx===model.steps.length-1);
+
+    // scroll active code line into view within the pre
+    const on=$code.querySelector('.ln.on');
+    if(on && on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+
+    // checkpoint active state
+    [...$cps.children].forEach(el=>{
+      const cp=el.dataset.cp;
+      const start=model.cpFirst[cp];
+      // active if idx is within this checkpoint's span
+      const starts=model.CP.map(c=>model.cpFirst[c]).filter(x=>x!==undefined).sort((a,b)=>a-b);
+      const thisStart=model.cpFirst[cp];
+      const nextStart=starts.find(x=>x>thisStart);
+      const inSpan = idx>=thisStart && (nextStart===undefined || idx<nextStart);
+      el.classList.toggle('active', inSpan);
+    });
+  }
+
+  function buildCps(){
+    $cps.innerHTML='';
+    model.CP.forEach(cp=>{
+      if(model.cpFirst[cp]===undefined) return;
+      const b=document.createElement('button');
+      b.className='cp'; b.dataset.cp=cp; b.textContent=CP_LABEL[cp];
+      b.onclick=()=>{ idx=model.cpFirst[cp]; render(); };
+      $cps.appendChild(b);
+    });
+  }
+
+  function load(str){
+    const stars = str.split(/[\s,]+/).map(x=>x.trim()).filter(x=>x.length)
+      .map(Number).filter(x=>Number.isFinite(x)).map(x=>Math.trunc(x));
+    if(stars.length===0){ return; }   // prompt guarantees routeLen > 0
+    model=build(stars);
+    idx=0;
+    buildCps();
+    render();
+  }
+
+  $next.onclick=()=>{ if(idx<model.steps.length-1){idx++; render();} };
+  $back.onclick=()=>{ if(idx>0){idx--; render();} };
+  document.getElementById('load').onclick=()=>load(document.getElementById('inp').value);
+  document.getElementById('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') load(e.target.value); });
+  document.querySelectorAll('.chip').forEach(c=>{
+    c.onclick=()=>{ document.getElementById('inp').value=c.dataset.v; load(c.dataset.v); };
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'){ $next.click(); }
+    else if(e.key==='ArrowLeft'){ $back.click(); }
+  });
+
+  load(document.getElementById('inp').value);
+})();
+</script>
+</body>
+</html>

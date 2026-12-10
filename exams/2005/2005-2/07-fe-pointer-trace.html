@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Pointer Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: a debugger's memory view: stack frames as boxes, pointers naming what they point at
+   PICTURE: frame cards with variable cells, written cell lit blue, read-through-pointer cell outlined, console filling
+   COLOUR and TYPE: white paper, black ink, answer-key blue, amber for reads, red-pen notes; Public Sans + JetBrains Mono
+   LAYOUT: one narrow column: jumps, memory + console, code, rule, nav, own values */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#cfd3da,#343944);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#e6ecff,#1d2747);--amber:light-dark(#9a5b00,#ffc566);--amberBg:light-dark(#fff4dc,#3a2c10);--red:light-dark(#c42b1f,#ff7f73);--ok:light-dark(#11804a,#5fd39a);--term:light-dark(#16171b,#0a0b0e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 16px}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.jumps button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.ded{margin:0;font-size:14px;color:var(--red)}
+h3{font-size:14px;margin:0 0 6px;color:var(--mute);font-weight:600}
+.mem{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.frame{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px 10px;min-width:200px;flex:1 1 200px;max-width:300px}
+.frame.act{border-color:var(--blue);box-shadow:0 0 0 2px var(--blueBg)}
+.frame h4{margin:0 0 6px;font:600 14px "JetBrains Mono",monospace}
+.frame h4 small{font-family:"Public Sans";font-weight:400;color:var(--mute)}
+.var{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;align-items:center;margin-top:4px}
+.var b{font:600 15px "JetBrains Mono",monospace;text-align:right}
+.var span{font:15px "JetBrains Mono",monospace;padding:4px 8px;border-radius:5px;background:var(--bg);border:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.var span.ptr{color:var(--blue)}
+.var span.w{background:var(--blueBg);border-color:var(--blue);font-weight:700}
+.var span.r{border-color:var(--amber);background:var(--amberBg)}
+.var span.u{color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.con{margin-top:14px;background:var(--term);color:#e8eaed;border-radius:10px;padding:10px 12px;font:14px/1.6 "JetBrains Mono",monospace;min-height:110px;overflow-x:auto}
+.con div{white-space:pre}.con .new{color:#8fd3ff;font-weight:600}
+.con .k{color:#ff9a90;font-size:12px;white-space:normal}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:16px}
+pre.code{margin:0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--bg);border-radius:10px;padding:8px 0;overflow:auto;max-height:340px}
+pre.code span{display:block;padding:0 12px 0 6px;border-left:3px solid transparent;white-space:pre}
+pre.code span b{display:inline-block;width:2.2em;color:var(--mute);font-weight:400;user-select:none}
+pre.code span.on{background:var(--blueBg);border-color:var(--blue);font-weight:600}
+.rule{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+.own{margin-top:30px}.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:1fr 1fr auto auto;gap:10px;align-items:end}
+form label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+form input{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.err{color:var(--red);margin:6px 0 0;min-height:1em}
+@media(max-width:560px){form{grid-template-columns:1fr 1fr}.frame{max-width:none}}
+</style></head><body>
+<div class="wrap">
+<h1>Pointer trace, one line at a time</h1>
+<p class="sub">Q3: the program was compiled and run, and every number here comes from that run. Next/Back or arrow keys.</p>
+<div class="jumps" id="jumps"></div>
+<div class="sheet">
+  <p class="ded">Exact output, 1 point per line. Copy the printf text character for character.</p>
+  <div class="mem" id="mem"></div>
+  <div class="legend"><span><i style="background:var(--blueBg);border:2px solid var(--blue)"></i>written this line</span><span><i style="background:var(--amberBg);border:2px solid var(--amber)"></i>read through a pointer</span><span style="color:var(--blue)">→ x (main) = points at main's x</span></div>
+  <h3 style="margin-top:14px">Output</h3>
+  <div class="con" id="con"></div>
+  <div class="two"><div><h3>Code</h3><pre class="code" id="code"></pre></div></div>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><span class="count" id="count"></span></div>
+</div>
+<section class="own">
+  <h2>Try other starting values</h2>
+  <p class="sub">Same program, different values for main's a and b, so you can practise the trace and check your answer.</p>
+  <form id="own"><label>int a =<input id="ia" type="number" value="2"></label><label>int b =<input id="ib" type="number" value="10"></label><button type="submit">Trace it</button><button type="button" id="reset">Exam values</button></form>
+  <p class="err" id="err"></p>
+</section>
+</div>
+<script>
+{
+const codeFor=(a0,b0)=>['#include <stdio.h>','int q1 (int *, int, int *);','int q2 (int *, int *, int);','int main ( ) {',`    int a = ${a0};`,`    int b = ${b0};`,'    int *c;','    c = &b;','    a = q1(&a, b, c);','    printf("2. a = %d, b = %d, *c = %d\\n", a, b, *c);','    c = &a;','    a = q2(c, &b, a);','    printf("4. a = %d, b = %d, c = %d\\n", a, b, *c);','    return 0;','}','int q1 (int *x, int y, int *z){','    int a = 5;','    int *p;','    printf("1. *x = %d, y = %d, *z = %d\\n", *x, y, *z);','    p = z;','    *p = a + *x;','    return (*x + *z + y);','}','int q2(int *x, int *y, int z) {','    int b = 3;','    int *p;','    int *q;','    q = y;','    p = x;','    *p = *x - *q - b;','    b = *p;','    p = q;','    *q = 6;','    printf("3. *x = %d, *y = %d, z = %d\\n", *x, *y, z);','    p = x;','    *p = b - *y;','    return(*x + *y - 4);','}'];
+/*ENGINE*/
+function trace(a0,b0){
+ const frames=[],st=[],out=[];
+ const F=()=>frames[frames.length-1];
+ const A=(f,n)=>`${f}.${n}`;
+ const cell=ad=>{const[f,n]=ad.split('.');return frames.find(x=>x.name===f).vars.find(v=>v.n===n)};
+ const get=ad=>cell(ad).v,set=(ad,v)=>{cell(ad).v=v};
+ const nm=ad=>{const[f,n]=ad.split('.');return `${n} (${f})`};
+ const decl=(n,v,ptr)=>F().vars.push({n,v,ptr});
+ const S=(line,t,m,w=[],r=[])=>st.push({line,t,m,w,r,out:[...out],frames:frames.map(f=>({name:f.name,args:f.args,vars:f.vars.map(v=>({...v}))}))});
+ frames.push({name:'main',args:'',vars:[]});
+ S(4,'Start main','main gets its stack frame. Every local variable lives in a frame; a pointer stores the address of some variable.');
+ decl('a',a0);S(5,`a = ${a0}`,`main's a starts at ${a0}.`,['main.a']);
+ decl('b',b0);S(6,`b = ${b0}`,`main's b starts at ${b0}.`,['main.b']);
+ decl('c','?',true);S(7,'Declare c','c is a pointer to int, not set yet.',['main.c']);
+ set('main.c','main.b');S(8,'c = &b','c now holds the address of main\'s b, so *c means main\'s b.',['main.c']);
+ frames.push({name:'q1',args:'&a, b, c',vars:[]});
+ decl('x','main.a',true);decl('y',get('main.b'));decl('z',get('main.c'),true);
+ S(9,'Call q1(&a, b, c)',`x gets the address of main's a. y gets a COPY of b (${get('q1.y')}), so changing main's b later won't change y. z gets a copy of c, the address of main's b. main's a is not assigned yet; that happens when q1 returns.`,['q1.x','q1.y','q1.z']);
+ decl('a',5);S(17,'q1: a = 5','This is q1\'s own a. It is a different variable from main\'s a, which x points to.',['q1.a']);
+ decl('p','?',true);S(18,'q1: declare p','p is an uninitialised pointer.',['q1.p']);
+ const o1=`1. *x = ${get('main.a')}, y = ${get('q1.y')}, *z = ${get('main.b')}`;out.push(o1);
+ S(19,'Print line 1',`*x is main's a (${get('main.a')}), y is the copy (${get('q1.y')}), *z is main's b (${get('main.b')}). Keep the "*" from the format string in the output.`,[],['main.a','main.b']);
+ set('q1.p',get('q1.z'));S(20,'p = z',`p now points where z points: ${nm(get('q1.p'))}.`,['q1.p']);
+ const v21=get('q1.a')+get('main.a');set('main.b',v21);
+ S(21,'*p = a + *x',`a is q1's a = 5, *x is main's a = ${get('main.a')}. 5 + ${get('main.a')} = ${v21} goes into main's b (p points there).`,['main.b'],['main.a']);
+ const r1=get('main.a')+get('main.b')+get('q1.y');
+ S(22,'return *x + *z + y',`*x = ${get('main.a')}, *z = ${get('main.b')} (z and p point at the same b, so it already changed), y = ${get('q1.y')} (the old copy). ${get('main.a')} + ${get('main.b')} + ${get('q1.y')} = ${r1}.`,[],['main.a','main.b']);
+ frames.pop();set('main.a',r1);
+ S(9,`a = ${r1}`,`q1 returns ${r1}, which is stored in main's a. q1's frame is gone.`,['main.a']);
+ out.push(`2. a = ${get('main.a')}, b = ${get('main.b')}, *c = ${get('main.b')}`);
+ S(10,'Print line 2',`a = ${get('main.a')}, b = ${get('main.b')} (changed inside q1 through the pointer), *c = main's b = ${get('main.b')}.`,[],['main.b']);
+ set('main.c','main.a');S(11,'c = &a','c now points at main\'s a.',['main.c']);
+ frames.push({name:'q2',args:'c, &b, a',vars:[]});
+ decl('x',get('main.c'),true);decl('y','main.b',true);decl('z',get('main.a'));
+ S(12,'Call q2(c, &b, a)',`x = c, the address of main's a. y = address of main's b. z = a COPY of a (${get('q2.z')}).`,['q2.x','q2.y','q2.z']);
+ decl('b',3);S(25,'q2: b = 3','q2\'s own b. Not main\'s b, which y points to.',['q2.b']);
+ decl('p','?',true);S(26,'q2: declare p','',['q2.p']);
+ decl('q','?',true);S(27,'q2: declare q','',['q2.q']);
+ set('q2.q',get('q2.y'));S(28,'q = y','q points at main\'s b.',['q2.q']);
+ set('q2.p',get('q2.x'));S(29,'p = x','p points at main\'s a.',['q2.p']);
+ const ax=get('main.a'),bq=get('main.b'),v30=ax-bq-get('q2.b');set('main.a',v30);
+ S(30,'*p = *x − *q − b',`*x = main's a = ${ax}, *q = main's b = ${bq}, b = q2's b = 3. ${ax} − ${bq} − 3 = ${v30}, written to main's a (p points there).`,['main.a'],['main.b']);
+ set('q2.b',get('main.a'));S(31,'b = *p',`q2's b = main's a = ${get('q2.b')}.`,['q2.b'],['main.a']);
+ set('q2.p',get('q2.q'));S(32,'p = q','p now points at main\'s b.',['q2.p']);
+ set('main.b',6);S(33,'*q = 6','main\'s b becomes 6.',['main.b']);
+ out.push(`3. *x = ${get('main.a')}, *y = ${get('main.b')}, z = ${get('q2.z')}`);
+ S(34,'Print line 3',`*x = main's a = ${get('main.a')}, *y = main's b = 6, z = the copy = ${get('q2.z')} (copies never change).`,[],['main.a','main.b']);
+ set('q2.p',get('q2.x'));S(35,'p = x','p points at main\'s a again.',['q2.p']);
+ const v36=get('q2.b')-get('main.b');set('main.a',v36);
+ S(36,'*p = b − *y',`q2's b = ${get('q2.b')}, *y = main's b = 6. ${get('q2.b')} − 6 = ${v36} goes into main's a.`,['main.a'],['main.b']);
+ const r2=get('main.a')+get('main.b')-4;
+ S(37,'return *x + *y − 4',`${get('main.a')} + ${get('main.b')} − 4 = ${r2}.`,[],['main.a','main.b']);
+ frames.pop();set('main.a',r2);
+ S(12,`a = ${r2}`,`main's a gets the return value ${r2}, overwriting the ${v36} that q2 had just written.`,['main.a']);
+ out.push(`4. a = ${get('main.a')}, b = ${get('main.b')}, c = ${get('main.a')}`);
+ S(13,'Print line 4',`c points at main's a, so *c = ${get('main.a')}. The format string says "c = ", not "*c = ", so the output has no star.`,[],['main.a']);
+ S(14,'return 0','Done.');
+ return st;
+}
+/*END*/
+const KEY=['1. *x = 4, y = 17, *z = 17','2. a = 30, b = 9, *c = 9','3. *x = 18, *y = 6, z = 30','4. a = 14, b = 6, *c = 14'];
+let a0=4,b0=17,steps=[],idx=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+function build(){
+ steps=trace(a0,b0);idx=0;
+ $('code').innerHTML=codeFor(a0,b0).map((l,i)=>`<span><b>${i+1}</b>${esc(l)}</span>`).join('');
+ const cps=[{l:'Start',i:0}];steps.forEach((s,i)=>{if(i&&s.out.length>steps[i-1].out.length)cps.push({l:`Output ${s.out.length}`,i})});cps.push({l:'End',i:steps.length-1});
+ $('jumps').innerHTML=cps.map(c=>`<button data-i="${c.i}">${c.l}</button>`).join('');
+ render()}
+function render(){
+ const s=steps[idx],prev=idx?steps[idx-1].out.length:0,exam=a0===4&&b0===17;
+ $('mem').innerHTML=s.frames.map((f,k)=>`<div class="frame${k===s.frames.length-1?' act':''}"><h4>${f.name}${f.args?`(${esc(f.args)})`:'()'} <small>${k===s.frames.length-1?'running':'waiting'}</small></h4>${f.vars.map(v=>{const ad=`${f.name}.${v.n}`;const cls=[v.ptr&&v.v!=='?'?'ptr':'',v.v==='?'?'u':'',s.w.includes(ad)?'w':s.r.includes(ad)?'r':''].join(' ');const shown=v.v==='?'?'?':v.ptr?`→ ${v.v.split('.')[1]} (${v.v.split('.')[0]})`:v.v;return `<div class="var"><b>${v.ptr?'*':''}${v.n}</b><span class="${cls}">${esc(shown)}</span></div>`}).join('')}</div>`).join('');
+ $('con').innerHTML=s.out.length?s.out.map((l,i)=>`<div class="${i>=prev&&s.out.length>prev?'new':''}">${esc(l)}</div>${exam&&KEY[i]!==l?`<div class="k">The printed key writes "${esc(KEY[i])}". The format string prints "c = ", so the exact output has no "*".</div>`:''}`).join(''):'<div style="color:#8b9099">(nothing printed yet)</div>';
+ [...$('code').children].forEach((el,i)=>el.classList.toggle('on',i+1===s.line));
+ const on=$('code').querySelector('.on');if(on){const c=$('code');c.scrollTop=on.offsetTop-c.clientHeight/2}
+ $('rt').textContent=`Line ${s.line}: ${s.t}`;$('rp').textContent=s.m||'Nothing to compute here.';
+ $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;$('count').textContent=`${idx+1} / ${steps.length}`;
+ for(const b of $('jumps').children)b.classList.toggle('on',+b.dataset.i===idx);
+}
+const go=i=>{idx=Math.max(0,Math.min(steps.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('jumps').onclick=e=>{const i=e.target.dataset.i;if(i!=null)go(+i)};
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+$('own').onsubmit=e=>{e.preventDefault();const a=+$('ia').value,b=+$('ib').value;
+ if(!Number.isInteger(a)||!Number.isInteger(b)||Math.abs(a)>9999||Math.abs(b)>9999){$('err').textContent='Use whole numbers up to 9999.';return}
+ $('err').textContent='';a0=a;b0=b;build();$('mem').scrollIntoView({behavior:'smooth',block:'center'})};
+$('reset').onclick=()=>{a0=4;b0=17;$('err').textContent='';build()};
+build();
+}
+</script>
+</body></html>

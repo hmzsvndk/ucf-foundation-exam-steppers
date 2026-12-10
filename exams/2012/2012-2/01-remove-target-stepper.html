@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>remove_target Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, same family as the intcmp and maxNode steppers.
+   IDEA: the graded exam page beside a linked list on a whiteboard, nodes freed and rewired as calls return.
+   PICTURE: [data|next] boxes, head/rest tags moving, freed nodes dashed red, next fields that change flash red.
+   COLOUR and TYPE: paper white and ink, blue for head, red pen for points/freed/rewired; IBM Plex Sans + Mono.
+   LAYOUT: list band on top, code left and stack/explanation right, controls between; stacks on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf8,#15171b);--paper:light-dark(#ffffff,#1d2026);--ink:light-dark(#1b1b1b,#e9e7e2);
+--mute:light-dark(#62605b,#a3a09a);--line:light-dark(#d9d6cf,#363a42);
+--blue:light-dark(#1f5fbf,#7fb0ff);--bluebg:light-dark(#e6efff,#1d2f4f);
+--red:light-dark(#c8102e,#ff7b8c);--redbg:light-dark(#fde8eb,#4a1d25);
+--hl:light-dark(#fff4c2,#3d3518);--ok:light-dark(#1d6b3a,#7fd69c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:72ch}
+code{font-family:"IBM Plex Mono",ui-monospace,monospace}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+.lists{overflow-x:auto}
+.lrow{display:flex;align-items:center;gap:10px;padding:28px 0 22px}
+.lname{font:600 15px "IBM Plex Mono",monospace;width:70px;flex:none}
+.lname small{display:block;font:13px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.list{display:flex;align-items:center}
+.cell{position:relative;display:flex;align-items:center;flex:none}
+.node{display:grid;grid-template-columns:auto auto;border:2px solid var(--ink);border-radius:6px;font-family:"IBM Plex Mono",monospace;background:var(--paper)}
+.node .d{padding:6px 12px;font-size:20px;font-weight:600;border-right:2px solid var(--ink);text-align:center;min-width:42px}
+.node .n{padding:6px 7px;font-size:13px;color:var(--mute);display:grid;place-items:center;min-width:34px}
+.arrow{width:26px;text-align:center;font-size:18px;color:var(--mute)}
+.arrow.cut{opacity:.2}
+.null{border:2px dashed var(--mute);border-radius:6px;padding:6px 9px;font-family:"IBM Plex Mono",monospace;color:var(--mute);font-size:14px}
+.place{position:absolute;left:0;right:26px;bottom:-21px;text-align:center;font-size:12px;color:var(--mute);white-space:nowrap}
+.tag{position:absolute;left:0;right:26px;top:-23px;text-align:center;font:600 13px "IBM Plex Mono",monospace;color:var(--blue);white-space:nowrap}
+.tag.rest{color:var(--red)}
+.cell.last .tag{right:0}
+.cell.on .node,.cell.on .null{background:var(--bluebg);border-color:var(--blue)}
+.cell.on .node .d{border-color:var(--blue)}
+.cell.freed .node{border-style:dashed;border-color:var(--red);opacity:.55}
+.cell.freed .node .d{text-decoration:line-through;border-right-style:dashed;border-color:var(--red)}
+.cell.freed .place{color:var(--red)}
+.cell.chg .node .n{background:var(--redbg);color:var(--red);font-weight:600}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.count{font-size:14px;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.jumps button{font-weight:400;font-size:14px;border-color:var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.code{font:13.5px/1.45 "IBM Plex Mono",monospace;margin:0;overflow-x:auto}
+.ln{display:flex;justify-content:space-between;gap:10px;padding:2px 8px;border-radius:5px;white-space:pre}
+.ln.on{background:var(--hl);outline:1.5px solid light-dark(#e0c24a,#8a7426)}
+.pts{color:var(--red);font-weight:600;font-size:13px;font-family:"IBM Plex Sans",sans-serif}
+.explain{font-size:17px;margin:0 0 14px;min-height:3.2em}
+.explain b{font-family:"IBM Plex Mono",monospace}
+.ret{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font:14px "IBM Plex Mono",monospace;margin:0 0 14px;min-height:30px}
+.ret .c{border:1.5px solid var(--ink);border-radius:5px;padding:2px 8px;font-weight:600}
+.ret .x{color:var(--mute)}
+.stack{display:flex;flex-direction:column;gap:6px}
+.frame{border:1.5px solid var(--line);border-radius:7px;padding:7px 10px;font:14px "IBM Plex Mono",monospace;display:flex;flex-wrap:wrap;gap:4px 14px;opacity:.6}
+.frame.top{opacity:1;border-color:var(--ink)}
+.frame .p{color:var(--blue);font-weight:600}
+.frame .r{color:var(--red);font-weight:600}
+.empty{color:var(--mute);font-size:14px}
+.result{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--redbg);font-weight:600;display:none}
+.try{margin-top:16px}
+.try form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.try input{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);width:220px}
+.try input.sm{width:90px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.key{font-size:15px;margin-top:10px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summer 2012 Part A Q1: recursive remove_target</h1>
+  <p class="sub">11 pts. Each call looks at one node. If it matches, save <code>rest</code>, free it, and return whatever the rest of the list cleans up to. If it stays, rewire <code>head-&gt;next</code> to the cleaned rest and return <code>head</code>. The exam gives no list, so this one is loaded: <b>3 7 3 3 5 3</b>, target <b>3</b> (match at the front, back-to-back matches, match at the tail).</p>
+
+  <section class="card" aria-label="Linked list">
+    <div class="lists" id="lists"></div>
+  </section>
+
+  <div class="controls">
+    <button id="back">Back</button>
+    <button id="next" class="primary">Next</button>
+    <button id="reset">Restart</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Answer key code (11 pts)</h2>
+      <pre class="code" id="code"></pre>
+    </section>
+    <section class="card">
+      <h2>What happens now</h2>
+      <p class="explain" id="explain"></p>
+      <h2>Value just returned</h2>
+      <div class="ret" id="ret"></div>
+      <h2>Call stack (top = running now)</h2>
+      <div class="stack" id="stack"></div>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
+
+  <section class="card try">
+    <h2>Try your own list</h2>
+    <form id="form">
+      <label>List (head first)<input id="inL" value="3 7 3 3 5 3"></label>
+      <label>Target<input id="inT" class="sm" value="3" inputmode="numeric"></label>
+      <button class="primary" type="submit">Load</button>
+    </form>
+    <p class="note">Up to 10 whole numbers separated by spaces or commas; leave the list empty to see the NULL case. Try 3 3 3 (everything removed) or 1 2 4 (nothing removed).</p>
+    <div class="key" id="key"></div>
+  </section>
+</div>
+
+<script>
+{
+const CODE=[
+ ["struct node * remove_target(",""],
+ ["      struct node *head, int target) {",""],
+ ["    if (head == NULL) return NULL;","2 pts"],
+ ["    if (head->data == target) {","1 pt"],
+ ["        struct node* rest = head->next;","1 pt"],
+ ["        free(head);","1 pt"],
+ ["        return remove_target(rest, target);","2 pts"],
+ ["    }",""],
+ ["    head->next =","3 pts"],
+ ["        remove_target(head->next, target);",""],
+ ["    return head;","1 pt"],
+ ["}",""]];
+const ROW={call:[0,1],base:[2],check:[3],rest:[4],free:[5],ret5:[6],rec:[8,9],ret:[10],end:[]};
+const JUMPS=[["first","First call"],["base","Base case (NULL)"],["match","Target found"],["free","free(head)"],["relink","Rewire next"],["final","Final answer"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+let V=[],T=0,nodes=[],steps=[],cur=0,result=-1;
+
+function build(){
+  nodes=V.map((d,k)=>({d,next:k<V.length-1?k+1:-1,freed:false}));
+  steps=[];const frames=[];
+  const lab=x=>x<0?"NULL":`#${x+1} (${V[x]})`;
+  const snap=(line,text,tag,o={})=>{const top=frames[frames.length-1];
+    steps.push({line,text,tag:tag||"",cur:top?top.i:-2,rest:top&&top.rest!=null?top.rest:null,chg:o.chg??null,ret:o.ret,
+      nodes:nodes.map(n=>({...n})),frames:frames.map(f=>({...f}))})};
+  function call(i){
+    const f={i,rest:null,st:"running"};
+    if(frames.length)frames[frames.length-1].st="waiting";
+    frames.push(f);
+    snap("call",frames.length===1?`First call: <b>remove_target(head, ${T})</b>. head = ${lab(i)}.`:`New call one node further: <b>head = ${lab(i)}</b>. The caller waits for its answer.`,frames.length===1?"first":"");
+    if(i<0){snap("base",`<b>head == NULL</b>: we reached the end of the list. <b>return NULL</b>. This base case stops the recursion.`,"base",{ret:-1});frames.pop();return -1}
+    if(V[i]===T){
+      snap("check",`head-&gt;data (${V[i]}) == target (${T}): <b>this node must be removed</b>.`,"match");
+      f.rest=nodes[i].next;
+      snap("rest",`<b>rest = head-&gt;next</b> = ${lab(f.rest)}. Save it <i>before</i> freeing: after free(head), reading head-&gt;next is undefined behaviour.`);
+      nodes[i].freed=true;
+      snap("free",`<b>free(head)</b>: node #${i+1} goes back to the heap. We still have the rest of the list through <b>rest</b>.`,"free");
+      snap("ret5",`<b>remove_target(rest, ${T})</b>: clean up everything after the freed node. Whatever it returns is this call's answer too.`);
+      f.st="waiting";
+      const r=call(f.rest);f.st="running";
+      snap("ret5",`Back at freed #${i+1}: the rest came back as ${lab(r)}. <b>Return it straight up</b>, so the caller links past #${i+1}.`,"",{ret:r});
+      frames.pop();return r;
+    }
+    snap("check",`head-&gt;data (${V[i]}) != target (${T}): <b>keep this node</b>. Skip the if-block.`);
+    snap("rec",`<b>remove_target(head-&gt;next, ${T})</b>: clean the list after #${i+1}, starting at ${lab(nodes[i].next)}.`);
+    f.st="waiting";
+    const old=nodes[i].next,r=call(old);f.st="running";
+    nodes[i].next=r;
+    if(old!==r)snap("rec",`Back at #${i+1}: the cleaned rest starts at ${lab(r)}. <b>head-&gt;next = ${lab(r)}</b>. Rewired: it used to point to ${lab(old)}, which was freed.`,"relink",{chg:i,ret:r});
+    else snap("rec",`Back at #${i+1}: the cleaned rest starts at ${lab(r)}. <b>head-&gt;next = ${lab(r)}</b>, same as before (nothing right after it was removed). Still must assign it.`,"",{chg:i,ret:r});
+    snap("ret",`<b>return head</b>: #${i+1} stays, and the list hanging off it is clean.`,"",{ret:i});
+    frames.pop();return i;
+  }
+  result=call(V.length?0:-1);
+  const chain=[];for(let x=result;x>=0;x=nodes[x].next)chain.push(nodes[x].d);
+  snap("end",`Done. remove_target returns ${result<0?"<b>NULL</b>: every node was a target (or the list was empty)":`<b>#${result+1}</b> as the new head`}. Final list: <b>${chain.length?chain.join(" → ")+" → NULL":"NULL"}</b>.`,"final",{ret:result});
+  const exp=V.filter(x=>x!==T),allFreed=V.every((x,k)=>x!==T||nodes[k].freed),good=exp.join()===chain.join()&&allFreed;
+  $("key").innerHTML=`Delete every ${esc(T)} by hand: <b>${exp.length?esc(exp.join(" → ")):"empty"}</b>. Trace result: <b>${chain.length?esc(chain.join(" → ")):"empty"}</b>. ${V.filter(x=>x===T).length} node(s) freed. `+(good?`<span class="ok">Matches.</span>`:`<span class="bad">Mismatch.</span>`);
+  cur=0;render();
+}
+
+function render(){
+  const s=steps[cur],N=s.nodes;
+  const cells=N.map((n,k)=>{
+    const tag=k===s.cur?`<span class="tag">head</span>`:k===s.rest?`<span class="tag rest">rest</span>`:"";
+    const nx=n.freed?"—":n.next<0?"/":"#"+(n.next+1);
+    const cut=n.freed||n.next!==k+1&&!(k===N.length-1&&n.next<0);
+    return `<div class="cell${k===s.cur?" on":""}${n.freed?" freed":""}${k===s.chg?" chg":""}">${tag}<div class="node"><span class="d">${esc(n.d)}</span><span class="n">${nx}</span></div><span class="arrow${cut?" cut":""}" aria-hidden="true">→</span><span class="place">${n.freed?"freed":"#"+(k+1)}</span></div>`}).join("");
+  const nul=`<div class="cell last${s.cur===-1?" on":""}">${s.cur===-1?`<span class="tag">head</span>`:s.rest===-1?`<span class="tag rest">rest</span>`:""}<span class="null">NULL</span></div>`;
+  $("lists").innerHTML=`<div class="lrow"><div class="lname">list<small>target ${esc(T)}</small></div><div class="list">${cells}${nul}</div></div>`;
+  const on=ROW[s.line];
+  $("code").innerHTML=CODE.map((r,k)=>`<div class="ln${on.includes(k)?" on":""}"><span>${esc(r[0])}</span><span class="pts">${r[1]}</span></div>`).join("");
+  $("explain").innerHTML=s.text;
+  if(s.ret===undefined)$("ret").innerHTML=`<span class="x">Nothing returned on this step.</span>`;
+  else{const c=[];for(let x=s.ret;x>=0;x=N[x].next)c.push(`<span class="c">${esc(N[x].d)}</span>`);c.push(`<span class="x">NULL</span>`);
+    $("ret").innerHTML=c.join(`<span class="x">→</span>`)}
+  $("stack").innerHTML=s.frames.length?s.frames.slice().reverse().map((f,k)=>`<div class="frame${k===0?" top":""}"><span class="p">head=${f.i<0?"NULL":"#"+(f.i+1)+" ("+esc(V[f.i])+")"}</span>${f.rest!=null?`<span class="r">rest=${f.rest<0?"NULL":"#"+(f.rest+1)}</span>`:""}<span>${f.st}</span></div>`).join(""):`<div class="empty">Stack is empty. Every call has returned.</div>`;
+  const r=$("result");
+  if(cur===steps.length-1){const c=[];for(let x=result;x>=0;x=N[x].next)c.push(N[x].d);r.style.display="block";r.textContent=`Answer: ${c.length?c.join(" → ")+" → NULL":"NULL (empty list)"}`}else r.style.display="none";
+  $("count").textContent=`Step ${cur+1} of ${steps.length}`;
+  $("back").disabled=cur===0;$("next").disabled=cur===steps.length-1;
+  $("jumps").innerHTML=JUMPS.map(([t,l])=>`<button data-t="${t}"${steps.some(x=>x.tag===t)?"":" disabled"}>${l}</button>`).join("");
+}
+function go(k){cur=Math.max(0,Math.min(steps.length-1,k));render()}
+$("next").onclick=()=>go(cur+1);$("back").onclick=()=>go(cur-1);$("reset").onclick=()=>go(0);
+$("jumps").onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.t;
+  let k=steps.findIndex((x,j)=>j>cur&&x.tag===t);if(k<0)k=steps.findIndex(x=>x.tag===t);if(k>=0)go(k)};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+$("form").onsubmit=e=>{e.preventDefault();
+  const raw=$("inL").value.trim(),t=$("inT").value.trim();
+  const toks=raw?raw.split(/[\s,]+/).filter(Boolean):[];
+  if(toks.length>10||!toks.every(x=>/^-?\d{1,6}$/.test(x))||!/^-?\d{1,6}$/.test(t)){
+    $("key").innerHTML=`<span class="bad">Use up to 10 whole numbers for the list and one whole number for the target.</span>`;return}
+  V=toks.map(Number);T=Number(t);build()};
+V=[3,7,3,3,5,3];T=3;build();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>f1 Pointer Stepper</title>
+<meta name="claude:search" content="An interactive step-through tracer for a C exam question where a function changes an array and a value through a pointer. Press Next and Back to run the program one line at a time and watch main's variables, the array cells and the function's local copies change, with the rule for each line explained. The output is drawn as exam answer boxes, and you can enter your own starting values.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm, exam-prep — one line at a time
+   IDEA: an engineering datasheet of memory: every variable is a labelled cell
+   PICTURE: the live memory board (main frame, array, f1 frame) beside the code
+   COLOUR and TYPE: cobalt strip, white, ink, pale blue zones; Space Grotesk + Inter + JetBrains Mono
+   LAYOUT: code | memory board, then explanation + controls, then exam answer boxes, then your own values */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--mut:light-dark(#5a6070,#98a0b8);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#2a3352);--co:#1240e0;--coT:light-dark(#1240e0,#7d9bff);--hot:light-dark(#ffe58a,#6b5410);--rd:light-dark(#c0262d,#ff7a7f);--ok:light-dark(#0b7a3b,#5fd894)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coT);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:18px 0}
+.strip h1{font-size:clamp(26px,4vw,40px)}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+</style>
+<header class="strip"><div class="wrap"><h1>FE Q1 — tracing f1 through pointers</h1><p>Step one line at a time. Yellow = changed this step. Blue outline = what <span class="mono">*b</span> points at.</p></div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;padding:18px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:10px 0;font-size:13.5px;line-height:1.6;overflow-x:auto}
+.code div{padding:0 12px;white-space:pre}
+.code .cur{background:var(--hot);font-weight:600}
+.board{display:flex;flex-direction:column;gap:12px}
+.frame{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.frame h2{font-size:15px;margin-bottom:8px;color:var(--coT)}
+.frame.fn{background:var(--zone)}.frame.gone{opacity:.35}
+.cells{display:flex;flex-wrap:wrap;gap:6px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.cell small{font-size:13px;color:var(--mut)}
+.box{min-width:48px;height:44px;display:grid;place-items:center;border:2px solid var(--line);border-radius:6px;font:600 17px "JetBrains Mono",monospace;padding:0 6px;transition:background .25s}
+.box.hot{background:var(--hot)}
+.box.tgt{border-color:var(--coT);box-shadow:0 0 0 2px var(--coT)}
+.box.oob{border-style:dashed;border-color:var(--rd);color:var(--rd)}
+.ptr{font:600 14px "JetBrains Mono",monospace;color:var(--coT)}
+</style>
+<main class="wrap">
+<section class="main">
+  <div class="code mono" id="code" aria-label="Program"></div>
+  <div class="board" id="board"></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .nav{background:var(--co);color:#fff;border-color:var(--co);font-weight:600;min-width:96px}
+.ctl .nav:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jumps button{font-size:14px}
+.jumps button.on{border-color:var(--coT);color:var(--coT);font-weight:600}
+.why{margin-top:14px;border-left:4px solid var(--co);padding:4px 0 4px 14px}
+.why h2{font-size:22px;margin-bottom:6px}
+.why p{margin:0;max-width:70ch}
+.warn{margin-top:8px;color:var(--rd);font-size:15px;max-width:70ch}
+</style>
+<section>
+  <div class="ctl">
+    <button class="nav" id="back">◀ Back</button>
+    <button class="nav" id="next">Next ▶</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="why"><h2 id="wt"></h2><p id="wr"></p><div class="warn" id="ww"></div></div>
+</section>
+
+<style>
+.out{margin:22px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:760px){.out{grid-template-columns:minmax(0,1fr)}}
+.sheet{border-collapse:collapse;width:100%;max-width:380px}
+.sheet td{border:1.5px solid var(--ink);height:38px;text-align:center;font:600 16px "JetBrains Mono",monospace;width:14.28%}
+.sheet td.wide{text-align:center;letter-spacing:.02em}
+.raw{background:var(--zone);border-radius:8px;padding:10px 12px;font-size:14px;white-space:pre;overflow-x:auto;min-height:60px}
+.key{margin-top:8px;font-weight:600}
+.key.ok{color:var(--ok)}.key.no{color:var(--rd)}
+h3{font:600 17px "Space Grotesk",sans-serif;margin:0 0 8px}
+</style>
+<section class="out">
+  <div><h3>Output (exam answer boxes)</h3><table class="sheet" id="sheet"></table><div class="key" id="key"></div></div>
+  <div><h3>Exact text printed (␣ = space)</h3><div class="raw mono" id="raw"></div></div>
+</section>
+
+<style>
+.own{margin:28px 0 40px;background:var(--zone);border-radius:10px;padding:16px}
+.own p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.fields input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",monospace}
+.fields .arr{grid-column:1/-1}
+.own .ctl{margin-top:12px}
+#err{color:var(--rd);font-size:14px}
+</style>
+<section class="own">
+  <h3>Try your own values</h3>
+  <p>Same program, different starting numbers. Change them, press Run, then step through.</p>
+  <form id="f" class="fields">
+    <label class="arr">int a[] = (7 numbers)<input id="iA" value="8,4,6,2,8,7,9" inputmode="numeric"></label>
+    <label>Call 1: c =<input id="iC1" value="6" inputmode="numeric"></label>
+    <label>Call 1: b =<input id="iB1" value="3" inputmode="numeric"></label>
+    <label>Call 2: b =<input id="iB2" value="5" inputmode="numeric"></label>
+    <label>Call 2: c =<input id="iC2" value="4" inputmode="numeric"></label>
+  </form>
+  <div class="ctl"><button class="nav" id="run" form="f" type="submit">Run</button><button id="reset" type="button">Exam values</button><span id="err"></span></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={a:[8,4,6,2,8,7,9],c1:6,b1:3,b2:5,c2:4};
+const KEY=[[16,3,6],[8,4,6,3,8,7,8],[19,5,4],[8,4,6,3,7,7,8]];
+let cfg=DEF,steps=[],k=0,marks=[];
+
+const codeOf=g=>['#include<stdio.h>','int f1(int a[], int *b, int c, int d)','{','    a[*b] = c;','    a[d] = 3;','    c = *b;','    *b = *b/2 + d;','    d = d + 1;','    return *b + c + d;','}','','int main()','{','    int a[]= {'+g.a.join(',')+'};','    int b, c, z, i;','','    c = '+g.c1+';','    b = '+g.b1+';','    z = f1(a, &c, a[4], b);','    printf("%d : %d : %d \\n", z, b, c);','    for (i = 0; i < 7; i++)','        printf("%d ", a[i]);','    printf("\\n");','','    b = '+g.b2+';','    c = '+g.c2+';','    z= f1(a, &a[4], c, a[3]);','    printf("%d : %d : %d \\n", z, b, c);','    for (i = 0; i < 7; i++)','        printf("%d ", a[i]);','    printf("\\n");','}'];
+
+function sim(g){
+  const S={a:g.a.slice(),oob:{},m:{b:'?',c:'?',z:'?',i:'?'},f:null,out:[]};
+  const L=[],M=[];
+  const push=(line,t,r,hot,w)=>L.push({line,t,r,w:w||'',hot:hot||[],s:JSON.parse(JSON.stringify(S))});
+  const inA=i=>i>=0&&i<7;
+  const getA=i=>inA(i)?S.a[i]:(S.oob[i]??'?');
+  const setA=i=>v=>{if(inA(i))S.a[i]=v;else S.oob[i]=v};
+  const ptrName=()=>S.f.p.t==='m'?"main's c":'a['+S.f.p.i+']';
+  const ptrKey=()=>S.f.p.t==='m'?'m-c':'a'+S.f.p.i;
+  const deref=()=>S.f.p.t==='m'?S.m.c:getA(S.f.p.i);
+  const setDeref=v=>{if(S.f.p.t==='m')S.m.c=v;else setA(S.f.p.i)(v)};
+  const oobMsg=i=>inA(i)?'':'a['+i+'] is outside a[0..6]. In C that is undefined behavior; the answer key assumes it changes nothing you print, so it is drawn as a dashed cell and ignored.';
+
+  function call(n,line,ptr,cv,dv,why){
+    S.f={p:ptr,c:cv,d:dv,n};
+    M.push(['Call '+n,L.length]);
+    push(line,'Call '+n+': f1 starts',why,['f-b','f-c','f-d']);
+    let i=deref(),v=S.f.c;setA(i)(v);
+    push(3,'a[*b] = c  →  a['+i+'] = '+v,'*b is '+ptrName()+' = '+i+', so the index is '+i+'. c is f1\'s copy = '+v+'. Writing into a[] changes main\'s array.',['a'+i],oobMsg(i));
+    i=S.f.d;setA(i)(3);
+    push(4,'a[d] = 3  →  a['+i+'] = 3','d is f1\'s copy = '+i+'. Again this writes into main\'s real array.',['a'+i],oobMsg(i));
+    S.f.c=deref();
+    push(5,'c = *b  →  c = '+S.f.c,'Read the value b points at ('+ptrName()+' = '+S.f.c+'). This only changes f1\'s local c, not main\'s.',['f-c']);
+    const o=deref(),nv=Math.trunc(o/2)+S.f.d;setDeref(nv);
+    push(6,'*b = *b/2 + d  →  '+o+'/2 + '+S.f.d+' = '+nv,'Integer division drops the remainder ('+o+'/2 = '+Math.trunc(o/2)+'). Writing through *b changes '+ptrName()+' for real.',[ptrKey()]);
+    S.f.d=S.f.d+1;
+    push(7,'d = d + 1  →  d = '+S.f.d,'Local copy only. main never sees this.',['f-d']);
+    const r=deref()+S.f.c+S.f.d;
+    push(8,'return *b + c + d  →  '+deref()+' + '+S.f.c+' + '+S.f.d+' = '+r,'*b is '+ptrName()+' (the new value), c and d are f1\'s locals.',[ptrKey(),'f-c','f-d']);
+    S.f=null;S.m.z=r;
+    push(line,'Back in main: z = '+r,'f1\'s c and d are gone. Only changes made through a[] and *b survive.',['m-z']);
+    S.out.push([S.m.z,S.m.b,S.m.c]);
+    M.push(['Output '+n,L.length]);
+    push(line+1,'printf → '+S.m.z+' : '+S.m.b+' : '+S.m.c,'Print z, b, c from main. b was never passed by address, so it can\'t change. c changed only if f1 pointed at it.',['m-z','m-b','m-c']);
+    S.out.push(S.a.slice());S.m.i=7;
+    push(line+2,'Print the array','Loop prints a[0]..a[6] with a space after each, then a newline.',['m-i']);
+  }
+  M.push(['Start',0]);
+  push(13,'Set up main','a[] has 7 cells (index 0–6). b, c, z, i hold garbage until assigned.',[]);
+  S.m.c=g.c1;push(16,'c = '+g.c1,'Plain assignment in main.',['m-c']);
+  S.m.b=g.b1;push(17,'b = '+g.b1,'Plain assignment in main.',['m-b']);
+  call(1,18,{t:'m'},S.a[4],S.m.b,'a is passed as a pointer, so f1 edits main\'s array. f1\'s b = &c points at main\'s c. f1\'s c = a[4] = '+S.a[4]+' and d = b = '+S.m.b+' are copies.');
+  S.m.b=g.b2;push(24,'b = '+g.b2,'Plain assignment in main.',['m-b']);
+  S.m.c=g.c2;push(25,'c = '+g.c2,'Plain assignment in main.',['m-c']);
+  call(2,26,{t:'a',i:4},S.m.c,S.a[3],'This time f1\'s b = &a[4], so *b is a[4] = '+S.a[4]+'. f1\'s c = main\'s c = '+S.m.c+' and d = a[3] = '+S.a[3]+' (a[3] was set by call 1) are copies. main\'s c is not reachable now.');
+  L.at(-1).end=true;
+  return[L,M];
+}
+
+const cell=(lab,v,cls)=>'<div class="cell"><div class="box '+cls+'">'+v+'</div><small class="mono">'+lab+'</small></div>';
+function draw(){
+  const st=steps[k],S=st.s,h=new Set(st.hot);
+  const tg=S.f?(S.f.p.t==='m'?'m-c':'a'+S.f.p.i):'';
+  const c=(key,lab,v,x)=>cell(lab,v,(h.has(key)?'hot ':'')+(tg===key?'tgt ':'')+(x||''));
+  $('code').innerHTML=codeOf(cfg).map((t,i)=>'<div'+(i===st.line?' class="cur"':'')+'>'+(t.replace(/&/g,'&amp;').replace(/</g,'&lt;')||' ')+'</div>').join('');
+  const oob=Object.keys(S.oob).map(Number).sort((x,y)=>x-y).map(i=>c('a'+i,'a['+i+']',S.oob[i],'oob')).join('');
+  $('board').innerHTML=
+   '<div class="frame"><h2>main</h2><div class="cells">'+['b','c','z','i'].map(n=>c('m-'+n,n,S.m[n])).join('')+'</div></div>'+
+   '<div class="frame"><h2>a[] (main\'s array)</h2><div class="cells">'+S.a.map((v,i)=>c('a'+i,'a['+i+']',v)).join('')+oob+'</div></div>'+
+   (S.f?'<div class="frame fn"><h2>f1 — call '+S.f.n+' (local copies)</h2><div class="cells">'+
+     cell('b',S.f.p.t==='m'?'&amp;c':'&amp;a[4]',h.has('f-b')?'hot':'')+
+     c('f-c','c',S.f.c)+c('f-d','d',S.f.d)+'</div><p class="ptr">b → '+(S.f.p.t==='m'?"main's c":'a[4]')+'</p></div>'
+     :'<div class="frame fn gone"><h2>f1 — not running</h2></div>');
+  $('wt').textContent=st.t;$('wr').textContent=st.r;$('ww').textContent=st.w;
+  $('count').textContent='Step '+(k+1)+' / '+steps.length;
+  $('back').disabled=k===0;$('next').disabled=k===steps.length-1;
+  $('sheet').innerHTML=S.out.map((r,i)=>i%2===0?'<tr><td colspan="7" class="wide">'+r.join('&nbsp;&nbsp;&nbsp;&nbsp;')+'</td></tr>':'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="7" style="color:var(--mut);font-weight:400">nothing printed yet</td></tr>';
+  $('raw').textContent=S.out.map((r,i)=>i%2===0?r.join(' : ')+'␣':r.join('␣')+'␣').join('\n');
+  const def=JSON.stringify(cfg)===JSON.stringify(DEF),kEl=$('key');
+  if(st.end&&def){const ok=JSON.stringify(S.out)===JSON.stringify(KEY);kEl.className='key '+(ok?'ok':'no');kEl.textContent=ok?'✓ Matches the answer key':'✗ Differs from the answer key'}
+  else{kEl.className='key';kEl.textContent=''}
+  const cur=marks.filter(m=>m[1]<=k).at(-1);
+  $('jumps').innerHTML=marks.map((m,i)=>'<button type="button" data-j="'+m[1]+'"'+(m===cur?' class="on"':'')+'>'+m[0]+'</button>').join('')+'<button type="button" data-j="'+(steps.length-1)+'">End</button>';
+}
+function load(g){cfg=g;[steps,marks]=sim(g);k=0;draw()}
+$('next').onclick=()=>{if(k<steps.length-1){k++;draw()}};
+$('back').onclick=()=>{if(k>0){k--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.j;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+const int=v=>/^-?\d+$/.test(v.trim())?+v:NaN;
+$('f').onsubmit=e=>{e.preventDefault();
+  const a=$('iA').value.split(/[\s,]+/).filter(Boolean).map(int);
+  const g={a,c1:int($('iC1').value),b1:int($('iB1').value),b2:int($('iB2').value),c2:int($('iC2').value)};
+  if(a.length!==7||a.some(isNaN)||[g.c1,g.b1,g.b2,g.c2].some(isNaN)){$('err').textContent='Enter exactly 7 whole numbers for a[] and whole numbers for b and c.';return}
+  $('err').textContent='';load(g);window.scrollTo({top:0,behavior:'smooth'})};
+$('reset').onclick=()=>{$('iA').value='8,4,6,2,8,7,9';$('iC1').value=6;$('iB1').value=3;$('iB2').value=5;$('iC2').value=4;$('err').textContent='';load(DEF)};
+load(DEF);
+}
+</script>
+</body>
+</html>

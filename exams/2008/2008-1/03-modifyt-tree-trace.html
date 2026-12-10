@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>modifyT Tree Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the exam's tree drawing, re-inked node by node with the grader's red pen
+   PICTURE: the binary tree as circles; changed values in red with the old value struck out
+   COLOUR and TYPE: white ruled paper, blue-black ink, red pen accent; Atkinson UI, mono code
+   LAYOUT: one narrow column: tree, call stack + code, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--hi:light-dark(#fff4d6,#2c2716);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:12px;box-shadow:0 8px 24px -16px #0004}
+.fig{position:relative;height:300px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;margin-top:12px}
+.box{background:var(--paper);border-radius:12px;padding:10px 12px}
+.box h3{margin:0 0 6px;font-size:13px;color:var(--mute)}
+.stack div{font:14px/1.5 "JetBrains Mono",monospace;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow-x:auto}
+.stack div:last-child{background:var(--hi);font-weight:600}
+pre{margin:0;font:12.5px/1.5 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 4px;border-radius:4px;opacity:.45}
+pre span.on{opacity:1;background:var(--hi)}pre span.t{opacity:1}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.card code,.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}
+ol.calls{margin:6px 0;padding-left:22px}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red)}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0}
+.grid .wide{grid-column:1/-1}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+table{border-collapse:collapse;font-size:14px;width:100%}
+td,th{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left}
+.err{color:var(--red);font-size:14px}
+@media(max-width:600px){.split{grid-template-columns:minmax(0,1fr)}.fig{height:240px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Redraw the tree after modifyT</h1>
+  <p class="sub">FE Summer 2008 · Part A · Q3 (9 pts). 1 pt per changed node + 1 pt for the whole tree. Call: <span class="mono" id="callLbl"></span></p>
+
+  <div class="paper"><div class="fig" id="fig"><svg id="svg" role="img" aria-label="binary tree"></svg></div></div>
+
+  <div class="split">
+    <div class="box"><h3>Call stack (top = running now)</h3><div class="stack" id="stack"></div></div>
+    <div class="box"><h3>Code: active branch lit</h3><pre id="code"></pre></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details>
+    <summary>Branch cheat-sheet (the whole question in 3 rows)</summary>
+    <table>
+      <tr><th>Test</th><th>Change</th><th>1st call</th><th>2nd call</th></tr>
+      <tr><td>% 3 == 0</td><td>+= key</td><td>left (k+2, n−k)</td><td>right (k−3, n+k)</td></tr>
+      <tr><td>% 5 == 0</td><td>−= key</td><td><b>right</b> (k−4, n)</td><td>left (k, n+5)</td></tr>
+      <tr><td>else</td><td>= num</td><td><b>right</b> (k−2, n+10)</td><td>left (k+5, n−7)</td></tr>
+    </table>
+    <p class="sub" style="margin-top:8px">Trap: branches 2 and 3 go <b>right first</b>. Test %3 before %5 (15, 30, 45… take the %3 branch).</p>
+  </details>
+
+  <details>
+    <summary>Try your own version</summary>
+    <div class="grid">
+      <label class="wide">Tree values, inserted into a BST in this order<input id="vals" type="text"></label>
+      <label>Initial key<input id="key" type="number" step="1"></label>
+      <label>Initial num<input id="num" type="number" step="1"></label>
+    </div>
+    <p class="err" id="err"></p>
+    <button id="reset">Reset to exam question</button>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={vals:'55 27 60 17 38 91 21 72',key:7,num:65};
+const CODE=[
+ ['t','if (node_ptr != NULL) {'],
+ ['t','  if (node_ptr->data % 3 == 0) {'],
+ ['c3','    node_ptr->data += key;'],
+ ['c3','    modifyT(node_ptr->left, key + 2, num - key);'],
+ ['c3','    modifyT(node_ptr->right, key - 3, num + key);'],
+ ['t','  } else if (node_ptr->data % 5 == 0) {'],
+ ['c5','    node_ptr->data -= key;'],
+ ['c5','    modifyT(node_ptr->right, key - 4, num);'],
+ ['c5','    modifyT(node_ptr->left, key, num + 5);'],
+ ['t','  } else {'],
+ ['ce','    node_ptr->data = num;'],
+ ['ce','    modifyT(node_ptr->right, key - 2, num + 10);'],
+ ['ce','    modifyT(node_ptr->left, key + 5, num - 7);'],
+ ['t','  }'],['t','}']];
+let T=null,steps=[],cur=0;
+
+function build(list){let root=null,id=0;const nodes=[];
+  for(const v of list){const n={id:id++,v,old:v,l:null,r:null,d:0};nodes.push(n);
+    if(!root){root=n;continue}let p=root,d=1;
+    for(;;){if(v<p.v){if(!p.l){p.l=n;break}p=p.l}else{if(!p.r){p.r=n;break}p=p.r}d++}n.d=d}
+  let i=0;const io=n=>{if(!n)return;io(n.l);n.x=i++;io(n.r)};io(root);
+  return {root,nodes,count:i,depth:Math.max(0,...nodes.map(n=>n.d))};}
+
+function trace(root,key,num){
+  const out=[],stack=[],vals=new Map();
+  const snap=()=>new Map(vals);
+  const go=(n,k,m,from)=>{if(!n)return;
+    const fr={id:n.id,k,m,old:n.v};stack.push(fr);
+    const v=n.v;let br,calls,nv,test;
+    if(v%3===0){br='c3';nv=v+k;test=[`${v} % 3 = 0 ✓`];calls=[['left',n.l,k+2,m-k,'key + 2','num − key'],['right',n.r,k-3,m+k,'key − 3','num + key']];}
+    else if(v%5===0){br='c5';nv=v-k;test=[`${v} % 3 = ${v%3} ✗`,`${v} % 5 = 0 ✓`];calls=[['right',n.r,k-4,m,'key − 4','num'],['left',n.l,k,m+5,'key','num + 5']];}
+    else{br='ce';nv=m;test=[`${v} % 3 = ${v%3} ✗`,`${v} % 5 = ${v%5} ✗`,'→ else'];calls=[['right',n.r,k-2,m+10,'key − 2','num + 10'],['left',n.l,k+5,m-7,'key + 5','num − 7']];}
+    n.v=nv;vals.set(n.id,nv);
+    out.push({node:n,k,m,v,nv,br,test,calls,from,stack:stack.map(f=>({...f})),vals:snap()});
+    calls.forEach(([dir,c,kk,mm],i)=>go(c,kk,mm,{parent:v,dir,ord:i}));
+    stack.pop();};
+  go(root,key,num,null);return out;}
+
+function setup(){
+  const list=$('vals').value.trim().split(/[\s,]+/).map(Number);
+  const key=parseInt($('key').value,10),num=parseInt($('num').value,10);
+  if(!list.length||list.some(x=>!Number.isInteger(x))||list.length>15||!Number.isInteger(key)||!Number.isInteger(num)){
+    $('err').textContent='Use up to 15 whole numbers, and whole numbers for key and num.';return}
+  if(new Set(list).size!==list.length){$('err').textContent='Values must be distinct.';return}
+  $('err').textContent='';
+  T=build(list);steps=trace(T.root,key,num);T.nodes.forEach(n=>n.v=n.old);cur=0;
+  $('callLbl').textContent=`modifyT(root, ${key}, ${num})`;render();}
+
+function draw(){
+  const s=$('svg'),W=s.clientWidth||600,H=s.clientHeight||300,st=steps[Math.min(cur,steps.length-1)],fin=cur>=steps.length;
+  const R=Math.max(15,Math.min(21,W/(T.count*2.6))),px=n=>R+6+(n.x+.5)*(W-2*R-12)/T.count,py=n=>R+10+n.d*((H-2*R-24)/Math.max(1,T.depth));
+  const vals=fin?steps[steps.length-1].vals:st.vals;let e='',c='';
+  for(const n of T.nodes)for(const k of[n.l,n.r])if(k)e+=`<line x1="${px(n)}" y1="${py(n)}" x2="${px(k)}" y2="${py(k)}" stroke="var(--ink)" stroke-width="1.4"/>`;
+  for(const n of T.nodes){const ch=vals.has(n.id),on=!fin&&st.node.id===n.id,x=px(n),y=py(n);
+    c+=`<circle cx="${x}" cy="${y}" r="${R}" fill="${on?'var(--hi)':'var(--paper)'}" stroke="${ch?'var(--red)':'var(--ink)'}" stroke-width="${on?3:1.6}"/>`;
+    c+=`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="${R*.78}" font-weight="700" fill="${ch?'var(--red)':'var(--ink)'}" font-family="Atkinson Hyperlegible">${ch?vals.get(n.id):n.old}</text>`;
+    if(ch&&vals.get(n.id)!==n.old)c+=`<text x="${x+R+3}" y="${y-R+6}" font-size="11" fill="var(--mute)" text-decoration="line-through" font-family="Atkinson Hyperlegible">${n.old}</text>`;}
+  if(T.root)c+=`<text x="${px(T.root)-R-8}" y="${py(T.root)+4}" text-anchor="end" font-size="12" fill="var(--mute)" font-family="JetBrains Mono">root →</text>`;
+  s.innerHTML=e+c;}
+
+function render(){
+  const fin=cur>=steps.length,st=steps[Math.min(cur,steps.length-1)];
+  draw();
+  $('stack').innerHTML=fin?'<div>(all calls returned)</div>':st.stack.map(f=>`<div>modifyT(${f.old}, ${f.k}, ${f.m})</div>`).join('');
+  $('code').innerHTML=CODE.map(([t,l])=>`<span class="${t==='t'?'t':''}${!fin&&t===st.br?' on':''}">${l.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>`).join('');
+  if(fin){$('rule').innerHTML=`<h2>Final tree: draw it with the same shape</h2><p>Every node was visited exactly once, so all ${steps.length} nodes get rewritten (${steps.length} pts) and the shape never changes (+1 pt if all correct).</p><p class="mono">${T.nodes.slice().sort((a,b)=>a.d-b.d||a.x-b.x).map(n=>`${n.old}→<span class="r">${steps[steps.length-1].vals.get(n.id)}</span>`).join(' · ')}</p>`;}
+  else{const f=st.from,c=st.calls;
+    $('rule').innerHTML=`<h2>Visit ${st.v} with key = ${st.k}, num = ${st.m}</h2>
+    <p>${f?`Reached as the <b>${f.ord?'2nd':'1st'}</b> call from ${f.parent}: its <b>${f.dir}</b> child.`:'First call, at the root.'}</p>
+    <p class="mono">${st.test.join(' &nbsp; ')}</p>
+    <p>Change: <span class="mono">${st.br==='c3'?`${st.v} + ${st.k}`:st.br==='c5'?`${st.v} − ${st.k}`:`data = num`}</span> = <span class="r">${st.nv}</span> &nbsp;(1 pt)</p>
+    <p>Next calls, in this order:</p><ol class="calls">${c.map(([dir,n,k,m,ks,ms])=>`<li><b>${dir}</b>: ${n?`${n.old} with key = ${ks} = ${k}, num = ${ms} = ${m}`:'NULL → returns at once'}</li>`).join('')}</ol>`;}
+  $('back').disabled=cur===0;$('next').disabled=fin;
+  $('cnt').textContent=fin?`Final (${steps.length+1} of ${steps.length+1})`:`Visit ${cur+1} of ${steps.length}`;
+  $('jumps').innerHTML=steps.map((s,i)=>`<button data-i="${i}" class="${i===cur?'on':''}">${s.v}→${s.nv}</button>`).join('')+`<button data-i="${steps.length}" class="${fin?'on':''}">Final tree</button>`;}
+
+const go=d=>{cur=Math.max(0,Math.min(steps.length,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+for(const id of['vals','key','num'])$(id).addEventListener('input',setup);
+$('reset').onclick=()=>{$('vals').value=DEF.vals;$('key').value=DEF.key;$('num').value=DEF.num;setup()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+const ro=new ResizeObserver(()=>{if(T)draw()});ro.observe($('fig'));
+$('vals').value=DEF.vals;$('key').value=DEF.key;$('num').value=DEF.num;setup();
+}
+</script>
+</body>
+</html>

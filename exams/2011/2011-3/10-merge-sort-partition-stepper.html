@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Sort &amp; Partition Stepper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the exam's answer table filling in row by row, beside the indented split-tree that says which merge comes next
+   PICTURE: (a) indented split-tree with post-order merge numbers + the exam table; (b) array cells with pivot/low/high markers + the swap table
+   COLOUR and TYPE: land #fbfbf2, sea panel, magenta current range/pointers, green merged/settled, brown swaps; Overpass + Overpass Mono
+   LAYOUT: tabs, then picture (tree | table, stacked on phones), controls + rule, then try your own */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c);--ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:72ch}
+.tabs{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.map{background:var(--sea);border-radius:14px;padding:14px;margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
+.map.one{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){.map{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--node);border-radius:10px;padding:12px;overflow-x:auto}
+.ptitle{font-weight:600;font-size:14px;color:var(--mute);margin-bottom:6px}
+.tree{font:14px/1.5 'Overpass Mono',monospace}
+.tn{display:flex;align-items:baseline;gap:8px;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.tn .rg{color:var(--mute);font-size:12px;min-width:4.2em}
+.tn .vals{letter-spacing:.02em}
+.tn .num{margin-left:auto;font:700 12px Overpass,sans-serif;border-radius:999px;padding:0 8px;border:1.5px solid var(--line);color:var(--mute)}
+.tn.done .num{background:var(--ok);border-color:var(--ok);color:#fff}
+.tn.done .vals{color:var(--ok);font-weight:600}
+.tn.cur{background:color-mix(in srgb,var(--mag) 14%,transparent);box-shadow:inset 4px 0 var(--mag)}
+.tn.cur .num{background:var(--mag);border-color:var(--mag);color:#fff}
+.tn.leaf .num{display:none}
+table.ex{border-collapse:collapse;width:100%;font:14px 'Overpass Mono',monospace}
+.ex td,.ex th{border:1.5px solid var(--ink);padding:4px 6px;text-align:center;min-width:30px}
+.ex th{font:600 13px Overpass,sans-serif;text-align:left;white-space:nowrap}
+.ex tr.idx td,.ex tr.idx th{font-weight:400;color:var(--mute)}
+.ex td.rng{background:color-mix(in srgb,var(--mag) 16%,var(--node));font-weight:700}
+.ex td.sw{background:color-mix(in srgb,var(--brown) 22%,var(--node));font-weight:700}
+.ex tr.empty td{color:transparent}
+.ex tr.cur th{color:var(--mag)}
+.cells{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin:8px 0 4px}
+.c{width:52px;text-align:center}
+.c b{display:block;border:2px solid var(--ink);border-radius:8px;background:var(--node);font:600 18px/40px 'Overpass Mono',monospace}
+.c small{display:block;font-size:11px;color:var(--mute)}
+.c .p{display:block;min-height:36px;font:700 12px/1.2 Overpass,sans-serif;color:var(--mag)}
+.c.pv b{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--node))}
+.c.sw b{border-color:var(--brown);background:color-mix(in srgb,var(--brown) 22%,var(--node))}
+.c.lo b,.c.hi b{border-color:var(--mag)}
+.c.out b{opacity:.45}
+.mdet{font:14px/1.6 'Overpass Mono',monospace;margin-top:10px;white-space:normal}
+.mdet .tk{display:inline-block;border:1.5px solid var(--line);border-radius:6px;padding:0 6px;margin:2px}
+.mdet .tk.L{border-color:var(--mag)}.mdet .tk.R{border-color:var(--brown)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line);padding:0 12px}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:920px}
+.trap{margin-top:8px;background:color-mix(in srgb,var(--brown) 14%,transparent);border-left:4px solid var(--brown);border-radius:8px;padding:10px 16px;font-size:15px;max-width:920px}
+.trap:empty{display:none}
+h2{font-size:19px;margin:24px 0 8px}
+.code{background:var(--node);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:13.5px/1.55 'Overpass Mono',monospace;overflow-x:auto;white-space:pre;margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+label{font-size:14px;font-weight:600;display:grid;gap:4px}
+input{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:end}.row label{flex:1 1 220px}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.err{color:var(--brown);font-weight:600;margin-top:6px}
+.hide{display:none}
+.ex .sh{display:none}@media(max-width:600px){.ex .fl{display:none}.ex .sh{display:inline}.ex td{min-width:26px;padding:4px 3px}.panel{padding:8px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Sorting: merge order and partition swaps</h1>
+  <p class="sub">Fall 2011, Part B Q5 (10 pts). (a) Merges happen in post-order: a node merges only after both halves are done. (b) Partition with the leftmost element as pivot, then the final swap.</p>
+
+  <div class="tabs" id="tabs"><button data-p="a">Part (a) Merge sort</button><button data-p="b">Part (b) Partition</button></div>
+
+  <div class="map" id="mapA">
+    <div class="panel"><div class="ptitle">Split tree (number = merge order)</div><div class="tree" id="tree"></div><div class="mdet" id="mdet"></div></div>
+    <div class="panel"><div class="ptitle">Answer table</div><table class="ex" id="exA"></table></div>
+  </div>
+  <div class="map one hide" id="mapB">
+    <div class="panel"><div class="ptitle" id="bTitle">Array</div><div class="cells" id="cells"></div></div>
+    <div class="panel"><div class="ptitle">Answer table</div><table class="ex" id="exB"></table></div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="trap" id="trap"></div>
+
+  <div class="grid">
+    <div>
+      <h2 id="codeTitle">Partition code (in-place)</h2>
+      <pre class="code" id="code"></pre>
+    </div>
+    <div>
+      <h2>Try your own array</h2>
+      <div class="row"><label id="ownLabel">Values (up to 16)<input id="own"></label><button id="load" class="pri">Run</button><button id="exam">Exam array</button><button id="rand">Random</button></div>
+      <div class="err" id="err"></div>
+      <p class="note" id="ownNote"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+/*LOGIC*/
+function mergeSim(A0){
+  const A=A0.slice(),n=A.length,nodes=[],steps=[],rows=[];let order=0;
+  function build(lo,hi,d){const node={lo,hi,d,leaf:lo===hi};nodes.push(node);if(lo<hi){const mid=(lo+hi)>>1;node.L=build(lo,mid,d+1);node.R=build(mid+1,hi,d+1);node.mid=mid;}return node;}
+  const root=build(0,n-1,0);
+  steps.push({A:A.slice(),cur:null,text:`Start: ${A0.join(' ')}. Split in half until pieces have one element; a piece of one is already sorted. Merges then happen bottom-up, left half first.`,rows:[],done:[]});
+  const done=[];
+  function go(node){
+    if(node.leaf)return;
+    go(node.L);go(node.R);
+    const L=A.slice(node.lo,node.mid+1),R=A.slice(node.mid+1,node.hi+1),out=[],picks=[];let i=0,j=0;
+    while(i<L.length&&j<R.length){if(L[i]<=R[j]){out.push(L[i]);picks.push(['L',L[i++]]);}else{out.push(R[j]);picks.push(['R',R[j++]]);}}
+    while(i<L.length){out.push(L[i]);picks.push(['L',L[i++]]);}while(j<R.length){out.push(R[j]);picks.push(['R',R[j++]]);}
+    for(let k=0;k<out.length;k++)A[node.lo+k]=out[k];
+    order++;node.order=order;done.push(node);rows.push({A:A.slice(),lo:node.lo,hi:node.hi});
+    const same=L.concat(R).join()===out.join();
+    steps.push({A:A.slice(),cur:node,L,R,picks,text:`Merge #${order}: indices ${node.lo}–${node.hi}. Left [${L.join(' ')}] and right [${R.join(' ')}] are each sorted; repeatedly take the smaller front item → [${out.join(' ')}].${same?' Nothing moved, but it still counts as a merge, so write the row.':''}`,rows:rows.slice(),done:done.slice()});
+  }
+  go(root);
+  steps.push({A:A.slice(),cur:null,text:`All ${order} merges done. Sorted: ${A.join(' ')}. The last merge is the whole array, so its row is the sorted array.`,rows:rows.slice(),done:done.slice(),end:true});
+  return{nodes,steps,rows,order};
+}
+function partSim(A0){
+  const A=A0.slice(),S=[],rows=[];let lowpos=0,low=1,high=A.length-1;const pv=A[0];
+  const snap=(text,o={})=>S.push({A:A.slice(),low,high,rows:rows.slice(),text,...o});
+  snap(`Pivot = vals[0] = ${pv}. low starts at index 1, high at the last index (${high}).`,{line:2});
+  while(low<=high){
+    while(low<=high&&A[low]<=pv){snap(`vals[low] = ${A[low]} ≤ ${pv} → it belongs on the left. low++.`,{line:5,hl:'low'});low++;}
+    snap(low<=high?`vals[low] = ${A[low]} > ${pv} → low stops at index ${low}.`:`low (${low}) passed high (${high}) → low stops.`,{line:5,hl:'low',stop:'low'});
+    while(high>=low&&A[high]>pv){snap(`vals[high] = ${A[high]} > ${pv} → it belongs on the right. high--.`,{line:6,hl:'high'});high--;}
+    snap(high>=low?`vals[high] = ${A[high]} ≤ ${pv} → high stops at index ${high}.`:`high (${high}) passed low (${low}) → high stops.`,{line:6,hl:'high',stop:'high'});
+    if(low<high){const a=A[low],b=A[high];[A[low],A[high]]=[A[high],A[low]];rows.push({A:A.slice(),sw:[low,high]});snap(`low < high → swap vals[${low}] (${a}) and vals[${high}] (${b}). This is swap #${rows.length}.`,{line:7,sw:[low,high],mark:'s'+rows.length});}
+    else snap(`low (${low}) ≥ high (${high}) → no swap; the pointers have crossed, so the loop ends.`,{line:7});
+  }
+  const t=A[high];[A[0],A[high]]=[A[high],A[0]];const fin=A.slice();
+  snap(`Final swap: pivot ${pv} at index 0 ↔ vals[high] = ${t} at index ${high}. Now everything left of ${pv} is ≤ it and everything right is > it. Return ${high}.`,{line:9,sw:[0,high],final:fin,mark:'final'});
+  return{S,rows,fin,pos:high};
+}
+/*ENDLOGIC*/
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ORD=n=>n+(n%10===1&&n%100!==11?'st':n%10===2&&n%100!==12?'nd':n%10===3&&n%100!==13?'rd':'th');
+let part='a',i=0,arrA=[5,2,4,7,8,3,6,1],arrB=[7,4,33,9,2,6,8,12],MA,PB;
+const CODE_A=`void mergeSort(int vals[], int low, int high) {
+    if (low < high) {
+        int mid = (low + high) / 2;
+        mergeSort(vals, low, mid);       // left half FIRST
+        mergeSort(vals, mid + 1, high);  // then right half
+        merge(vals, low, mid + 1, high); // ← one row in the table
+    }
+}`;
+const CODE_B=`int partition(int* vals, int low, int high) {
+    int lowpos = low;               // pivot index
+    low++;
+    while (low <= high) {
+        while (low <= high && vals[low] <= vals[lowpos]) low++;
+        while (high >= low && vals[high] > vals[lowpos]) high--;
+        if (low < high) swap(&vals[low], &vals[high]);
+    }
+    swap(&vals[lowpos], &vals[high]);   // final swap
+    return high;
+}`;
+const SH=l=>l.replace(/^after (\w+) (Merge|Swap):$/,'$1').replace('Initial Array:','Initial').replace('Sorted Array:','Sorted').replace('After Partition:','After');
+function exRow(label,A,cls=()=>'',cur=false,empty=false){return `<tr class="${cur?'cur':''}${empty?' empty':''}"><th><span class="fl">${label}</span><span class="sh">${SH(label)}</span></th>${A.map((v,k)=>`<td class="${cls(k)}">${esc(v)}</td>`).join('')}</tr>`;}
+function renderA(){
+  const s=MA.steps[i],n=arrA.length;
+  const doneSet=new Set(s.done.map(d=>d.lo+'-'+d.hi)),cur=s.cur?s.cur.lo+'-'+s.cur.hi:'';
+  $('tree').innerHTML=MA.nodes.map(nd=>{const key=nd.lo+'-'+nd.hi,vals=(doneSet.has(key)?s.A:arrA).slice(nd.lo,nd.hi+1);
+    return `<div class="tn${nd.leaf?' leaf':''}${doneSet.has(key)?' done':''}${key===cur?' cur':''}" style="padding-left:${6+nd.d*18}px"><span class="rg">[${nd.lo}${nd.leaf?'':'..'+nd.hi}]</span><span class="vals">${esc(vals.join(' '))}</span><span class="num">${nd.order?'#'+nd.order:''}</span></div>`;}).join('');
+  $('mdet').innerHTML=s.cur?`Left <b>[${s.L.join(' ')}]</b> + Right <b>[${s.R.join(' ')}]</b> → take: `+s.picks.map(([w,v])=>`<span class="tk ${w}" title="from ${w==='L'?'left':'right'}">${esc(v)}</span>`).join('')+`<div class="note">magenta = from left, brown = from right</div>`:'';
+  let h=`<tr class="idx"><th>Index</th>${arrA.map((_,k)=>`<td>${k}</td>`).join('')}</tr>`+exRow('Initial Array:',arrA);
+  for(let r=0;r<MA.order;r++){const row=s.rows[r];const isCur=s.cur&&r===s.rows.length-1;
+    const lb=r===MA.order-1?'Sorted Array:':`after ${ORD(r+1)} Merge:`;
+    h+=row?exRow(lb,row.A,k=>isCur&&k>=row.lo&&k<=row.hi?'rng':'',isCur):exRow(lb,arrA.map(()=>'·'),()=>'',false,true);}
+  $('exA').innerHTML=h;
+  const J=[['Start',0]];MA.steps.forEach((st,k)=>{if(st.cur)J.push([`Merge ${st.cur.order}`,k]);});J.push(['Sorted',MA.steps.length-1]);
+  return{S:MA.steps,J,trap:s.cur&&s.cur.order===3&&arrA.join()==='5,2,4,7,8,3,6,1'?'Merge #3 ([0..3]) happens BEFORE anything on the right half is touched: the first half must be completely sorted first.':s.cur&&s.cur.order===MA.order?'The last merge is the whole array: the exam lists it as the "Sorted Array" row.':''};
+}
+function renderB(){
+  const s=PB.S[i],n=arrB.length;
+  $('cells').innerHTML=s.A.map((v,k)=>{const cls=[k===0&&!s.final?'pv':'',s.final&&k===PB.pos?'pv':'',s.sw&&s.sw.includes(k)?'sw':'',k===s.low&&!s.final?'lo':'',k===s.high&&!s.final?'hi':''].join(' ');
+    const lab=[];if(k===0&&!s.final)lab.push('pivot');if(!s.final){if(k===s.low)lab.push('low');if(k===s.high)lab.push('high');}else if(k===PB.pos)lab.push('pivot here');
+    return `<div class="c ${cls}"><small>${k}</small><b>${esc(v)}</b><span class="p">${lab.join('<br>')}</span></div>`;}).join('')+(s.low>=n&&!s.final?`<div class="c lo"><small>${n}</small><b style="border-style:dashed">·</b><span class="p">low</span></div>`:'');
+  $('bTitle').textContent=`Array · pivot = ${arrB[0]}`;
+  let h=`<tr class="idx"><th>Index</th>${arrB.map((_,k)=>`<td>${k}</td>`).join('')}</tr>`+exRow('Initial Array:',arrB);
+  const nr=PB.rows.length;
+  for(let r=0;r<nr;r++){const row=s.rows[r];const isCur=s.sw&&!s.final&&r===s.rows.length-1;h+=row?exRow(`after ${ORD(r+1)} Swap:`,row.A,k=>isCur&&row.sw.includes(k)?'sw':'',isCur):exRow(`after ${ORD(r+1)} Swap:`,arrB.map(()=>'·'),()=>'',false,true);}
+  h+=s.final?exRow('After Partition:',s.final,k=>k===0||k===PB.pos?'sw':'',true):exRow('After Partition:',arrB.map(()=>'·'),()=>'',false,true);
+  $('exB').innerHTML=h;
+  const J=[['Start',0]];PB.S.forEach((st,k)=>{if(st.mark&&st.mark.startsWith('s'))J.push([`Swap ${st.mark.slice(1)}`,k]);});J.push(['Final swap',PB.S.length-1]);
+  return{S:PB.S,J,trap:s.final?'Don\'t forget this final swap: the exam asks for the array after it, and the pivot must end up between the two sides.':s.line===5&&s.hl==='low'&&!s.stop?'':''};
+}
+function render(){
+  $('mapA').classList.toggle('hide',part!=='a');$('mapB').classList.toggle('hide',part!=='b');
+  [...$('tabs').children].forEach(b=>b.classList.toggle('cur',b.dataset.p===part));
+  const r=part==='a'?renderA():renderB(),s=r.S[i];
+  $('explain').textContent=s.text;$('trap').textContent=r.trap||'';
+  $('count').textContent=`Step ${i+1} / ${r.S.length}`;$('back').disabled=i===0;$('nextb').disabled=i===r.S.length-1;
+  $('jumps').innerHTML=r.J.map(([l,k])=>`<button data-j="${k}" class="${k===i?'cur':''}">${l}</button>`).join('');
+  $('codeTitle').textContent=part==='a'?'Merge sort code (recursive)':'Partition code (in-place)';
+  $('code').textContent=part==='a'?CODE_A:CODE_B;
+  $('ownNote').textContent=part==='a'?'Halves split at mid = (low+high)/2, so with an odd count the left half gets the extra element.':'The first value is the pivot.';
+}
+function setOwn(){$('own').value=(part==='a'?arrA:arrB).join(' ');}
+function load(){
+  const v=$('own').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!v.length||v.some(x=>!Number.isFinite(x))){$('err').textContent='Enter numbers separated by spaces.';return;}
+  if(v.length>16){$('err').textContent='At most 16 values.';return;}
+  if(part==='b'&&v.length<2){$('err').textContent='Partition needs at least 2 values.';return;}
+  $('err').textContent='';
+  if(part==='a'){arrA=v;MA=mergeSim(arrA);}else{arrB=v;PB=partSim(arrB);}i=0;render();
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){part=b.dataset.p;i=0;setOwn();$('err').textContent='';render();}};
+$('nextb').onclick=()=>{const n=(part==='a'?MA.steps:PB.S).length;if(i<n-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('load').onclick=load;$('own').onkeydown=e=>{if(e.key==='Enter')load();};
+$('exam').onclick=()=>{$('own').value=part==='a'?'5 2 4 7 8 3 6 1':'7 4 33 9 2 6 8 12';load();};
+$('rand').onclick=()=>{const n=8;$('own').value=Array.from({length:n},()=>1+Math.floor(Math.random()*40)).join(' ');load();};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+MA=mergeSim(arrA);PB=partSim(arrB);setOwn();render();
+}
+</script>
+</body>
+</html>

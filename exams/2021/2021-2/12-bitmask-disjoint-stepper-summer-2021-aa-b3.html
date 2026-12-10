@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitmask disjoint stepper (Summer 2021 AA-B3)</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e2dc;
+  --hl:#f0a500; --hlbg:#fff4d6; --ok:#1f9d55; --okbg:#e5f6ec; --bad:#d64545; --badbg:#fdeaea;
+  --a:#2f6fd6; --abg:#e8f0fd; --b:#8a4fd6; --bbg:#f1e9fd; --code:#f4f3ef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1a19; --panel:#232322; --ink:#ecebe6; --mute:#9d9c95; --line:#3a3a37;
+  --hlbg:#3d3115; --okbg:#17321f; --badbg:#3d1d1d; --abg:#1c2a42; --bbg:#2c2140; --code:#2b2b29;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.rt{float:right;text-transform:none;letter-spacing:0;font-weight:700;color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;align-items:center}
+.tabs .t{font-size:12px;color:var(--mute)}
+.tabs button{font-size:13px;padding:4px 10px}
+.tabs button.cur{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+.cps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cps button{font-size:12px;padding:3px 9px}
+.cps button.cur{background:var(--hlbg);border-color:var(--hl)}
+pre{margin:0;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.ln{padding:0 6px;border-radius:4px;border-left:3px solid transparent;white-space:pre}
+.ln.on{background:var(--hlbg);border-left-color:var(--hl)}
+.bits{overflow-x:auto}
+.bt{display:grid;gap:2px;align-items:center;font:12px ui-monospace,Menlo,monospace}
+.bt .lab{font-weight:700;padding-right:6px;white-space:nowrap;text-align:right}
+.b{height:28px;min-width:22px;border:1.5px solid var(--line);border-radius:4px;display:grid;place-items:center;font-weight:700;font-size:13px}
+.b.click{cursor:pointer}
+.b.a1{background:var(--abg);border-color:var(--a);color:var(--a)}
+.b.b1{background:var(--bbg);border-color:var(--b);color:var(--b)}
+.b.r1{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.b.z{color:var(--mute)}
+.b.col{outline:2px solid var(--hl);outline-offset:1px}
+.b.gone{opacity:.25}
+.hdr{color:var(--mute);text-align:center;font-size:10.5px}
+.dec{font-weight:400;color:var(--mute);padding-left:6px;white-space:nowrap}
+.sets{font-size:13.5px;margin-top:8px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.counter{color:var(--mute);font-size:13px;margin-left:auto}
+.explain h3{margin:0 0 6px;font-size:16px}
+.explain p{margin:6px 0}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:0 4px;border-radius:4px}
+.ok{background:var(--okbg);border-left:3px solid var(--ok);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.trap{background:var(--badbg);border-left:3px solid var(--bad);padding:6px 10px;border-radius:5px;margin-top:8px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;font-size:13px}
+.row label{display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+input{font:14px ui-monospace,Menlo,monospace;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:120px}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.note{font-size:12px;color:var(--mute);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Are two card sets disjoint? (bitmasks)</h1>
+  <div class="sub">Summer 2021 · Algorithms &amp; Analysis Tools · Part B · Q3 (5 pts). Bit i = 1 means card i is in the set.</div>
+
+  <div class="tabs" id="exTabs"><span class="t">example:</span></div>
+  <div class="tabs" id="mTabs"><span class="t">solution:</span></div>
+  <div class="cps" id="cps"></div>
+
+  <div class="panel">
+    <h2>Code <span class="rt" id="ret"></span></h2>
+    <pre id="code"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Bits (high → low, click a bit to toggle a card)</h2>
+    <div class="bits"><div class="bt" id="bits"></div></div>
+    <div class="sets" id="sets"></div>
+    <div class="note">Showing bits up to the highest card used (at least 0 to 7). Cards go up to 24.</div>
+  </div>
+
+  <div class="controls">
+    <button id="first">⏮</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="last">⏭</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="panel explain" id="explain"></div>
+
+  <div class="panel">
+    <h2>Try your own</h2>
+    <div class="row">
+      <label>set1 (int or cards {2,6,7})<input id="in1" value="196"></label>
+      <label>set2<input id="in2" value="49"></label>
+      <button id="run" class="primary">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODES = {
+  and: ['int disjoint(int set1, int set2) {', '    return (set1 & set2) == 0;', '}'],
+  loop: ['int disjoint(int set1, int set2) {', '    for (int i=0; i<25; i++) {', '        if ( (set1&1) && (set2&1) ) return 0;', '        set1 >>= 1;', '        set2 >>= 1;', '    }', '    return 1;', '}'],
+};
+const EXAMPLES = [['196, 49', 196, 49], ['196, 30', 196, 30]];
+const $ = id => document.getElementById(id);
+let A = 196, B = 49, mode = 'and', steps = [], cur = 0, W = 8;
+
+const cards = x => { const r = []; for (let i = 0; i < 25; i++) if (x >> i & 1) r.push(i); return r; };
+const setStr = x => `{${cards(x).join(', ')}}`;
+const pows = x => cards(x).slice().reverse().map(i => `2<sup>${i}</sup>`).join(' + ') || '0';
+
+function build(){
+  W = Math.max(8, 32 - Math.clz32(A | B));
+  steps = [];
+  const common = cards(A & B);
+  steps.push({lines:[], col:null, show:'ab', cp:'Start', title:'Start: the two sets',
+    html:`<p>set1 = ${A} = ${pows(A)} → cards ${setStr(A)}</p><p>set2 = ${B} = ${pows(B)} → cards ${setStr(B)}</p>
+          <p>Disjoint = no card in both = no bit position where <b>both</b> are 1.</p>`});
+  if (mode === 'and'){
+    let first = true;
+    for (let i = 0; i < W; i++){
+      const a = A >> i & 1, b = B >> i & 1;
+      if (!a && !b) continue;
+      steps.push({lines:[1], col:i, show:'abr', upto:i, cp: first ? 'Bit by bit' : null,
+        title:`Bit ${i}: ${a} & ${b} = ${a & b}`,
+        html:`<p>Card ${i}: ${a ? 'in set1' : 'not in set1'}, ${b ? 'in set2' : 'not in set2'}. ${a & b ? '<b>Both → the AND bit is 1.</b>' : 'Not both → the AND bit is 0.'}</p>`});
+      first = false;
+    }
+    steps.push({lines:[1], col:null, show:'abr', upto:W, cp:'AND result', title:`set1 & set2 = ${A & B}`,
+      html:`<p><code>&amp;</code> keeps only the bits that are 1 in <b>both</b>, i.e. the cards in both sets: ${setStr(A & B)}.</p>`});
+    const r = (A & B) === 0 ? 1 : 0;
+    steps.push({lines:[1], col:null, show:'abr', upto:W, ret:r, cp:'Return', title:`(${A & B}) == 0 → return ${r}`,
+      html:`<p>${r ? 'Nothing in common, so the sets are <b>disjoint</b>.' : `They share card${common.length>1?'s':''} ${common.join(', ')}, so they're <b>not</b> disjoint.`}</p>
+            <p>Grading: 1 pt <code>return</code> · 3 pts <code>set1 &amp; set2</code> · 1 pt <code>== 0</code>.</p>
+            <div class="trap">Keep the parentheses. <code>set1 &amp; set2 == 0</code> means <code>set1 &amp; (set2 == 0)</code>, because == binds tighter than &amp;.</div>
+            <div class="trap">Use <code>&amp;</code>, not <code>&amp;&amp;</code>. <code>set1 &amp;&amp; set2</code> is just "both nonzero", which is true for 196 and 49 even though they're disjoint.</div>`});
+  } else {
+    let a = A, b = B;
+    for (let i = 0; i < 25; i++){
+      const la = a & 1, lb = b & 1;
+      if (la && lb){
+        steps.push({lines:[2], col:i, show:'ab', shift:i, ret:0, cp:'Return', title:`i = ${i}: (set1&1) = 1 and (set2&1) = 1 → return 0`,
+          html:`<p>The lowest bit of both is 1, so card ${i} is in both sets. <b>Return 0</b> right away.</p>`});
+        break;
+      }
+      if (i < W) steps.push({lines:[2], col:i, show:'ab', shift:i, cp: i === 0 ? 'Loop' : null, title:`i = ${i}: check lowest bits ${la} and ${lb}`,
+        html:`<p><code>set1&amp;1</code> = ${la}, <code>set2&amp;1</code> = ${lb}. Not both 1, so shift both right by 1 to bring card ${i+1} into the lowest bit.</p>
+              <p>set1 = ${a} → ${a >> 1}, set2 = ${b} → ${b >> 1}.</p>`});
+      a >>= 1; b >>= 1;
+      if (i === 24) steps.push({lines:[6], col:null, show:'ab', shift:25, ret:1, cp:'Return', title:'Loop finished → return 1',
+        html:`<p>No position had both bits set, so the sets are disjoint. (Bits ${W} to 24 are all 0, so those iterations do nothing.)</p>`});
+      if (i >= W - 1 && !(a | b) && i < 24){
+        steps.push({lines:[6], col:null, show:'ab', shift:25, ret:1, cp:'Return', title:`Remaining bits are all 0 → loop ends, return 1`,
+          html:`<p>Both are now 0, so iterations ${i+1} to 24 find nothing. The loop finishes and returns <b>1</b>: disjoint.</p>
+                <div class="ok">Full credit too. Any correct bitwise approach counts, even a 25-iteration loop.</div>`});
+        break;
+      }
+    }
+  }
+  cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur];
+  $('code').innerHTML = CODES[mode].map((t,k) => `<div class="ln${s.lines.includes(k)?' on':''}">${t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join('');
+  $('ret').textContent = s.ret === undefined ? '' : `returns ${s.ret}`;
+  const cols = []; for (let i = W-1; i >= 0; i--) cols.push(i);
+  const g = $('bits'); g.style.gridTemplateColumns = `auto repeat(${W}, minmax(22px,1fr)) auto`;
+  let h = `<span class="lab"></span>${cols.map(i => `<span class="hdr">${i}</span>`).join('')}<span></span>`;
+  const rowH = (lab, x, cls, click) => `<span class="lab" style="color:var(--${cls === 'a1' ? 'a' : cls === 'b1' ? 'b' : 'bad'})">${lab}</span>` +
+    cols.map(i => { const bit = x >> i & 1; let c = 'b ' + (bit ? cls : 'z');
+      if (s.col === i) c += ' col';
+      if (s.shift !== undefined && i < s.shift) c += ' gone';
+      if (cls === 'r1' && s.upto !== undefined && i > s.upto) return `<span class="b z${s.col===i?' col':''}"></span>`;
+      if (click) c += ' click';
+      return `<span class="${c}" ${click ? `data-w="${click}" data-i="${i}"` : ''}>${bit}</span>`; }).join('') +
+    `<span class="dec">= ${cls === 'r1' && s.upto !== undefined && s.upto < W ? '…' : x}</span>`;
+  h += rowH('set1', A, 'a1', 'A') + rowH('set2', B, 'b1', 'B');
+  if (s.show === 'abr') h += rowH('&amp;', A & B, 'r1', null);
+  g.innerHTML = h;
+  g.querySelectorAll('.click').forEach(e => e.onclick = () => {
+    const i = +e.dataset.i; if (e.dataset.w === 'A') A ^= 1 << i; else B ^= 1 << i;
+    $('in1').value = A; $('in2').value = B; markTabs(); build();
+  });
+  $('sets').innerHTML = `<span style="color:var(--a)">set1 = ${setStr(A)}</span> · <span style="color:var(--b)">set2 = ${setStr(B)}</span> · common: <b>${setStr(A & B)}</b>`;
+  $('explain').innerHTML = `<h3>${s.title}</h3>${s.html}`;
+  $('counter').textContent = `step ${cur+1} / ${steps.length}`;
+  $('back').disabled = $('first').disabled = cur === 0;
+  $('next').disabled = $('last').disabled = cur === steps.length-1;
+  const list = steps.map((x,j) => x.cp ? [x.cp,j] : null).filter(Boolean);
+  let cc = 0; list.forEach(([,j],i) => { if (j <= cur) cc = i; });
+  $('cps').innerHTML = list.map(([t,j],i) => `<button data-k="${j}" class="${i===cc?'cur':''}">${t}</button>`).join('');
+  $('cps').querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+function go(k){ cur = Math.max(0, Math.min(steps.length-1, k)); render(); }
+function markTabs(){
+  document.querySelectorAll('#exTabs button').forEach(b => b.classList.toggle('cur', +b.dataset.a === A && +b.dataset.b === B));
+  document.querySelectorAll('#mTabs button').forEach(b => b.classList.toggle('cur', b.dataset.m === mode));
+}
+
+EXAMPLES.forEach(([t,a,b]) => $('exTabs').insertAdjacentHTML('beforeend', `<button data-a="${a}" data-b="${b}">disjoint(${t})</button>`));
+$('mTabs').insertAdjacentHTML('beforeend', `<button data-m="and">one line: &amp;</button><button data-m="loop">loop version</button>`);
+document.querySelectorAll('#exTabs button').forEach(b => b.onclick = () => { A = +b.dataset.a; B = +b.dataset.b; $('in1').value = A; $('in2').value = B; markTabs(); build(); });
+document.querySelectorAll('#mTabs button').forEach(b => b.onclick = () => { mode = b.dataset.m; markTabs(); build(); });
+
+function parseSet(s){
+  s = s.trim();
+  const m = s.match(/^\{?\s*([\d\s,]*)\}$/);
+  if (s.startsWith('{') && m){
+    let x = 0; for (const t of m[1].split(/[\s,]+/).filter(Boolean)){ const c = +t; if (!Number.isInteger(c) || c < 0 || c > 24) return null; x |= 1 << c; } return x;
+  }
+  if (/^\d+$/.test(s)){ const x = +s; return x < (1 << 25) ? x : null; }
+  return null;
+}
+$('run').onclick = () => {
+  const a = parseSet($('in1').value), b = parseSet($('in2').value);
+  if (a === null || b === null){ $('err').textContent = 'Use an integer 0 to 33554431, or cards like {2,6,7} (0 to 24).'; return; }
+  $('err').textContent = ''; A = a; B = b; markTabs(); build();
+};
+
+$('next').onclick = () => go(cur+1);
+$('back').onclick = () => go(cur-1);
+$('first').onclick = () => go(0);
+$('last').onclick = () => go(steps.length-1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur+1);
+  if (e.key === 'ArrowLeft') go(cur-1);
+});
+
+markTabs(); build();
+</script>
+</body>
+</html>

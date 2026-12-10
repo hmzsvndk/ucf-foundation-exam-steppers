@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>countDown stepper (Summer 2023 D1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Inconsolata:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1ef; --panel:#ffffff; --ink:#1c2420; --muted:#5d6a64; --line:#cbd5cf;
+  --code:#f5f7f6; --hl:#ffe98d; --hl-ink:#3a2e00;
+  --acc:#2a7a5f; --acc-bg:#ddf1e8; --term:#16201b; --term-ink:#d8f5e5; --term-dim:#6f8a7c;
+  --bad:#b5382b; --bad-bg:#fbe5e2; --ok:#1e7a4c; --ok-bg:#dff2e7;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121815; --panel:#1a211d; --ink:#e0e9e4; --muted:#98a89f; --line:#2e3b34;
+    --code:#161d19; --hl:#57490f; --hl-ink:#fff1c0;
+    --acc:#6fd3ae; --acc-bg:#16332a; --term:#0b100d; --term-ink:#c9f0da; --term-dim:#5a7266;
+    --bad:#ff8b7d; --bad-bg:#3b1f1c; --ok:#69d39d; --ok-bg:#163327;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121815; --panel:#1a211d; --ink:#e0e9e4; --muted:#98a89f; --line:#2e3b34;
+  --code:#161d19; --hl:#57490f; --hl-ink:#fff1c0;
+  --acc:#6fd3ae; --acc-bg:#16332a; --term:#0b100d; --term-ink:#c9f0da; --term-dim:#5a7266;
+  --bad:#ff8b7d; --bad-bg:#3b1f1c; --ok:#69d39d; --ok-bg:#163327;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.codebox{font-family:"Inconsolata",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.45rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.9rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.88rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.opts input,.opts select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel)}
+#nIn{width:4.5em}
+.msg{color:var(--bad);font-size:.9rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.15rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:70ch}
+.rule{border-left:4px solid var(--acc);background:var(--acc-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--bad);background:var(--bad-bg)}
+.pts{font-size:.8rem;font-weight:700;background:var(--ok-bg);color:var(--ok);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:1rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.ln.cur.bad{background:var(--bad-bg);color:var(--bad)}
+.ln .g{color:var(--ok);font-weight:600}
+.stack{display:flex;flex-direction:column;gap:4px;font-family:"Inconsolata",monospace;font-size:1rem}
+.frame{border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--code);display:flex;justify-content:space-between;gap:10px}
+.frame.top{border-color:var(--acc);background:var(--acc-bg);font-weight:600}
+.frame .st{color:var(--muted);font-weight:400;font-size:.9rem}
+.empty{color:var(--muted);font-style:italic}
+.term{background:var(--term);color:var(--term-ink);border-radius:8px;padding:10px 14px;font-family:"Inconsolata",monospace;font-size:1.05rem;min-height:8em;line-height:1.4}
+.term .prompt{color:var(--term-dim)}
+.term .new{background:var(--hl);color:var(--hl-ink);padding:0 4px;border-radius:3px}
+.verdict{margin-top:8px;font-weight:700}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>countDown: print, then recurse</h1>
+  <p>Summer 2023, Section D, Q1 (5 pts). Watch the call stack grow, the numbers print on the way down, and the calls return with nothing left to do.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label><span class="sr">Version </span><select id="mode">
+      <option value="key">Answer key</option>
+      <option value="swap">Trap: recurse before printf</option>
+      <option value="nobase">Trap: no base case</option>
+    </select></label>
+    <label>n <input id="nIn" value="4" aria-label="Value of n"></label>
+    <button id="apply">Load</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Output</h2>
+    <div class="term" id="term"></div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+  <section class="panel full">
+    <h2>Call stack (top = running now)</h2>
+    <div class="stack" id="stack"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CODES={
+  key:[{id:'sig',t:'void countDown(int n) {'},{id:'if',t:'    if (n > 0) {',g:'1 pt'},{id:'pr',t:'        printf("%d\\n", n);',g:'2 pts'},{id:'rc',t:'        countDown(n-1);',g:'2 pts'},{id:'ci',t:'    }'},{id:'end',t:'}'}],
+  swap:[{id:'sig',t:'void countDown(int n) {'},{id:'if',t:'    if (n > 0) {'},{id:'rc',t:'        countDown(n-1);'},{id:'pr',t:'        printf("%d\\n", n);'},{id:'ci',t:'    }'},{id:'end',t:'}'}],
+  nobase:[{id:'sig',t:'void countDown(int n) {'},{id:'pr',t:'    printf("%d\\n", n);'},{id:'rc',t:'    countDown(n-1);'},{id:'end',t:'}'}]
+};
+let n=4, mode='key', S=[], k=0;
+function build(){
+  const out=[], stack=[], printed=[];
+  const push=o=>out.push(Object.assign({cp:null,trap:false,pts:''},o,{stack:stack.map(f=>Object.assign({},f)),printed:printed.slice()}));
+  let firstPrint=true, firstRec=true, firstBase=true;
+  if(mode==='nobase'){
+    for(let v=n;v>=n-5;v--){
+      stack.push({v,st:'running'});
+      push({line:'sig',title:`Call countDown(${v})`,text:'No if: the body always runs.',rule:'Every recursive function needs a case that stops.'});
+      printed.push(v);
+      push({line:'pr',trap:v<=0,cp:v===0?'trap':null,title:`printf: ${v}`,text:v<=0?`${v} gets printed. Nothing stops at 0: it keeps going to negatives forever.`:`Prints ${v}.`,rule:v<=0?'Without a base case: infinite recursion, then a stack overflow crash.':'Every recursive function needs a case that stops.'});
+      stack[stack.length-1].st='waiting';
+      push({line:'rc',trap:v<=0,title:`Call countDown(${v-1})`,text:'Recurses again with no condition.',rule:'Every recursive function needs a case that stops.'});
+    }
+    push({line:'rc',trap:true,cp:'done',title:'Never ends: stack overflow',text:'The stack keeps growing until the program crashes. This loses the 1 pt for the base case, and the output is wrong.',rule:'The if (n > 0) is what stops the recursion at 0.'});
+    return out;
+  }
+  function call(v){
+    stack.push({v,st:'running'});
+    push({line:'sig',cp:v===n?'start':null,title:`Call countDown(${v})`,text:`A new copy of the function runs with n = ${v}.`,rule:'Each call has its own n.'});
+    if(!(v>0)){
+      const fb=firstBase; firstBase=false;
+      push({line:'if',cp:fb?'base':null,pts:mode==='key'&&fb?'1 pt':'',title:`n > 0? ${v} > 0 is false: base case`,text:'Nothing to print. The function simply ends.',rule:'Base case: n = 0 → do nothing. That’s what stops the recursion.'});
+      stack.pop();
+      push({line:'end',title:`countDown(${v}) returns`,text:'Back to the call that was waiting.',rule:'A call returns to exactly where it was called from.'});
+      return;
+    }
+    push({line:'if',title:`n > 0? ${v} > 0 is true`,text:'So run the body.',rule:'Recursive case: n is positive.'});
+    if(mode==='key'){
+      printed.push(v);
+      const fp=firstPrint; firstPrint=false;
+      push({line:'pr',cp:fp?'print':null,pts:fp?'2 pts':'',title:`printf: ${v}`,text:`${v} prints before any smaller number, because the recursive call hasn’t happened yet.`,rule:'Print before recursing → output goes in calling order: n, n−1, …, 1.'});
+      stack[stack.length-1].st='waiting';
+      const fr=firstRec; firstRec=false;
+      push({line:'rc',cp:fr?'rec':null,pts:fr?'2 pts':'',title:`Call countDown(${v-1})`,text:`Hand the smaller problem, ${v-1} down to 1, to the recursive call. This call waits.`,rule:'Recursive step: shrink n by 1 each call so you reach the base case.'});
+      call(v-1);
+      stack[stack.length-1].st='running';
+      push({line:'ci',title:`Back in countDown(${v}): nothing left to do`,text:'printf already ran, so this call just ends.',rule:'In countdown, all the work happens on the way down.'});
+      stack.pop();
+    } else {
+      stack[stack.length-1].st='waiting';
+      push({line:'rc',trap:true,title:`Call countDown(${v-1}) first`,text:`${v} isn’t printed yet: it waits until the recursive call finishes.`,rule:'Recurse before printing → output comes out on the way back up: reversed.'});
+      call(v-1);
+      stack[stack.length-1].st='running';
+      printed.push(v);
+      push({line:'pr',trap:true,cp:v===1?'trap':null,title:`printf: ${v}`,text:`${v} prints only now, after all smaller numbers. So the output counts up, 1 to ${n}: the opposite of what’s asked. Loses 2 pts.`,rule:'Order of printf vs recursive call decides the order of the output.'});
+      stack.pop();
+    }
+  }
+  call(n);
+  push({line:'end',cp:'done',title:'All calls finished',text:mode==='key'?`Output: ${printed.join(', ')}. Matches countDown(${n}).`:`Output: ${printed.join(', ')}. That’s counting up, not down.`,rule:mode==='key'?'Recursion pattern: base case, do the work for n, recurse on n−1.':'Swap the two lines to fix it: printf first, then recurse.'});
+  return out;
+}
+const NAMES={start:'Start',print:'First print',rec:'Recurse',base:'Base case',trap:'Trap',done:'Done'};
+function renderJumps(){
+  const cps=[];S.forEach((s,i)=>{if(s.cp&&!cps.some(c=>c.cp===s.cp))cps.push({cp:s.cp,i});});
+  $('jumps').innerHTML=cps.map(c=>`<button data-i="${c.i}">${NAMES[c.cp]}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=+b.dataset.i;render();});
+}
+function render(){
+  const s=S[k];
+  $('explain').className='panel explain full'+(s.trap?' trap':'');
+  $('explain').innerHTML=`<h3>${s.title}${s.pts?`<span class="pts">${s.pts}</span>`:''}</h3><p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=CODES[mode].map(l=>`<div class="ln${l.id===s.line?' cur'+(s.trap?' bad':''):''}">${l.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}${l.g?`   <span class="g">// ${l.g}</span>`:''}</div>`).join('');
+  const prev=k>0?S[k-1].printed.length:0;
+  $('term').innerHTML=`<span class="prompt">$ ./countDown ${n}</span><br>`+s.printed.map((v,i)=>i===s.printed.length-1&&s.printed.length>prev?`<span class="new">${v}</span>`:v).join('<br>');
+  const vEl=$('verdict');
+  if(k===S.length-1){
+    const want=Array.from({length:n},(_,i)=>n-i).join(',');
+    const good=mode==='key'&&s.printed.join(',')===want;
+    vEl.className='verdict '+(good?'ok':'bad');
+    vEl.textContent=good?'Correct output: 5 / 5':'Wrong output';
+  } else {vEl.className='verdict';vEl.textContent='';}
+  $('stack').innerHTML=s.stack.length?s.stack.slice().reverse().map((f,i)=>`<div class="frame${i===0?' top':''}"><span>countDown(${f.v})</span><span class="st">${i===0?'running':'waiting'}</span></div>`).join(''):'<div class="empty">empty: all calls returned</div>';
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===k));
+}
+function load(){
+  const v=Number($('nIn').value);
+  if(!Number.isInteger(v)||v<1||v>8){$('msg').textContent='Use a whole number from 1 to 8.';return;}
+  $('msg').textContent='';n=v;mode=$('mode').value;S=build();k=0;renderJumps();render();
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName))return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+$('apply').onclick=load;$('mode').onchange=load;
+$('nIn').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+load();
+</script>
+</body>
+</html>

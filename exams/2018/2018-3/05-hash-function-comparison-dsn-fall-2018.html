@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash Function Comparison (DSN Fall 2018)</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a65; --line:#dedbd2;
+    --acc:#2f6fdb; --accbg:#e6efff; --ok:#1f8a4c; --okbg:#e3f5ea;
+    --warn:#b26a00; --warnbg:#fff1d6; --hl:#fff6c2; --code:#f3f1ea;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222226; --ink:#ececea; --mute:#a3a29d; --line:#38383d;
+      --acc:#7aa7ff; --accbg:#22314d; --ok:#5cd08e; --okbg:#1d3427;
+      --warn:#f0b04a; --warnbg:#3a2d14; --hl:#3b3720; --code:#1c1c20;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+  h1{font-size:19px;margin:0 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+  code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{margin:0;background:var(--code);border-radius:8px;padding:8px 0;font-size:13px;overflow-x:auto}
+  pre .ln{display:block;padding:1px 10px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.on{background:var(--hl);border-left-color:var(--acc)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=text]{flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+       background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,monospace}
+  button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;
+         padding:7px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;border-radius:0;font-weight:500;font-size:13px}
+  .seg button.on{background:var(--accbg);color:var(--acc);font-weight:700}
+  .err{color:#d33;font-size:13px;margin-top:6px;min-height:0}
+  .nav{display:flex;align-items:center;gap:8px}
+  .nav .count{flex:1;text-align:center;color:var(--mute);font-size:13px}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:5px 8px;font-weight:600}
+  .jumps button.here{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+  /* points */
+  .pts{display:flex;gap:4px;margin-top:4px}
+  .pt{flex:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:11px;
+      color:var(--mute);text-align:center;transition:.2s}
+  .pt.got{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .total{font-weight:700;font-size:13px;float:right;color:var(--ok)}
+  /* memory */
+  .vars{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+  .var b{font-family:ui-monospace,Menlo,monospace}
+  .cells{display:flex;flex-wrap:wrap;gap:0}
+  .cell{width:26px;height:26px;border:1px solid var(--mute);margin-left:-1px;display:flex;align-items:center;
+        justify-content:center;font:12px ui-monospace,Menlo,monospace;background:var(--card)}
+  .cell:first-child{margin-left:0}
+  .cell.cur{background:var(--hl);border-color:var(--acc);position:relative;z-index:1}
+  .cell.z{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .cell.g{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+  .more{font-size:11px;color:var(--mute);align-self:center;margin-left:6px;white-space:nowrap}
+  .idx{font-size:10px;color:var(--mute);display:flex}
+  .idx span{width:26px;text-align:center;margin-left:-1px}
+  .idx span:first-child{margin-left:0}
+  .sec{margin-top:10px}
+  .ptr{display:flex;align-items:center;gap:6px;font:13px ui-monospace,Menlo,monospace}
+  .slotgrid{margin-top:6px;border-left:2px solid var(--line);padding-left:8px}
+  .slot{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;min-height:32px}
+  .slot.cur{background:var(--hl)}
+  .slot .k{width:32px;font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-align:right}
+  .pbox{width:30px;height:26px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+        font:13px ui-monospace,Menlo,monospace;flex:none;background:var(--card)}
+  .pbox.g{border-color:var(--warn);color:var(--warn);background:var(--warnbg)}
+  .arrow{color:var(--acc);font-weight:700;flex:none}
+  .na{color:var(--mute);font-size:13px;font-style:italic}
+  /* explain */
+  .ttl{font-weight:700;font-size:16px;margin-bottom:4px}
+  .rule{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accbg);font-size:14px}
+  .rule b{color:var(--acc)}
+  .earn{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:700;font-size:13px}
+  ul.trap{margin:4px 0 0;padding-left:18px;font-size:14px}
+  ul.trap li{margin:3px 0}
+  .legend{font-size:12px;color:var(--mute);margin-top:8px}
+  .sw{display:inline-block;width:11px;height:11px;border:1px solid;vertical-align:-1px;margin:0 3px 0 8px}
+</style>
+</head>
+<body>
+<style>
+  .hrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hcol{border:1px solid var(--line);border-radius:8px;padding:8px}
+  .hcol.good{border-color:var(--ok)} .hcol.bad{border-color:#d33}
+  .hname{font-weight:700;font-size:14px;margin-bottom:4px}
+  .calc{font:12.5px ui-monospace,Menlo,monospace;background:var(--code);border-radius:6px;padding:6px;word-break:break-all;min-height:44px}
+  .res{font:700 15px ui-monospace,Menlo,monospace;margin-top:6px}
+  .chars{display:flex;flex-wrap:wrap;margin-bottom:8px}
+  .chars .cell{width:auto;min-width:28px;padding:0 4px;flex-direction:column;height:38px;line-height:1.1}
+  .chars .cell small{font-size:10px;color:var(--mute)}
+  .bar{position:relative;height:34px;background:var(--code);border-radius:6px;margin:22px 0 18px}
+  .zone{position:absolute;left:0;top:0;bottom:0;background:#d3333333;border-right:2px solid #d33}
+  .mk{position:absolute;top:-4px;width:3px;height:42px;border-radius:2px}
+  .mk span{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font:10px ui-monospace,Menlo,monospace;white-space:nowrap}
+  .ax{display:flex;justify-content:space-between;font:10px ui-monospace,Menlo,monospace;color:var(--mute);margin-top:-14px}
+  .coll{margin-top:8px;padding:8px 10px;border-radius:8px;font-weight:700;font-size:14px}
+  .coll.bad{background:#d3333322;color:#d33} .coll.ok{background:var(--okbg);color:var(--ok)}
+</style>
+
+<div class="wrap">
+  <h1>Which hash function is better?</h1>
+  <div class="sub">DSN Fall 2018, Part B #2 (5 pts) · Hash tables</div>
+
+  <div class="card">
+    <div class="lbl">Two words to hash (try anagrams)</div>
+    <div class="row">
+      <input id="a" type="text" value="cat" aria-label="word 1" style="min-width:100px">
+      <input id="b" type="text" value="act" aria-label="word 2" style="min-width:100px">
+      <button class="pri" id="run">Run</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <div class="nav">
+      <button id="back">◀ Back</button>
+      <div class="count" id="count"></div>
+      <button class="pri" id="next">Next ▶</button>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Points <span class="total" id="total"></span></div>
+    <div class="pts" id="pts"></div>
+  </div>
+
+  <div class="card" id="explain"></div>
+
+  <div class="card" id="vis"></div>
+
+  <div class="card">
+    <div class="lbl">Full-credit answer (write this)</div>
+    <div style="font-size:15px"><b>f1 is better.</b> f2 just adds the ASCII values, so its results are tiny: each character is under ~128 and most words are short, so f2 almost never goes above ~1500. That leaves most of the table's 1,000,003 slots unused, and many strings pile up in the same few slots. Also, f2 ignores order, so every anagram (like "cat" and "act") collides. f1 treats the string as a base-256 number, so position matters and values spread over the whole range.</div>
+    <div style="font-size:12px;color:var(--mute);margin-top:6px">Picking f2 = max 1/5. One clear flaw of f2 (small, uneven values OR anagrams collide) is enough for the 3 pts.</div>
+  </div>
+</div>
+
+<script>
+const M = 1000003;
+const PTS = [{k:"pick", label:"picks f1", p:2},{k:"flaw", label:"explains f2's flaw", p:3}];
+let A = "cat", B = "act", steps = [], cur = 0;
+
+function hashes(s){ let r1 = 0, r2 = 0; for (const ch of s){ const c = ch.charCodeAt(0); r1 = (256*r1 + c) % M; r2 = (r2 + c) % M; } return [r1, r2]; }
+
+function build(){
+  const S = [], earned = [];
+  let r1 = 0, r2 = 0;
+  const snap = o => S.push(Object.assign({earned: earned.slice()}, o));
+  snap({kind:"char", i:-1, r1, r2, c1:"res = 0", c2:"res = 0", title:`Hash "${A}" with both`,
+    text:`Both start at <code>res = 0</code> and walk the string one character at a time.`,
+    rule:`<b>Watch:</b> f1 multiplies by 256 before adding. f2 only adds.`});
+  [...A].forEach((ch, i) => {
+    const c = ch.charCodeAt(0);
+    const n1 = (256*r1 + c) % M, n2 = (r2 + c) % M;
+    const c1 = `(256*${r1} + ${c}) % ${M}<br>= ${256*r1 + c}${256*r1 + c >= M ? " % M" : ""} = <b>${n1}</b>`;
+    const c2 = `(${r2} + ${c}) % ${M}<br>= <b>${n2}</b>`;
+    r1 = n1; r2 = n2;
+    snap({kind:"char", i, r1, r2, c1, c2, cp: i === 0 ? "first" : null,
+      title:`str[${i}] = '${ch}' (ASCII ${c})`,
+      text: i === 0
+        ? `First character: both give ${c}.`
+        : `f1 shifts the old value one "digit" left (×256) and adds '${ch}'. f2 just adds ${c}.`,
+      rule: i === 0
+        ? `<b>Idea:</b> f1 treats the string as a <b>base-256 number</b>: like 3·10² + 9·10 + 5 for "395".`
+        : `<b>Key:</b> in f1 each character's weight depends on its <b>position</b>. In f2 every character counts the same wherever it is.`});
+  });
+  const [b1, b2] = hashes(B);
+  earned.push("pick");
+  snap({kind:"char", i:A.length, r1, r2, c1:`f1("${A}") = <b>${r1}</b>`, c2:`f2("${A}") = <b>${r2}</b>`, cp:"final",
+    title:"Final values",
+    text:`f1 = ${r1.toLocaleString()} vs f2 = ${r2.toLocaleString()}. The table has 1,000,003 slots.`,
+    rule:`<b>Answer:</b> f1 is better. Now let's show <i>why</i> f2 is weak.`,
+    pts:"+2: f1 is better"});
+  const coll2 = r2 === b2, coll1 = r1 === b1;
+  const anagram = [...A].sort().join("") === [...B].sort().join("") && A !== B;
+  snap({kind:"coll", h:[[A,r1,r2],[B,b1,b2]], coll1, coll2, cp:"coll",
+    title:`Hash "${B}" too`,
+    text: coll2
+      ? `f2 gives <b>both words the same value ${r2}</b> → collision. ${anagram ? "Same letters, different order: f2 can't tell them apart." : ""}`
+      : `f2: ${r2} vs ${b2}. ${anagram ? "" : "Try two anagrams (same letters, new order) to force a collision."}`,
+    rule: anagram || coll2
+      ? `<b>Flaw #1:</b> f2 ignores order, so <b>every anagram collides</b>. f1 doesn't: order changes the base-256 digits.`
+      : `<b>Flaw #1:</b> because f2 is just a sum, any two strings with the same letters (anagrams) always collide.`});
+  earned.push("flaw");
+  snap({kind:"range", pts_:[[A,r1,r2],[B,b1,b2]], cp:"range",
+    title:"Where the values land",
+    text:`A 12-letter lowercase word sums to at most 12 × 122 = <b>1,464</b>. So f2 only ever uses about the first <b>0.15%</b> of the table.`,
+    rule:`<b>Flaw #2:</b> f2's values are <b>small and bunched together</b>, not spread evenly over 0…1,000,002. Tons of strings share a few slots. f1 spreads across the whole range.`,
+    pts:"+3: f2's flaw. Total 5/5"});
+  steps = S; cur = 0; render();
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length-1;
+  const J = document.getElementById("jumps"); J.innerHTML = "";
+  [{cp:"first",t:"① first char"},{cp:"final",t:"② final values"},{cp:"coll",t:"③ anagram test"},{cp:"range",t:"④ range problem"}].forEach(j => {
+    const idx = steps.findIndex(x => x.cp === j.cp); if (idx < 0) return;
+    const b = document.createElement("button"); b.textContent = j.t;
+    if (idx === cur) b.className = "here"; b.onclick = () => { cur = idx; render(); }; J.appendChild(b);
+  });
+  let tot = 0;
+  document.getElementById("pts").innerHTML = PTS.map(P => {
+    const g = s.earned.includes(P.k); if (g) tot += P.p;
+    return `<div class="pt${g?' got':''}" style="--w:${P.p}">${P.label}<br>${P.p} pts</div>`;
+  }).join("");
+  document.getElementById("total").textContent = `${tot} / 5`;
+  document.getElementById("explain").innerHTML =
+    `<div class="lbl">What happens</div><div class="ttl">${s.title}</div><div>${s.text}</div>
+     <div class="rule">${s.rule}</div>${s.pts ? `<div class="earn">${s.pts}</div>` : ""}`;
+
+  const V = document.getElementById("vis");
+  if (s.kind === "char"){
+    const chars = [...A].map((ch,k) => `<div class="cell${k === s.i ? ' cur' : k < s.i ? ' z' : ''}">${ch}<small>${ch.charCodeAt(0)}</small></div>`).join("");
+    V.innerHTML = `<div class="lbl">str = "${A}"</div><div class="chars">${chars}</div>
+      <div class="hrow">
+        <div class="hcol${s.earned.includes('pick') ? ' good' : ''}"><div class="hname">f1: base 256</div><div class="calc">${s.c1}</div><div class="res">res = ${s.r1.toLocaleString()}</div></div>
+        <div class="hcol${s.earned.includes('pick') ? ' bad' : ''}"><div class="hname">f2: plain sum</div><div class="calc">${s.c2}</div><div class="res">res = ${s.r2.toLocaleString()}</div></div>
+      </div>`;
+  } else if (s.kind === "coll"){
+    const [[a,a1,a2],[b,b1,b2]] = s.h;
+    V.innerHTML = `<div class="hrow">
+        <div class="hcol good"><div class="hname">f1</div><div class="calc">"${a}" → ${a1.toLocaleString()}<br>"${b}" → ${b1.toLocaleString()}</div>
+          <div class="coll ${s.coll1 ? 'bad' : 'ok'}">${s.coll1 ? "collision" : "different ✓"}</div></div>
+        <div class="hcol bad"><div class="hname">f2</div><div class="calc">"${a}" → ${a2}<br>"${b}" → ${b2}</div>
+          <div class="coll ${s.coll2 ? 'bad' : 'ok'}">${s.coll2 ? "COLLISION ✗" : "different"}</div></div>
+      </div>`;
+  } else {
+    const pct = v => Math.max(v / M * 100, 0.4);
+    const zone = 1464 / M * 100;
+    let mk = "";
+    s.pts_.forEach(([w, v1, v2], k) => {
+      mk += `<div class="mk" style="left:${v1 / M * 100}%;background:var(--ok)"><span style="color:var(--ok);${k ? 'top:44px' : ''}">f1 "${w}"</span></div>`;
+    });
+    V.innerHTML = `<div class="lbl">Table slots 0 … 1,000,002</div>
+      <div class="bar"><div class="zone" style="width:${Math.max(zone, 0.6)}%"></div>${mk}</div>
+      <div class="ax"><span>0</span><span>500,001</span><span>1,000,002</span></div>
+      <div style="margin-top:14px;font-size:13px"><span style="color:#d33;font-weight:700">Red sliver</span> = everything f2 can reach for words up to 12 letters (0…1,464). f2 values: ${s.pts_.map(p => `"${p[0]}" → ${p[2]}`).join(", ")}.<br>
+      <span style="color:var(--ok);font-weight:700">Green marks</span> = f1 values: ${s.pts_.map(p => `"${p[0]}" → ${p[1].toLocaleString()}`).join(", ")}.</div>`;
+  }
+}
+
+function parse(){
+  const a = document.getElementById("a").value.trim(), b = document.getElementById("b").value.trim(), err = document.getElementById("err");
+  if (!/^[ -~]{1,12}$/.test(a) || !/^[ -~]{1,12}$/.test(b)){ err.textContent = "Two words, 1–12 plain characters each."; return false; }
+  err.textContent = ""; A = a; B = b; return true;
+}
+document.getElementById("run").onclick = () => { if (parse()) build(); };
+["a","b"].forEach(id => document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter" && parse()) build(); }));
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+build();
+</script>
+
+</body>
+</html>

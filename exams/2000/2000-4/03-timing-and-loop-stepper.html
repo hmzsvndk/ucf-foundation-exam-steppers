@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timing and Loop Stepper</title>
+<meta name="claude:search" content="An interactive stepper for an algorithm-analysis exam question. Parts a to c solve run-time scaling problems for O(n squared), O(2 to the n) and O(log n) algorithms, drawing the work as blocks where each block costs the same number of seconds. Parts d and e step through a nested for loop cell by cell on an i by j grid, counting iterations and the value of x. Takes your own numbers and n.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep, precise, like a marked answer sheet
+   IDEA: work as countable blocks; every block costs the same seconds, so time = c x blocks
+   PICTURE: block grids for the known and unknown run; an i-by-j loop grid with the j = i diagonal marked in red
+   COLOUR and TYPE: paper white, ink black, marking red for answers and hits, blue for the known run; Source Serif titles, Plex Mono values
+   LAYOUT: two parts as bands; picture left, worked lines right; stacks below 820px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--panel:light-dark(#f4f4f1,#1e2125);--ink:light-dark(#141414,#ececea);--mute:light-dark(#5d5d5a,#a3a3a0);--line:light-dark(#141414,#cfcfcc);--red:light-dark(#c8201a,#ff6b5e);--blue:light-dark(#1747b5,#7aa2ff);--hl:light-dark(#fff0b8,#4a3f12);--soft:light-dark(#e6e6e1,#2b2f34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px);max-width:1240px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:6px 0 0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:18px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.lbl{font-size:14px;color:var(--mute);margin:0 0 6px}
+.step{border-left:4px solid var(--red);padding:4px 0 4px 16px}
+.step h3{font-size:21px}
+.step p{margin:6px 0}
+.step ol{margin:6px 0 0;padding:0;list-style:none}
+.step li{font:16px/1.5 "IBM Plex Mono",monospace;padding:3px 0;overflow-wrap:anywhere}
+.step li.now{color:var(--red);font-weight:600}
+.step li.later{visibility:hidden}
+.step li small{font-family:"Source Sans 3",sans-serif;color:var(--mute);font-size:14px;display:block;font-weight:400}
+.key{font-weight:600;color:var(--red)}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.ctl span{color:var(--mute);font-size:15px}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jump button{min-width:44px;padding:0 12px;font:14px "IBM Plex Mono",monospace;border-color:var(--red)}
+.jump button[aria-current=true]{background:var(--red);color:#fff}
+.try{background:var(--panel);border-radius:8px;padding:14px 16px;margin-top:22px}
+.try .f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+@media(max-width:480px){.try .f{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.try label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.try input,.try select{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+.err{color:var(--red);margin:8px 0 0;min-height:1.4em}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>Question 3: timing and loop order</h1>
+  <p>Time = c &times; f(n). Find c from the run you know, then use it on the run you don't.</p>
+</header>
+
+<style>
+.runs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:480px){.runs{grid-template-columns:minmax(0,1fr)}}
+.run{background:var(--panel);border-radius:8px;padding:12px}
+.run h3{font-size:17px;font-family:"Source Sans 3",sans-serif}
+.run .t{font:600 24px "IBM Plex Mono",monospace;margin:2px 0 8px}
+.run.k .t{color:var(--blue)}.run.u .t{color:var(--red)}
+.blk{display:grid;gap:3px;justify-content:start}
+.blk i{width:14px;height:14px;border-radius:2px;background:var(--blue);display:block}
+.run.u .blk i{background:var(--red)}
+.run.u .blk.hide i{background:var(--soft)}
+.bar{height:16px;border-radius:3px;background:var(--blue)}
+.run.u .bar{background:var(--red)}
+.run small{display:block;color:var(--mute);font-size:13px;margin-top:6px}
+</style>
+<section class="band" style="padding-top:22px">
+  <h2 style="font-size:26px">Parts a, b, c &middot; Timing</h2>
+  <div class="grid">
+    <div>
+      <div class="runs" id="tRuns"></div>
+      <p class="lbl" style="margin-top:8px">Each block is one unit of work, f(n). Every block takes the same c seconds.</p>
+    </div>
+    <div>
+      <div class="step" id="tStep" aria-live="polite"></div>
+      <div class="ctl"><button id="tBack">&larr; Back</button><button id="tNext" class="main">Next &rarr;</button><span id="tCount"></span></div>
+      <p class="lbl" style="margin-top:12px">Jump to</p>
+      <div class="jump" id="tJump"></div>
+      <form class="try" id="tForm">
+        <p class="lbl">Try your own timing problem</p>
+        <div class="f">
+          <label>Order<select id="tO"><option value="n">O(n)</option><option value="n2">O(n²)</option><option value="n3">O(n³)</option><option value="e2">O(2ⁿ)</option><option value="lg">O(log₂ n)</option><option value="nlg">O(n log₂ n)</option></select></label>
+          <label>Known n<input id="tN1" type="number" value="7"></label>
+          <label>Known time (s)<input id="tT1" type="number" step="any" value="98"></label>
+          <label>Find<select id="tM"><option value="t">time for n =</option><option value="n">n for time =</option></select></label>
+          <label>Value<input id="tV" type="number" step="any" value="5"></label>
+          <button class="main">Solve</button>
+        </div>
+        <p class="err" id="tErr"></p>
+        <button type="button" id="tReset">Back to the exam parts</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<style>
+.lp{display:grid;gap:2px;width:max-content;max-width:100%}
+.lp b{font:13px "IBM Plex Mono",monospace;color:var(--mute);display:flex;align-items:center;justify-content:center;font-weight:400;min-width:24px;height:24px}
+.lp i{width:30px;height:30px;border:1px solid var(--soft);border-radius:3px;display:flex;align-items:center;justify-content:center;font:600 12px "IBM Plex Mono",monospace;font-style:normal;background:var(--bg)}
+.lp i.ran{background:var(--panel)}
+.lp i.hit{background:var(--red);color:#fff;border-color:var(--red)}
+.lp i.hit.old{opacity:.75}
+.lp i.cur{outline:3px solid var(--ink);outline-offset:-1px}
+.lp i.dead{background:repeating-linear-gradient(45deg,transparent 0 5px,var(--soft) 5px 6px)}
+@media(max-width:420px){.lp i{width:24px;height:24px}}
+.stats{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.stats div{border:2px solid var(--line);padding:4px 12px;font:15px "IBM Plex Mono",monospace}
+.stats b{font-size:22px;display:block}
+.code{background:var(--panel);border-radius:8px;padding:12px 0;font:15px/1.65 "IBM Plex Mono",monospace;margin-bottom:16px;overflow-x:auto}
+.code div{padding:0 14px;white-space:pre;border-left:4px solid transparent}
+.code div.on{background:var(--hl);border-left-color:var(--red)}
+</style>
+<section class="band" style="border-top:1px solid var(--soft)">
+  <h2 style="font-size:26px">Parts d, e &middot; Nested loop</h2>
+  <div class="grid">
+    <div>
+      <p class="lbl">One cell per run of the inner body. Rows are i, columns are j. Red cells are j = i, where x &larr; x + j runs.</p>
+      <div style="overflow-x:auto"><div class="lp" id="lGrid"></div></div>
+      <div class="stats" id="lStats"></div>
+    </div>
+    <div>
+      <div class="code" id="lCode"></div>
+      <div class="step" id="lStep" aria-live="polite"></div>
+      <div class="ctl"><button id="lBack">&larr; Back</button><button id="lNext" class="main">Next &rarr;</button><button id="lRow">Next row &darr;</button><span id="lCount"></span></div>
+      <p class="lbl" style="margin-top:12px">Jump to</p>
+      <div class="jump" id="lJump"></div>
+      <form class="try" id="lForm">
+        <div class="f" style="grid-template-columns:minmax(0,1fr) auto">
+          <label>Your own n (1 to 8)<input id="lN" type="number" min="1" max="8" value="4"></label>
+          <button class="main">Run</button>
+        </div>
+        <p class="err" id="lErr"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const fmt=v=>Number.isInteger(v)?String(v):String(+v.toFixed(4));
+const jumpHTML=(list,cur)=>list.map(([lab,q])=>`<button type="button" data-s="${q}" aria-current="${q===cur}">${esc(lab)}</button>`).join('');
+
+/* ---------- timing ---------- */
+const F={
+ n:{name:'O(n)',f:n=>n,show:n=>`${n}`,inv:y=>y,invTxt:y=>`n = ${fmt(y)}`},
+ n2:{name:'O(n²)',f:n=>n*n,show:n=>`${n}²`,inv:y=>Math.sqrt(y),invTxt:y=>`n² = ${fmt(y)} → n = √${fmt(y)}`},
+ n3:{name:'O(n³)',f:n=>n**3,show:n=>`${n}³`,inv:y=>Math.cbrt(y),invTxt:y=>`n³ = ${fmt(y)} → n = ∛${fmt(y)}`},
+ e2:{name:'O(2ⁿ)',f:n=>2**n,show:n=>`2^${n}`,inv:y=>Math.log2(y),invTxt:y=>`2ⁿ = ${fmt(y)} → n = log₂ ${fmt(y)}`},
+ lg:{name:'O(log₂ n)',f:n=>Math.log2(n),show:n=>`log₂ ${n}`,inv:y=>2**y,invTxt:y=>`log₂ n = ${fmt(y)} → n = 2^${fmt(y)}`},
+ nlg:{name:'O(n log₂ n)',f:n=>n*Math.log2(n),show:n=>`${n}·log₂ ${n}`,inv:y=>{let lo=1,hi=2;while(hi*Math.log2(hi)<y)hi*=2;for(let k=0;k<60;k++){const m=(lo+hi)/2;m*Math.log2(m)<y?lo=m:hi=m}return lo},invTxt:y=>`n·log₂ n = ${fmt(y)} → solve for n`}
+};
+const EXAM_T=[
+ {part:'a',o:'n2',n1:7,t1:98,mode:'t',v:5,key:'50 sec'},
+ {part:'b',o:'e2',n1:4,t1:15,mode:'n',v:60,key:'n = 6'},
+ {part:'c',o:'lg',n1:32,t1:20,mode:'n',v:12,key:'n = 8',swap:true}];
+let tS=[],tc=0;
+function tBuild(probs){
+  tS=[];
+  probs.forEach(p=>{
+    const g=F[p.o],f1=g.f(p.n1),c=p.t1/f1;
+    let ans,ansN,ansT,l3;
+    if(p.mode==='t'){ansN=p.v;ansT=c*g.f(p.v);ans=`${fmt(ansT)} sec`;l3=`T = c · ${g.show(p.v)} = ${fmt(c)} · ${fmt(g.f(p.v))} = ${fmt(ansT)} sec`}
+    else{const y=p.v/c;ansN=g.inv(y);ansT=p.v;ans=`n = ${fmt(ansN)}`;l3=`${g.show('n')} = ${fmt(p.v)} / ${fmt(c)} = ${fmt(y)}|${g.invTxt(y)} = ${fmt(ansN)}`}
+    const lines=[`${g.name}: T = c · ${g.show('n')}|${p.swap?'Your run is the one you know: n = '+p.n1+', '+p.t1+' sec. Hers is the unknown.':'Run time grows with f(n); c is seconds per unit of work.'}`,
+      `c = ${fmt(p.t1)} / ${g.show(p.n1)} = ${fmt(p.t1)} / ${fmt(f1)} = ${fmt(c)}|seconds per unit, from the run you know`,
+      ...l3.split('||')];
+    const head=p.part?`Part ${p.part}`:'Your problem';
+    ['Write the rule','Find c','Answer'].forEach((h,k)=>tS.push({p,g,f1,c,ansN,ansT,ans,lines,show:k,h:`${head} · ${h}`,head}));
+  });
+  tc=0;
+}
+function blocks(fv,cls,maxShow){
+  const r=Math.round(fv);
+  if(Math.abs(fv-r)<1e-9&&r<=144&&r>0){const cols=Math.min(r,12);return `<div class="blk ${cls}" style="grid-template-columns:repeat(${cols},14px)">${'<i></i>'.repeat(r)}</div>`}
+  return `<div class="bar" style="width:${Math.max(4,Math.min(100,fv/maxShow*100))}%"></div><small>${fmt(fv)} units, too many to draw as blocks</small>`;
+}
+function tDraw(){
+  const s=tS[tc],p=s.p,g=s.g,fu=g.f(s.ansN),mx=Math.max(s.f1,fu);
+  const known=`<div class="run k"><h3>${p.swap?'Your run':'Known run'}: n = ${p.n1}</h3><div class="t">${fmt(p.t1)} s</div>${blocks(s.f1,'',mx)}<small>${g.show(p.n1)} = ${fmt(s.f1)} units</small></div>`;
+  const done=s.show===2;
+  const unk=`<div class="run u"><h3>${p.swap?'Her run':'Unknown run'}: ${p.mode==='t'?'n = '+p.v:(done?'n = '+fmt(s.ansN):'n = ?')}</h3><div class="t">${p.mode==='t'?(done?fmt(s.ansT)+' s':'? s'):fmt(p.v)+' s'}</div>${blocks(fu,done?'':'hide',mx)}<small>${done?`${fmt(fu)} units × c = ${fmt(s.ansT)} s`:s.show===1?`each unit costs c = ${fmt(s.c)} s`:'units unknown yet'}</small></div>`;
+  $('tRuns').innerHTML=known+unk;
+  const li=s.lines.map((l,k)=>{const[a,n]=l.split('|');return `<li class="${k===s.show?'now':k>s.show?'later':''}">${esc(a)}${n?`<small>${esc(n)}</small>`:''}</li>`}).join('');
+  const q=p.mode==='t'?`How long for n = ${p.v}?`:p.swap?`Her run took ${p.v} s. What was her n?`:`A run took ${p.v} s. How large is n?`;
+  $('tStep').innerHTML=`<h3>${esc(s.h)}</h3><p>${esc(q)}</p><ol>${li}</ol>`+(done?`<p class="key">Answer: ${esc(s.ans)}${p.key?' ✓ matches the key':''}</p>`:'');
+  $('tBack').disabled=tc===0;$('tNext').disabled=tc===tS.length-1;$('tCount').textContent=`Step ${tc+1} of ${tS.length}`;
+  $('tJump').innerHTML=jumpHTML(tS.map((x,k)=>x.show===0?[x.p.part?'Part '+x.p.part:'Start',k]:x.show===2&&x.p.part?[x.p.part+' answer',k]:null).filter(Boolean),tc);
+}
+const tGo=q=>{tc=Math.max(0,Math.min(tS.length-1,q));tDraw()};
+$('tNext').onclick=()=>tGo(tc+1);$('tBack').onclick=()=>tGo(tc-1);
+$('tJump').onclick=e=>{const b=e.target.closest('button');if(b)tGo(+b.dataset.s)};
+$('tForm').addEventListener('submit',e=>{e.preventDefault();
+  const o=$('tO').value,n1=+$('tN1').value,t1=+$('tT1').value,mode=$('tM').value,v=+$('tV').value;
+  const bad=!(n1>0&&t1>0&&v>0)?'All numbers must be greater than 0.':(o==='lg'||o==='nlg')&&n1<=1?'For log orders the known n must be more than 1.':(o==='lg'||o==='nlg')&&mode==='t'&&v<=1?'For log orders n must be more than 1.':'';
+  if(bad){$('tErr').textContent=bad;return}
+  $('tErr').textContent='';tBuild([{part:'',o,n1,t1,mode,v}]);tDraw()});
+$('tReset').onclick=()=>{$('tErr').textContent='';tBuild(EXAM_T);tDraw()};
+
+/* ---------- loop ---------- */
+const CODE=[['x ← 0','init'],['for i ← 1 to (2*n) do','i'],['    for j ← 1 to n do','j'],['        if (j = i) then','if'],['            x ← x + j','add']];
+let N=4,lS=[],lc=0;
+function lBuild(n){
+  N=n;lS=[{i:0,j:0,x:0,it:0,hits:0,h:'Start',lines:['x ← 0. Nothing has run yet.'],hl:['init']}];
+  let x=0,it=0,hits=0;
+  for(let i=1;i<=2*n;i++)for(let j=1;j<=n;j++){
+    it++;const hit=j===i;const L=[`i = ${i}, j = ${j}: is j = i? ${hit?'yes':'no'}`];
+    if(hit){L.push(`x ← ${x} + ${j} = ${x+j}`);x+=j;hits++}
+    else if(i>n&&j===n)L.push(`i = ${i} is bigger than n = ${n}, so j can never equal i in this row|the whole row still runs: it counts toward the order`);
+    lS.push({i,j,x,it,hits,hit,h:`Inner body run #${it}`,lines:L,hl:hit?['i','j','if','add']:['i','j','if']});
+  }
+  const end=lS[lS.length-1];
+  lS.push({...end,i:2*n+1,j:0,h:'Loops end',fin:true,hl:[],lines:[
+    `inner body ran 2n · n = ${2*n} · ${n} = ${2*n*n} times|d) the count is 2n², drop the constant → O(n²)`,
+    `x = 1 + 2 + … + ${n} = ${x}|e) only i = 1..n has a matching j, so x = n(n+1)/2 = ${n}·${n+1}/2 = ${n*(n+1)/2}`]});
+  lc=0;
+}
+function lDraw(){
+  const s=lS[lc],g=$('lGrid');
+  g.style.gridTemplateColumns=`auto repeat(${N},auto)`;
+  let h='<b></b>';for(let j=1;j<=N;j++)h+=`<b>j=${j}</b>`;
+  for(let i=1;i<=2*N;i++){h+=`<b>i=${i}</b>`;
+    for(let j=1;j<=N;j++){const ran=s.fin||i<s.i||(i===s.i&&j<=s.j),cur=!s.fin&&i===s.i&&j===s.j,hit=i===j;
+      h+=`<i class="${ran?(hit?'hit'+(cur?'':' old'):'ran'):''}${cur?' cur':''}${i>N&&ran?' dead':''}">${ran&&hit?'+'+j:''}</i>`}}
+  g.innerHTML=h;
+  $('lStats').innerHTML=`<div>runs<b>${s.it}</b></div><div>x<b>${s.x}</b></div><div>matches<b>${s.hits}</b></div>`;
+  $('lCode').innerHTML=CODE.map(([t,k])=>`<div class="${s.hl.includes(k)?'on':''}">${esc(t)}</div>`).join('');
+  const li=s.lines.map(l=>{const[a,n]=l.split('|');return `<li>${esc(a)}${n?`<small class="key" style="color:var(--red)">${esc(n)}</small>`:''}</li>`}).join('');
+  $('lStep').innerHTML=`<h3>${esc(s.h)}</h3><ol>${li}</ol>`+(s.fin?`<p class="key">d) O(n²) &nbsp; e) n(n+1)/2</p>`:'');
+  $('lBack').disabled=lc===0;$('lNext').disabled=$('lRow').disabled=lc===lS.length-1;$('lCount').textContent=`Step ${lc} of ${lS.length-1}`;
+  const lastHit=lS.findIndex(x=>x.i===N&&x.j===N),firstDead=lS.findIndex(x=>x.i===N+1&&x.j===1);
+  $('lJump').innerHTML=jumpHTML([['Start',0],['Last match',lastHit],['Row i = n+1',firstDead],['d & e',lS.length-1]],lc);
+}
+const lGo=q=>{lc=Math.max(0,Math.min(lS.length-1,q));lDraw()};
+$('lNext').onclick=()=>lGo(lc+1);$('lBack').onclick=()=>lGo(lc-1);
+$('lRow').onclick=()=>{const s=lS[lc];const k=lS.findIndex((x,q)=>q>lc&&(x.fin||x.j===N));lGo(k<0?lS.length-1:k)};
+$('lJump').onclick=e=>{const b=e.target.closest('button');if(b)lGo(+b.dataset.s)};
+$('lForm').addEventListener('submit',e=>{e.preventDefault();const n=parseInt($('lN').value,10);
+  if(!(n>=1&&n<=8)){$('lErr').textContent='Pick n from 1 to 8 so the grid fits.';return}$('lErr').textContent='';lBuild(n);lDraw()});
+
+tBuild(EXAM_T);tDraw();lBuild(4);lDraw();
+}
+</script>
+</body>
+</html>

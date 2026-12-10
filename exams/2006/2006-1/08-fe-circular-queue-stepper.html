@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Circular Queue Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the circular array drawn as a ring of 30 slots, filled clockwise from front to rear.
+   PICTURE: the ring with F and R markers in red, occupied slots highlighted, empty slots left white.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for numbers, Plex Sans for text.
+   LAYOUT: part chips, ring | formula work, step card, try-your-own front/rear. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input{font:inherit;color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{min-height:40px;padding:0 12px;border:1px solid var(--line);background:var(--soft);border-radius:20px;cursor:pointer;font:14px "IBM Plex Mono",monospace}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font:600 14px "IBM Plex Sans",sans-serif;font-style:normal;color:var(--red)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:780px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:6px}
+.ring{width:100%;max-width:400px;height:auto;display:block;margin:0 auto}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);justify-content:center}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid var(--ink);margin-right:5px;vertical-align:-2px}
+.key .k1::before{background:var(--hl)}
+.big{font:600 clamp(26px,4vw,34px) "IBM Plex Mono",monospace;margin:4px 0 10px}
+.big b{color:var(--red)}
+.work{font:15.5px/1.9 "IBM Plex Mono",monospace;white-space:pre;overflow-x:auto}
+.rules{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font:13.5px/1.7 "IBM Plex Mono",monospace;white-space:pre-wrap;color:var(--mut)}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0 0}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.try{background:var(--soft);border-top:1px solid var(--line)}
+.fl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px;font:15px "IBM Plex Mono",monospace}
+.fl input{min-height:44px;width:5.5em;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+.mres{font:16px/1.8 "IBM Plex Mono",monospace;white-space:pre-wrap}
+.mres b{color:var(--red)}
+.tstage{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+@media(max-width:780px){.tstage{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="band">
+  <h1>Q2 Circular queue: how many empty slots?</h1>
+  <p class="sub">30 slots. front = the first item, rear = the last item (both included). Items fill clockwise from front to rear and may wrap past slot 29 to slot 0. ← → keys work too.</p>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="panel"><svg class="ring" id="ring" viewBox="0 0 340 340" role="img" aria-label="circular array of 30 slots"></svg>
+      <div class="key"><span class="k1">occupied</span><span>empty</span></div></div>
+    <div class="panel"><div class="gt">answer</div><div class="big" id="big"></div><div class="gt">what to write</div><div class="work" id="work"></div>
+      <div class="rules">occupied = rear − front + 1        (rear ≥ front)
+occupied = (30 − front) + (rear + 1)  (rear &lt; front, wraps)
+empty    = 30 − occupied
+front = rear = −1 → empty queue; only one of them −1 → meaningless</div></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+</div>
+<div class="try"><div class="band">
+  <h2>Try your own front and rear</h2>
+  <div class="fl"><label>slots <input id="sz" type="number" value="30" min="2" max="60"></label><label>front <input id="fr" type="number" value="25"></label><label>rear <input id="re" type="number" value="3"></label></div>
+  <div class="tstage"><svg class="ring" id="ring2" viewBox="0 0 340 340" role="img" aria-label="your circular array"></svg><div class="mres" id="mres"></div></div>
+</div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+function analyse(f,r,n){
+  if(f===-1&&r===-1)return{ok:1,occ:0,why:"Both −1 → the queue is empty."};
+  if(f===-1||r===-1)return{ok:0,why:`${f===-1?"front":"rear"} = −1 says "empty", but ${f===-1?"rear":"front"} = ${f===-1?r:f} points at a slot. That's a contradiction, so the combination is meaningless.`};
+  if(f<0||r<0||f>=n||r>=n)return{ok:0,why:`Indices must be −1 or 0…${n-1}.`};
+  const wrap=r<f,occ=wrap?(n-f)+(r+1):r-f+1;
+  return{ok:1,occ,wrap,why:wrap?`rear < front, so it wraps: slots ${f}…${n-1} (${n-f}) + slots 0…${r} (${r+1}) = ${occ} occupied.`:`rear ≥ front, no wrap: ${r} − ${f} + 1 = ${occ} occupied.`}}
+function ring(svg,f,r,n,show){
+  const cx=170,cy=170,Ro=128,Ri=88,a=i=>i/n*2*Math.PI-Math.PI/2,P=(rad,t)=>[cx+rad*Math.cos(t),cy+rad*Math.sin(t)];
+  const A=analyse(f,r,n),occ=new Set();
+  if(show&&A.ok&&A.occ)for(let k=0,i=f;k<A.occ;k++,i=(i+1)%n)occ.add(i);
+  let h="";
+  for(let i=0;i<n;i++){const a0=a(i),a1=a(i+1),[x0,y0]=P(Ro,a0),[x1,y1]=P(Ro,a1),[x2,y2]=P(Ri,a1),[x3,y3]=P(Ri,a0),[lx,ly]=P((Ro+Ri)/2,(a0+a1)/2);
+    h+=`<path d="M${x0} ${y0}A${Ro} ${Ro} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${Ri} ${Ri} 0 0 0 ${x3} ${y3}Z" fill="${occ.has(i)?"var(--hl)":"var(--bg)"}" stroke="var(--ink)" stroke-width="1.3"/>`
+      +`<text x="${lx}" y="${ly+4}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="${n>40?8:11}" fill="var(--ink)">${i}</text>`}
+  const mk=(idx,lab,off)=>{if(idx<0||idx>=n)return"";const t=(a(idx)+a(idx+1))/2,[x1,y1]=P(Ro+4,t),[x2,y2]=P(Ro+22+off,t),[tx,ty]=P(Ro+32+off,t);
+    return`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--red)" stroke-width="2.5"/><text x="${tx}" y="${ty+5}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" font-weight="600" fill="var(--red)">${lab}</text>`};
+  if(f===r&&f>=0)h+=mk(f,"F=R",4);else{h+=mk(f,"F",0);h+=mk(r,"R",0)}
+  const mid=A.ok?(show?`${n-A.occ}`:"?"):"✗";
+  h+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="30" font-weight="600" fill="${A.ok?"var(--ink)":"var(--red)"}">${mid}</text><text x="${cx}" y="${cy+18}" text-anchor="middle" font-family="IBM Plex Sans,sans-serif" font-size="12" fill="var(--mut)">${A.ok?"empty":"meaningless"}</text>`;
+  if(f===-1||r===-1)h+=`<text x="${cx}" y="${cy+36}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" fill="var(--red)">front=${f} rear=${r}</text>`;
+  svg.innerHTML=h;return A}
+const Q=[["i",0,24,"5"],["ii",10,10,"29"],["iii",-1,29,"meaningless"],["iv",29,29,"29"],["v",20,17,"2"],["vi",5,20,"14"]];
+const S=[];
+Q.forEach(([p,f,r,ans],qi)=>{const A=analyse(f,r,30);
+  S.push({qi,f,r,show:0,t:`${p}) front = ${f}, rear = ${r}`,txt:f===-1?"front is −1. Check whether that makes sense with rear.":`F marks the first item (slot ${f}) and R the last (slot ${r}). Both slots hold items.`,w:`front = ${f}, rear = ${r}`});
+  if(!A.ok){S.push({qi,f,r,show:0,t:"Meaningless",pt:"1 pt",ans,txt:A.why,w:"−1 only appears as the pair\n(front, rear) = (−1, −1)\n→ meaningless"});return}
+  S.push({qi,f,r,show:1,t:A.wrap?"Count the items (it wraps)":"Count the items",txt:A.why+(f===r?" front = rear means exactly one item.":""),
+    w:A.wrap?`(30 − ${f}) + (${r} + 1)\n= ${30-f} + ${r+1} = ${A.occ} occupied`:`${r} − ${f} + 1 = ${A.occ} occupied`});
+  S.push({qi,f,r,show:1,t:"Empty = 30 − occupied",pt:"1 pt",ans,txt:`${30} − ${A.occ} = ${30-A.occ} empty slots.`,w:`empty = 30 − ${A.occ} = ${30-A.occ}`})});
+let cur=0;
+function render(){const s=S[cur];
+  $("chips").innerHTML=Q.map(([p,f,r],qi)=>`<button class="chip${qi===s.qi?" on":""}" data-q="${qi}">${p}) ${f}, ${r} <em>1 pt</em></button>`).join("");
+  ring($("ring"),s.f,s.r,30,s.show);
+  $("big").innerHTML=s.ans?`<b>${s.ans}</b>`:"…";
+  $("work").textContent=s.w;$("st").textContent=s.t;$("txt").textContent=s.txt;
+  $("pts").textContent=s.pt||"";$("pts").style.display=s.pt?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===S.length-1;
+  const own=S.filter(x=>x.qi===s.qi);$("ctr").textContent=`step ${own.indexOf(s)+1} of ${own.length} · part ${Q[s.qi][0]}`}
+const go=i=>{cur=Math.max(0,Math.min(S.length-1,i));render()};
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(b)go(S.findIndex(s=>s.qi===+b.dataset.q))});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+document.addEventListener("keydown",e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+function mine(){let n=Math.trunc(+$("sz").value);const f=Math.trunc(+$("fr").value),r=Math.trunc(+$("re").value);
+  if(!(n>=2&&n<=60)){$("mres").textContent="Use 2 to 60 slots.";$("ring2").innerHTML="";return}
+  const A=ring($("ring2"),f,r,n,1);
+  $("mres").innerHTML=A.ok?`${A.why.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}\nempty = ${n} − ${A.occ} = <b>${n-A.occ}</b>${A.occ===n?"\n(full queue: rear is just behind front)":""}`:`<b>meaningless</b>\n${A.why}`}
+["sz","fr","re"].forEach(i=>$(i).addEventListener("input",mine));
+render();mine();
+}
+</script>
+</body></html>

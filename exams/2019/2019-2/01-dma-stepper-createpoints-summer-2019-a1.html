@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMA Stepper — createPoints (Summer 2019 A1)</title>
+<style>
+  :root{
+    --bg:#fafaf7; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc;
+    --accent:#c2410c; --accent-bg:#fff1e8; --ok:#15803d; --ok-bg:#ecfdf3;
+    --heap:#eef4ff; --heap-line:#9db4e8; --stack:#f5f3ee; --gone:#c9c7c0;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#18181a; --card:#222225; --ink:#ececea; --muted:#a3a39e; --line:#3a3a3e;
+      --accent:#fb923c; --accent-bg:#3a2516; --ok:#4ade80; --ok-bg:#16301f;
+      --heap:#1d2738; --heap-line:#4c6699; --stack:#2a2a2d; --gone:#55555a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+  pre.code{margin:0;font:13px/1.55 var(--mono);overflow-x:auto}
+  .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre}
+  .ln .cm{color:var(--muted)}
+  .ln.hl{background:var(--accent-bg);border-left-color:var(--accent)}
+
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stepno{font-size:13px;color:var(--muted);margin-left:auto}
+  .jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .jumps button{font-size:12px;padding:4px 9px}
+  .jumps button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+  .mem{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:640px){ .mem{grid-template-columns:190px 1fr} }
+  .region{border-radius:8px;padding:8px;border:1px dashed var(--line)}
+  .region.stack{background:var(--stack)}
+  .region.heap{background:var(--heap);border-color:var(--heap-line)}
+  .region h3{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+  .var{display:flex;justify-content:space-between;gap:8px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);background:var(--card);border-radius:6px;margin-bottom:4px}
+  .var .v{font-weight:600}
+  .var.new{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+  .var.gone{opacity:.35;text-decoration:line-through}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .empty{font-size:13px;color:var(--muted);padding:14px 4px}
+
+  .arr{display:flex;flex-wrap:wrap;gap:6px}
+  .pt{border:2px solid var(--heap-line);border-radius:8px;background:var(--card);padding:5px 6px;min-width:82px}
+  .pt.cur{border-color:var(--accent)}
+  .pt .idx{font:12px var(--mono);font-weight:600}
+  .pt .addr{font:11px var(--mono);color:var(--muted);margin-bottom:4px}
+  .fld{display:flex;align-items:center;gap:6px;font:12px var(--mono);margin-top:3px}
+  .fld .n{color:var(--muted);width:10px}
+  .box{display:inline-flex;align-items:center;justify-content:center;width:34px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font:13px var(--mono)}
+  .box.g{color:var(--gone)}
+  .box.w{background:var(--accent-bg);border-color:var(--accent);font-weight:600}
+
+  .why h2{font-size:15px;margin:0 0 6px}
+  .why p{margin:0 0 6px}
+  .pts{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:1px 8px;margin-left:6px}
+  .rule{border-left:3px solid var(--accent);padding:4px 8px;background:var(--accent-bg);border-radius:0 6px 6px 0;font-size:14px;margin:6px 0}
+  .calc{font:13px var(--mono);background:var(--stack);border-radius:6px;padding:6px 8px;margin:6px 0;overflow-x:auto;white-space:pre}
+  code{font-family:var(--mono);font-size:.92em}
+  .score{font-size:13px;color:var(--muted)}
+  .score b{color:var(--ok)}
+
+  details summary{cursor:pointer;font-weight:600}
+  .trap{font-size:14px;margin:8px 0}
+  .trap code{display:block;padding:3px 6px;margin:2px 0;background:var(--stack);border-radius:4px;overflow-x:auto;white-space:pre}
+  .bad{color:#b91c1c} .good{color:var(--ok)}
+  @media (prefers-color-scheme: dark){ .bad{color:#f87171} }
+
+  .try{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .try label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+  .try input{font:14px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:110px}
+  .warn{color:#b91c1c;font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>createPoints — malloc an array of structs (10 pts)</h1>
+  <div class="sub">Summer 2019 · Part A · Q1 · DSN (Dynamic Memory) · ← / → keys step</div>
+
+  <div class="card">
+    <div class="label">Code (answer key)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="score" id="score"></span>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="jumps" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Memory</div>
+    <div class="mem">
+      <div>
+        <div class="region stack" id="stack"></div>
+        <div class="region stack" id="caller" style="margin-top:8px"></div>
+      </div>
+      <div class="region heap" id="heap"></div>
+    </div>
+  </div>
+
+  <div class="card why" id="why"></div>
+
+  <div class="card">
+    <details>
+      <summary>Point traps (what loses marks)</summary>
+      <div class="trap"><span class="bad">✗</span> Wrong range — never gives 10:
+        <code>rand() % 10</code>
+        <span class="bad">✗</span> Wrong range — never gives 0:
+        <code>rand() % 10 + 1</code>
+        <span class="good">✓</span> 0 to 10 inclusive = 11 possible values: <code>rand() % 11</code></div>
+      <div class="trap"><span class="bad">✗</span> Room for only ONE struct:
+        <code>malloc(sizeof(struct CartPoint))</code>
+        <span class="good">✓</span> <code>malloc(sizeof(struct CartPoint) * numPoints)</code></div>
+      <div class="trap"><span class="bad">✗</span> sizeof the pointer, not the struct:
+        <code>malloc(sizeof(CartPoint*) * numPoints)</code>
+        <span class="good">✓</span> <code>sizeof(CartPoint)</code> or <code>sizeof(struct CartPoint)</code> — both fine (typedef).</div>
+      <div class="trap"><span class="bad">✗</span> Arrow on an array element:
+        <code>somePoints[i]->x = ...</code>
+        <span class="good">✓</span> <code>somePoints[i]</code> is already a struct → <code>somePoints[i].x</code></div>
+      <div class="trap"><span class="bad">✗</span> Local array, returning its address (dies when function ends):
+        <code>CartPoint pts[numPoints]; ... return pts;</code>
+        <span class="good">✓</span> malloc it, return the pointer.</div>
+      <div class="trap"><span class="bad">✗</span> Re-seeding inside the function (question says it's already seeded):
+        <code>srand(time(NULL));</code>
+        <span class="good">✓</span> Just call <code>rand()</code>.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="label">Try your own call</div>
+    <div class="try">
+      <label>numPoints (1–10)<input type="number" id="inN" value="3" min="1" max="10"></label>
+      <label>srand seed<input type="number" id="inSeed" value="1" min="1"></label>
+      <button id="load">Load &amp; restart</button>
+    </div>
+    <div class="note">rand() values are the real ones gcc/glibc gives after <code>srand(seed)</code> (checked against compiled C).</div>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  ["CartPoint* createPoints(int numPoints) {", ""],
+  ["    int i;", ""],
+  ["    CartPoint *somePoints =", "  // LHS 1 pt"],
+  ["        malloc(sizeof(struct CartPoint) * numPoints);", "  // RHS 3"],
+  ["    for (i=0; i<numPoints; i++) {", "  // 1 pt"],
+  ["        somePoints[i].x = rand() % 11;", "  // 2 pts"],
+  ["        somePoints[i].y = rand() % 11;", "  // 2 pts"],
+  ["    }", ""],
+  ["    return somePoints;", "  // 1 pt"],
+  ["}", ""],
+];
+
+// Port of glibc random() (TYPE_3), what rand() uses on Linux/gcc.
+function glibcRand(seed, count){
+  const r = new Array(344+count);
+  r[0] = seed|0; if (r[0]===0) r[0]=1;
+  for (let i=1;i<31;i++){
+    const hi=Math.trunc(r[i-1]/127773), lo=r[i-1]%127773;
+    let w=16807*lo-2836*hi; if (w<0) w+=2147483647; r[i]=w;
+  }
+  for (let i=31;i<34;i++) r[i]=r[i-31];
+  for (let i=34;i<344+count;i++) r[i]=(r[i-31]+r[i-3])>>>0;
+  const out=[]; for (let k=0;k<count;k++) out.push(r[k+344]>>>1);
+  return out;
+}
+
+const BASE = 0x5000;
+const hex = n => "0x" + n.toString(16).toUpperCase();
+let N = 3, SEED = 1, RAWS = [], STEPS = [], step = 0;
+
+function build(){
+  RAWS = glibcRand(SEED, 2*N);
+  STEPS = [];
+  STEPS.push({kind:"call", lines:[0,1], pts:0, jump:"Call"});
+  STEPS.push({kind:"malloc", lines:[2,3], pts:4, jump:"malloc · 4"});
+  for (let k=0;k<N;k++){
+    STEPS.push({kind:"check", k, lines:[4], pts:k===0?1:0, jump:k===0?"loop · 1":`i=${k}`});
+    STEPS.push({kind:"x", k, lines:[5], pts:k===0?2:0, raw:RAWS[2*k], jump:k===0?"x · 2":null});
+    STEPS.push({kind:"y", k, lines:[6], pts:k===0?2:0, raw:RAWS[2*k+1], jump:k===0?"y · 2":null});
+  }
+  STEPS.push({kind:"exit", lines:[4,7], pts:0, jump:"exit loop"});
+  STEPS.push({kind:"ret", lines:[8,9], pts:1, jump:"return · 1"});
+}
+
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+// State after executing steps 0..s
+function stateAt(s){
+  const st = {alloc:false, i:"?", x:Array(N).fill(null), y:Array(N).fill(null), done:false};
+  for (let j=0;j<=s;j++){
+    const p = STEPS[j];
+    if (p.kind==="malloc") st.alloc = true;
+    if (p.kind==="check") st.i = p.k;
+    if (p.kind==="x") st.x[p.k] = p.raw % 11;
+    if (p.kind==="y") st.y[p.k] = p.raw % 11;
+    if (p.kind==="exit") st.i = N;
+    if (p.kind==="ret") st.done = true;
+  }
+  return st;
+}
+
+function renderCode(){
+  const hl = new Set(STEPS[step].lines);
+  $("code").innerHTML = CODE.map((l,i)=>`<span class="ln${hl.has(i)?" hl":""}">${esc(l[0])}<span class="cm">${esc(l[1])}</span></span>`).join("");
+}
+
+function renderMem(){
+  const p = STEPS[step], st = stateAt(step);
+  const gone = st.done ? " gone" : "";
+  const iNew = (p.kind==="check"||p.kind==="exit") ? " new" : "";
+  $("stack").innerHTML = `<h3>createPoints frame${st.done?" (popped)":""}</h3>
+    <div class="var${gone}"><span>numPoints</span><span class="v">${N}</span></div>
+    <div class="var${gone}${iNew}"><span>i</span><span class="v">${st.i}</span></div>
+    ${st.alloc ? `<div class="var${gone}${p.kind==="malloc"?" new":""}"><span>somePoints</span><span class="v">${hex(BASE)}</span></div>` : ""}`;
+  $("caller").innerHTML = `<h3>caller</h3>
+    ${st.done ? `<div class="var new"><span>result</span><span class="v">${hex(BASE)}</span></div>` : `<div class="note" style="margin:0">waiting for return…</div>`}`;
+
+  if (!st.alloc){
+    $("heap").innerHTML = `<h3>heap</h3><div class="empty">Nothing allocated yet.</div>`;
+    return;
+  }
+  const cur = (p.kind==="check"||p.kind==="x"||p.kind==="y") ? p.k : -1;
+  const boxes = [];
+  for (let k=0;k<N;k++){
+    const xw = p.kind==="x" && p.k===k, yw = p.kind==="y" && p.k===k;
+    const bx = v => v===null ? `<span class="box g">?</span>` : null;
+    boxes.push(`<div class="pt${k===cur?" cur":""}">
+      <div class="idx">[${k}]</div><div class="addr">${hex(BASE+8*k)}</div>
+      <div class="fld"><span class="n">x</span>${bx(st.x[k]) || `<span class="box${xw?" w":""}">${st.x[k]}</span>`}</div>
+      <div class="fld"><span class="n">y</span>${bx(st.y[k]) || `<span class="box${yw?" w":""}">${st.y[k]}</span>`}</div>
+    </div>`);
+  }
+  $("heap").innerHTML = `<h3>heap · ${N} × 8 = ${8*N} bytes, one block</h3>
+    <div class="arr">${boxes.join("")}</div>
+    ${st.done ? `<div class="note">Still alive after return ✓ (caller must free it later)</div>` : ""}`;
+}
+
+function why(){
+  const p = STEPS[step];
+  switch(p.kind){
+    case "call": return `<h2>Call: createPoints(${N})</h2>
+      <p><code>numPoints</code> = ${N}. <code>i</code> is declared but not set yet (garbage).</p>
+      <div class="rule">Goal: one heap block holding <b>${N}</b> CartPoint structs, fill every x and y with 0–10, return the pointer.</div>`;
+    case "malloc": return `<h2>Allocate the array <span class="pts">+4</span></h2>
+      <p><b>LHS (1 pt):</b> <code>CartPoint *somePoints</code> — a pointer to CartPoint.<br>
+      <b>RHS (3 pts):</b> <code>malloc(sizeof(struct CartPoint) * numPoints)</code></p>
+      <div class="calc">sizeof(struct CartPoint) = 2 ints = 8 bytes
+8 × numPoints = 8 × ${N} = ${8*N} bytes</div>
+      <div class="rule">Size of <b>ONE</b> struct × <b>how many</b>. The x/y values are garbage (<code>?</code>) — malloc doesn't clear memory.</div>`;
+    case "check": return `<h2>i = ${p.k} → ${p.k} &lt; ${N}? true, enter loop${p.k===0?' <span class="pts">+1</span>':""}</h2>
+      ${p.k===0?`<p>The loop visits i = 0, 1, …, ${N-1} — exactly the valid indices of a ${N}-element array.</p>`:`<p>Next struct: <code>somePoints[${p.k}]</code> at ${hex(BASE+8*p.k)}.</p>`}
+      ${p.k===0?`<div class="rule">Array of n things → <code>for (i=0; i&lt;n; i++)</code>. Not <code>&lt;=</code> (that would write past the end).</div>`:""}`;
+    case "x": case "y": {
+      const f = p.kind, q = Math.floor(p.raw/11), r = p.raw - 11*q;
+      const extra = p.k===0 ? (f==="x"
+        ? `<div class="rule"><code>rand() % 11</code> → remainder after ÷11 is always <b>0…10</b>. Rule: <code>rand() % (max+1)</code>.<br><code>somePoints[i]</code> is a struct (not a pointer) → use <b>dot</b>: <code>.x</code></div>`
+        : `<div class="rule">Call <code>rand()</code> <b>again</b> for y — a new random number, independent of x.</div>`) : "";
+      return `<h2>somePoints[${p.k}].${f} = rand() % 11${p.k===0?' <span class="pts">+2</span>':""}</h2>
+      <div class="calc">rand()  → ${p.raw}
+${p.raw} = 11 × ${q} + <b>${r}</b>
+${p.raw} % 11 = <b>${r}</b></div>
+      ${extra}`;
+    }
+    case "exit": return `<h2>i = ${N} → ${N} &lt; ${N}? false, leave loop</h2>
+      <p>All ${N} structs now have x and y in 0–10.</p>`;
+    case "ret": return `<h2>return somePoints <span class="pts">+1</span></h2>
+      <p>Returns the address of the first struct (${hex(BASE)}). The function's locals are gone, but the heap block survives.</p>
+      <div class="rule">Return type is <code>CartPoint*</code> → return the pointer itself. Total: <b>10/10</b>.</div>`;
+  }
+}
+
+function render(){
+  renderCode(); renderMem();
+  $("why").innerHTML = why();
+  const earned = STEPS.slice(0,step+1).reduce((a,x)=>a+x.pts,0);
+  $("score").innerHTML = `Points: <b>${earned}</b>/10`;
+  $("stepno").textContent = `Step ${step+1} / ${STEPS.length}`;
+  $("back").disabled = step===0;
+  $("next").disabled = step===STEPS.length-1;
+  [...$("jumps").children].forEach(b=>b.classList.toggle("on", +b.dataset.i===step));
+}
+
+function renderJumps(){
+  $("jumps").innerHTML = STEPS.map((s,i)=>s.jump?`<button data-i="${i}">${s.jump}</button>`:"").join("");
+}
+
+$("jumps").addEventListener("click", e=>{ const i=e.target.dataset.i; if(i!==undefined){step=+i;render();} });
+$("next").onclick = ()=>{ if(step<STEPS.length-1){step++;render();} };
+$("back").onclick = ()=>{ if(step>0){step--;render();} };
+document.addEventListener("keydown", e=>{
+  if (e.target.tagName==="INPUT") return;
+  if (e.key==="ArrowRight") $("next").click();
+  if (e.key==="ArrowLeft") $("back").click();
+});
+$("load").onclick = ()=>{
+  const n = parseInt($("inN").value,10), sd = parseInt($("inSeed").value,10);
+  if (!(n>=1 && n<=10)){ $("warn").textContent = "numPoints: pick 1 to 10 (keeps the picture readable)."; return; }
+  if (!(sd>=1 && sd<=2147483647)){ $("warn").textContent = "Seed: a positive int."; return; }
+  $("warn").textContent = "";
+  N = n; SEED = sd; build(); renderJumps(); step = 0; render();
+};
+build(); renderJumps(); render();
+</script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binary Tree Stepper</title>
+<meta name="claude:search" content="An interactive step-through for a Foundation Exam binary tree question. Check whether a tree is a valid binary search tree using the allowed range at each node, walk a preorder traversal, and trace a recursive procedure P6(node, key) that visits right, then left, then prints nodes below the key. The tree is drawn with the current node highlighted, the call stack and the output boxes. Enter your own tree in level order or change the starting key.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, like a clean exam answer sheet
+   IDEA: the exam's tree diagram with a pen tracing the path, answer boxes filling below
+   PICTURE: the binary tree drawn large, current node in yellow marker, visited nodes inked, keys and ranges written beside nodes
+   COLOUR and TYPE: white paper, black ink, yellow marker for the live node, red for a rule broken, green for printed; Courier Prime + IBM Plex Sans
+   LAYOUT: part tabs; tree beside code and stack above 900px; stacked below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171b,#e9ebee);--mute:light-dark(#5d636b,#9aa1aa);--line:light-dark(#15171b,#c9ced5);--soft:light-dark(#f2f3f5,#1c1f24);--mark:light-dark(#ffe86b,#5a4b00);--blue:light-dark(#1f4fd1,#7ea2ff);--red:light-dark(#c8321f,#ff8a78);--ok:light-dark(#0f7a3e,#5fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+button{font:inherit;min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top p{margin:0;color:var(--mute);max-width:72ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tabs button.here{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:20px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.lab{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.lab:first-child{margin-top:0}
+.fig{position:relative;height:clamp(300px,42vw,400px);border:1.5px solid var(--line);border-radius:8px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.out{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border:1.5px solid var(--line)}
+.out div{border-left:1px solid var(--line);text-align:center}
+.out div:first-child{border-left:0}
+.out b{display:block;font:700 clamp(15px,2.4vw,21px)/1.7 "Courier Prime",monospace;transition:background .25s}
+.out b.new{background:var(--mark)}
+.code{margin:0;padding:10px 0;border:1.5px solid var(--line);border-radius:8px;font:14.5px/1.5 "Courier Prime",monospace;list-style:none;overflow-x:auto}
+.code li{padding:0 12px;border-left:4px solid transparent;white-space:pre}
+.code li.on{background:var(--mark);border-left-color:var(--ink)}
+.stack{display:flex;flex-direction:column;gap:4px;font:15px "Courier Prime",monospace}
+.stack div{border:1.5px solid var(--line);border-radius:5px;padding:4px 10px;display:flex}
+.stack div span{margin-left:auto;font:12px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.stack div.act{background:var(--mark)}
+.msg{margin-top:14px;padding:14px 16px;border-left:4px solid var(--ink);background:var(--soft);border-radius:0 6px 6px 0;min-height:76px}
+.msg .t{font-size:13px;color:var(--mute);margin-bottom:2px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.ctrl .main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.ctrl .ct{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{min-height:38px;padding:0 12px;font-size:14px}
+.jumps button.here{background:var(--mark);border-color:var(--ink)}
+.key{margin-top:12px;font-size:14px;color:var(--mute)}
+.key.ok{color:var(--ok);font-weight:600}
+.key.bad{color:var(--red);font-weight:600}
+.verdict{font:700 22px "Courier Prime",monospace}
+[hidden]{display:none!important}
+</style>
+<div class="band">
+  <header class="top">
+    <h1>Question 6: the binary tree, traced</h1>
+    <p id="intro"></p>
+    <div class="tabs" id="tabs"><button data-p="a">a) Valid BST?</button><button data-p="b">b) Preorder</button><button data-p="c">c) P6(root, 30)</button></div>
+  </header>
+  <div class="grid">
+    <div>
+      <div class="fig"><svg id="tree" role="img" aria-label="Binary tree diagram"></svg></div>
+      <div class="lab" id="outLab">Output</div>
+      <div class="out" id="out"></div>
+    </div>
+    <div>
+      <div id="codeWrap" hidden><div class="lab">Procedure</div><ol class="code" id="code"></ol></div>
+      <div id="stackWrap" hidden><div class="lab">Call stack (top call at the top)</div><div class="stack" id="stack"></div></div>
+      <div class="msg" aria-live="polite"><div class="t" id="where"></div><div id="msg"></div></div>
+      <div class="ctrl"><button id="back">← Back</button><button id="next" class="main">Next →</button><span class="ct" id="count"></span></div>
+      <div class="jumps" id="jumps"></div>
+      <div class="key" id="key"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+.form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;font-size:13px;color:var(--mute)}
+.form label{display:flex;flex-direction:column;gap:4px}
+.form input{font:16px "Courier Prime",monospace;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.err{color:var(--red);font-size:14px;margin-top:8px}
+h2{font-size:22px;margin:0 0 6px}
+.hint{margin:0 0 12px;color:var(--mute);max-width:72ch;font-size:15px}
+</style>
+<section class="band" style="border-top:1.5px solid var(--line)">
+  <h2>Try your own tree</h2>
+  <p class="hint">Level order, left to right, with - for a missing child. A missing node has no children listed. The exam tree is <code>24 14 30 - 20 28 34 22 26 - - 32 38</code>.</p>
+  <form class="form" id="own">
+    <label style="flex:1 1 320px">Tree<input id="tIn" value="24 14 30 - 20 28 34 22 26 - - 32 38"></label>
+    <label>P6 start key<input id="kIn" value="30" style="width:90px" inputmode="numeric"></label>
+    <button type="submit" style="background:var(--ink);color:var(--bg);border-color:var(--ink)">Load</button>
+    <button type="button" id="reset">Exam tree</button>
+  </form>
+  <div class="err" id="err"></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EXAM_T='24 14 30 - 20 28 34 22 26 - - 32 38',EXAM_K=30;
+const KEY={a:'NO',b:'24 14 20 22 26 30 28 34 32 38',c:'28 22 20 14 24'};
+const CODE=['procedure P6 (node_ptr, key)','  if (node_ptr <> NULL) then','    P6(node_ptr^.right, (key - 5))','    P6(node_ptr^.left,  (key + 5))','    if (node_ptr^.data < key) then','      print(node_ptr^.data)','    endif','  endif','endprocedure'];
+const fmtR=v=>v===-Infinity?'−∞':v===Infinity?'∞':v;
+
+function parse(str){
+  const t=str.trim().split(/[\s,]+/).filter(Boolean);
+  if(!t.length||t[0]==='-')throw'The first value must be the root.';
+  if(t.some(x=>x!=='-'&&!/^-?\d+$/.test(x)))throw'Use whole numbers and - only.';
+  if(t.filter(x=>x!=='-').length>20)throw'Keep it to 20 nodes or fewer.';
+  const mk=v=>({v:+v,l:null,r:null});const root=mk(t[0]),q=[root];let i=1;
+  while(q.length&&i<t.length){const n=q.shift();
+    if(i<t.length){if(t[i]!=='-'){n.l=mk(t[i]);q.push(n.l)}i++}
+    if(i<t.length){if(t[i]!=='-'){n.r=mk(t[i]);q.push(n.r)}i++}}
+  if(i<t.length)throw'Too many values: some children have no parent.';
+  let id=0,x=0;const all=[];
+  (function lay(n,d){if(!n)return;lay(n.l,d+1);n.id=id++;n.x=x++;n.d=d;all.push(n);lay(n.r,d+1)})(root,0);
+  return{root,all,depth:Math.max(...all.map(n=>n.d))};
+}
+
+/* ----- step builders: each step {cur, done:Set, bad:Set, prn:Set, labels:{id:text}, out:[], msg, tag, hl, stack} ----- */
+function stepsA(T){
+  const S=[],ok=new Set(),bad=new Set(),labels={};let firstBad=true;
+  const snap=(cur,msg,tag)=>S.push({cur,done:new Set(ok),bad:new Set(bad),labels:{...labels},msg,tag,out:[]});
+  snap(null,'A BST needs every node in the left subtree to be smaller than its ancestor and every node in the right subtree larger. Check each node against the range its ancestors allow.','Start');
+  (function go(n,lo,hi){if(!n)return;
+    labels[n.id]=`(${fmtR(lo)}, ${fmtR(hi)})`;
+    const good=n.v>lo&&n.v<hi;
+    if(good)ok.add(n.id);else bad.add(n.id);
+    let m=`${n.v} must be between ${fmtR(lo)} and ${fmtR(hi)}`;
+    m+=good?`: OK.`:`: it isn't. ${n.v<=lo?`${n.v} ≤ ${lo}`:`${n.v} ≥ ${hi}`}, so this breaks the BST rule.`;
+    if(!good&&hi!==Infinity&&n.v>=hi)m+=` It sits in the left subtree of ${hi} but is not smaller than ${hi}.`;
+    if(!good&&lo!==-Infinity&&n.v<=lo)m+=` It sits in the right subtree of ${lo} but is not larger than ${lo}.`;
+    snap(n.id,m,!good&&firstBad?'First violation':null);if(!good)firstBad=false;
+    go(n.l,lo,Math.min(hi,n.v));go(n.r,Math.max(lo,n.v),hi)})(T.root,-Infinity,Infinity);
+  const v=bad.size?'NO':'YES';
+  snap(null,bad.size?`${bad.size} node${bad.size>1?'s':''} (${[...bad].map(id=>T.all.find(n=>n.id===id).v).join(', ')}) break the rule, so the answer is NO. One is enough.`:'Every node is inside its range, so the answer is YES.','Verdict');
+  S[S.length-1].verdict=v;return S;
+}
+function stepsB(T){
+  const S=[],done=new Set(),out=[];
+  S.push({cur:null,done:new Set(),out:[],msg:'Preorder: visit the node, then its whole left subtree, then its whole right subtree (root, left, right).',tag:'Start'});
+  (function go(n,par){if(!n)return;done.add(n.id);out.push(n.v);
+    S.push({cur:n.id,done:new Set(done),out:out.slice(),neu:1,msg:`Visit ${n.v}${par?` (${par})`:' (the root)'}. Write it down, then go to its left subtree${n.l?` (${n.l.v})`:', which is empty'}${n.r?`, and after that its right (${n.r.v})`:''}.`});
+    go(n.l,`left child of ${n.v}`);go(n.r,`right child of ${n.v}`)})(T.root,null);
+  S[S.length-1].tag='Done';S[S.length-1].msg+=' That was the last node.';return S;
+}
+function stepsC(T,K0){
+  const S=[],done=new Set(),prn=new Set(),out=[],stack=[],labels={};let np=0;
+  const snap=(cur,hl,msg,o={})=>S.push({cur,hl,done:new Set(done),prn:new Set(prn),labels:{...labels},out:out.slice(),stack:stack.slice(),msg,neu:o.neu,tag:o.tag});
+  snap(null,[],`Initial call P6(root, ${K0}). Each call goes right with key − 5, then left with key + 5, and only then checks its own node. So a node prints after both of its subtrees.`,{tag:'Start'});
+  (function go(n,k,from,side){
+    if(!n){stack.push(`P6(NULL, ${k})`);snap(null,[1],`${from} calls P6 on its ${side} child with key ${k}. That child is NULL, so the call does nothing and returns.`);stack.pop();return}
+    stack.push(`P6(${n.v}, ${k})`);labels[n.id]='key '+k;
+    snap(n.id,[0,1],from?`${from} calls P6(${n.v}, ${k}) on its ${side} child. ${n.v} is not NULL.`:`P6(${n.v}, ${k}): ${n.v} is not NULL.`);
+    snap(n.id,[2],`P6(${n.v}, ${k}) goes right first, with key ${k} − 5 = ${k-5}.`);
+    go(n.r,k-5,`P6(${n.v}, ${k})`,'right');
+    snap(n.id,[3],`Back in P6(${n.v}, ${k}). Now go left, with key ${k} + 5 = ${k+5}.`);
+    go(n.l,k+5,`P6(${n.v}, ${k})`,'left');
+    done.add(n.id);
+    if(n.v<k){prn.add(n.id);out.push(n.v);np++;snap(n.id,[4,5],`Back in P6(${n.v}, ${k}). ${n.v} < ${k}? Yes, so print ${n.v}.`,{neu:1,tag:'Print '+np})}
+    else snap(n.id,[4],`Back in P6(${n.v}, ${k}). ${n.v} < ${k}? No, so nothing prints. Return.`);
+    stack.pop()})(T.root,K0,null,null);
+  snap(null,[8],`The initial call has returned. Output: ${out.join(' ')||'nothing'}.`,{tag:'Done'});return S;
+}
+
+let T,K=EXAM_K,isExam=true,P='c',S=[],at=0;
+function load(str,k){T=parse(str);K=k;isExam=str.trim().split(/\s+/).join(' ')===EXAM_T&&k===EXAM_K;setPart(P)}
+function setPart(p){P=p;S=p==='a'?stepsA(T):p==='b'?stepsB(T):stepsC(T,K);at=0;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('here',b.dataset.p===p));
+  $('tabs').querySelector('[data-p=c]').textContent=`c) P6(root, ${K})`;
+  $('codeWrap').hidden=$('stackWrap').hidden=p!=='c';
+  $('intro').textContent=p==='a'?'Each node gets a range from its ancestors: going left caps the top, going right raises the bottom. A node outside its range breaks the BST rule.':p==='b'?'Preorder writes a node before either of its subtrees: root, left subtree, right subtree.':`P6 goes right with key − 5, left with key + 5, then prints its own node if data < key. The key labels beside the nodes are the key each call received.`;
+  $('outLab').textContent=p==='a'?'Answer':'Output';render()}
+
+function drawTree(s){
+  const svg=$('tree'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const n=T.all.length,r=Math.min(22,Math.max(14,W/(n*2.6))),padX=r+8,X=x=>padX+(n===1?(W-2*padX)/2:x*(W-2*padX)/(n-1)),Y=d=>r+18+d*((H-2*r-40)/Math.max(1,T.depth));
+  let h='';
+  for(const a of T.all)for(const c of [a.l,a.r])if(c)h+=`<line x1="${X(a.x)}" y1="${Y(a.d)}" x2="${X(c.x)}" y2="${Y(c.d)}" stroke="var(--line)" stroke-width="1.5"/>`;
+  for(const a of T.all){
+    const cur=s.cur===a.id,bad=s.bad&&s.bad.has(a.id),prn=s.prn&&s.prn.has(a.id),dn=s.done&&s.done.has(a.id);
+    const fill=cur?'var(--mark)':bad?'var(--red)':prn?'var(--ok)':dn?'var(--soft)':'var(--bg)';
+    const tc=(bad||prn)&&!cur?'var(--bg)':'var(--ink)';
+    h+=`<circle cx="${X(a.x)}" cy="${Y(a.d)}" r="${r}" fill="${fill}" stroke="var(--ink)" stroke-width="${cur?3:1.5}"/>`;
+    h+=`<text x="${X(a.x)}" y="${Y(a.d)+5}" text-anchor="middle" font-family="Courier Prime, monospace" font-weight="700" font-size="${Math.round(r*.72)}" fill="${tc}">${esc(a.v)}</text>`;
+    const lb=s.labels&&s.labels[a.id];
+    if(lb&&W>420)h+=`<text x="${X(a.x)}" y="${Y(a.d)+r+14}" text-anchor="middle" font-size="11" stroke="var(--bg)" stroke-width="4" paint-order="stroke" fill="${bad?'var(--red)':'var(--mute)'}" font-family="IBM Plex Sans, sans-serif">${esc(lb)}</text>`;
+  }
+  svg.innerHTML=h;
+}
+function render(){
+  const s=S[at];drawTree(s);
+  if(P==='a'){$('out').style.setProperty('--n',1);$('out').innerHTML=`<div><b class="verdict">${s.verdict?(s.verdict==='YES'?'YES':'NO'):'?'}</b></div>`}
+  else{const tot=P==='b'?T.all.length:Math.max(isExam?10:1,S[S.length-1].out.length);$('out').style.setProperty('--n',Math.min(tot,10));
+    $('out').innerHTML=Array.from({length:tot},(_,ix)=>`<div><b class="${s.neu&&ix===s.out.length-1?'new':''}">${ix<s.out.length?esc(s.out[ix]):'&nbsp;'}</b></div>`).join('')}
+  if(P==='c'){$('code').innerHTML=CODE.map((l,ix)=>`<li class="${s.hl.includes(ix)?'on':''}">${esc(l)}</li>`).join('');
+    $('stack').innerHTML=s.stack.length?s.stack.slice().reverse().map((f,ix)=>`<div class="${ix===0?'act':''}">${esc(f)}<span>${ix===0?'running':'waiting'}</span></div>`).join(''):'<div>empty</div>'}
+  $('where').textContent=`Part ${P}`;$('msg').textContent=s.msg;
+  $('count').textContent=`Step ${at+1} of ${S.length}`;$('back').disabled=at===0;$('next').disabled=at===S.length-1;
+  $('jumps').innerHTML=S.map((t,ix)=>t.tag?`<button data-go="${ix}" class="${ix===at?'here':''}">${esc(t.tag)}</button>`:'').join('');
+  const k=$('key'),last=at===S.length-1;
+  const ans=P==='a'?s.verdict:last?s.out.join(' '):null;
+  if(!isExam){k.className='key';k.textContent=last?`Answer for your tree: ${ans||'(no output)'}`:'Your own tree: step to the end for the answer.';return}
+  if(ans==null){k.className='key';k.textContent=`Answer key: ${KEY[P]} (checked at the last step).`;return}
+  const ok=ans===KEY[P];k.className='key '+(ok?'ok':'bad');k.textContent=ok?`✓ Matches the answer key: ${KEY[P]}.`:`Key: ${KEY[P]}`;
+}
+const go=n=>{at=Math.max(0,Math.min(S.length-1,n));render()};
+$('next').onclick=()=>go(at+1);$('back').onclick=()=>go(at-1);
+$('jumps').onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)};
+$('tabs').onclick=e=>{const b=e.target.closest('[data-p]');if(b)setPart(b.dataset.p)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(at+1);if(e.key==='ArrowLeft')go(at-1)});
+const ro=new ResizeObserver(()=>{if(S.length)drawTree(S[at])});ro.observe($('tree'));
+$('own').addEventListener('submit',e=>{e.preventDefault();const k=Number($('kIn').value);
+  if(!Number.isInteger(k)){$('err').textContent='The key must be a whole number.';return}
+  try{load($('tIn').value,k);$('err').textContent=''}catch(x){$('err').textContent=typeof x==='string'?x:'Could not read that tree.'}});
+$('reset').onclick=()=>{$('tIn').value=EXAM_T;$('kIn').value=EXAM_K;load(EXAM_T,EXAM_K);$('err').textContent=''};
+load(EXAM_T,EXAM_K);
+}
+</script>
+</body>
+</html>

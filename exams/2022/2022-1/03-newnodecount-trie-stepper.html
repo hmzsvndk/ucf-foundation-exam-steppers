@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>newNodeCount() — Trie Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#d6d6d1;--acc:#2f5bd3;--accbg:#e9effc;--hl:#fff1b8;--hlb:#d9a900;--bad:#c62828;--badbg:#fdecec;--ok:#1f8a4c;--okbg:#e7f6ee;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1d1d20;--ink:#ececef;--mute:#9a9aa2;--line:#3a3a40;--acc:#7da2ff;--accbg:#1f2a44;--hl:#4a3d0a;--hlb:#d6a800;--bad:#ff6b6b;--badbg:#3a1c1c;--ok:#4cc27f;--okbg:#173225}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;font-weight:600}
+code{font-family:var(--mono);font-size:.92em}
+.key{border-left:3px solid var(--acc);padding-left:10px;font-size:14px}
+.warn{border-left:3px solid var(--bad);padding-left:10px;font-size:14px}
+.code{font:12.5px/1.7 var(--mono);overflow-x:auto}
+.ln{display:flex;padding:0 6px;border-radius:5px;white-space:pre;min-width:max-content;border:1px solid transparent}
+.ln.on{background:var(--accbg);border-color:var(--acc)}
+.pts{color:var(--mute);margin-left:auto;padding-left:18px}
+.ln.on .pts{color:var(--acc);font-weight:700}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.count{color:var(--mute);font-size:13px;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btns button{font-size:12.5px;padding:3px 9px}
+.btns button.cur{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.mono button{font-family:var(--mono)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:none;border-radius:0;font-size:13px;padding:5px 12px}
+.seg button.cur{background:var(--acc);color:#fff}
+.exp h2{font-size:16px;margin:0 0 4px}
+.exp p{margin:0}
+.str{display:flex;flex-wrap:wrap;margin-bottom:10px}
+.cell{display:flex;flex-direction:column;align-items:center;margin-right:-1.5px}
+.cell .i{font:11px var(--mono);color:var(--mute);height:16px}
+.cell .c{width:30px;height:32px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line);font:700 15px var(--mono);background:var(--card)}
+.cell.done .c{color:var(--mute);background:var(--bg)}
+.cell.now .c{background:var(--hl);border-color:var(--hlb);color:var(--ink)}
+.vars{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{font-family:var(--mono);font-size:13px;border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.chip span{color:var(--mute);margin-right:6px}
+.chip.hl{background:var(--hl);border-color:var(--hlb)}
+svg{width:100%;height:auto;display:block}
+.result{margin-top:10px;font-weight:600;padding:7px 10px;border-radius:7px}
+.result.ok{background:var(--okbg);color:var(--ok)}
+.result.bad{background:var(--badbg);color:var(--bad)}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.try input{font:13px var(--mono);width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);margin:3px 0 8px}
+.try label{font-size:13px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>newNodeCount() — walk the trie</h1>
+  <div class="sub">FE Spring 2022 · Section B Q3 (DSN Tries, 10 pts) · ← / → keys work</div>
+
+  <div class="card key"><b>The idea:</b> follow the string down the trie one letter at a time. The first time you fall off (hit NULL), every letter from there to the end needs a new node.</div>
+  <div class="card warn"><b>Heads-up:</b> the posted answer key is <b>off by one</b>. It checks NULL <i>before</i> moving, so when the last pointer it follows is NULL, it never sees it. Switch to "Answer key" and run <code>cab</code> or <code>zoo</code> to watch it miss a node. Use the fixed version on the exam.</div>
+
+  <div class="card">
+    <div class="btns" style="margin-bottom:10px">
+      <span class="seg"><button id="vFixed" class="cur">Fixed</button><button id="vKey">Answer key</button></span>
+    </div>
+    <div class="label">Test string (trie holds: <span id="words"></span>)</div>
+    <div class="btns mono" id="examples"></div>
+  </div>
+
+  <div class="card">
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <span class="count" id="count"></span>
+      <button id="next" class="pri">Next ▶</button>
+    </div>
+    <div class="btns" id="jumps"></div>
+  </div>
+
+  <div class="card exp" id="exp"></div>
+
+  <div class="card">
+    <div class="label">str</div>
+    <div class="str" id="str"></div>
+    <div class="vars" id="vars"></div>
+    <div class="label">Trie</div>
+    <div id="trie"></div>
+    <div class="legend">thick ring = flag 1 (a word ends here) · <span style="color:var(--hlb)">yellow</span> = where <code>root</code> points · dashed = nodes the insert would create</div>
+    <div id="result"></div>
+  </div>
+
+  <div class="card">
+    <div class="label" id="codeLabel">Code</div>
+    <div class="code" id="code"></div>
+  </div>
+
+  <div class="card try">
+    <div class="label">Try your own</div>
+    <label>Words already in the trie (comma-separated, lowercase)</label>
+    <input id="inWords" value="cat, car, do">
+    <label>String to insert (lowercase) — leave words empty for a NULL root</label>
+    <input id="inStr" value="cab">
+    <button id="load" class="pri">Load</button>
+    <button id="reset">Default</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = {
+  fixed: [
+    ["int newNodeCount(TrieNode* root, char* str) {", ""],
+    ["    int len = strlen(str);", "2 pts"],
+    ["    if (root == NULL) return len + 1;", ""],
+    ["    for (int i = 0; i < len; i++) {", "1 pt"],
+    ["        root = root->children[str[i] - 'a'];", "2 pts"],
+    ["        if (root == NULL) return len - i;", "2+2 pts"],
+    ["    }", ""],
+    ["    return 0;", "1 pt"],
+    ["}", ""]
+  ],
+  key: [
+    ["int newNodeCount(TrieNode* root, char* str) {", ""],
+    ["    int len = strlen(str);", "2 pts"],
+    ["    for (int i = 0; i < len; i++) {", "1 pt"],
+    ["        if (root == NULL) return len - i;", "2+2 pts"],
+    ["        root = root->children[str[i] - 'a'];", "2 pts"],
+    ["    }", ""],
+    ["    return 0;", "1 pt"],
+    ["}", ""]
+  ]
+};
+const DEF_WORDS = ["cat","car","do"];
+const EXAMPLES = [["cat"],["ca"],["cab"],["dog"],["cars"],["zoo"],["hi","NULL root"]];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let words = DEF_WORDS.slice(), str = "cab", nullRoot = false, version = "fixed";
+let steps = [], cur = 0, real = null, truth = 0, ghosts = new Set();
+
+// real: set of prefixes that exist as nodes ("" = root), flags: set of words
+function makeTrie(){
+  real = new Set(); const flags = new Set();
+  if (!nullRoot){
+    real.add("");
+    for (const w of words){ for (let k = 1; k <= w.length; k++) real.add(w.slice(0, k)); flags.add(w); }
+  }
+  ghosts = new Set();
+  if (nullRoot) ghosts.add("");
+  for (let k = 1; k <= str.length; k++){ const p = str.slice(0, k); if (!real.has(p)) ghosts.add(p); }
+  truth = ghosts.size;
+  return flags;
+}
+let FLAGS = new Set();
+
+function build(){
+  const S = [], len = str.length;
+  const snap = (o) => S.push(Object.assign({ptr: undefined, i: null, lenSet: false, result: null, reveal: false, tag: null}, o));
+  const P = p => p === null ? "NULL" : p === "" ? "root node" : `node "${p}"`;
+  let ptr = nullRoot ? null : "";
+  const finish = (ret, line, extra) => {
+    const ok = ret === truth;
+    snap({line, ptr, i: extra.i, lenSet: true, reveal: true, tag: "return",
+      title: `return ${ret}`,
+      text: extra.text + (ok ? "" : ` <b>But inserting "${esc(str)}" really creates ${truth} node${truth===1?"":"s"}</b> (dashed) — off by one.`),
+      result: {ret, ok}});
+  };
+
+  snap({line: 0, ptr, title: "Start", text: nullRoot ? `The trie is empty: <code>root == NULL</code>.` : `<code>root</code> points to the trie's root node. We want to know how many nodes inserting "${esc(str)}" would add.`, tag: "Start"});
+  snap({line: 1, ptr, lenSet: true, title: `len = ${len}`, text: `Call <code>strlen</code> <b>once</b> and save it (2 pts). Calling it in the loop condition is O(k) every pass.`});
+
+  if (version === "fixed"){
+    if (ptr === null){
+      return finish(len + 1, 2, {i: null, text: `<code>root == NULL</code> → nothing exists: the root itself + one node per letter = ${len} + 1 = ${len + 1}.`}), S;
+    }
+    snap({line: 2, ptr, lenSet: true, title: "root isn't NULL", text: "Root exists → start walking."});
+    for (let i = 0; i < len; i++){
+      const want = str.slice(0, i + 1);
+      ptr = real.has(want) ? want : null;
+      snap({line: 4, ptr, i, lenSet: true, tag: `i=${i}`,
+        title: `Follow '${str[i]}'`,
+        text: `<code>root = root->children['${str[i]}' - 'a']</code> = children[${str.charCodeAt(i) - 97}] → ${ptr === null ? "<b>NULL</b> — that node doesn't exist" : P(ptr)}.`});
+      if (ptr === null){
+        finish(len - i, 5, {i, text: `Fell off at index ${i}. Letters ${i}…${len-1} ("${esc(str.slice(i))}") each need a node → <code>len - i = ${len} - ${i} = ${len - i}</code>.`});
+        return S;
+      }
+      snap({line: 5, ptr, i, lenSet: true, title: "Not NULL → keep going", text: `${P(ptr)} exists.`});
+    }
+    finish(0, 7, {i: null, text: `Every letter already has a node → 0 new nodes (insert would only set the flag).`});
+    return S;
+  }
+
+  // answer-key version
+  for (let i = 0; i < len; i++){
+    if (ptr === null){
+      finish(len - i, 3, {i, text: `<code>root == NULL</code> at i = ${i} → returns <code>len - i = ${len - i}</code>.`});
+      return S;
+    }
+    snap({line: 3, ptr, i, lenSet: true, tag: `i=${i}`, title: "Check NULL first", text: `${P(ptr)} isn't NULL → move on.`});
+    const want = str.slice(0, i + 1);
+    ptr = real.has(want) ? want : null;
+    snap({line: 4, ptr, i, lenSet: true,
+      title: `Follow '${str[i]}'`,
+      text: `<code>root = root->children['${str[i]}' - 'a']</code> → ${ptr === null ? "<b>NULL</b>" + (i === len - 1 ? " — but this was the last letter, so the loop ends without checking it!" : " — it will only be noticed on the next pass, after i has already gone up by 1.") : P(ptr)}.`});
+  }
+  finish(0, 6, {i: null, text: `Loop finished → returns 0.`});
+  return S;
+}
+
+function layoutTrie(){
+  const all = new Set([...real, ...ghosts]);
+  const kids = {};
+  for (const p of all) if (p !== "") { const par = p.slice(0, -1); (kids[par] = kids[par] || []).push(p); }
+  for (const k in kids) kids[k].sort();
+  const pos = {}; let leaf = 0, maxD = 0;
+  const walk = (p, d) => {
+    maxD = Math.max(maxD, d);
+    const ks = kids[p] || [];
+    if (!ks.length){ pos[p] = {x: leaf++, d}; return; }
+    ks.forEach(k => walk(k, d + 1));
+    pos[p] = {x: (pos[ks[0]].x + pos[ks[ks.length - 1]].x) / 2, d};
+  };
+  if (all.has("")) walk("", 0);
+  return {pos, kids, cols: leaf, maxD};
+}
+
+function renderTrie(s){
+  const L = layoutTrie();
+  const gap = 52, dy = 58, top = 24;
+  const W = Math.max(1, L.cols) * gap + 20, H = (L.maxD + 1) * dy + 14;
+  const X = p => 10 + L.pos[p].x * gap + gap / 2, Y = p => top + L.pos[p].d * dy;
+  let g = "";
+  for (const par in L.kids) for (const c of L.kids[par]){
+    if (!L.pos[par]) continue;
+    const ghost = ghosts.has(c);
+    if (ghost && !s.reveal) continue;
+    g += `<line x1="${X(par)}" y1="${Y(par)}" x2="${X(c)}" y2="${Y(c)}" stroke="${ghost ? "var(--bad)" : "var(--line)"}" stroke-width="2" ${ghost ? 'stroke-dasharray="5 4"' : ""}/>`;
+    const mx = (X(par) + X(c)) / 2, my = (Y(par) + Y(c)) / 2;
+    g += `<rect x="${mx - 8}" y="${my - 9}" width="16" height="17" rx="4" fill="var(--card)"/>`;
+    g += `<text x="${mx}" y="${my + 4}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12.5" font-weight="700" fill="${ghost ? "var(--bad)" : "var(--acc)"}">${c.slice(-1)}</text>`;
+  }
+  for (const p in L.pos){
+    const ghost = ghosts.has(p);
+    if (ghost && !s.reveal) continue;
+    const isPtr = s.ptr === p;
+    const flag = FLAGS.has(p);
+    g += `<circle cx="${X(p)}" cy="${Y(p)}" r="${p === "" ? 13 : 10}" fill="${isPtr ? "var(--hl)" : "var(--card)"}" stroke="${ghost ? "var(--bad)" : isPtr ? "var(--hlb)" : "var(--ink)"}" stroke-width="${flag ? 4 : isPtr ? 3 : 1.6}" ${ghost ? 'stroke-dasharray="4 3"' : ""}/>`;
+    if (p === "") g += `<text x="${X(p)}" y="${Y(p) + 3.5}" text-anchor="middle" font-size="9" fill="var(--mute)">root</text>`;
+  }
+  document.getElementById("trie").innerHTML = Object.keys(L.pos).length
+    ? `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W * 1.3}px;margin:0 auto">${g}</svg>`
+    : "";
+  if (nullRoot && !s.reveal) document.getElementById("trie").innerHTML = '<div style="color:var(--mute);font-size:13px">(root == NULL — no trie at all)</div>';
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length - 1;
+  document.getElementById("exp").innerHTML = `<h2>${s.title}</h2><p>${s.text}</p>`;
+  document.getElementById("codeLabel").textContent = version === "fixed" ? "Code — fixed (same grading points)" : "Code — posted answer key";
+  document.getElementById("code").innerHTML = CODE[version].map(([c, p], k) =>
+    `<div class="ln${k === s.line ? " on" : ""}"><span>${esc(c)}</span><span class="pts">${p}</span></div>`).join("");
+
+  let h = "";
+  for (let k = 0; k < str.length; k++){
+    const st = s.i === null ? "" : k < s.i ? " done" : k === s.i ? " now" : "";
+    h += `<div class="cell${st}"><div class="i">${k}</div><div class="c">${esc(str[k])}</div></div>`;
+  }
+  document.getElementById("str").innerHTML = h;
+  const ptrTxt = s.ptr === null ? "NULL" : s.ptr === "" ? "root node" : `"${esc(s.ptr)}"`;
+  document.getElementById("vars").innerHTML =
+    `<div class="chip"><span>len</span>${s.lenSet ? str.length : "—"}</div>` +
+    `<div class="chip"><span>i</span>${s.i === null ? "—" : s.i}</div>` +
+    `<div class="chip${s.ptr === null ? " hl" : ""}"><span>root →</span>${ptrTxt}</div>`;
+  renderTrie(s);
+  document.getElementById("result").innerHTML = s.result
+    ? `<div class="result ${s.result.ok ? "ok" : "bad"}">returns ${s.result.ret} · real new nodes: ${truth} ${s.result.ok ? "✓" : "✗"}</div>` : "";
+
+  let tagIdx = 0;
+  steps.forEach((x, k) => { if (x.tag && k <= cur) tagIdx = k; });
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("cur", +b.dataset.k === tagIdx));
+}
+
+function load(){
+  FLAGS = makeTrie();
+  steps = build(); cur = 0;
+  document.getElementById("words").textContent = nullRoot ? "nothing (NULL)" : words.join(", ");
+  document.getElementById("jumps").innerHTML = steps
+    .map((s, k) => s.tag ? `<button data-k="${k}">${esc(s.tag)}</button>` : "").join("");
+  document.querySelectorAll("#jumps button").forEach(b => b.onclick = () => { cur = +b.dataset.k; render(); });
+  document.querySelectorAll("#examples button").forEach((b, k) => {
+    const [x, n] = EXAMPLES[k];
+    b.classList.toggle("cur", x === str && (!!n) === nullRoot && words.join() === DEF_WORDS.join());
+  });
+  render();
+}
+
+document.getElementById("examples").innerHTML = EXAMPLES.map(([x, n]) => `<button>${n ? n + ": " : ""}${x}</button>`).join("");
+document.querySelectorAll("#examples button").forEach((b, k) => b.onclick = () => {
+  const [x, n] = EXAMPLES[k];
+  str = x; nullRoot = !!n; words = DEF_WORDS.slice();
+  document.getElementById("inWords").value = nullRoot ? "" : words.join(", ");
+  document.getElementById("inStr").value = x;
+  load();
+});
+const setV = v => { version = v;
+  document.getElementById("vFixed").classList.toggle("cur", v === "fixed");
+  document.getElementById("vKey").classList.toggle("cur", v === "key"); load(); };
+document.getElementById("vFixed").onclick = () => setV("fixed");
+document.getElementById("vKey").onclick = () => setV("key");
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+document.getElementById("load").onclick = () => {
+  const err = document.getElementById("err");
+  const ws = document.getElementById("inWords").value.split(",").map(x => x.trim()).filter(Boolean);
+  const s = document.getElementById("inStr").value.trim();
+  if (ws.some(w => !/^[a-z]{1,8}$/.test(w))) return err.textContent = "Words: lowercase a–z, up to 8 letters each.";
+  if (ws.length > 8) return err.textContent = "Max 8 words.";
+  if (!/^[a-z]{1,8}$/.test(s)) return err.textContent = "String: 1–8 lowercase letters.";
+  err.textContent = "";
+  words = ws; str = s; nullRoot = ws.length === 0;
+  load();
+  window.scrollTo({top:0, behavior:"smooth"});
+};
+document.getElementById("reset").onclick = () => {
+  words = DEF_WORDS.slice(); str = "cab"; nullRoot = false;
+  document.getElementById("inWords").value = words.join(", ");
+  document.getElementById("inStr").value = str;
+  document.getElementById("err").textContent = "";
+  load();
+};
+load();
+</script>
+</body>
+</html>

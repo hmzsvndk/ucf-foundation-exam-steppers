@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A and B Traversal Stepper</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exam-practice tool, exact, calm
+   IDEA: an engineering datasheet: the exam tree with each node tagged by the function that visits it, the exam's answer boxes underneath
+   PICTURE: tree (SVG), A-levels in cobalt bands, B-levels in orange bands; current call lit, printed nodes green; answer slots fill in
+   COLOUR and TYPE: cobalt strip, white, pale cobalt zones; cobalt = A (preorder), orange = B (inorder); Space Grotesk + Inter + mono
+   LAYOUT: strip, tree | code + rule, answer boxes, call stack, controls, try-your-own; stacks under 820px */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mute:light-dark(#5b6378,#9aa3bb);
+--zone:light-dark(#eef2ff,#131a30);--line:light-dark(#cfd8f5,#26304f);--cob:#1240e0;--cobt:light-dark(#1240e0,#7d9bff);
+--card:light-dark(#fff,#0f1426);--hl:light-dark(#fff3c4,#3a3212);
+--A:light-dark(#1240e0,#7d9bff);--Abg:light-dark(#e8eeff,#16214a);--B:light-dark(#c2410c,#fb923c);--Bbg:light-dark(#fdf0e6,#33200f);
+--ok:light-dark(#0a7a3d,#4fd58a);--okbg:light-dark(#e2f6ea,#123323);--ans:light-dark(#d9f7fb,#0f3a40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.strip{background:var(--cob);color:#fff;padding:18px max(5vw,16px)}
+.strip h1{font:600 clamp(24px,3.4vw,34px)/1.05 'Space Grotesk',sans-serif;margin:0;text-wrap:balance}
+.strip p{margin:6px 0 0;opacity:.9;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font:600 15px 'Space Grotesk',sans-serif;margin:0 0 10px;color:var(--cobt)}
+svg.tree{width:100%;height:auto;display:block}
+svg .band.A{fill:var(--Abg)}svg .band.B{fill:var(--Bbg)}
+svg text.bl{font:700 12px Inter,sans-serif;text-anchor:start}
+svg text.bl.A{fill:var(--A)}svg text.bl.B{fill:var(--B)}
+svg .e{stroke:var(--ink);stroke-width:1.6}svg .e.path{stroke:var(--cobt);stroke-width:3.5}
+svg ellipse{fill:var(--card);stroke:var(--ink);stroke-width:2}
+svg .n.path ellipse{stroke:var(--cobt);stroke-width:3}
+svg .n.done ellipse{fill:var(--okbg);stroke:var(--ok)}
+svg .n.cur ellipse{stroke-width:4.5;fill:var(--hl)}
+svg .n.cur.A ellipse{stroke:var(--A)}svg .n.cur.B ellipse{stroke:var(--B)}
+svg text{font:700 14px 'JetBrains Mono',monospace;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+svg text.ord{font:700 11px Inter,sans-serif;fill:var(--ok)}
+.legend{font-size:13px;color:var(--mute);margin-top:6px}
+pre.code{margin:0;font:13px/1.55 'JetBrains Mono',monospace;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 0;overflow-x:auto}
+pre.code span{display:block;padding:0 12px;white-space:pre}
+pre.code span.on{background:var(--hl);box-shadow:inset 4px 0 0 var(--cob)}
+pre.code span.fa{color:var(--A);font-weight:700}pre.code span.fb{color:var(--B);font-weight:700}
+.msg{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:130px}
+.msg .st{font:600 13px 'Space Grotesk',sans-serif;color:var(--cobt);margin-bottom:4px}
+.msg code{font-family:'JetBrains Mono',monospace;font-size:14px}
+.ok{color:var(--ok);font-weight:600}
+.fA{color:var(--A);font-weight:700}.fB{color:var(--B);font-weight:700}
+.answer{display:flex;flex-wrap:wrap;align-items:center;gap:0;margin-top:16px}
+.answer .lab{font:600 15px 'Space Grotesk',sans-serif;margin-right:10px}
+.answer b{width:46px;height:46px;display:grid;place-items:center;border:2px solid var(--ink);margin-left:-2px;margin-top:-2px;background:var(--ans);font:700 18px 'JetBrains Mono',monospace}
+.answer b.empty{background:var(--card)}
+.answer b.last{outline:3px solid var(--ok);outline-offset:-5px}
+.stack{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:12px;font:13px 'JetBrains Mono',monospace}
+.stack .lab{font:600 13px 'Space Grotesk',sans-serif;color:var(--cobt);margin-right:4px}
+.stack span.f{padding:3px 8px;border-radius:5px;border:1px solid var(--line);background:var(--card)}
+.stack span.f.A{border-color:var(--A);color:var(--A)}.stack span.f.B{border-color:var(--B);color:var(--B)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri,button.on{background:var(--cob);color:#fff;border-color:var(--cob)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cobt);outline-offset:2px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap}.jumps button{font-size:14px;min-height:40px;padding:0 12px}
+.cnt{color:var(--mute);font-size:14px;margin-left:auto}
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.try label{font-size:14px;flex-basis:100%}
+.try input{font:16px 'JetBrains Mono',monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1 1 220px}
+.err{color:#d1263b;font-size:14px;flex-basis:100%}
+.hint{font-size:13px;color:var(--mute);flex-basis:100%;margin:0}
+.notes{margin-top:22px}.notes ul{margin:0;padding-left:18px}.notes li{margin:3px 0}
+</style>
+</head>
+<body>
+<header class="strip">
+<h1>A and B take turns: preorder on even levels, inorder on odd levels</h1>
+<p>A prints first, then hands both children to B. B hands its left child to A, prints, then hands its right child to A.</p>
+</header>
+<main class="wrap">
+<div class="grid">
+  <section class="panel"><h2>Tree, with the function that visits each level</h2><svg class="tree" id="tree" role="img" aria-label="Binary tree"></svg>
+    <div class="legend"><span class="fA">A level</span>: node printed <b>before</b> its children. <span class="fB">B level</span>: printed <b>between</b> its children. Green number = print order.</div></section>
+  <section class="panel"><h2>Code: current line</h2><pre class="code" id="code"></pre><div class="msg" id="msg" aria-live="polite"></div></section>
+</div>
+<div class="answer" id="answer"></div>
+<div class="stack" id="stack"></div>
+<div class="ctl">
+  <button id="back" type="button">← Back</button>
+  <button id="next" type="button" class="pri">Next →</button>
+  <div class="jumps" id="jumps"></div>
+  <span class="cnt" id="cnt"></span>
+</div>
+<form class="try" id="try">
+  <label for="inp">Try your own tree: values inserted into a BST in this order</label>
+  <input id="inp" autocomplete="off" spellcheck="false">
+  <button type="submit">Run</button>
+  <button type="button" id="start">Start with A(root)</button>
+  <button type="button" id="rst">Exam tree</button>
+  <p class="hint">Up to 15 distinct whole numbers (the exam tree is 60 30 5 8 38 32 90 77 62 88). The middle button switches between calling A(root) and B(root).</p>
+  <span class="err" id="err"></span>
+</form>
+<section class="panel notes"><h2>Fast method for the exam</h2>
+<ul>
+<li>Tag each level: depth 0 = A, depth 1 = B, depth 2 = A, depth 3 = B…</li>
+<li>At an <span class="fA">A</span> node: write it, then do the left subtree, then the right.</li>
+<li>At a <span class="fB">B</span> node: do the left subtree, write it, then the right.</li>
+<li>Here: 60 (A) first. Then B(30) must finish its left subtree (5, 8) before printing 30. That's why 30 is 4th, not 2nd.</li>
+<li>No partial credit: one slot wrong = that point lost. Re-check each B node.</li>
+</ul></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const EX=[60,30,5,8,38,32,90,77,62,88],KEY=[60,5,8,30,38,32,77,62,88,90];
+const CODE=[["void A(struct treeNode *node_ptr){","fa"],["    if (node_ptr != NULL){",""],["        printf(\"%d ,\", node_ptr->data);",""],["        B(node_ptr->left);",""],["        B(node_ptr->right);",""],["    }",""],["}",""],["void B(struct treeNode *node_ptr){","fb"],["    if (node_ptr != NULL) {",""],["        A(node_ptr->left);",""],["        printf(\"%d ,\", node_ptr->data);",""],["        A(node_ptr->right);",""],["    }",""],["}",""]];
+let vals=EX.slice(),root=null,startA=true,S=[],i=0,nodes=[];
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isEx=()=>String(vals)===String(EX)&&startA;
+
+function build(v){root=null;for(const x of v){const nd={v:x,l:null,r:null};if(!root){root=nd;continue}
+  let c=root;while(true){if(x<c.v){if(!c.l){c.l=nd;break}c=c.l}else{if(!c.r){c.r=nd;break}c=c.r}}}
+  nodes=[];let k=0;const lay=(n,d)=>{if(!n)return;lay(n.l,d+1);n.x=k++;n.d=d;nodes.push(n);lay(n.r,d+1)};lay(root,0)}
+
+function trace(){const st=[],out=[],stack=[];
+  const snap=o=>st.push(Object.assign({out:out.slice(),stack:stack.slice()},o));
+  const nm=n=>n?n.v:'NULL';
+  const A=n=>{if(!n)return;stack.push({f:'A',v:n.v});
+    snap({cur:n,f:'A',lines:[0,1],t:`A(${n.v}) called`,h:`<span class="fA">A</span> prints <b>first</b>. So ${n.v} gets written right away.`});
+    out.push(n.v);snap({cur:n,f:'A',print:true,lines:[2],t:`print ${n.v}`,h:`Slot ${out.length}: <b>${n.v}</b>. Next: <code>B(${nm(n.l)})</code>, then <code>B(${nm(n.r)})</code>. Both children are handled by <span class="fB">B</span>.`+(!n.l&&!n.r?' Both are NULL, so A returns right away.':'')});
+    B(n.l);B(n.r);stack.pop()};
+  const B=n=>{if(!n)return;stack.push({f:'B',v:n.v});
+    snap({cur:n,f:'B',lines:[7,8,9],t:`B(${n.v}) called`,h:`<span class="fB">B</span> does <code>A(left)</code> <b>before</b> printing. ${n.l?`So ${n.v} must wait until A(${n.l.v}) and its whole subtree finish.`:`Left is NULL, so A(NULL) does nothing and ${n.v} prints next.`}`});
+    A(n.l);out.push(n.v);
+    snap({cur:n,f:'B',print:true,lines:[10],t:`print ${n.v}`,h:`${n.l?`Left subtree (rooted at ${n.l.v}) is done. `:''}Slot ${out.length}: <b>${n.v}</b>. Next: <code>A(${nm(n.r)})</code>.`});
+    A(n.r);stack.pop()};
+  startA?A(root):B(root);
+  const L=st[st.length-1];L.final=true;
+  L.h+=`<br><br><b>Answer: ${out.join(', ')}</b> `+(isEx()?(String(out)===String(KEY)?'<span class="ok">✓ matches all 10 answer slots</span>':'✗'):'');
+  return st}
+
+function draw(){const s=S[i];
+  const W=480,n=nodes.length,step=W/n,D=Math.max(...nodes.map(x=>x.d)),X=o=>(o.x+.5)*step,Y=o=>30+o.d*66,rx=Math.min(22,step*.47),ry=15;
+  const onStack=new Set(s.stack.map(f=>f.v)),printed=new Map(s.out.map((v,k)=>[v,k+1]));
+  $('tree').setAttribute('viewBox',`0 0 ${W} ${Y({d:D})+30}`);
+  let g='';for(let d=0;d<=D;d++){const f=(d%2===0)===startA?'A':'B';g+=`<rect class="band ${f}" x="0" y="${Y({d})-28}" width="${W}" height="56" rx="6"/><text class="bl ${f}" x="6" y="${Y({d})-16}">${f}</text>`}
+  for(const nd of nodes)for(const c of [nd.l,nd.r])if(c)g+=`<line class="e ${onStack.has(c.v)&&onStack.has(nd.v)?'path':''}" x1="${X(nd)}" y1="${Y(nd)}" x2="${X(c)}" y2="${Y(c)}"/>`;
+  for(const nd of nodes){const f=(nd.d%2===0)===startA?'A':'B';
+    const cl=['n',f,onStack.has(nd.v)?'path':'',printed.has(nd.v)?'done':'',s.cur===nd?'cur':''].join(' ');
+    g+=`<g class="${cl}"><ellipse cx="${X(nd)}" cy="${Y(nd)}" rx="${rx}" ry="${ry}"/><text x="${X(nd)}" y="${Y(nd)}" style="font-size:${Math.min(14,rx*.7)}px">${esc(nd.v)}</text>`+
+      (printed.has(nd.v)?`<text class="ord" x="${X(nd)+rx-2}" y="${Y(nd)+ry+8}">${printed.get(nd.v)}</text>`:'')+'</g>'}
+  $('tree').innerHTML=g;
+  $('answer').innerHTML='<span class="lab">ANSWER:</span>'+nodes.map((_,k)=>{const v=s.out[k];return `<b class="${v===undefined?'empty':''} ${k===s.out.length-1&&s.print?'last':''}">${v===undefined?'':esc(v)}</b>`}).join('');
+  $('stack').innerHTML='<span class="lab">Call stack:</span>'+(s.stack.length?s.stack.map(f=>`<span class="f ${f.f}">${f.f}(${esc(f.v)})</span>`).join(' → '):'(empty)');
+  $('code').innerHTML=CODE.map(([l,c],j)=>`<span class="${c} ${s.lines.includes(j)&&(j<7?s.f==='A':s.f==='B')?'on':''}">${l.replace(/&/g,'&amp;').replace(/->/g,'-&gt;')}</span>`).join('');
+  $('msg').innerHTML=`<div class="st">${esc(s.t)}</div>${s.h}`;
+  $('cnt').textContent=`Step ${i+1} of ${S.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===S.length-1}
+
+function load(){build(vals);S=trace();i=0;
+  const J=[['Start',0]];const fb=S.findIndex(s=>s.print&&s.f==='B');if(fb>0)J.push(['First B print',fb]);
+  if(root){const rs=S.findIndex(s=>s.print&&s.cur===root.l);if(rs>0)J.push([`${root.l.v} printed`,rs])}
+  J.push(['Final answer',S.length-1]);
+  $('jumps').innerHTML=J.map(([l,x])=>`<button type="button" data-x="${x}">${esc(l)}</button>`).join('');
+  $('start').textContent=startA?'Start with A(root)':'Start with B(root)';$('start').className=startA?'':'on';draw()}
+
+$('next').onclick=()=>{if(i<S.length-1){i++;draw()}};
+$('back').onclick=()=>{if(i>0){i--;draw()}};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.x;draw()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+$('try').addEventListener('submit',e=>{e.preventDefault();const er=$('err');
+  const v=$('inp').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!v.length||v.length>15||!v.every(Number.isInteger)){er.textContent='Enter 1 to 15 whole numbers.';return}
+  if(new Set(v).size!==v.length){er.textContent='Values must be distinct.';return}
+  er.textContent='';vals=v;load()});
+$('start').onclick=()=>{startA=!startA;load()};
+$('rst').onclick=()=>{vals=EX.slice();startA=true;$('inp').value=EX.join(' ');$('err').textContent='';load()};
+$('inp').value=EX.join(' ');load();
+}
+</script>
+</body>
+</html>

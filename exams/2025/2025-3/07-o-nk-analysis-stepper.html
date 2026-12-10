@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O(nk) Analysis Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F1F5F8; --ink:#1B2631; --muted:#566676; --rule:#1B2631;
+  --box:#FFFFFF; --soft:#E4EBF1;
+  --accent:#1D64A8; --accent-bg:#DCEBFA;
+  --win:#3F7F5B; --win-bg:#E2F2E8;
+  --bad:#B8322A; --bad-bg:#FCE4E1;
+  --hl:#FFE7A0; --hl-ink:#1B2631; --hl-line:#C99A00;
+  --bar:#FFFFFF;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11171E; --ink:#E4ECF3; --muted:#93A4B4; --rule:#C3CFDA;
+    --box:#19222C; --soft:#222D39;
+    --accent:#72B4F2; --accent-bg:#17314B;
+    --win:#7FD0A0; --win-bg:#17352A;
+    --bad:#FF8E84; --bad-bg:#40201C;
+    --hl:#4C4216; --hl-ink:#FFF3CF; --hl-line:#EBC05A;
+    --bar:#19222C;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11171E; --ink:#E4ECF3; --muted:#93A4B4; --rule:#C3CFDA;
+  --box:#19222C; --soft:#222D39;
+  --accent:#72B4F2; --accent-bg:#17314B;
+  --win:#7FD0A0; --win-bg:#17352A;
+  --bad:#FF8E84; --bad-bg:#40201C;
+  --hl:#4C4216; --hl-ink:#FFF3CF; --hl-line:#EBC05A;
+  --bar:#19222C;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:17px; line-height:1.5;
+  padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:1.6rem;line-height:1.2;margin:4px 0 4px;letter-spacing:-0.01em}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+h3{font-size:1rem;margin:0 0 8px;color:var(--muted);font-weight:700}
+
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.checks button{
+  font:inherit;font-size:.9rem;cursor:pointer;
+  border:1.5px solid var(--rule);background:var(--box);color:var(--ink);
+  padding:6px 10px;border-radius:6px;display:flex;gap:8px;align-items:baseline
+}
+.checks button small{color:var(--muted);font-size:.8rem}
+.checks button.on{background:var(--ink);color:var(--paper)}
+.checks button.on small{color:var(--paper);opacity:.8}
+
+.code{
+  background:var(--box);border:1.5px solid var(--rule);border-radius:6px;
+  padding:10px 0;margin:0 0 14px;font-size:13.5px;line-height:1.55
+}
+.code .ln{display:grid;grid-template-columns:30px 1fr;padding:1px 10px 1px 0;white-space:pre-wrap;word-break:break-word}
+.code .ln .n{color:var(--muted);text-align:right;padding-right:10px;user-select:none}
+.code .ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.code .ln.cur .n{color:var(--hl-ink)}
+.code .ann{color:var(--accent);font-weight:600}
+.code .ln.cur .ann{color:var(--hl-ink)}
+
+.explain{border-left:4px solid var(--accent);padding:2px 0 2px 14px;margin:0 0 18px}
+.explain h2{font-size:1.2rem;margin:0 0 4px;line-height:1.3}
+.explain h2 .gain{font-size:.85rem;font-weight:700;color:var(--accent);margin-left:8px;white-space:nowrap}
+.explain p{margin:0 0 8px}
+.rule{background:var(--accent-bg);border-radius:6px;padding:8px 12px;margin:0 0 8px}
+.rule b{color:var(--accent)}
+.essay{background:var(--win-bg);border-radius:6px;padding:10px 12px;margin:0 0 8px;font-size:.95rem}
+.essay b{color:var(--win)}
+.essay ol{margin:6px 0 0;padding-left:22px}
+.essay li{margin:0 0 4px}
+
+.range{position:relative;margin:26px 0 30px}
+.cells{display:flex;border:1.5px solid var(--rule);border-radius:3px;overflow:hidden;background:var(--box)}
+.cells .c{flex:1;height:30px;border-left:1px solid var(--soft);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted)}
+.cells .c:first-child{border-left:none}
+.cells .c.out{background:var(--soft);opacity:.55}
+.cells .c.in{background:var(--accent-bg);color:var(--accent)}
+.cells .c.mid{background:var(--hl);color:var(--hl-ink);font-weight:700}
+.mk{position:absolute;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap}
+.mk.top{top:-22px;color:var(--hl-line)}
+.mk.bot{top:34px;color:var(--accent)}
+.mk.bot::before{content:"";position:absolute;left:50%;top:-6px;height:6px;border-left:2px solid var(--accent)}
+.sizeline{font-size:.95rem;margin:0 0 14px}
+.sizeline b{color:var(--accent)}
+
+.inner{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 16px;font-size:.92rem}
+.term{border:1.5px solid var(--rule);background:var(--box);border-radius:4px;padding:2px 8px}
+.term.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl-line);font-weight:600}
+.term.sum{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:700}
+.inner .lbl{color:var(--muted);font-size:.85rem;width:100%}
+
+.tablewrap{overflow-x:auto;margin:0 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:440px}
+th,td{border:1.5px solid var(--rule);padding:4px 6px;text-align:center}
+th{background:var(--soft);font-weight:700}
+tr.now td{background:var(--hl);color:var(--hl-ink);font-weight:600}
+td.ops{color:var(--accent);font-weight:700}
+tr.now td.ops{color:var(--hl-ink)}
+tfoot td{font-weight:700;background:var(--accent-bg);color:var(--accent)}
+.tnote{color:var(--muted);font-size:.85rem;margin:0 0 16px}
+
+.try{margin:28px 0 12px;border-top:1.5px solid var(--rule);padding-top:16px}
+.try h2{font-size:1.2rem;margin:0 0 4px}
+.try p{margin:0 0 12px;color:var(--muted);font-size:.92rem}
+.grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px 12px}
+.grid label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:3px}
+.grid input{
+  font:inherit;font-size:15px;color:var(--ink);background:var(--box);
+  border:1.5px solid var(--rule);border-radius:5px;padding:6px 8px;width:100%
+}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{
+  font:inherit;font-size:.95rem;cursor:pointer;border-radius:6px;padding:8px 14px;
+  border:1.5px solid var(--rule);background:var(--box);color:var(--ink)
+}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.err{color:var(--bad);font-size:.9rem;min-height:1.2em;margin:8px 0 0}
+
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bar);
+  border-top:1.5px solid var(--rule);
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));
+}
+.bar .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.bar .mid{text-align:center;font-size:.9rem;line-height:1.3}
+.bar .mid b{font-size:1rem}
+.bar .mid .sc{color:var(--accent);font-weight:700}
+.bar .btn{min-width:84px}
+.bar .btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Why <span class="mono">f</span> is O(nk)</h1>
+  <p class="sub">Fall 2025, Section C, Q1 (10 pts). The checkpoints follow the grading key. The question gives no input, so this run uses values = {2, 4, 8} (n = 3), k = 4 and target = 9. Use ← → keys or the buttons below.</p>
+
+  <div class="checks" id="checks"></div>
+  <div class="code mono" id="code"></div>
+  <div class="explain" id="explain"></div>
+
+  <h3>The search range [lo, hi)</h3>
+  <div class="range" id="range"></div>
+  <p class="sizeline" id="sizeline"></p>
+
+  <h3>Inner for loop this pass</h3>
+  <div class="inner" id="inner"></div>
+
+  <h3>Work count</h3>
+  <div class="tablewrap"><table id="table"></table></div>
+  <p class="tnote" id="tnote"></p>
+
+  <section class="try" aria-labelledby="tryh">
+    <h2 id="tryh">Try your own input</h2>
+    <p>Positive whole numbers for values (up to 8 of them), k from 1 to 6, and a target. Watch the pass count stay near k no matter what n is.</p>
+    <div class="grid">
+      <label>values<input id="vin" value="2, 4, 8"></label>
+      <label>k<input id="kin" inputmode="numeric" value="4"></label>
+      <label>target<input id="tin" inputmode="numeric" value="9"></label>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="load">Load my example</button>
+      <button class="btn" id="reset">Back to sample</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <button class="btn" id="back">Back</button>
+    <div class="mid"><b id="stepno">Step 1</b><br><span class="sc" id="work"></span></div>
+    <button class="btn primary" id="next">Next</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const SAMPLE = {vals:[2,4,8], k:4, target:9};
+  const CODE = [
+    {t:"int f(int* values, int n, int k, long long target) {"},
+    {t:"    int lo = 0;"},
+    {t:"    int hi = (1<<k);", a:"hi - lo = 2^k"},
+    {t:"    while (lo < hi) {", a:"≈ k passes"},
+    {t:"        int mid = (lo+hi)/2;", a:"O(1)"},
+    {t:"        long long tmp = 0;", a:"O(1)"},
+    {t:"        for (int i=0; i<n; i++)", a:"n times"},
+    {t:"            tmp += mid/values[i];"},
+    {t:"        if (tmp < target)", a:"O(1)"},
+    {t:"            lo = mid+1;"},
+    {t:"        else"},
+    {t:"            hi = mid;"},
+    {t:"    }"},
+    {t:"    return lo;"},
+    {t:"}"}
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let cfg = JSON.parse(JSON.stringify(SAMPLE)), S = [], cur = 0, rows = [];
+
+  function build(){
+    const {vals, k, target} = cfg, n = vals.length, R = 1 << k;
+    const out = [];
+    rows = [];
+    let lo = 0, hi = R, pass = 0, ops = 0;
+    const push = o => out.push(Object.assign({lo, hi, pass, ops, mid:null, terms:null, termOn:-1, rowsN:rows.length, nowRow:-1}, o));
+
+    push({lines:[1,2], title:"Set up the range",
+      why:`lo = 0 and hi = 1<<k = 2^${k} = ${R}. So hi − lo starts at 2^k = ${R}.`,
+      rule:"1<<k means 2^k. Spot this first: it sets how big the search range is.",
+      cp:"Range is 2^k", pts:"2 pts"});
+
+    let first = true;
+    while(lo < hi){
+      pass++;
+      const mid = Math.floor((lo + hi) / 2);
+      const size = hi - lo;
+      push({pass, mid, lines:[3,4,5], title:`Pass ${pass}: lo < hi, so pick mid = ${mid}`,
+        why:`lo = ${lo}, hi = ${hi}, so the range has ${size} values. mid = (${lo} + ${hi}) / 2 = ${mid}. These lines are O(1).`,
+        rule:"Each pass checks the middle of [lo, hi). That’s the binary search shape."});
+      const terms = vals.map(v => ({v, q:Math.floor(mid / v)}));
+      const tmp = terms.reduce((a,t) => a + t.q, 0);
+      ops += n;
+      rows.push({pass, lo, hi, size, mid, tmp, dec:null, ops:n});
+      push({pass, mid, terms, tmp, termOn:n, ops, nowRow:rows.length-1, rowsN:rows.length, lines:[6,7],
+        title:`Inner loop: ${n} additions`,
+        why:`tmp = ${terms.map(t => `${mid}/${t.v}`).join(" + ")} = ${terms.map(t => t.q).join(" + ")} = ${tmp}. The loop runs once per value, so n = ${n} times, no matter what mid is.`,
+        rule:"The for loop always runs n times, so each pass of the while loop costs O(n).",
+        cp: first ? "Inner loop is O(n)" : null, pts:"2 pts"});
+      const less = tmp < target;
+      const before = size;
+      if(less) lo = mid + 1; else hi = mid;
+      rows[rows.length-1].dec = less ? `lo = ${lo}` : `hi = ${hi}`;
+      push({pass, mid, terms, tmp, termOn:n, ops, nowRow:rows.length-1, rowsN:rows.length, lines: less ? [8,9] : [8,10,11],
+        title: less ? `${tmp} < ${target}: lo = mid + 1 = ${lo}` : `${tmp} ≥ ${target}: hi = mid = ${hi}`,
+        why:`The range goes from ${before} values to ${hi - lo}. ${less ? "The left half is thrown away." : "The right half is thrown away."} Either way it’s cut about in half.`,
+        rule:"Halving the gap between lo and hi each pass means about log₂(starting gap) passes.",
+        cp: first ? "Range halves" : null, pts:"2 pts"});
+      first = false;
+    }
+    push({lines:[3,13], title:`lo == hi == ${lo}, so the loop stops`,
+      why:`The while loop ran ${pass} times. log₂(2^${k}) = ${k}. ${pass === k ? "That matches exactly." : `That’s k + ${pass - k}: the last pass on a range of size 1 adds at most one extra. Big-O ignores it.`}`,
+      rule:"Starting gap 2^k, halved each pass: log₂(2^k) = k passes.",
+      cp:"Log rule: k passes", pts:"2 pts"});
+    push({lines:[3,6], final:true, title:"Multiply: O(nk)",
+      why:`${pass} passes × ${n} inner steps = ${ops} inner-loop steps. In general: k passes × n steps = nk.`,
+      rule:"Nested loops that don’t depend on each other: multiply their counts.",
+      essay:true, cp:"O(nk)", pts:"2 pts"});
+    return out;
+  }
+
+  function render(){
+    const s = S[cur], {vals, k, target} = cfg, n = vals.length, R = 1 << k;
+
+    const cps = [];
+    S.forEach((st,i) => { if(st.cp) cps.push({label:st.cp, pts:st.pts, step:i}); });
+    let active = -1; cps.forEach((c,i) => { if(cur >= c.step) active = i; });
+    document.getElementById("checks").innerHTML = cps.map((c,i) =>
+      `<button data-go="${c.step}" class="${i===active?"on":""}">${esc(c.label)} <small>${c.pts}</small></button>`).join("");
+
+    document.getElementById("code").innerHTML = CODE.map((l,i) =>
+      `<div class="ln ${s.lines.includes(i)?"cur":""}"><span class="n">${i+1}</span><span>${esc(l.t)}${l.a?`  <span class="ann">// ${esc(l.a)}</span>`:""}</span></div>`).join("");
+
+    const gain = s.cp ? `<span class="gain">${s.pts}</span>` : "";
+    const essay = s.essay ? `<div class="essay"><b>What to write on the exam</b><ol>
+      <li>lo = 0 and hi = 2^k, so the gap starts at 2^k.</li>
+      <li>Each pass of the while loop cuts the gap in half (binary search).</li>
+      <li>So the while loop runs log₂(2^k) = k times.</li>
+      <li>Inside, the for loop runs n times. Everything else is O(1). So each pass is O(n).</li>
+      <li>k passes × O(n) each = <b>O(nk)</b>.</li></ol></div>` : "";
+    document.getElementById("explain").innerHTML =
+      `<h2>${esc(s.title)}${gain}</h2><p>${esc(s.why)}</p><div class="rule"><b>Rule:</b> ${esc(s.rule)}</div>${essay}`;
+
+    // range
+    let c = "";
+    const showNums = R <= 32;
+    for(let i=0;i<R;i++){
+      let cls = (i >= s.lo && i < s.hi) ? "in" : "out";
+      if(s.mid === i) cls = "mid";
+      c += `<div class="c mono ${cls}">${showNums ? i : ""}</div>`;
+    }
+    const pct = x => (x / R * 100);
+    let mk = "";
+    if(s.mid !== null) mk += `<span class="mk top mono" style="left:${pct(s.mid + 0.5)}%">mid ${s.mid}</span>`;
+    if(s.lo === s.hi){
+      mk += `<span class="mk bot mono" style="left:${Math.min(96, Math.max(4, pct(s.lo)))}%">lo = hi = ${s.lo}</span>`;
+    } else {
+      mk += `<span class="mk bot mono" style="left:${Math.max(3, pct(s.lo))}%">lo ${s.lo}</span>`;
+      mk += `<span class="mk bot mono" style="left:${Math.min(97, pct(s.hi))}%">hi ${s.hi}</span>`;
+    }
+    document.getElementById("range").innerHTML = `<div class="cells">${c}</div>${mk}`;
+    document.getElementById("sizeline").innerHTML = `hi − lo = <b class="mono">${s.hi - s.lo}</b>` +
+      (s.hi - s.lo === R ? ` = 2^${k}` : "") + (s.lo === s.hi ? " (empty, loop ends)" : "");
+
+    // inner loop
+    if(s.terms){
+      document.getElementById("inner").innerHTML =
+        `<span class="lbl">i runs 0 to ${n-1}: one term per value</span>` +
+        s.terms.map((t,i) => `<span class="term mono on">${s.mid}/${t.v} = ${t.q}</span>${i < n-1 ? "+" : ""}`).join("") +
+        `= <span class="term mono sum">tmp = ${s.tmp}</span> <span class="mono">${s.tmp < target ? "<" : "≥"} target ${target}</span>`;
+    } else {
+      document.getElementById("inner").innerHTML = `<span class="lbl">${s.final ? "Every pass ran the inner loop exactly n = " + n + " times." : "Not running right now."}</span>`;
+    }
+
+    // table
+    const shown = rows.slice(0, s.rowsN);
+    let t = `<thead><tr><th>pass</th><th>lo</th><th>hi</th><th>hi−lo</th><th>mid</th><th>tmp</th><th>update</th><th>inner steps</th></tr></thead><tbody>`;
+    shown.forEach((r,i) => {
+      t += `<tr class="${i===s.nowRow?"now":""}"><td>${r.pass}</td><td class="mono">${r.lo}</td><td class="mono">${r.hi}</td><td class="mono">${r.size}</td><td class="mono">${r.mid}</td><td class="mono">${r.tmp}</td><td class="mono">${(i===s.nowRow && S[cur].lines[0]===6) ? "" : (r.dec||"")}</td><td class="ops mono">${r.ops}</td></tr>`;
+    });
+    if(!shown.length) t += `<tr><td colspan="8" style="color:var(--muted)">No passes yet</td></tr>`;
+    t += `</tbody><tfoot><tr><td colspan="7" style="text-align:right">total = passes × n = ${s.pass} × ${n}</td><td class="mono">${s.ops}</td></tr></tfoot>`;
+    document.getElementById("table").innerHTML = t;
+    document.getElementById("tnote").textContent = `Every row costs the same n = ${n}. Only the number of rows depends on k.`;
+
+    document.getElementById("stepno").textContent = `Step ${cur+1} of ${S.length}`;
+    document.getElementById("work").textContent = `${s.pass} pass${s.pass===1?"":"es"}, ${s.ops} inner steps`;
+    document.getElementById("back").disabled = cur===0;
+    document.getElementById("next").disabled = cur===S.length-1;
+  }
+
+  function go(x){ cur = Math.max(0, Math.min(S.length-1, x)); render(); }
+  function load(){ S = build(); cur = 0; render(); }
+
+  document.getElementById("back").onclick = () => go(cur-1);
+  document.getElementById("next").onclick = () => go(cur+1);
+  document.getElementById("checks").addEventListener("click", e => {
+    const b = e.target.closest("button[data-go]"); if(b) go(parseInt(b.dataset.go,10));
+  });
+  document.addEventListener("keydown", e => {
+    if(e.target.matches("input")) return;
+    if(e.key==="ArrowRight") go(cur+1);
+    if(e.key==="ArrowLeft") go(cur-1);
+  });
+  const $ = id => document.getElementById(id);
+  $("load").onclick = () => {
+    const parts = $("vin").value.split(",").map(x => x.trim()).filter(Boolean);
+    const k = $("kin").value.trim(), tg = $("tin").value.trim();
+    if(!parts.length || parts.length > 8 || parts.some(x => !/^[1-9]\d{0,2}$/.test(x))){ $("err").textContent = "Enter 1 to 8 positive whole numbers (up to 3 digits) for values."; return; }
+    if(!/^[1-6]$/.test(k)){ $("err").textContent = "k must be a whole number from 1 to 6."; return; }
+    if(!/^\d{1,4}$/.test(tg)){ $("err").textContent = "target must be a whole number (up to 4 digits)."; return; }
+    const vals = parts.map(Number), kk = +k, R = 1 << kk;
+    const maxSum = vals.reduce((a,v) => a + Math.floor(R / v), 0);
+    if(+tg >= maxSum){ $("err").textContent = `The question assumes the sum of 2^k/values[i] is greater than target. Here that sum is ${maxSum}, so pick a target below it.`; return; }
+    $("err").textContent = "";
+    cfg = {vals, k:kk, target:+tg};
+    load();
+    window.scrollTo({top:0, behavior:"smooth"});
+  };
+  $("reset").onclick = () => {
+    $("vin").value = "2, 4, 8"; $("kin").value = "4"; $("tin").value = "9"; $("err").textContent = "";
+    cfg = JSON.parse(JSON.stringify(SAMPLE)); load();
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>

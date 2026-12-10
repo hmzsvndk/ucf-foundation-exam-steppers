@@ -1,0 +1,331 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Merge2D Recursion Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: controls, narration, code and call stack on the left; the two linked lists drawn on the right, columns in final sorted order */
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#18202d; --muted:#5b6577; --line:#d8dde6; --code:#eef1f6;
+  --accent:#2453d1; --accent-soft:#e2e9ff; --read:#0b8584; --read-soft:#d9f2f1;
+  --bad:#c42b2b; --bad-soft:#fde6e6; --warn:#a96200; --warn-soft:#fff0d4; --good:#1d7a3e; --good-soft:#dff3e5; --l1:#7a4fd0; --l2:#c25a12;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+  --f-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --read:#3cc4c2; --read-soft:#123533;
+  --bad:#ff6e6e; --bad-soft:#3b1b1e; --warn:#f0ad4a; --warn-soft:#3a2b12; --good:#5bd38a; --good-soft:#15301f; --l1:#b195ff; --l2:#f0975a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11141a; --panel:#191e26; --ink:#e5e9f0; --muted:#9aa3b3; --line:#2f3644; --code:#141922;
+  --accent:#7f9cff; --accent-soft:#1e2948; --read:#3cc4c2; --read-soft:#123533;
+  --bad:#ff6e6e; --bad-soft:#3b1b1e; --warn:#f0ad4a; --warn-soft:#3a2b12; --good:#5bd38a; --good-soft:#15301f; --l1:#b195ff; --l2:#f0975a; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--f-head);font-size:1.6rem;margin:0;text-wrap:balance}
+h2{font-family:var(--f-head);font-size:1.05rem;margin:0 0 8px;letter-spacing:.02em}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sub{color:var(--muted);margin:4px 0 0;max-width:72ch}
+code,.mono{font-family:var(--f-mono);font-size:.9em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:920px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.btn,.cp{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg button.mistake[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.counter{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.cps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cp{font-family:var(--f-mono);font-size:.75rem;padding:4px 8px;color:var(--muted)}
+.cp.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-family:var(--f-mono);font-size:13px;line-height:1.65}
+.cl{display:flex;gap:10px;padding:0 10px;white-space:pre;border-left:3px solid transparent}
+.cl .t{flex:1}.cl .p{color:var(--bad);font-weight:600;min-width:42px;text-align:right}
+.cl.loop{background:color-mix(in srgb,var(--accent-soft) 50%,transparent)}
+.cl.now{background:var(--accent-soft);border-left-color:var(--accent)}
+.cl.bad .t{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.kw{color:var(--accent);font-weight:600}.ty{color:var(--read)}
+.narr .expr{font-family:var(--f-mono);font-weight:600;font-size:.98rem}
+.narr p{margin:8px 0 0;max-width:68ch}
+.cmp{font-family:var(--f-mono);font-size:.85rem;background:var(--code);border-radius:6px;padding:6px 10px;margin-top:8px;display:inline-block}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:5px;padding:2px 7px;margin-top:8px}
+.tag.ok{background:var(--good-soft);color:var(--good)}.tag.err{background:var(--bad-soft);color:var(--bad)}
+.stack{display:flex;flex-direction:column-reverse;gap:5px}
+.fr{font-family:var(--f-mono);font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:5px 8px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.fr .st{font-family:var(--f-body);font-size:.75rem;color:var(--muted)}
+.fr.top{border-color:var(--accent);background:var(--accent-soft)}
+.fr.base{border-color:var(--read);background:var(--read-soft)}
+.fr.fin{border-color:var(--good);background:var(--good-soft)}
+.stackhint{font-size:.75rem;color:var(--muted);margin-top:6px}
+.rub{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.86rem}
+.rub li{display:flex;gap:8px;align-items:baseline;color:var(--muted)}
+.rub li .ck{width:16px;text-align:center;font-weight:700}
+.rub li .pt{margin-left:auto;font-family:var(--f-mono)}
+.rub li.got{color:var(--ink)}.rub li.got .ck{color:var(--good)}
+.rub li.cur{color:var(--accent)}.rub li.cur .ck{color:var(--accent)}
+.svgbox{overflow-x:auto}
+.svgbox svg{display:block;min-width:520px;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.75rem;color:var(--muted);margin-bottom:8px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.ln{width:18px;height:0;border-top:2px solid var(--line);display:inline-block}
+.ln.acc{border-color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+.result{font-family:var(--f-mono);font-size:.85rem;margin-top:10px;overflow-wrap:anywhere}
+.try{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center}
+.try input{font:inherit;font-family:var(--f-mono);font-size:.88rem;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-width:0}
+.try .full{grid-column:1/-1}
+.hint{font-size:.8rem;color:var(--muted)}
+.err{color:var(--bad);font-size:.8rem}
+.tips{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:75ch}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Spring 2025 · Section A · Q2 · DSN · 10 pts</div>
+    <h1>Recursive merge of sorted (x, y) lists</h1>
+    <p class="sub">Each call picks the smaller front node, recurses on the rest, then on the way back sets that node's <code>next</code> to whatever the call returned. Step through the calls going down and the links being made coming back up.</p>
+  </header>
+
+  <div class="panel">
+    <div class="seg" id="scen" role="group" aria-label="Version of the code">
+      <button data-s="correct" aria-pressed="true">Answer key</button>
+      <button data-s="xonly" class="mistake" aria-pressed="false">Mistake: compare x only</button>
+      <button data-s="noconnect" class="mistake" aria-pressed="false">Mistake: return the call without connecting</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <div class="nav">
+          <button class="btn" id="back">← Back</button>
+          <button class="btn primary" id="next">Next →</button>
+          <button class="btn" id="reset">Restart</button>
+          <span class="counter" id="counter"></span>
+        </div>
+        <div class="cps" id="cps"></div>
+      </div>
+      <div class="panel narr" id="narr" aria-live="polite"></div>
+      <div class="panel"><div class="codebox" id="code"></div></div>
+      <div class="panel"><h2>Call stack</h2><div class="stack" id="stack"></div><div class="stackhint">Newest call on top. Calls below it are paused, waiting for a return value.</div></div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h2>Lists</h2>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--l1)"></i>list 1 (ptr1 side)</span>
+          <span><i class="dot" style="background:var(--l2)"></i>list 2 (ptr2 side)</span>
+          <span><i class="ln"></i>original next</span>
+          <span><i class="ln acc"></i>next set by the code</span>
+        </div>
+        <div class="svgbox" id="svg"></div>
+        <div class="result" id="result"></div>
+      </div>
+      <div class="panel" id="rubric"></div>
+      <div class="panel">
+        <h2>Try your own lists</h2>
+        <form class="try" id="tryf">
+          <label for="la" class="mono">list 1</label><input id="la" value="(1,2) (3,5) (6,1)" autocomplete="off">
+          <label for="lb" class="mono">list 2</label><input id="lb" value="(1,4) (3,2) (4,0)" autocomplete="off">
+          <div class="full nav"><button class="btn" type="submit">Load</button><span class="err" id="err"></span></div>
+          <span class="hint full">Write points as (x,y). Each list must be sorted by x, then y. Up to 6 nodes per list; leave a box empty for an empty list.</span>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>What earns the points</h2>
+        <ul class="tips">
+          <li>Base cases first (3 × 1 pt). If one list is NULL, return the other one: it is already sorted and linked.</li>
+          <li>The condition (3 pts) must break x-ties with y: <code>ptr1-&gt;x &lt; ptr2-&gt;x || (ptr1-&gt;x == ptr2-&gt;x &amp;&amp; ptr1-&gt;y &lt; ptr2-&gt;y)</code>.</li>
+          <li>Each branch (2 pts) does three things: recursive call on the rest, connect with <code>-&gt;next =</code>, return the winner.</li>
+          <li>No malloc, no free, no loop. The recursion does the walking.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const hl=t=>esc(t).replace(/\b(if|return|struct)\b/g,'<span class="kw">$1</span>').replace(/\b(node_t|NULL)\b/g,'<span class="ty">$1</span>');
+let A=[[1,2],[3,5],[6,1]],B=[[1,4],[3,2],[4,0]],scen="correct",steps=[],cur=0,nodes={},order=[],initNext={};
+
+const C=(t,pts,key,bad)=>({t,pts,key,bad});
+function codeFor(){
+  const head=[C("node_t * merge2DCoordinates(node_t* ptr1, node_t* ptr2) {"),C("  if (ptr1 == NULL && ptr2 == NULL) return NULL;","1 pt","b0"),C("  if (ptr1 == NULL) return ptr2;","1 pt","b1"),C("  if (ptr2 == NULL) return ptr1;","1 pt","b2")];
+  if(scen==="xonly")return[...head,C("  if (ptr1->x < ptr2->x) {","✗","c1",1),C("    ptr1->next = merge2DCoordinates(ptr1->next, ptr2);","","r1"),C("    return ptr1;","","t1"),C("  }"),C("  ptr2->next = merge2DCoordinates(ptr1, ptr2->next);","","r2"),C("  return ptr2;","","t2"),C("}")];
+  if(scen==="noconnect")return[...head,C("  if (ptr1->x < ptr2->x ||","","c1"),C("      (ptr1->x == ptr2->x && ptr1->y < ptr2->y)) {","","c2"),C("    return merge2DCoordinates(ptr1->next, ptr2);","✗","r1",1),C("  }"),C("  return merge2DCoordinates(ptr1, ptr2->next);","✗","r2",1),C("}")];
+  return[...head,C("  if (ptr1->x < ptr2->x ||","3 pts","c1"),C("      (ptr1->x == ptr2->x && ptr1->y < ptr2->y)) {","","c2"),C("    ptr1->next = merge2DCoordinates(ptr1->next, ptr2);","2 pts","r1"),C("    return ptr1;","","t1"),C("  }"),C("  ptr2->next = merge2DCoordinates(ptr1, ptr2->next);","2 pts","r2"),C("  return ptr2;","","t2"),C("}")];
+}
+const nm=id=>id==null?"NULL":`(${nodes[id].x},${nodes[id].y})`;
+const less=(a,b)=>nodes[a].x<nodes[b].x||(nodes[a].x===nodes[b].x&&nodes[a].y<nodes[b].y);
+const lessX=(a,b)=>nodes[a].x<nodes[b].x;
+
+function build(){
+  nodes={};initNext={};
+  A.forEach((p,i)=>{nodes["a"+i]={x:p[0],y:p[1],list:1};initNext["a"+i]=i+1<A.length?"a"+(i+1):null});
+  B.forEach((p,i)=>{nodes["b"+i]={x:p[0],y:p[1],list:2};initNext["b"+i]=i+1<B.length?"b"+(i+1):null});
+  // column order = correct merged order
+  order=[];let i=0,j=0;while(i<A.length||j<B.length){if(j>=B.length||(i<A.length&&less("a"+i,"b"+j)))order.push("a"+i++);else order.push("b"+j++)}
+  const cmp=scen==="xonly"?lessX:less,connect=scen!=="noconnect";
+  const next={...initNext},written={},stack=[];let n=0;steps=[];
+  const snap=o=>steps.push({stack:stack.map(f=>({...f})),next:{...next},written:{...written},...o});
+  snap({kind:"start",cp:"Start"});
+  function rec(a,b,d){
+    const f={n:++n,d,p1:a,p2:b,st:"running"};stack.push(f);
+    if(a==null&&b==null){f.st="base";f.ret=null;snap({kind:"base",line:"b0",p1:a,p2:b,ret:null,f:f.n});stack.pop();return null}
+    if(a==null){f.st="base";f.ret=b;snap({kind:"base",line:"b1",p1:a,p2:b,ret:b,f:f.n});stack.pop();return b}
+    if(b==null){f.st="base";f.ret=a;snap({kind:"base",line:"b2",p1:a,p2:b,ret:a,f:f.n});stack.pop();return a}
+    const first=cmp(a,b),w=first?a:b;const child=first?[next[a],b]:[a,next[b]];
+    f.st="wait";f.w=w;f.child=child;
+    const tie=nodes[a].x===nodes[b].x;
+    snap({kind:"call",line:first?"r1":"r2",cond:true,p1:a,p2:b,w,first,tie,child,f:f.n});
+    const r=rec(child[0],child[1],d+1);
+    f.st="fin";f.got=r;
+    if(connect){const old=next[w];next[w]=r;written[w]=true;f.ret=w;snap({kind:"unwind",line:first?"r1":"r2",line2:first?"t1":"t2",p1:a,p2:b,w,first,got:r,ret:w,same:old===r,f:f.n})}
+    else{f.ret=r;snap({kind:"unwind",line:first?"r1":"r2",p1:a,p2:b,w,first,got:r,ret:r,lost:true,f:f.n})}
+    stack.pop();return f.ret;
+  }
+  const head=rec(A.length?"a0":null,B.length?"b0":null,0);
+  // walk result
+  const res=[],seen=new Set();let p=head;while(p!=null&&!seen.has(p)){res.push(p);seen.add(p);p=next[p]}
+  let sorted=true;for(let k=1;k<res.length;k++)if(less(res[k],res[k-1]))sorted=false;
+  const missing=Object.keys(nodes).filter(id=>!seen.has(id));
+  snap({kind:"end",head,res,sorted,missing,cp:"Done"});
+  // checkpoints
+  const firstTie=steps.findIndex(s=>s.kind==="call"&&s.tie);if(firstTie>0)steps[firstTie].cp="x tie: y decides";
+  const bi=steps.findIndex(s=>s.kind==="base");if(bi>0)steps[bi].cp="Base case";
+  const ui=steps.findIndex(s=>s.kind==="unwind");if(ui>0)steps[ui].cp="Unwinding starts";
+  cur=0;
+}
+
+function explain(s){
+  const L1="<b style='color:var(--l1)'>ptr1</b>",L2="<b style='color:var(--l2)'>ptr2</b>";
+  if(s.kind==="start"){
+    let t=`<div class="expr">merge2DCoordinates(${nm(A.length?"a0":null)}, ${nm(B.length?"b0":null)})</div><p>Two sorted lists. The columns on the right are already in the final sorted order, so the finished list should read left to right in a zigzag between the rows.</p>`;
+    if(scen==="xonly")t+=`<p>This version compares x only. Watch what happens when two nodes have the same x.</p>`;
+    if(scen==="noconnect")t+=`<p>This version writes <code>return merge2DCoordinates(...)</code> without <code>-&gt;next =</code> and without returning the winner. Watch which nodes make it into the answer.</p>`;
+    return t;
+  }
+  if(s.kind==="call"){
+    const a=nodes[s.p1],b=nodes[s.p2];let c;
+    if(scen==="xonly")c=`${a.x} &lt; ${b.x} ? ${a.x<b.x?"yes":"no"}`;
+    else if(!s.tie)c=`x: ${a.x} vs ${b.x} → ${a.x<b.x?"ptr1 smaller":"ptr2 smaller"}`;
+    else c=`x: ${a.x} == ${b.x} tie → y: ${a.y} &lt; ${b.y} ? ${a.y<b.y?"yes":"no"}`;
+    let t=`<div class="expr">call #${s.f}: ptr1 = ${nm(s.p1)}, ptr2 = ${nm(s.p2)}</div><p>Neither pointer is NULL, so no base case. Compare the fronts:</p><div class="cmp">${c}</div>`;
+    t+=`<p>${s.first?L1:L2} <b>${nm(s.w)}</b> goes first in this call's answer. Everything after it is the merge of what's left, so recurse: <code>merge(${nm(s.child[0])}, ${nm(s.child[1])})</code>. This call now pauses until that returns.</p>`;
+    if(scen==="xonly"&&s.tie&&less(s.p1,s.p2))t+=`<span class="tag err">wrong pick: ${nm(s.p1)} should come before ${nm(s.p2)}</span>`;
+    return t;
+  }
+  if(s.kind==="base"){
+    if(s.line==="b0")return`<div class="expr">call #${s.f}: both NULL</div><p>Both lists are empty. Return NULL.</p>`;
+    const which=s.line==="b1"?"ptr1":"ptr2",other=s.line==="b1"?"ptr2":"ptr1";
+    return`<div class="expr">call #${s.f}: ${which} == NULL → return ${other}</div><p>List ${which==="ptr1"?1:2} is used up. What's left of the other list starting at <b>${nm(s.ret)}</b> is already sorted and already linked, so return it as-is. No more calls: from here the recursion unwinds.</p>`;
+  }
+  if(s.kind==="unwind"){
+    if(s.lost)return`<div class="expr">back in call #${s.f}</div><p>The child returned <b>${nm(s.got)}</b>, and this call passes it straight up. <b>${nm(s.w)}</b> was never connected to anything, so it drops out of the answer.</p><span class="tag err">${nm(s.w)} lost</span>`;
+    const side=s.first?"ptr1":"ptr2";
+    return`<div class="expr">back in call #${s.f}: ${side}-&gt;next = ${nm(s.got)}; return ${side};</div><p>The recursive call returned <b>${nm(s.got)}</b>, the sorted rest. Connect it: <code>${nm(s.w)}-&gt;next = ${nm(s.got)}</code>${s.same?" (it already pointed there, but the code still has to write it)":""}. Then return <b>${nm(s.w)}</b> to the caller as the front of this call's answer.</p>`;
+  }
+  if(s.kind==="end"){
+    let t=`<div class="expr">return ${nm(s.head)}</div>`;
+    if(s.sorted&&!s.missing.length)return t+`<p>The first call returns the head. Every node is in the list, in (x, y) order, and no node was allocated or freed.</p><span class="tag ok">sorted · all ${s.res.length} nodes</span>`;
+    t+=`<p>`;if(!s.sorted)t+="The returned list is out of order. ";if(s.missing.length)t+=`${s.missing.length} node${s.missing.length>1?"s are":" is"} missing: ${s.missing.map(nm).join(", ")}. `;
+    return t+`Compare with the answer key.</p>`+(!s.sorted?`<span class="tag err">not sorted</span> `:"")+(s.missing.length?`<span class="tag err">${s.missing.length} lost</span>`:"");
+  }
+}
+
+function drawSVG(s){
+  const CW=104,W=80,H=38,top=46,bot=156,pad=24;const cols=order.length;
+  const width=Math.max(cols*CW+pad*2+60,520),height=226;
+  const pos={};order.forEach((id,i)=>{pos[id]={x:pad+i*CW,y:nodes[id].list===1?top:bot}});
+  let g=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Linked lists"><defs>
+   <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+   <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>`;
+  g+=`<text x="${pad}" y="20" font-size="11" fill="var(--l1)" font-family="IBM Plex Mono,monospace">list 1</text><text x="${pad}" y="${height-6}" font-size="11" fill="var(--l2)" font-family="IBM Plex Mono,monospace">list 2</text>`;
+  if(!cols)g+=`<text x="${pad}" y="110" font-size="13" fill="var(--muted)">Both lists are empty.</text>`;
+  // arrows
+  for(const id of order){const t=s.next[id];if(t==null)continue;const a=pos[id],b=pos[t];
+    const sx=a.x+W,sy=a.y+H/2,tx=b.x,ty=b.y+H/2;const acc=s.written[id];const isNew=s.kind==="unwind"&&!s.lost&&s.w===id;
+    const col=acc?"var(--accent)":"var(--muted)",mk=acc?"aa":"ah",sw=isNew?3.2:1.8;let d;
+    if(b.x>a.x)d=`M${sx-10},${sy} L${tx},${ty}`;else{const up=a.y===top?-1:1;d=`M${sx-10},${sy} C${sx+40},${sy+up*70} ${tx-40},${ty+up*70} ${tx},${ty}`}
+    g+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" marker-end="url(#${mk})"${acc||isNew?"":" stroke-dasharray=\"0\""}/>`}
+  // chain highlight for base return or end
+  const chain=new Set();
+  if(s.kind==="base"&&s.ret!=null){let p=s.ret;while(p!=null&&!chain.has(p)){chain.add(p);p=s.next[p]}}
+  if(s.kind==="end")s.res.forEach(id=>chain.add(id));
+  for(const id of order){const p=pos[id],nd=nodes[id];const lc=nd.list===1?"var(--l1)":"var(--l2)";
+    let fill="var(--panel)",stroke=lc,swd=1.6;
+    if(chain.has(id)){fill=s.kind==="end"?"var(--good-soft)":"var(--read-soft)";stroke=s.kind==="end"?"var(--good)":"var(--read)"}
+    if((s.kind==="call"||s.kind==="unwind")&&s.w===id){fill="var(--accent-soft)";stroke="var(--accent)";swd=2.6}
+    if(s.kind==="end"&&s.missing.includes(id)){fill="var(--bad-soft)";stroke="var(--bad)"}
+    g+=`<rect x="${p.x}" y="${p.y}" width="${W}" height="${H}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${swd}"/>`;
+    g+=`<line x1="${p.x+W-22}" y1="${p.y}" x2="${p.x+W-22}" y2="${p.y+H}" stroke="${stroke}" stroke-width="1"/>`;
+    g+=`<text x="${p.x+(W-22)/2}" y="${p.y+H/2+5}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)" font-family="IBM Plex Mono,monospace">${nd.x},${nd.y}</text>`;
+    if(s.next[id]==null)g+=`<line x1="${p.x+W-18}" y1="${p.y+H-6}" x2="${p.x+W-4}" y2="${p.y+6}" stroke="var(--muted)" stroke-width="1.4"/>`;
+    else g+=`<circle cx="${p.x+W-11}" cy="${p.y+H/2}" r="3" fill="${s.written[id]?"var(--accent)":"var(--muted)"}"/>`;
+  }
+  // pointer labels
+  const lab=(id,name,row)=>{const col=name==="ptr1"?"var(--l1)":"var(--l2)";
+    if(id==null){const y=row===1?top+H/2+4:bot+H/2+4;g+=`<text x="${width-8}" y="${y}" text-anchor="end" font-size="12" font-weight="600" fill="${col}" font-family="IBM Plex Mono,monospace">${name} = NULL</text>`;return}
+    const p=pos[id],cx=p.x+(W-22)/2;
+    if(nodes[id].list===1)g+=`<text x="${cx}" y="${top-10}" text-anchor="middle" font-size="12" font-weight="700" fill="${col}" font-family="IBM Plex Mono,monospace">${name} ▾</text>`;
+    else g+=`<text x="${cx}" y="${bot+H+16}" text-anchor="middle" font-size="12" font-weight="700" fill="${col}" font-family="IBM Plex Mono,monospace">${name} ▴</text>`;};
+  if(s.kind==="call"||s.kind==="base"||s.kind==="unwind"){lab(s.p1,"ptr1",1);lab(s.p2,"ptr2",2)}
+  if(s.kind==="start"){lab(A.length?"a0":null,"ptr1",1);lab(B.length?"b0":null,"ptr2",2)}
+  if(s.kind==="end"&&s.head!=null){const p=pos[s.head],cx=p.x+(W-22)/2;const y=nodes[s.head].list===1?top-10:bot+H+16;g+=`<text x="${cx}" y="${y}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--good)" font-family="IBM Plex Mono,monospace">head</text>`}
+  return g+`</svg>`;
+}
+
+function render(){
+  const s=steps[cur],code=codeFor();
+  $("#counter").textContent=`Step ${cur} / ${steps.length-1}`;
+  $("#back").disabled=cur===0;$("#next").disabled=cur===steps.length-1;
+  const hot=new Set();if(s.line)hot.add(s.line);if(s.line2)hot.add(s.line2);
+  const soft=new Set();if(s.kind==="call"||s.kind==="unwind"){soft.add("b0");soft.add("b1");soft.add("b2");soft.add("c1");soft.add("c2")}
+  if(s.kind==="base"){["b0","b1","b2"].forEach(k=>{if(k<s.line)soft.add(k)})}
+  $("#code").innerHTML=code.map(l=>{const c=["cl"];if(hot.has(l.key))c.push("now");else if(soft.has(l.key))c.push("loop");if(l.bad)c.push("bad");return`<div class="${c.join(" ")}"><span class="t">${hl(l.t)||" "}</span><span class="p">${l.pts||""}</span></div>`}).join("");
+  $("#narr").innerHTML=explain(s);
+  // stack
+  const st=s.stack;
+  $("#stack").innerHTML=st.length?st.map((f,i)=>{const top=i===st.length-1;let cls="fr",note="";
+    if(f.st==="base"){cls+=" base";note=`base case → returns ${nm(f.ret)}`}
+    else if(f.st==="fin"){cls+=" fin";note=scen==="noconnect"?`got ${nm(f.got)} → passes it up`:`got ${nm(f.got)} → ${nm(f.w)}->next = ${nm(f.got)}, returns ${nm(f.w)}`}
+    else if(f.st==="wait"){if(top)cls+=" top";note=top?`picked ${nm(f.w)}, calling merge(${nm(f.child[0])}, ${nm(f.child[1])})`:`paused, waiting on merge(${nm(f.child[0])}, ${nm(f.child[1])})`}
+    return`<div class="${cls}"><span>#${f.n} merge(${nm(f.p1)}, ${nm(f.p2)})</span><span class="st">${esc(note)}</span></div>`}).join(""):`<div class="fr"><span class="st">${s.kind==="end"?"Empty: every call has returned.":"Empty: no call yet."}</span></div>`;
+  $("#svg").innerHTML=drawSVG(s);
+  $("#result").innerHTML=s.kind==="end"?`Returned list: ${s.res.length?s.res.map(nm).join(" → ")+" → NULL":"NULL"}`:`Correct final order: ${order.map(nm).join(" → ")||"NULL"}`;
+  // rubric
+  const done=steps.slice(0,cur+1);
+  const used=k=>done.some(t=>(k==="b"&&(t.kind==="call"||t.kind==="base"))||(k==="cond"&&t.kind==="call")||(k==="r1"&&t.kind==="unwind"&&t.first)||(k==="r2"&&t.kind==="unwind"&&!t.first)||(k===t.line&&t.kind==="base"));
+  const items=[["ptr1 == NULL && ptr2 == NULL check",1,"b"],["ptr1 == NULL → return ptr2",1,"b"],["ptr2 == NULL → return ptr1",1,"b"],["condition with y tie-break",3,"cond"],["ptr1 branch: call, connect, return",2,"r1"],["ptr2 branch: call, connect, return",2,"r2"]];
+  const nowk=s.kind==="call"?"cond":s.kind==="unwind"?(s.first?"r1":"r2"):s.kind==="base"?"b":"";
+  $("#rubric").innerHTML=`<h2>Rubric (10 pts)</h2><ul class="rub">`+items.map(it=>{const u=used(it[2]);const c=it[2]===nowk?"cur":u?"got":"";return`<li class="${c}"><span class="ck">${it[2]===nowk?"▸":u?"✓":"·"}</span><span class="mono">${esc(it[0])}</span><span class="pt">${it[1]} pt${it[1]>1?"s":""}</span></li>`}).join("")+`</ul><div class="hint" style="margin-top:6px">▸ = the line this step uses · ✓ = used earlier in this run</div>`;
+  document.querySelectorAll(".cp").forEach(b=>b.classList.toggle("on",+b.dataset.i===cur));
+}
+function buildCps(){$("#cps").innerHTML=steps.map((s,i)=>s.cp?`<button class="cp" data-i="${i}">${esc(s.cp)}</button>`:"").join("")}
+function load(){build();buildCps();render()}
+
+function parse(str){const out=[];const re=/\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/g;let m;while((m=re.exec(str)))out.push([+m[1],+m[2]]);
+  const rest=str.replace(re,"").replace(/[\s,→>-]/g,"");if(rest.length)return{err:"Write each point as (x,y), for example (1,2) (3,5)."};
+  if(out.length>6)return{err:"Use at most 6 nodes per list."};
+  for(let i=1;i<out.length;i++){const a=out[i-1],b=out[i];if(b[0]<a[0]||(b[0]===a[0]&&b[1]<a[1]))return{err:`Not sorted: (${b}) comes after (${a}).`}}
+  return{v:out}}
+$("#tryf").addEventListener("submit",e=>{e.preventDefault();const a=parse($("#la").value),b=parse($("#lb").value);
+  if(a.err||b.err){$("#err").textContent=(a.err?"List 1: "+a.err:"List 2: "+b.err);return}
+  $("#err").textContent="";A=a.v;B=b.v;load()});
+$("#next").onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$("#back").onclick=()=>{if(cur>0){cur--;render()}};
+$("#reset").onclick=()=>{cur=0;render()};
+$("#cps").onclick=e=>{const b=e.target.closest(".cp");if(b){cur=+b.dataset.i;render()}};
+$("#scen").onclick=e=>{const b=e.target.closest("button");if(!b)return;scen=b.dataset.s;document.querySelectorAll("#scen button").forEach(x=>x.setAttribute("aria-pressed",x===b));load()};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")$("#next").click();if(e.key==="ArrowLeft")$("#back").click()});
+load();
+</script>
+
+</body></html>

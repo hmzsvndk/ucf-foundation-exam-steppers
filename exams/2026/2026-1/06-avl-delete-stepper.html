@@ -1,0 +1,295 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>AVL Delete Stepper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one column. Controls, then the tree drawn large with z/y/x tags and balance numbers, then the rule card and input. */
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --fg:#1b2130; --muted:#5d6577; --line:#d9dde7;
+  --ink:#c8322b; --ink-soft:#fbe9e7; --acc:#1d7486; --acc-soft:#e3f2f5;
+  --hl:#fff4c2; --ok:#257a3e; --ok-soft:#e4f4e8; --mark:#6d3fc9; --mark-soft:#efe7fd;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; --mark:#b794ff; --mark-soft:#2a2140; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1e28; --fg:#e6e9f0; --muted:#9aa2b4; --line:#2e3443;
+  --ink:#ff7a6e; --ink-soft:#3a2224; --acc:#5cc3d6; --acc-soft:#16303a;
+  --hl:#3b3416; --ok:#6fd38a; --ok-soft:#183322; --mark:#b794ff; --mark-soft:#2a2140; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:900px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.label{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:6px 12px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-size:.8rem;padding:3px 10px;border-radius:99px}
+.chip.ck{color:var(--mark);border-color:var(--mark);background:var(--mark-soft);font-weight:600}
+.chip.on{background:var(--ink-soft);border-color:var(--ink);color:var(--ink)}
+
+.stagehd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ckbadge{font-size:.82rem;font-weight:700;color:var(--mark);background:var(--mark-soft);border-radius:6px;padding:3px 10px}
+.treebox{overflow-x:auto;margin-top:8px}
+.treebox.boxed{outline:2px solid var(--mark);outline-offset:-2px;border-radius:8px}
+svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.edge{stroke:var(--muted);stroke-width:1.6}
+.n circle{fill:var(--panel);stroke:var(--fg);stroke-width:2}
+.n text.v{fill:var(--fg);font-family:var(--mono);font-size:13px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.n text.bf{fill:var(--muted);font-family:var(--mono);font-size:10px;text-anchor:start;dominant-baseline:central}
+.n.path circle{stroke:var(--acc);stroke-width:3;fill:var(--acc-soft)}
+.n.check circle{fill:var(--hl);stroke:var(--fg);stroke-width:3}
+.n.bad circle{fill:var(--ink-soft);stroke:var(--ink);stroke-width:3}
+.n.bad text.bf{fill:var(--ink);font-weight:700}
+.n.del circle{stroke:var(--ink);stroke-dasharray:4 3;stroke-width:2.5}
+.n.del text.v{fill:var(--ink);text-decoration:line-through}
+.n.moved circle{fill:var(--acc-soft);stroke:var(--acc);stroke-width:3}
+.tag{fill:var(--ink);font-family:var(--mono);font-size:12px;font-weight:700;text-anchor:middle}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:2px solid}
+.step-title{font-weight:700;font-size:1.05rem;margin:10px 0 2px}
+.why{margin:0}
+.calc{font-family:var(--mono);font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+
+.rule{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;padding-left:18px}
+.rule b{color:var(--ink)}
+form{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+@media (max-width:600px){form{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+input{font:inherit;font-family:var(--mono);font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.err{color:var(--ink);font-size:.85rem;margin:6px 0 0}
+.hint{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+@media (prefers-reduced-motion:no-preference){.n circle{transition:fill .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>AVL delete: remove 8, restructure twice</h1>
+    <p class="sub">Spring 2026 · Section B Q3 (ALG, 10 pts). (a) after the first restructure, (b) after the second.</p>
+  </header>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="back">&larr; Back</button>
+      <button id="next" class="primary">Next &rarr;</button>
+      <button id="reset">Restart</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chips" style="margin-top:10px"><span class="label">Jump to</span><span id="chips" class="chips"></span></div>
+  </div>
+
+  <div class="panel">
+    <div class="stagehd"><span class="label">Tree · small number = balance (height left − height right)</span><span class="ckbadge" id="ckbadge" hidden></span></div>
+    <div class="treebox" id="tree"></div>
+    <div class="legend">
+      <span><i style="background:var(--acc-soft);border-color:var(--acc)"></i>search path / moved nodes</span>
+      <span><i style="background:var(--hl);border-color:var(--fg)"></i>being checked</span>
+      <span><i style="background:var(--ink-soft);border-color:var(--ink)"></i>unbalanced (±2)</span>
+    </div>
+    <div class="step-title" id="title"></div>
+    <p class="why" id="why"></p>
+    <div class="calc" id="calc" hidden></div>
+  </div>
+
+  <div class="panel">
+    <div class="label">The method</div>
+    <ul class="rule">
+      <li>Delete like a normal BST, then walk <b>up from the deleted node's parent</b> to the root, checking every node.</li>
+      <li>First node off by 2 is <b>z</b>. <b>y</b> = z's taller child. <b>x</b> = y's taller child (if tied, pick the one on the same side as y).</li>
+      <li>Sort x, y, z by value into a &lt; b &lt; c. <b>b goes on top</b>, a on its left, c on its right. The four leftover subtrees hang back on in order.</li>
+      <li>Unlike insert, delete can need <b>more than one</b> restructure. After fixing, keep walking up from b.</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <div class="label">Try your own</div>
+    <form id="own">
+      <label for="fTree">tree, level order (each value inserted into a BST in this order)<input id="fTree" value="54, 6, 76, 3, 8, 61, 85, 4, 55, 67, 79, 93, 88, 97"></label>
+      <label for="fDel">delete<input id="fDel" value="8" inputmode="numeric"></label>
+      <button class="primary" type="submit">Run</button>
+    </form>
+    <p class="hint">The tree must already be a valid AVL tree. A node with two children is replaced by the largest value in its left subtree.</p>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<script>
+var EXAM_TREE = '54, 6, 76, 3, 8, 61, 85, 4, 55, 67, 79, 93, 88, 97', EXAM_DEL = 8;
+var steps = [], cur = 0, chips = [];
+var T; // {nodes:{id:{v,l,r,p}}, root, nid}
+
+function snap(){ return JSON.parse(JSON.stringify(T)); }
+function N(id){ return T.nodes[id]; }
+function h(id){ return id === null ? -1 : 1 + Math.max(h(N(id).l), h(N(id).r)); }
+function bf(id){ return h(N(id).l) - h(N(id).r); }
+function V(id){ return id === null ? 'null' : N(id).v; }
+function setChild(p, oldC, newC){
+  if (p === null) T.root = newC;
+  else if (N(p).l === oldC) N(p).l = newC; else N(p).r = newC;
+  if (newC !== null) N(newC).p = p;
+}
+function insert(v){
+  var id = T.nid++; T.nodes[id] = {v:v, l:null, r:null, p:null};
+  if (T.root === null){ T.root = id; return; }
+  var c = T.root;
+  while (true){
+    if (v === N(c).v) throw new Error(v + ' appears twice.');
+    var side = v < N(c).v ? 'l' : 'r';
+    if (N(c)[side] === null){ N(c)[side] = id; N(id).p = c; return; }
+    c = N(c)[side];
+  }
+}
+function allIds(){ return Object.keys(T.nodes).map(Number); }
+
+function run(treeSrc, delV){
+  var vals = treeSrc.split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+  if (!vals.length || vals.some(function(x){ return !/^-?\d+$/.test(x); })) throw new Error('Enter whole numbers separated by commas.');
+  if (vals.length > 25) throw new Error('Keep it to 25 values or fewer.');
+  T = {nodes:{}, root:null, nid:0};
+  vals.forEach(function(x){ insert(+x); });
+  var badStart = allIds().filter(function(id){ return Math.abs(bf(id)) > 1; });
+  if (badStart.length) throw new Error('That tree is not an AVL tree yet: ' + badStart.map(V).join(', ') + ' is off by 2 or more.');
+  steps = []; chips = [];
+  function push(o){ o.T = snap(); steps.push(o); return steps.length - 1; }
+
+  push({title:'Start', why:'Every node is balanced: each balance number is −1, 0 or +1. Delete ' + delV + '.'});
+
+  // search
+  var path = [], c = T.root;
+  while (c !== null && N(c).v !== delV){ path.push(c); c = delV < N(c).v ? N(c).l : N(c).r; }
+  if (c === null) throw new Error(delV + ' is not in the tree.');
+  path.push(c);
+  push({path:path, del:c, title:'Find ' + delV, why:'Search like a BST: ' + path.map(V).join(' → ') + '.'});
+
+  // physical delete
+  var target = c, startFrom;
+  if (N(c).l !== null && N(c).r !== null){
+    var m = N(c).l; while (N(m).r !== null) m = N(m).r;
+    var oldV = N(c).v;
+    N(c).v = N(m).v;
+    push({moved:[c], del:m, title:'Two children: copy ' + N(m).v + ' up', why:oldV + ' has two children. Copy the largest value in its left subtree (' + N(m).v + ') into its spot, then delete that node instead.'});
+    target = m;
+  }
+  var child = N(target).l !== null ? N(target).l : N(target).r, par = N(target).p, gone = N(target).v;
+  setChild(par, target, child);
+  delete T.nodes[target];
+  var kind = child === null ? 'It is a leaf, so just remove it.' : 'It has one child (' + V(child) + '), which moves up into its place.';
+  chips.push({idx:push({title:'Remove ' + gone, why:kind + (par !== null ? ' Now walk up from its parent, ' + V(par) + '.' : '')}), label:'Delete'});
+
+  // rebalance walk
+  var a = par, count = 0;
+  while (a !== null){
+    var hl = h(N(a).l), hr = h(N(a).r), b = hl - hr;
+    if (Math.abs(b) <= 1){
+      push({check:a, title:'Check ' + V(a) + ': balance ' + fmt(b), why:'Left height ' + hl + ', right height ' + hr + '. Off by at most 1, so ' + V(a) + ' is fine. Move up.' });
+      a = N(a).p; continue;
+    }
+    // z, y, x
+    var z = a, y = hl > hr ? N(z).l : N(z).r;
+    var yl = h(N(y).l), yr = h(N(y).r), x;
+    if (yl > yr) x = N(y).l; else if (yr > yl) x = N(y).r; else x = (y === N(z).l) ? N(y).l : N(y).r;
+    var tie = yl === yr;
+    push({bad:z, tags:{z:z, y:y, x:x}, title:V(z) + ' is unbalanced: balance ' + fmt(b),
+      why:'Left height ' + hl + ', right height ' + hr + '. z = ' + V(z) + '. y = its taller child, ' + V(y) + '. x = y\'s taller child, ' + V(x) + (tie ? ' (tie, so take the one on the same side as y)' : '') + '.'});
+    var yRight = y === N(z).r, xRight = x === N(y).r, A, B, C, T0, T1, T2, T3, kindName;
+    if (yRight && xRight){ A=z; B=y; C=x; T0=N(z).l; T1=N(y).l; T2=N(x).l; T3=N(x).r; kindName='right-right: single left rotation'; }
+    else if (yRight && !xRight){ A=z; B=x; C=y; T0=N(z).l; T1=N(x).l; T2=N(x).r; T3=N(y).r; kindName='right-left: double rotation'; }
+    else if (!yRight && !xRight){ A=x; B=y; C=z; T0=N(x).l; T1=N(x).r; T2=N(y).r; T3=N(z).r; kindName='left-left: single right rotation'; }
+    else { A=y; B=x; C=z; T0=N(y).l; T1=N(x).l; T2=N(x).r; T3=N(z).r; kindName='left-right: double rotation'; }
+    var zp = N(z).p;
+    setChild(zp, z, B);
+    N(B).l = A; N(A).p = B; N(B).r = C; N(C).p = B;
+    N(A).l = T0; N(A).r = T1; N(C).l = T2; N(C).r = T3;
+    [[A,T0],[A,T1],[C,T2],[C,T3]].forEach(function(q){ if (q[1] !== null) N(q[1]).p = q[0]; });
+    count++;
+    var letter = count <= 2 ? ' (' + 'ab'[count - 1] + ')' : '';
+    var idx = push({moved:[A, B, C], tags:{z:z, y:y, x:x}, ck:count,
+      title:'Restructure ' + count + letter + ': ' + V(B) + ' moves up',
+      why:'Case ' + kindName + '. In order a < b < c is ' + V(A) + ' < ' + V(B) + ' < ' + V(C) + '. ' + V(B) + ' becomes the subtree root with ' + V(A) + ' on the left and ' + V(C) + ' on the right.',
+      calc:'T0..T3 (left to right): ' + [T0, T1, T2, T3].map(function(t){ return t === null ? '—' : String(V(t)); }).join(', ') +
+        '\n' + V(A) + '.left = ' + (T0 === null ? '—' : V(T0)) + ', ' + V(A) + '.right = ' + (T1 === null ? '—' : V(T1)) +
+        '\n' + V(C) + '.left = ' + (T2 === null ? '—' : V(T2)) + ', ' + V(C) + '.right = ' + (T3 === null ? '—' : V(T3))});
+    chips.push({idx:idx, label:'Restructure ' + count + letter, ck:true});
+    a = N(B).p;
+    if (a !== null) push({check:a, title:'Keep walking up to ' + V(a), why:'Deletion can unbalance more than one ancestor, so check ' + V(a) + ' too.'});
+  }
+  chips.push({idx:push({title:'Done', final:true, why: count ? 'Reached the root. ' + count + ' restructure' + (count > 1 ? 's' : '') + ' in total. Every balance is now −1, 0 or +1.' : 'Reached the root with no restructure needed.'}), label:'Final tree'});
+  cur = 0;
+}
+function fmt(b){ return b > 0 ? '+' + b : String(b); }
+
+function render(){
+  var s = steps[cur]; T = s.T;
+  var ids = allIds(), order = {}, k = 0, depth = {};
+  (function io(id, d){ if (id === null) return; io(N(id).l, d + 1); order[id] = k++; depth[id] = d; io(N(id).r, d + 1); })(T.root, 0);
+  var sx = 42, sy = 58, pad = 20;
+  var maxD = Math.max.apply(null, ids.map(function(i){ return depth[i]; }).concat([0]));
+  var W = Math.max(ids.length, 1) * sx + pad * 2, H = (maxD + 1) * sy + 26;
+  function px(id){ return pad + sx / 2 + order[id] * sx; }
+  function py(id){ return 34 + depth[id] * sy; }
+  var g = '';
+  ids.forEach(function(id){ [N(id).l, N(id).r].forEach(function(c){ if (c !== null) g += '<line class="edge" x1="' + px(id) + '" y1="' + py(id) + '" x2="' + px(c) + '" y2="' + py(c) + '"/>'; }); });
+  var tagAt = {};
+  if (s.tags) Object.keys(s.tags).forEach(function(t){ tagAt[s.tags[t]] = t; });
+  ids.forEach(function(id){
+    var cls = 'n';
+    if (s.del === id) cls += ' del';
+    else if (s.bad === id) cls += ' bad';
+    else if (s.check === id) cls += ' check';
+    else if ((s.moved || []).indexOf(id) >= 0 || (s.path || []).indexOf(id) >= 0) cls += ' moved';
+    var b = bf(id);
+    g += '<g class="' + cls + '"><circle cx="' + px(id) + '" cy="' + py(id) + '" r="16"/><text class="v" x="' + px(id) + '" y="' + py(id) + '">' + N(id).v + '</text>' +
+      '<text class="bf" x="' + (px(id) + 18) + '" y="' + (py(id) + 13) + '">' + fmt(b) + '</text></g>';
+    if (tagAt[id]) g += '<text class="tag" x="' + px(id) + '" y="' + (py(id) - 21) + '">' + tagAt[id] + '</text>';
+  });
+  var box = document.getElementById('tree');
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="AVL tree">' + g + '</svg>';
+  var badge = document.getElementById('ckbadge');
+  var isCk = s.ck === 1 || s.ck === 2;
+  box.classList.toggle('boxed', isCk);
+  badge.hidden = !isCk;
+  if (isCk) badge.textContent = 'This is picture (' + 'ab'[s.ck - 1] + ')';
+
+  document.getElementById('chips').innerHTML = chips.map(function(c){
+    return '<button class="chip' + (c.ck ? ' ck' : '') + (c.idx === cur ? ' on' : '') + '" data-i="' + c.idx + '">' + c.label + '</button>';
+  }).join('');
+  document.getElementById('count').textContent = 'step ' + (cur + 1) + ' / ' + steps.length;
+  document.getElementById('title').textContent = s.title;
+  document.getElementById('why').textContent = s.why;
+  var calc = document.getElementById('calc'); calc.hidden = !s.calc; calc.textContent = s.calc || '';
+  document.getElementById('back').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === steps.length - 1;
+}
+function go(i){ cur = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+document.getElementById('back').onclick = function(){ go(cur - 1); };
+document.getElementById('next').onclick = function(){ go(cur + 1); };
+document.getElementById('reset').onclick = function(){ go(0); };
+document.getElementById('chips').onclick = function(e){ var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i !== null && i !== undefined) go(+i); };
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+document.getElementById('own').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('err'), d = document.getElementById('fDel').value.trim();
+  try {
+    if (!/^-?\d+$/.test(d)) throw new Error('Enter one whole number to delete.');
+    run(document.getElementById('fTree').value, +d); err.hidden = true; go(0);
+  } catch (x){ err.textContent = x.message; err.hidden = false; }
+});
+run(EXAM_TREE, EXAM_DEL); render();
+</script>
+
+</body></html>

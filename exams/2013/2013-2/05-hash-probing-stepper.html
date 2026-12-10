@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hash Probing Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tutor's marked-up exam sheet — calm, exact, one red pen.
+   IDEA: the exam's row of 10 numbered boxes, filled in one probe at a time, with the key's crossed-out probe log.
+   PICTURE: the hash table row with the probed slot marked (red = collision, green = placed).
+   COLOUR and TYPE: paper white, blue-black ink, red-pen accent; Public Sans + JetBrains Mono.
+   LAYOUT: part tabs, inputs, per-key checkpoints, table card + explanation, probe log, sticky stepper, rules. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14161c);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b2233,#e6e8ee);--mute:light-dark(#69707f,#9aa1b0);--line:light-dark(#dfe3ea,#2d323d);--pen:light-dark(#c8322a,#ff6b5e);--penbg:light-dark(#fdecea,#3a1f1e);--blue:light-dark(#2457b8,#7ea6ff);--bluebg:light-dark(#eaf0fc,#1d2740);--ok:light-dark(#1d7a46,#5fd08f);--okbg:light-dark(#e7f5ec,#17301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:960px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 14px}
+.sub code,.rule code{font-family:"JetBrains Mono",monospace;font-size:.92em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600;font-size:15px}
+input{font:16px "JetBrains Mono",monospace;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input#keys{flex:1;min-width:200px}
+input#size{width:70px}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.err{color:var(--pen);font-size:14px;min-height:20px;margin:4px 0}
+.jumps button{font:600 14px "JetBrains Mono",monospace;min-width:52px}
+.jumps button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.tbl{display:grid;gap:0;border:2px solid var(--ink);border-radius:4px;overflow:hidden}
+.cell{height:52px;display:grid;place-items:center;font:700 18px "JetBrains Mono",monospace;border-left:1.5px solid var(--ink);color:var(--pen);position:relative}
+.cell:first-child{border-left:0}
+.cell.hit{background:var(--penbg);box-shadow:inset 0 0 0 3px var(--pen)}
+.cell.put{background:var(--okbg);box-shadow:inset 0 0 0 3px var(--ok);color:var(--ok);animation:pop .3s}
+@keyframes pop{from{transform:scale(.8)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.cell.put{animation:none}}
+.idx{display:grid;font:700 13px "JetBrains Mono",monospace;text-align:center;margin-top:4px}
+.idx span.on{color:var(--pen)}
+@media(max-width:480px){.cell{font-size:14px;height:44px}}
+.msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bluebg);font-size:16px;min-height:80px}
+.msg b{color:var(--blue)}
+.msg .p{color:var(--pen);font-weight:700}
+.msg .g{color:var(--ok);font-weight:700}
+.math{font:15px "JetBrains Mono",monospace;margin-top:6px;overflow-wrap:anywhere}
+.log{font:14px/1.9 "JetBrains Mono",monospace;overflow-x:auto}
+.log div{white-space:nowrap}
+.log div.cur{color:var(--pen);font-weight:700}
+.log s{opacity:.6}
+.log .dim{opacity:.35}
+.check{margin-top:8px;font-size:15px}
+.ok{color:var(--ok);font-weight:700}
+.sticky{position:sticky;bottom:0;background:var(--bg);padding:8px 0 10px;z-index:2}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav input[type=range]{flex:1;min-width:140px;padding:0;border:0;accent-color:var(--pen);background:none}
+.count{font:14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.rule p{margin:6px 0;max-width:74ch}
+.pts{font-size:14px;color:var(--mute)}
+.pts b{color:var(--pen)}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Summer 2013 · 5: hash tables, linear vs quadratic probing</h1>
+<p class="sub">hash(key) = <code>((key − 31) * 2) % size</code>. On a collision, linear probing tries h+1, h+2, h+3…; quadratic probing tries h+1², h+2², h+3²… (all mod size).</p>
+
+<div class="tabs">
+<button id="tabL" class="on">Part (a) linear</button>
+<button id="tabQ">Part (b) quadratic</button>
+</div>
+
+<div class="row">
+<label for="keys">Keys</label><input id="keys" value="37, 61, 39, 46, 87, 92">
+<label for="size">size</label><input id="size" type="number" min="5" max="20" value="10">
+<button id="go" class="main">Run</button>
+</div>
+<div class="err" id="err"></div>
+<div class="row jumps" id="jumps"></div>
+
+<div class="card">
+<div class="tbl" id="tbl"></div>
+<div class="idx" id="idx"></div>
+<div class="msg" id="msg"></div>
+<div class="check" id="check"></div>
+</div>
+
+<div class="sticky">
+<div class="nav">
+<button id="back">‹ Back</button>
+<button id="next" class="main">Next ›</button>
+<input type="range" id="slider" min="0" value="0" aria-label="Step">
+<span class="count" id="count"></span>
+</div>
+</div>
+
+<div class="card">
+<h2>Work to show (the answer key's format, taken spots crossed out)</h2>
+<div class="log" id="log"></div>
+</div>
+
+<div class="card rule">
+<h2>What to remember</h2>
+<p><b>Linear:</b> try <code>(h + i) % size</code> for i = 0, 1, 2… So you just step to the next box, wrapping from the end to 0.</p>
+<p><b>Quadratic:</b> try <code>(h + i²) % size</code>: h, h+1, h+4, h+9, h+16… Always add i² to the <b>original</b> h, not to the last spot you tried. For 92 that's 2, 3, 6, 11%10 = 1, 18%10 = 8.</p>
+<p>Write the arithmetic for every key, like <code>hash(46) = 30 % 10 = 0</code>, and show the probes. That's where partial credit comes from.</p>
+<p class="pts">Each part: <b>+2</b> for 37, 61, 39 in the right spots, <b>+1 each</b> for 46, 87, 92.</p>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let mode='L',steps=[],idx=0,KEYS=[],SIZE=10;
+
+function build(keys,size,quad){
+  const T=Array(size).fill(null),st=[],log=[];
+  const snap=(o)=>st.push({T:[...T],log:log.map(l=>({...l,tried:[...l.tried]})),...o});
+  snap({msg:`Empty table of size ${size}. Insert the keys in the order given: <b>${keys.join(', ')}</b>.`,tag:'start'});
+  for(const k of keys){
+    const v=(k-31)*2,h=v%size;
+    const line={k,v,h,tried:[],placed:null};log.push(line);
+    const L=log[log.length-1];
+    let placed=false;
+    for(let i=0;i<size;i++){
+      const p=quad?(h+i*i)%size:(h+i)%size;
+      L.tried.push(p);
+      const calc=i===0?`<div class="math">hash(${k}) = ((${k} − 31) * 2) % ${size} = ${v} % ${size} = <b>${h}</b></div>`:'';
+      const how=i===0?'':(quad?`Try (${h} + ${i}²) % ${size} = (${h} + ${i*i}) % ${size} = <b>${p}</b>. `:`Try (${h} + ${i}) % ${size} = <b>${p}</b>. `);
+      if(T[p]===null){
+        T[p]=k;L.placed=p;placed=true;
+        snap({msg:`${how}Slot ${p} is empty, so <span class="g">place ${k} at ${p}</span>.${calc}`,hit:p,put:true,tag:i===0?'k'+k:null,cur:k});
+        break;
+      }
+      snap({msg:`${how}Slot ${p} already holds ${T[p]}: <span class="p">collision</span>.${calc}`,hit:p,tag:i===0?'k'+k:null,cur:k});
+    }
+    if(!placed){snap({msg:`Tried ${size} spots and found no empty one. Quadratic probing can miss empty slots. <span class="p">${k} can't be placed.</span>`,cur:k})}
+  }
+  snap({msg:`All keys inserted. Compare with the answer key's table.`,tag:'done',fin:true});
+  return st;
+}
+const KEY={L:[61,46,37,87,92,null,39,null,null,null],Q:[61,46,37,87,null,null,39,null,92,null]};
+
+function render(){
+  const s=steps[idx];
+  $('tbl').style.gridTemplateColumns=`repeat(${SIZE},minmax(0,1fr))`;
+  $('idx').style.gridTemplateColumns=`repeat(${SIZE},minmax(0,1fr))`;
+  $('tbl').innerHTML=s.T.map((v,j)=>`<div class="cell${j===s.hit?(s.put?' put':' hit'):''}">${v===null?'':v}</div>`).join('');
+  $('idx').innerHTML=s.T.map((_,j)=>`<span class="${j===s.hit?'on':''}">${j}</span>`).join('');
+  $('msg').innerHTML=s.msg;
+  $('log').innerHTML=KEYS.map(k=>{
+    const l=s.log.find(x=>x.k===k);
+    if(!l)return `<div class="dim">hash(${k}) = …</div>`;
+    const pos=l.tried.map(p=>p===l.placed?`${p}`:`<s>${p}</s>`).join(' ');
+    return `<div class="${k===s.cur&&!s.fin?'cur':''}">hash(${k}) = ${l.v}; ${l.v} % ${SIZE} = ${l.h}; insert at position ${pos}</div>`;
+  }).join('');
+  const isKey=SIZE===10&&KEYS.join()==='37,61,39,46,87,92';
+  $('check').innerHTML=s.fin&&isKey?(s.T.join()===KEY[mode].join()?'<span class="ok">✓ Matches the answer key table exactly</span>':'✗ Differs from the key'):'';
+  $('back').disabled=idx===0;$('next').disabled=idx===steps.length-1;
+  $('slider').max=steps.length-1;$('slider').value=idx;
+  $('count').textContent=`step ${idx+1} / ${steps.length}`;
+  const cur=[...steps.slice(0,idx+1)].reverse().find(x=>x.tag)?.tag;
+  document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on',b.dataset.t===cur));
+}
+
+function run(){
+  const keys=$('keys').value.split(/[\s,]+/).filter(Boolean).map(Number),size=Number($('size').value);
+  if(!keys.length||keys.some(k=>!Number.isInteger(k)||k>99999)){$('err').textContent='Enter whole-number keys separated by commas.';return}
+  if(keys.some(k=>k<31)){$('err').textContent='Keys must be at least 31: below that, key − 31 is negative and C\'s % would give a negative index.';return}
+  if(!Number.isInteger(size)||size<5||size>20){$('err').textContent='size must be 5 to 20.';return}
+  if(keys.length>size){$('err').textContent='More keys than slots.';return}
+  $('err').textContent='';KEYS=keys;SIZE=size;steps=build(keys,size,mode==='Q');idx=0;
+  $('jumps').innerHTML=[['start','Start'],...keys.map(k=>['k'+k,String(k)]),['done','Done']].map(([t,l])=>`<button data-t="${t}">${l}</button>`).join('');
+  render();
+}
+function setMode(m){mode=m;$('tabL').classList.toggle('on',m==='L');$('tabQ').classList.toggle('on',m==='Q');run()}
+$('tabL').addEventListener('click',()=>setMode('L'));
+$('tabQ').addEventListener('click',()=>setMode('Q'));
+$('go').addEventListener('click',run);
+['keys','size'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')run()}));
+$('jumps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=steps.findIndex(s=>s.tag===b.dataset.t);if(k>=0){idx=k;render()}});
+$('next').addEventListener('click',()=>{if(idx<steps.length-1){idx++;render()}});
+$('back').addEventListener('click',()=>{if(idx>0){idx--;render()}});
+$('slider').addEventListener('input',e=>{idx=Number(e.target.value);render()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&idx<steps.length-1){idx++;render()}if(e.key==='ArrowLeft'&&idx>0){idx--;render()}});
+run();
+}
+</script>
+</body>
+</html>

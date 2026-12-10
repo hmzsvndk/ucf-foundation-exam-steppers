@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL Delete — 2 Rebalances Stepper — FE Fall 2021 B3</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e3e1da;
+    --accent:#2f5bd3; --accentbg:#e9efff; --ok:#1b7f4b; --okbg:#e5f5ec;
+    --bad:#b42318; --badbg:#fde9e7; --nodebg:#fff; --piv:#7a3cc2; --pivbg:#f1e8ff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16171a; --card:#1f2125; --ink:#e7e7e4; --muted:#9aa0a6; --line:#33363c;
+      --accent:#8aa8ff; --accentbg:#22305a; --ok:#6fd39c; --okbg:#173527; --bad:#ff8a7d; --badbg:#3d1b18; --nodebg:#1f2125; --piv:#c79bff; --pivbg:#2f2240; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  .jump button{font-size:12.5px;padding:4px 9px}
+  .jump button.on{background:var(--accentbg);border-color:var(--accent)}
+  .stepno{color:var(--muted);font-size:13px;margin-left:auto}
+  .rule{border-left:4px solid var(--accent);padding:8px 10px;background:var(--accentbg);border-radius:6px}
+  .rule.ok{border-color:var(--ok);background:var(--okbg)}
+  .rule.bad{border-color:var(--bad);background:var(--badbg)}
+  .rule.piv{border-color:var(--piv);background:var(--pivbg)}
+  .rule b.t{display:block;margin-bottom:2px}
+  code{font:13px ui-monospace,Menlo,Consolas,monospace}
+  svg{width:100%;height:auto;display:block}
+  .math{font:13.5px ui-monospace,Menlo,monospace;margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:6px}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid;vertical-align:-2px;margin-right:4px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:560px){ .two{grid-template-columns:1fr} }
+  .box{border:2px solid var(--ink);border-radius:6px;padding:6px}
+  .box .bl{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
+  .scorebar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .sc{font-size:12.5px;padding:3px 8px;border-radius:12px;border:1px solid var(--line);color:var(--muted)}
+  .sc.got{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+  .sc.lost{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+  .short{border-left:4px solid var(--ok);background:var(--okbg);padding:8px 10px;border-radius:6px;font-size:14px}
+  .grid{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:14px}
+  input[type=text]{font:13px ui-monospace,Menlo,monospace;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+  .tryrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .msg{font-size:13px;color:var(--bad);margin-top:6px}
+  .scan{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .scan button{font:12.5px ui-monospace,Menlo,monospace;padding:3px 8px}
+  .scan button.r2{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:700}
+  .scan button.r1{background:var(--accentbg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AVL delete that triggers 2 rebalances</h1>
+  <div class="sub">FE Fall 2021 · Part B Q3 · ALG (AVL Trees) · 10 pts</div>
+
+  <div class="card">
+    <div class="short"><b>Recipe:</b> make one side of the root <b>short</b> and the other <b>tall</b> (heights differ by exactly 1). Inside the short side, make a small subtree that is also lopsided by 1, and delete a leaf from <b>its</b> short side. Its rebalance makes it shorter by 1, and that shrinks the root's short side, so the <b>root</b> has to rebalance too.</div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <button id="reset">Reset</button>
+      <span class="stepno" id="stepno"></span>
+    </div>
+    <div class="controls jump" id="jump" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card"><div class="rule" id="rule"></div></div>
+
+  <div class="card">
+    <div class="lbl">Tree · under each node: h = height (leaf 0, NULL −1), bf = h(left) − h(right)</div>
+    <div id="tree"></div>
+    <div class="math" id="math"></div>
+    <div class="legend">
+      <span><span class="dot" style="border-color:var(--bad);background:var(--badbg)"></span>delete / unbalanced</span>
+      <span><span class="dot" style="border-color:var(--accent);background:var(--accentbg)"></span>checking</span>
+      <span><span class="dot" style="border-color:var(--piv);background:var(--pivbg)"></span>rotation</span>
+      <span><span class="dot" style="border-color:var(--ok);background:var(--okbg)"></span>rebalanced</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Answer boxes (the two drawings the exam asks for)</div>
+    <div class="two">
+      <div class="box"><div class="bl">BEFORE (node to delete marked)</div><div id="before"></div></div>
+      <div class="box"><div class="bl">AFTER</div><div id="after"></div></div>
+    </div>
+    <div class="scorebar" id="score"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Try your own</div>
+    <div class="grid">
+      <span>insert order</span><input type="text" id="ins" value="100, 50, 200, 25, 80, 150, 300, 60, 120, 250, 350, 400">
+      <span>delete</span><input type="text" id="del" value="25">
+    </div>
+    <div class="tryrow">
+      <button id="run" class="primary">Run</button>
+      <button id="scanbtn">Scan: which deletes give 2 rebalances?</button>
+    </div>
+    <div class="scan" id="scan"></div>
+    <div class="tryrow ex">
+      <span class="hint" style="margin:0">Examples:</span>
+      <button data-i="100, 50, 200, 25, 80, 150, 300, 60, 120, 250, 350, 400" data-d="25">exam key</button>
+      <button data-i="50, 30, 80, 20, 40, 70, 90, 10, 60, 75, 95, 72" data-d="40">another 2-rebalance</button>
+      <button data-i="40, 20, 60, 10, 30, 50, 70, 80" data-d="10">no rebalance (5/10)</button>
+    </div>
+    <div class="hint">The tree is built by normal AVL inserts (with rotations if needed), so it's always a valid AVL tree. A node with 2 children is replaced by its in-order <b>successor</b> (min of right subtree).</div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<script>
+// ---------- AVL basics (value-keyed, unique ints) ----------
+const H=n=>n?1+Math.max(H(n.l),H(n.r)):-1;
+const BF=n=>H(n.l)-H(n.r);
+function rR(n){const c=n.l;n.l=c.r;c.r=n;return c;}
+function rL(n){const c=n.r;n.r=c.l;c.l=n;return c;}
+function bal(n){const b=BF(n);
+  if(b>1){ if(H(n.l.l)<H(n.l.r)) n.l=rL(n.l); return rR(n); }
+  if(b<-1){ if(H(n.r.r)<H(n.r.l)) n.r=rR(n.r); return rL(n); }
+  return n;}
+function ins(n,v){ if(!n) return {v,l:null,r:null,p:null}; if(v<n.v) n.l=ins(n.l,v); else if(v>n.v) n.r=ins(n.r,v); else return n; return bal(n); }
+function setP(n,p){ if(!n) return; n.p=p; setP(n.l,n); setP(n.r,n); }
+function clone(n){ return n?{v:n.v,l:clone(n.l),r:clone(n.r)}:null; }
+function buildTree(vals){ let r=null; for(const v of vals) r=ins(r,v); setP(r,null); return r; }
+function find(n,v){ while(n&&n.v!==v) n=v<n.v?n.l:n.r; return n; }
+
+let root=null, steps=[], cur=0, DEL=null, isExam=false, rebal=0, beforeTree=null, afterTree=null;
+
+function rotLeftP(x){ const y=x.r,p=x.p; x.r=y.l; if(y.l) y.l.p=x; y.l=x; x.p=y; y.p=p; if(!p) root=y; else if(p.l===x) p.l=y; else p.r=y; return y; }
+function rotRightP(x){ const y=x.l,p=x.p; x.l=y.r; if(y.r) y.r.p=x; y.r=x; x.p=y; y.p=p; if(!p) root=y; else if(p.l===x) p.l=y; else p.r=y; return y; }
+
+function simulate(vals, del, record){
+  root=buildTree(vals); rebal=0;
+  const S=[]; const push=o=>{ if(record) S.push(Object.assign({tree:clone(root),hl:{},math:'',kind:'',cp:null,rebal},o)); };
+  const target=find(root,del);
+  if(!target) return {err:'Value '+del+' is not in the tree.'};
+  const before=clone(root);
+  push({title:'Before: valid AVL tree, mark '+del,text:'Every node has |bf| ≤ 1, so this is a valid AVL tree (3 pts). Clearly mark the node you\'ll delete (1 pt).',hl:{[del]:'bad'},cp:'before',
+    math:'root '+root.v+': h(left) = '+H(root.l)+', h(right) = '+H(root.r)+', bf = '+BF(root)});
+  let start;
+  let tnode=target;
+  if(target.l&&target.r){
+    let s=target.r; while(s.l) s=s.l;
+    push({title:del+' has 2 children → use successor '+s.v,text:'Copy the in-order successor ('+s.v+', smallest in the right subtree) into this node, then delete the successor\'s old node instead.',hl:{[del]:'bad',[s.v]:'piv'}});
+    target.v=s.v; tnode=s;
+  }
+  const child=tnode.l||tnode.r, p=tnode.p;
+  if(child) child.p=p;
+  if(!p) root=child; else if(p.l===tnode) p.l=child; else p.r=child;
+  start=p;
+  push({title:'Delete '+del,text:child?'It had one child, which moves up into its place.':'It\'s a leaf, so just remove it. Now walk <b>up</b> from its parent, checking every ancestor\'s balance.',cp:'del',hl:p?{[p.v]:'cur'}:{}});
+  let n=start;
+  while(n){
+    const hl=H(n.l), hr=H(n.r), b=hl-hr;
+    if(Math.abs(b)<=1){
+      push({title:'Check '+n.v+': bf = '+b+' ✓',text:'Balanced. Move up to the parent.',hl:{[n.v]:'cur'},math:'h(left) = '+hl+', h(right) = '+hr+' → bf = '+hl+' − '+hr+' = '+b});
+      n=n.p; continue;
+    }
+    rebal++;
+    const right=b<-1, c=right?n.r:n.l;
+    const cb=BF(c);
+    const dbl = right ? cb>0 : cb<0;
+    const caseName = right ? (dbl?'Right-Left':'Right-Right') : (dbl?'Left-Right':'Left-Left');
+    const cp = rebal===1?'r1':'r2';
+    push({title:'Check '+n.v+': bf = '+b+' ✗ → rebalance #'+rebal,text:n.v+' is '+(right?'right':'left')+'-heavy by 2. Look at its taller child '+c.v+' (bf = '+cb+'): '+
+      (dbl?'it leans the <b>opposite</b> way → <b>'+caseName+'</b> case → double rotation (still counts as <b>one</b> rebalance).':'it leans the <b>same</b> way (or is even) → <b>'+caseName+'</b> case → single rotation.'),
+      kind:'bad',hl:{[n.v]:'bad',[c.v]:'piv'},cp,math:'h(left) = '+hl+', h(right) = '+hr+' → bf = '+b+'   child '+c.v+' bf = '+cb});
+    let top;
+    if(right){
+      if(dbl){ const g=c.l; rotRightP(c); push({title:'Rotate right at '+c.v,text:'First half of the double rotation: '+g.v+' moves up over '+c.v+'. Now it\'s a straight Right-Right line.',kind:'piv',hl:{[n.v]:'bad',[g.v]:'piv'}}); }
+      top=rotLeftP(n);
+    } else {
+      if(dbl){ const g=c.r; rotLeftP(c); push({title:'Rotate left at '+c.v,text:'First half of the double rotation: '+g.v+' moves up over '+c.v+'. Now it\'s a straight Left-Left line.',kind:'piv',hl:{[n.v]:'bad',[g.v]:'piv'}}); }
+      top=rotRightP(n);
+    }
+    const hl2={}; hl2[top.v]='ok';
+    push({title:'Rotate '+(right?'left':'right')+' at '+n.v+' → '+top.v+' takes its place',text:'Subtree rooted at '+top.v+' is balanced, height '+H(top)+'.'+(top.p?' It got <b>shorter</b>, so the ancestors must be checked too.':' This was the root.'),kind:'ok',hl:hl2,math:top.v+': h(left) = '+H(top.l)+', h(right) = '+H(top.r)+', bf = '+BF(top)});
+    n=top.p;
+  }
+  const after=clone(root);
+  push({title:'Done: '+rebal+' rebalance'+(rebal===1?'':'s'),text:rebal>=2?'Two separate rebalances at two different nodes — exactly what the question wants. Draw the after tree.':rebal===1?'Only one rebalance → max 8/10. Pick a different tree/node.':'No rebalance → max 5/10.',kind:rebal>=2?'ok':'bad',cp:'after'});
+  return {steps:S,before,after,rebal};
+}
+
+// ---------- drawing ----------
+function draw(t,hl,opt){
+  opt=opt||{};
+  if(!t) return '<div class="hint">(empty)</div>';
+  const pos={}; let k=0,maxd=0;
+  (function io(n,d){ if(!n) return; io(n.l,d+1); pos[n.v]={x:k++,d,n}; maxd=Math.max(maxd,d); io(n.r,d+1); })(t,0);
+  const small=!!opt.small, DX=small?32:46, DY=small?44:64, R=small?13:17, PX=small?18:26, PY=small?18:24;
+  const W=PX*2+(k-1)*DX, Hh=PY*2+maxd*DY+(small?0:20);
+  const X=v=>PX+pos[v].x*DX, Y=v=>PY+pos[v].d*DY;
+  let s='<svg viewBox="0 0 '+Math.max(W,100)+' '+Hh+'" style="max-width:'+(Math.max(W,100)*(small?1.1:1.25))+'px;margin:0 auto" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace">';
+  for(const v in pos){ const n=pos[v].n; for(const c of [n.l,n.r]) if(c) s+='<line x1="'+X(v)+'" y1="'+Y(v)+'" x2="'+X(c.v)+'" y2="'+Y(c.v)+'" stroke="var(--muted)" stroke-width="1.5"/>'; }
+  const col={bad:['var(--bad)','var(--badbg)'],cur:['var(--accent)','var(--accentbg)'],piv:['var(--piv)','var(--pivbg)'],ok:['var(--ok)','var(--okbg)']};
+  for(const v in pos){
+    const n=pos[v].n, c=col[hl[v]]||['var(--ink)','var(--nodebg)'], b=BF(n);
+    s+='<circle cx="'+X(v)+'" cy="'+Y(v)+'" r="'+R+'" fill="'+c[1]+'" stroke="'+c[0]+'" stroke-width="'+(hl[v]?3:1.8)+'"/>';
+    s+='<text x="'+X(v)+'" y="'+(Y(v)+4)+'" text-anchor="middle" font-size="'+(small?10:12)+'" font-weight="700" fill="var(--ink)">'+v+'</text>';
+    if(!small) s+='<text x="'+X(v)+'" y="'+(Y(v)+R+12)+'" text-anchor="middle" font-size="9.5" fill="'+(Math.abs(b)>1?'var(--bad)':'var(--muted)')+'" font-weight="'+(Math.abs(b)>1?700:400)+'">h'+H(n)+' bf'+(b>0?'+':'')+b+'</text>';
+    if(opt.mark===+v) s+='<line x1="'+(X(v)-R)+'" y1="'+(Y(v)+R+3)+'" x2="'+(X(v)+R)+'" y2="'+(Y(v)+R+3)+'" stroke="var(--bad)" stroke-width="2.5"/>';
+  }
+  return s+'</svg>';
+}
+
+function render(){
+  const st=steps[cur];
+  const r=document.getElementById('rule'); r.className='rule'+(st.kind?' '+st.kind:'');
+  r.innerHTML='<b class="t">'+st.title+'</b>'+st.text;
+  document.getElementById('stepno').textContent='Step '+(cur+1)+' / '+steps.length;
+  document.getElementById('back').disabled=cur===0;
+  document.getElementById('next').disabled=cur===steps.length-1;
+  document.getElementById('tree').innerHTML=draw(st.tree,st.hl);
+  const m=document.getElementById('math'); m.textContent=st.math||''; m.style.display=st.math?'':'none';
+  document.getElementById('before').innerHTML=draw(beforeTree,{[DEL]:'bad'},{small:true,mark:DEL});
+  const last=cur===steps.length-1;
+  document.getElementById('after').innerHTML=last?draw(afterTree,{},{small:true}):'<div class="hint">Fills in at the last step.</div>';
+  const sc=document.getElementById('score');
+  if(last){
+    const rp=rebal>=2?3:rebal===1?1:0;
+    const ap=3; // after tree drawn by the algorithm
+    const tot=3+1+rp+ap;
+    let keyNote='';
+    if(isExam){
+      const want='200(100(60(50,80),150(120,-)),300(250,350(-,400)))';
+      const got=ser(afterTree);
+      keyNote='<span class="sc '+(got===want?'got':'lost')+'">'+(got===want?'✓ matches key after-tree':'✗ differs from key')+'</span>';
+    }
+    sc.innerHTML='<span class="sc got">✓ valid AVL before (3)</span><span class="sc got">✓ node marked (1)</span><span class="sc '+(rp===3?'got':'lost')+'">'+(rp===3?'✓':'✗')+' '+rebal+' rebalance(s) ('+rp+'/3)</span><span class="sc got">✓ after tree (3)</span><span class="sc" style="font-weight:700">'+(rebal>=2?10:rebal===1?8:5)+' / 10</span>'+keyNote;
+  } else sc.innerHTML='';
+  const J=[['before','before'],['del','delete'],['r1','rebalance #1'],['r2','rebalance #2'],['after','after']];
+  document.getElementById('jump').innerHTML='<span class="hint" style="margin:0 4px 0 0">Jump:</span>'+J.map(([k,l])=>{
+    const idx=steps.findIndex(s=>s.cp===k);
+    return '<button data-k="'+idx+'" '+(idx<0?'disabled':'')+' class="'+(st.cp===k?'on':'')+'">'+l+'</button>';
+  }).join('');
+  document.querySelectorAll('#jump button').forEach(b=>b.onclick=()=>{cur=+b.dataset.k;render();});
+}
+function ser(n){ return n?(n.l||n.r? n.v+'('+(n.l?ser(n.l):'-')+','+(n.r?ser(n.r):'-')+')' : ''+n.v):'-'; }
+
+function readVals(){
+  const raw=document.getElementById('ins').value.split(',').map(s=>s.trim()).filter(Boolean);
+  if(!raw.length) throw 'Enter some values.';
+  if(raw.length>20) throw 'Max 20 values.';
+  for(const v of raw) if(!/^-?\d{1,4}$/.test(v)) throw '"'+v+'" is not an int.';
+  const vals=raw.map(Number);
+  if(new Set(vals).size!==vals.length) throw 'No duplicates.';
+  return vals;
+}
+function run(){
+  const msg=document.getElementById('msg'); msg.textContent='';
+  let vals; try{ vals=readVals(); }catch(e){ msg.textContent=e; return; }
+  const d=document.getElementById('del').value.trim();
+  if(!/^-?\d{1,4}$/.test(d)){ msg.textContent='Delete value must be an int.'; return; }
+  DEL=+d;
+  const res=simulate(vals,DEL,true);
+  if(res.err){ msg.textContent=res.err; return; }
+  steps=res.steps; beforeTree=res.before; afterTree=res.after; rebal=res.rebal;
+  isExam=vals.join(',')==='100,50,200,25,80,150,300,60,120,250,350,400'&&DEL===25;
+  cur=0; render();
+}
+function scan(){
+  const msg=document.getElementById('msg'); msg.textContent='';
+  let vals; try{ vals=readVals(); }catch(e){ msg.textContent=e; return; }
+  const sorted=[...new Set(vals)].sort((a,b)=>a-b);
+  const out=sorted.map(v=>({v,r:simulate(vals,v,false).rebal}));
+  document.getElementById('scan').innerHTML='<span class="hint" style="margin:0;width:100%">rebalances caused by deleting each node (green = 2+):</span>'+
+    out.map(o=>'<button class="'+(o.r>=2?'r2':o.r===1?'r1':'')+'" data-v="'+o.v+'">'+o.v+': '+o.r+'</button>').join('');
+  document.querySelectorAll('#scan button').forEach(b=>b.onclick=()=>{document.getElementById('del').value=b.dataset.v;run();});
+}
+document.getElementById('next').onclick=()=>{ if(cur<steps.length-1){cur++;render();} };
+document.getElementById('back').onclick=()=>{ if(cur>0){cur--;render();} };
+document.getElementById('reset').onclick=()=>{cur=0;render();};
+document.getElementById('run').onclick=run;
+document.getElementById('scanbtn').onclick=scan;
+document.querySelectorAll('.ex button').forEach(b=>b.onclick=()=>{document.getElementById('ins').value=b.dataset.i;document.getElementById('del').value=b.dataset.d;document.getElementById('scan').innerHTML='';run();});
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(e.key==='ArrowRight')document.getElementById('next').click(); if(e.key==='ArrowLeft')document.getElementById('back').click(); });
+run();
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find c, Then Plug In: Runtime Stepper (Spring 2020 AAT Q2)</title>
+<style>
+:root{
+  --bg:#fafaf8; --card:#ffffff; --ink:#1d1d1b; --mute:#6b6b66; --line:#dddcd5;
+  --acc:#2f6fdb; --accbg:#e8f0fd; --ok:#1f8a4c; --okbg:#e5f5ec;
+  --bad:#c0392b; --badbg:#fbe9e7; --warn:#a86a00; --warnbg:#fff4dc;
+  --code:#f3f2ee; --hl:#fff1b8; --pur:#7b3fbf; --purbg:#f1e8fb;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#171716; --card:#21211f; --ink:#ecebe6; --mute:#9a9992; --line:#3a3a36;
+    --acc:#7aa7f5; --accbg:#1f2c45; --ok:#5cc98a; --okbg:#1a3326;
+    --bad:#ef7a6c; --badbg:#3d201c; --warn:#e6b04d; --warnbg:#3a2e12;
+    --code:#1b1b1a; --hl:#4a4119; --pur:#c39af0; --purbg:#2e2140;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.stepinfo{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.stepinfo .n{color:var(--mute);font-size:13px}
+.title{font-weight:700;font-size:16px}
+.expl{margin:6px 0 0}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--accbg);border-radius:4px;font-size:14px}
+.rule.bad{border-color:var(--bad);background:var(--badbg)}
+.rule.ok{border-color:var(--ok);background:var(--okbg)}
+.score{font-weight:700}
+.score .got{color:var(--ok)}
+.board{display:flex;flex-direction:column;gap:10px}
+.eqblock{border:1px solid var(--line);border-radius:8px;padding:10px 12px;transition:all .2s}
+.eqblock.hidden{opacity:.15}
+.eqblock.now{border-color:var(--acc);box-shadow:0 0 0 2px var(--accbg)}
+.eqblock h5{margin:0 0 6px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between}
+.eqblock h5 .p{color:var(--bad)}
+.eq{font:17px/1.9 "Cambria Math","STIX Two Math",Georgia,serif;overflow-x:auto;white-space:nowrap}
+.eq .line{display:block}
+.eq .line.dim{opacity:.35}
+.n{color:var(--acc);font-weight:700} .k{color:var(--pur);font-weight:700} .t{color:var(--ok);font-weight:700}
+.c{color:var(--warn);font-weight:700}
+.box{border:2px solid var(--ok);border-radius:6px;padding:0 6px;background:var(--okbg)}
+.known{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.kv{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
+.kv b{font-family:ui-monospace,Menlo,Consolas,monospace}
+input[type=number],select{font:inherit;font-size:14px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:80px}
+select{width:auto}
+.calc{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:14px}
+.out{margin-top:10px;font:15px/1.8 "Cambria Math","STIX Two Math",Georgia,serif;background:var(--code);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre}
+.small{font-size:13px;color:var(--mute)}
+ul.tip{margin:4px 0 0;padding-left:18px;font-size:14px}
+ul.tip li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Find c, then plug in: T(n, k) = c · n · kⁿ</h1>
+  <div class="sub">Spring 2020 Algorithms &amp; Analysis Tools Exam, Part A, Q2 (10 pts, ANL). Use Next/Back or the ← → keys.</div>
+
+  <div class="card">
+    <div class="known">
+      <div class="kv"><span class="lbl">Known</span><br><span class="n">n = 20</span>, <span class="k">k = 1</span> → <span class="t">10 s</span></div>
+      <div class="kv"><span class="lbl">Find</span><br><span class="n">n = 10</span>, <span class="k">k = 2</span> → <b>? s</b></div>
+    </div>
+    <div class="row" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="stepinfo">
+      <span class="title" id="title"></span>
+      <span class="n" id="stepn" style="color:var(--mute);font-weight:400"></span>
+    </div>
+    <p class="expl" id="expl"></p>
+    <div class="rule" id="rule"></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div class="row">
+        <button id="back">◀ Back</button>
+        <button id="next" class="primary">Next ▶</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div class="score" id="score"></div>
+    </div>
+  </div>
+
+  <div class="card board" id="board"></div>
+
+  <div class="card">
+    <div class="lbl">What loses points</div>
+    <ul class="tip">
+      <li><b>1²⁰ = 1</b>, not 20. One to any power is 1.</li>
+      <li>Dropping the <b>n</b> in front. The formula is n · kⁿ, not just kⁿ. Without it you'd get c = 10 and 10 · 1024 = 10240 (wrong).</li>
+      <li>Writing c = 2. It's 10 ÷ 20 = 0.5, so divide the time by the formula, not the other way around.</li>
+      <li>Leaving out the unit. The question asks for <b>seconds</b>: 5120 s.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="lbl" style="margin-bottom:8px">Try your own (same 3-step method)</div>
+    <div class="calc">
+      <span>Runtime</span>
+      <select id="f">
+        <option value="nkn">n · kⁿ (backtracking, this question)</option>
+        <option value="kn">kⁿ</option>
+        <option value="n2">n²</option>
+        <option value="n3">n³</option>
+        <option value="nlogn">n log₂ n</option>
+        <option value="2n">2ⁿ</option>
+        <option value="fact">n!</option>
+      </select>
+      <span>Known</span>
+      <span class="row">n <input type="number" id="n1" value="20"> k <input type="number" id="k1" value="1"> time <input type="number" id="t1" value="10" step="any"></span>
+      <span>Find</span>
+      <span class="row">n <input type="number" id="n2" value="10"> k <input type="number" id="k2" value="2"></span>
+    </div>
+    <div class="out" id="calcOut"></div>
+    <div class="small" style="margin-top:4px">k is only used by formulas that have k in them.</div>
+  </div>
+</div>
+
+<script>
+var steps=[
+  {title:"Write the formula with a constant c", pts:0, show:1, now:1,
+   text:"Big-O drops constants, but a real runtime is T = c · n · kⁿ for some fixed c (seconds per unit of work).",
+   rule:"Method: 1) find c from the known run. 2) plug in the new n and k. 3) compute."},
+  {title:"Plug in the known run: n = 20, k = 1, T = 10", pts:0, show:2, now:2, sub:1, cp:"c",
+   text:"Replace n with 20, k with 1, and T with 10 seconds.",
+   rule:"Only c is unknown now."},
+  {title:"Simplify: 1²⁰ = 1", pts:0, show:2, now:2, sub:2,
+   text:"1 to any power is 1, so the right side is just c · 20.",
+   rule:"Trap: 1²⁰ is NOT 20."},
+  {title:"Solve: c = 10 / 20 = 0.5 s", pts:4, show:2, now:2, sub:3,
+   text:"Divide both sides by 20. c = 0.5 seconds per unit of work. +4 pts (find c).",
+   rule:"c = time ÷ (formula at the known input).", rcls:"ok"},
+  {title:"Plug in the new input: n = 10, k = 2", pts:8, show:3, now:3, sub:1, cp:"plug",
+   text:"Same formula, same c = 0.5, but now n = 10 and k = 2. +4 pts (plug in 10 and 2).",
+   rule:"c never changes: same machine, same algorithm.", rcls:"ok"},
+  {title:"Compute 2¹⁰ = 1024", pts:8, show:3, now:3, sub:2,
+   text:"0.5 · 10 = 5, and 2¹⁰ = 1024.",
+   rule:"Worth memorizing: 2¹⁰ = 1024."},
+  {title:"Answer: 5120 seconds", pts:10, show:3, now:3, sub:3, cp:"ans",
+   text:"5 · 1024 = 5120 s. +2 pts (correct answer). That matches the answer key.",
+   rule:"Total: 10 / 10.", rcls:"ok"}
+];
+var cur=0;
+
+function renderBoard(s){
+  var B='';
+  function blk(idx,title,pts,lines){
+    var cls="eqblock"+(s.show<idx?" hidden":"")+(s.now===idx?" now":"");
+    var body=lines.map(function(l,li){
+      var dim = (s.now===idx && s.sub && li+1>s.sub) ? " dim" : "";
+      if(s.now===idx && s.sub && li+1>s.sub) return '<span class="line'+dim+'" style="visibility:hidden">'+l+'</span>';
+      return '<span class="line">'+l+'</span>';
+    }).join("");
+    B+='<div class="'+cls+'"><h5><span>'+title+'</span><span class="p">'+pts+'</span></h5><div class="eq">'+body+'</div></div>';
+  }
+  blk(1,"Model","",['T = <span class="c">c</span> · <span class="n">n</span> · <span class="k">k</span><sup><span class="n">n</span></sup>']);
+  blk(2,"Step 1: find c","4 pts",[
+    '<span class="t">10</span> = <span class="c">c</span> · <span class="n">20</span> · <span class="k">1</span><sup><span class="n">20</span></sup>',
+    '<span class="t">10</span> = <span class="c">c</span> · <span class="n">20</span> · 1',
+    '<span class="c">c</span> = <span class="t">10</span> / <span class="n">20</span> = <span class="box">0.5 s</span>'
+  ]);
+  blk(3,"Step 2–3: plug in and compute","4 + 2 pts",[
+    'T = <span class="c">0.5</span> · <span class="n">10</span> · <span class="k">2</span><sup><span class="n">10</span></sup>',
+    'T = 5 · 1024',
+    'T = <span class="box">5120 s</span>'
+  ]);
+  document.getElementById("board").innerHTML=B;
+}
+
+function render(){
+  var s=steps[cur];
+  document.getElementById("title").textContent=s.title;
+  document.getElementById("stepn").textContent="Step "+(cur+1)+" / "+steps.length;
+  document.getElementById("expl").textContent=s.text;
+  var r=document.getElementById("rule");r.textContent=s.rule;r.className="rule"+(s.rcls?" "+s.rcls:"");
+  document.getElementById("score").innerHTML='Points: <span class="got">'+s.pts+'</span> / 10';
+  document.getElementById("back").disabled=cur===0;
+  document.getElementById("next").disabled=cur===steps.length-1;
+  renderBoard(s);
+}
+(function(){
+  var J=document.getElementById("jumps"),h='<span class="lbl">Jump</span>',names={c:"Find c (4)",plug:"Plug in (4)",ans:"Answer (2)"};
+  steps.forEach(function(s,i){if(s.cp)h+='<button data-i="'+i+'">'+names[s.cp]+'</button>';});
+  J.innerHTML=h;
+  J.querySelectorAll("button").forEach(function(b){b.onclick=function(){cur=+b.getAttribute("data-i");render();};});
+})();
+
+function fact(n){var r=1;for(var i=2;i<=n;i++)r*=i;return r;}
+var F={
+  nkn:{s:function(n,k){return n+" · "+k+"^"+n;}, v:function(n,k){return n*Math.pow(k,n);}},
+  kn:{s:function(n,k){return k+"^"+n;}, v:function(n,k){return Math.pow(k,n);}},
+  n2:{s:function(n){return n+"²";}, v:function(n){return n*n;}},
+  n3:{s:function(n){return n+"³";}, v:function(n){return n*n*n;}},
+  nlogn:{s:function(n){return n+" · log₂ "+n;}, v:function(n){return n*Math.log2(n);}},
+  "2n":{s:function(n){return "2^"+n;}, v:function(n){return Math.pow(2,n);}},
+  fact:{s:function(n){return n+"!";}, v:function(n){return fact(n);}}
+};
+function fmt(x){ if(!isFinite(x)) return "∞"; if(Math.abs(x)>=1e7||(Math.abs(x)<1e-4&&x!==0)) return x.toExponential(4); return String(+x.toFixed(6)); }
+function calc(){
+  var f=F[document.getElementById("f").value];
+  var n1=+document.getElementById("n1").value, k1=+document.getElementById("k1").value, t1=+document.getElementById("t1").value;
+  var n2=+document.getElementById("n2").value, k2=+document.getElementById("k2").value;
+  var v1=f.v(n1,k1), v2=f.v(n2,k2), o;
+  if(!v1){o="The formula is 0 at the known input, so c can't be found.";}
+  else{
+    var c=t1/v1, t2=c*v2;
+    o="1) "+fmt(t1)+" = c · "+f.s(n1,k1)+"\n   "+fmt(t1)+" = c · "+fmt(v1)+"\n   c = "+fmt(t1)+" / "+fmt(v1)+" = "+fmt(c)+"\n\n2) T = "+fmt(c)+" · "+f.s(n2,k2)+"\n   T = "+fmt(c)+" · "+fmt(v2)+"\n3) T = "+fmt(t2)+" s";
+  }
+  document.getElementById("calcOut").textContent=o;
+}
+["f","n1","k1","t1","n2","k2"].forEach(function(id){document.getElementById(id).addEventListener("input",calc);});
+document.getElementById("next").onclick=function(){if(cur<steps.length-1){cur++;render();}};
+document.getElementById("back").onclick=function(){if(cur>0){cur--;render();}};
+document.getElementById("reset").onclick=function(){cur=0;render();};
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
+  if(e.key==="ArrowRight")document.getElementById("next").click();
+  if(e.key==="ArrowLeft")document.getElementById("back").click();
+});
+render(); calc();
+</script>
+</body>
+</html>

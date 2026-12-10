@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE BST and Traversal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;750&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam-prep tool, answer-key clarity
+   IDEA: the FE tree drawing (oval nodes, straight edges) plus the boxed visit-order row
+   PICTURE: the tree growing node by node / lighting up in traversal order, answer boxes filling
+   COLOUR and TYPE: white paper, black ink, answer-key blue for current, cyan for visited, red-pen deductions; Public Sans
+   LAYOUT: one narrow column: part jumps, question, input chips, tree, answer row, rule, nav, own values */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--paper:light-dark(#fff,#191c22);--ink:light-dark(#16171b,#eceef2);--mute:light-dark(#5d616b,#a3a8b3);--line:light-dark(#cfd3da,#343944);--blue:light-dark(#1c3fd6,#8aa5ff);--blueBg:light-dark(#e6ecff,#1d2747);--cyan:light-dark(#cdf6fb,#173e45);--red:light-dark(#c42b1f,#ff7f73);--ok:light-dark(#11804a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:780px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:750}
+.sub{color:var(--mute);margin:0 0 16px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.jumps button.on{border-color:var(--blue);color:var(--blue);background:var(--blueBg)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.qt{margin:0}.qt b{margin-right:6px}
+.ded{margin:8px 0 0;font-size:14px;color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chips span{min-width:40px;height:34px;padding:0 8px;display:grid;place-items:center;border-radius:17px;border:1.5px solid var(--line);font-weight:600}
+.chips .done{color:var(--mute);border-style:dashed}
+.chips .cur{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.tree{margin-top:14px;overflow-x:auto}
+.tree svg{display:block;width:100%;min-width:420px;height:auto}
+.tree line{stroke:var(--ink);stroke-width:1.4}
+.tree line.path{stroke:var(--blue);stroke-width:3}
+.tree ellipse{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+.tree .path ellipse{fill:var(--blueBg);stroke:var(--blue)}
+.tree .vis ellipse{fill:var(--cyan)}
+.tree .cur ellipse{fill:var(--blue);stroke:var(--blue);stroke-width:2.5}
+.tree .cur text{fill:light-dark(#fff,#0f1115);font-weight:700}
+.tree .new ellipse{stroke:var(--blue);stroke-width:3;fill:var(--blueBg)}
+.tree text{fill:var(--ink);font-size:15px;text-anchor:middle;dominant-baseline:central}
+.tree text.ord{font-size:11px;fill:var(--blue);font-weight:700}
+.tree .ghost{fill:none;stroke:var(--blue);stroke-dasharray:4 3;stroke-width:2}
+.outlab{margin:14px 0 4px;font-size:14px;color:var(--mute)}
+.out{display:flex;flex-wrap:wrap}
+.out span{width:46px;height:40px;display:grid;place-items:center;border:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0;color:var(--blue);font-size:18px}
+.out span.last{background:var(--blueBg);font-weight:700}
+.rule{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--bg)}
+.rule h2{font-size:18px;margin:0 0 4px}.rule p{margin:0;max-width:66ch}
+.nav{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.nav .next{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1115)}
+.count{color:var(--mute);font-size:14px;margin-left:auto}
+.own{margin-top:30px}.own h2{font-size:24px;margin:0 0 4px}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:end}
+form label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+form input,form select{min-height:44px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.err{color:var(--red);margin:6px 0 0;min-height:1em}
+@media(max-width:560px){form{grid-template-columns:1fr}}
+</style></head><body>
+<div class="wrap">
+<h1>Build the BST, then walk it in postorder</h1>
+<p class="sub">Q1 (a) and (b) from your exam. Both key answers check out. Use Next/Back or the arrow keys.</p>
+<div class="jumps" id="jumps"></div>
+<div class="sheet">
+  <p class="qt" id="qt"></p>
+  <p class="ded" id="ded"></p>
+  <div class="chips" id="chips"></div>
+  <div class="tree" id="tree"></div>
+  <div id="outbox"><p class="outlab" id="outlab"></p><div class="out" id="out"></div></div>
+  <div class="rule"><h2 id="rt"></h2><p id="rp"></p></div>
+  <div class="nav"><button id="back">← Back</button><button id="next" class="next">Next →</button><span class="count" id="count"></span></div>
+</div>
+<section class="own">
+  <h2>Try your own values</h2>
+  <p class="sub">Builds a BST from your values in order (duplicates go right), then walks it in the traversal you pick.</p>
+  <form id="own"><label>Values in input order<input id="vals" value="50, 30, 70, 20, 40, 60, 80, 35"></label>
+  <label>Traversal<select id="trav"><option value="post">Postorder</option><option value="pre">Preorder</option><option value="in">Inorder</option></select></label>
+  <button type="submit">Step through it</button></form>
+  <p class="err" id="err"></p>
+</section>
+</div>
+<script>
+{
+/*ENGINE*/
+let uid=0;
+const mk=(v,l=null,r=null)=>({id:uid++,v,l,r});
+function bstSteps(vals,part){
+ let root=null;const st=[],ids=[];
+ vals.forEach((v,k)=>{
+  if(!root){root=mk(v);ids.push(root.id);st.push({part,k,ids:[...ids],root,cur:null,newId:root.id,path:[],t:`Insert ${v}`,m:`Tree is empty, so ${v} becomes the root.`,cp:true});return}
+  let n=root;const path=[];
+  while(true){path.push(n.id);const right=v>=n.v,dir=right?'right':'left';
+   const nxt=right?n.r:n.l;
+   st.push({part,k,ids:[...ids],root,cur:n.id,path:[...path],t:`Insert ${v}: compare with ${n.v}`,m:`${v} ${right?(v===n.v?'=':'>'):'<'} ${n.v}, so go ${dir}.${nxt?` Next node is ${nxt.v}.`:` ${n.v} has no ${dir} child.`}`,ghost:nxt?null:{p:n.id,dir}});
+   if(!nxt){const c=mk(v);right?n.r=c:n.l=c;ids.push(c.id);
+    st.push({part,k,ids:[...ids],root,cur:null,newId:c.id,path:[...path],t:`Insert ${v}`,m:`Attach ${v} as the ${dir} child of ${n.v}.`,cp:true});break}
+   n=nxt}
+ });
+ return{st,root};
+}
+function travSteps(root,kind,part){
+ const st=[],out=[],vis=[],name={pre:'preorder',in:'inorder',post:'postorder'}[kind];
+ const order={pre:'node, left, right',in:'left, node, right',post:'left, right, node'}[kind];
+ const push=(o)=>st.push({part,root,out:[...out],vis:[...vis],...o});
+ const visit=(n,path,why)=>{out.push(n.v);vis.push(n.id);push({cur:n.id,path,t:`Write ${n.v}`,m:why,wrote:true})};
+ const go=(n,path)=>{
+  const p=[...path,n.id],kids=`${n.l?`left = ${n.l.v}`:'no left'}, ${n.r?`right = ${n.r.v}`:'no right'}`;
+  push({cur:n.id,path:p,t:`At ${n.v}`,m:`${name}: ${order}. Here ${kids}.`});
+  if(kind==='pre')visit(n,p,`Preorder writes the node before its subtrees.`);
+  if(n.l)go(n.l,p);
+  if(kind==='in')visit(n,p,`Left subtree of ${n.v} is ${n.l?'finished':'empty'}, so write ${n.v} before going right.`);
+  if(n.r)go(n.r,p);
+  if(kind==='post')visit(n,p,`${!n.l&&!n.r?`${n.v} is a leaf: nothing below it, write it.`:`Both subtrees of ${n.v} are finished, so write ${n.v} now.`}`);
+ };
+ push({cur:null,path:[],t:`Start ${name}`,m:`Rule: ${order}. Start at the root and always finish the left side completely before the right.`});
+ go(root,[]);
+ st[st.length-1].cp=true;
+ return st;
+}
+function layout(root,ids){
+ const pos={},has=new Set(ids);let x=0,maxD=0;
+ const walk=(n,d)=>{if(!n||!has.has(n.id))return;walk(n.l,d+1);pos[n.id]={x:x++,d,n};maxD=Math.max(maxD,d);walk(n.r,d+1)};
+ walk(root,0);return{pos,cols:x,maxD};
+}
+/*END*/
+const EXAMA=[40,35,60,74,58,37,70,36,20,50];
+const exB=mk(38,mk(35,mk(50),mk(27,mk(46))),mk(40,mk(18,mk(50,mk(56),mk(69))),mk(78,mk(30))));
+const KEYB=[50,46,27,35,56,69,50,18,30,78,40,38];
+const allIds=r=>{const a=[];const w=n=>{if(n){a.push(n.id);w(n.l);w(n.r)}};w(r);return a};
+let parts=[];
+function examParts(){
+ const A=bstSteps(EXAMA,'a');
+ parts=[{id:'a',label:'(a)',q:`Construct a binary search tree from the values in this input order: ${EXAMA.join(', ')}.`,ded:'Must insert in the given order and end with a valid BST, or the whole 6 points go.',vals:EXAMA,steps:A.st,out:false},
+  {id:'b',label:'(b)',q:'List the order the nodes are visited in a postorder traversal of the tree shown.',ded:'−2 for the first value out of order, −1 for each more.',steps:travSteps(exB,'post','b').map(s=>({...s,ids:allIds(exB)})),out:true,n:12,key:KEYB}];
+}
+let flat=[],idx=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+function rebuild(){flat=parts.flatMap(p=>p.steps.map((s,i)=>({...s,P:p,i})));
+ $('jumps').innerHTML=parts.map(p=>`<button data-j="${p.id}">${p.label} start</button><button data-j="${p.id}-end">${p.label} answer</button>`).join('')}
+function draw(s){
+ if(!s.root){$('tree').innerHTML='';return}
+ const L=layout(s.root,s.ids),W=52,H=66,R=19,pad=28;
+ const X=c=>pad+c*W+W/2,Y=d=>pad+d*H;
+ const w=Math.max(L.cols*W+pad*2,240),h=(L.maxD+(s.ghost?2:1))*H+pad;
+ const path=new Set(s.path||[]),vis=new Set(s.vis||[]);
+ let lines='',nodes='';
+ for(const id in L.pos){const {x,d,n}=L.pos[id];
+  for(const c of [n.l,n.r])if(c&&L.pos[c.id]){const q=L.pos[c.id];lines+=`<line class="${path.has(n.id)&&(path.has(c.id)||s.newId===c.id)?'path':''}" x1="${X(x)}" y1="${Y(d)}" x2="${X(q.x)}" y2="${Y(q.d)}"/>`}
+  const oi=(s.vis||[]).indexOf(n.id);
+  const cls=n.id===s.cur?'cur':n.id===s.newId?'new':vis.has(n.id)?'vis':path.has(n.id)?'path':'';
+  nodes+=`<g class="${cls}"><ellipse cx="${X(x)}" cy="${Y(d)}" rx="${R+4}" ry="${R-2}"/><text x="${X(x)}" y="${Y(d)}">${esc(n.v)}</text>${oi>=0?`<text class="ord" x="${X(x)+R+8}" y="${Y(d)-R+2}">${oi+1}</text>`:''}</g>`}
+ if(s.ghost){const p=L.pos[s.ghost.p],gx=X(p.x)+(s.ghost.dir==='left'?-W*.6:W*.6),gy=Y(p.d)+H;lines+=`<line class="path" stroke-dasharray="4 3" x1="${X(p.x)}" y1="${Y(p.d)}" x2="${gx}" y2="${gy}"/>`;nodes+=`<ellipse class="ghost" cx="${gx}" cy="${gy}" rx="${R+4}" ry="${R-2}"/>`}
+ $('tree').innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="tree">${lines}${nodes}</svg>`;
+ $('tree').querySelector('svg').style.minWidth=Math.min(w,420)+'px';
+}
+function render(){
+ const s=flat[idx],P=s.P;
+ $('qt').innerHTML=`<b>${esc(P.label)}</b>`;$('qt').append(P.q);$('ded').textContent=P.ded;
+ $('chips').innerHTML=P.vals?P.vals.map((v,k)=>`<span class="${k===s.k?'cur':k<s.k?'done':''}">${esc(v)}</span>`).join(''):'';
+ draw(s);
+ $('outbox').hidden=!P.out;
+ if(P.out){const o=s.out||[];$('outlab').textContent=`The order the nodes are visited in ${P.trav||'postorder'} traversal:`;
+  $('out').innerHTML=Array.from({length:P.n},(_,i)=>`<span class="${i===o.length-1&&s.wrote?'last':''}">${o[i]!=null?esc(o[i]):''}</span>`).join('');
+  if(P.key&&s.cp){const ok=o.join()===P.key.join();$('outlab').innerHTML+=ok?' <b style="color:var(--ok)">✓ matches the key</b>':' <b style="color:var(--red)">differs from key</b>'}}
+ $('rt').textContent=s.t;$('rp').textContent=s.m;
+ $('back').disabled=idx===0;$('next').disabled=idx===flat.length-1;$('count').textContent=`${idx+1} / ${flat.length}`;
+ for(const b of $('jumps').children){const[id,e]=b.dataset.j.split('-');b.classList.toggle('on',id===P.id&&(e?s.i===P.steps.length-1:s.i===0))}
+}
+const go=i=>{idx=Math.max(0,Math.min(flat.length-1,i));render()};
+$('back').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);
+$('jumps').onclick=e=>{const j=e.target.dataset.j;if(!j)return;const[id,end]=j.split('-');const l=flat.map((s,i)=>[s,i]).filter(([s])=>s.P.id===id);go(end?l[l.length-1][1]:l[0][1])};
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
+$('own').onsubmit=e=>{e.preventDefault();
+ const v=$('vals').value.split(/[\s,]+/).filter(Boolean).map(Number);
+ if(v.length<1||v.length>20||!v.every(Number.isFinite)){$('err').textContent='Enter 1 to 20 numbers.';return}
+ $('err').textContent='';const tr=$('trav').value,nm={pre:'preorder',in:'inorder',post:'postorder'}[tr];
+ examParts();const B=bstSteps(v,'ya');
+ parts.push({id:'ya',label:'Yours: build',q:`Build a BST from: ${v.join(', ')}.`,ded:'Insert in the given order; the result must be a valid BST.',vals:v,steps:B.st,out:false},
+  {id:'yb',label:'Yours: '+nm,q:`List the nodes in ${nm} order.`,ded:'Exam grading: −2 for the first value out of order, −1 for each more.',steps:travSteps(B.root,tr,'yb').map(s=>({...s,ids:allIds(B.root)})),out:true,n:v.length,trav:nm});
+ rebuild();go(flat.findIndex(s=>s.P.id==='ya'));$('qt').scrollIntoView({behavior:'smooth',block:'center'})};
+examParts();rebuild();render();
+}
+</script>
+</body></html>

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q1 Tree Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical exam tutor, one step at a time, no fluff
+   IDEA: a recursion trace sheet: tree, code line, call stack side by side
+   PICTURE: the binary tree, current call ringed, +5 nodes in signal red
+   COLOUR and TYPE: white/black/signal red, Archivo wide 800 + Archivo, mono for code
+   LAYOUT: tree on top, explanation + controls, then code | stack, then try-your-own */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--grey:light-dark(#e9e9e9,#262626);--mid:light-dark(#777,#999);--red:#e4002b;--card:light-dark(#fafafa,#161616)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-stretch:112%;font-weight:800;font-size:20px;margin:0 0 10px}
+.top{border-top:6px solid var(--ink)}
+.sub{color:var(--mid);margin:0 0 14px;max-width:70ch}
+.fig{position:relative;height:clamp(280px,42vw,400px);border:2px solid var(--ink);background:var(--card)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mid);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:2px solid var(--ink)}
+.explain{margin:16px 0 10px;min-height:5.2em}
+.explain .k{font-size:13px;color:var(--mid)}
+.explain .t{font-size:clamp(18px,2.2vw,22px);font-weight:700;line-height:1.3}
+.explain .r{margin-top:4px}
+.bad{color:var(--red)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.count{font-variant-numeric:tabular-nums;margin-left:auto;color:var(--mid)}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-weight:600;font-size:14px;min-height:40px;padding:0 12px}
+.jumps button.red{border-color:var(--red);color:var(--red)}
+label.chk{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:44px}
+label.chk input{width:20px;height:20px;accent-color:var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.count{margin-left:0;width:100%}}
+pre{overflow-x:auto;margin:0;border:2px solid var(--ink);background:var(--card);padding:10px 0;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace}
+pre span{display:block;padding:0 12px;white-space:pre}
+pre span.on{background:var(--ink);color:var(--bg)}
+pre span.hit{background:var(--red);color:#fff}
+.stack{display:flex;flex-direction:column;gap:6px}
+.frame{border:2px solid var(--ink);padding:8px 10px;font-size:14px;background:var(--card)}
+.frame b{font-family:"JetBrains Mono",monospace}
+.frame.top1{border-color:var(--red);box-shadow:4px 4px 0 var(--red)}
+.frame small{display:block;color:var(--mid)}
+.empty{color:var(--mid);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text]{font:16px "JetBrains Mono",monospace;min-height:44px;padding:0 10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);flex:1 1 280px}
+.err{color:var(--red);font-size:14px;min-height:1.4em}
+.note{font-size:14px;color:var(--mid);max-width:70ch}
+.res{font-size:15px;margin-top:6px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.nd{transition:fill .2s}}
+</style>
+</head>
+<body>
+<div class="band top">
+  <h1>Q1: add 5 to every node with only a right child</h1>
+  <p class="sub">Step through the recursion one call at a time. Rule tested at every node: <code>left == NULL && right != NULL</code>, then add 5.</p>
+  <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Binary tree"></svg></div>
+  <div class="legend">
+    <span><i style="background:var(--bg)"></i>not visited yet</span>
+    <span><i style="background:var(--grey)"></i>checked, no change</span>
+    <span><i style="background:var(--red);border-color:var(--red)"></i>+5 applied</span>
+    <span><i style="background:transparent;box-shadow:0 0 0 3px var(--ink)"></i>current call</span>
+  </div>
+
+  <div class="explain" aria-live="polite">
+    <div class="k" id="kind"></div>
+    <div class="t" id="title"></div>
+    <div class="r" id="rule"></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="first" aria-label="Go to start">|◀</button>
+    <button id="back">◀ Back</button>
+    <button id="next" class="pri">Next ▶</button>
+    <button id="last" aria-label="Go to end">▶|</button>
+    <label class="chk"><input type="checkbox" id="shownull" checked> Show NULL calls</label>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+</div>
+
+<div class="band two">
+  <div>
+    <h2>The answer (what you write)</h2>
+<pre id="code"><span>void Q1(struct treeNode *ptr)</span><span>{</span><span>    if (ptr != NULL)</span><span>    {</span><span>        if ((ptr-&gt;left == NULL) &amp;&amp; (ptr-&gt;right != NULL))</span><span>        {</span><span>            ptr-&gt;data += 5;</span><span>        }</span><span>        Q1(ptr-&gt;left);</span><span>        Q1(ptr-&gt;right);</span><span>    }</span><span>}</span></pre>
+    <p class="note">The key writes <code>struct tree_node</code>; the question's struct is <code>treeNode</code>. Write <code>struct treeNode</code>.</p>
+  </div>
+  <div>
+    <h2>Call stack</h2>
+    <div class="stack" id="stack"></div>
+  </div>
+</div>
+
+<div class="band">
+  <h2>Try your own tree</h2>
+  <p class="note">Level order, <code>null</code> for a missing child (same format as LeetCode). Up to 31 nodes.</p>
+  <div class="row">
+    <input type="text" id="inp" aria-label="Tree in level order" spellcheck="false">
+    <button id="load" class="pri">Load</button>
+    <button id="rand">Random</button>
+    <button id="reset">Exam example</button>
+  </div>
+  <div class="err" id="err"></div>
+  <div class="res" id="res"></div>
+</div>
+
+<script>
+{
+const EXAM = "10,4,7,null,6,null,3,2,8,null,9,null,null,null,null,1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function parse(str){
+  const t = str.split(/[\s,]+/).filter(Boolean);
+  if (!t.length) throw "Enter at least one value (or just null for an empty tree).";
+  const vals = t.map(x => { if (/^null$/i.test(x)) return null; if (!/^-?\d+$/.test(x)) throw `"${x}" is not an integer or null.`; return parseInt(x,10); });
+  if (vals[0] === null) return {root:null, nodes:[]};
+  let id = 0; const nodes = [];
+  const mk = v => { const n = {id:id++, v, l:null, r:null}; nodes.push(n); return n; };
+  const root = mk(vals[0]); const q = [root]; let i = 1;
+  while (q.length && i < vals.length){
+    const p = q.shift();
+    if (i < vals.length){ if (vals[i] !== null){ p.l = mk(vals[i]); q.push(p.l);} i++; }
+    if (i < vals.length){ if (vals[i] !== null){ p.r = mk(vals[i]); q.push(p.r);} i++; }
+  }
+  if (nodes.length > 31) throw "Keep it to 31 nodes or fewer so it fits on screen.";
+  return {root, nodes};
+}
+
+function layout(tree){
+  let k = 0, maxD = 0;
+  (function walk(n, d){ if (!n) return; walk(n.l, d+1); n.x = k++; n.d = d; maxD = Math.max(maxD, d); walk(n.r, d+1); })(tree.root, 0);
+  tree.n = k; tree.maxD = maxD;
+}
+
+function trace(tree){
+  const steps = [], stack = [], vals = {}, state = {};
+  tree.nodes.forEach(n => { vals[n.id] = n.v; state[n.id] = 'new'; });
+  const snap = (o) => steps.push(Object.assign({vals:{...vals}, state:{...state}, stack:stack.map(f => ({...f}))}, o));
+  function rec(n, parent, side){
+    if (!n){
+      stack.push({name:'NULL', at:'ret'});
+      snap({type:'null', parent, side, line:[2,11]});
+      stack.pop(); return;
+    }
+    stack.push({name:String(vals[n.id]), id:n.id, at:'check'});
+    const cond = !n.l && !!n.r, before = vals[n.id];
+    if (cond){ vals[n.id] += 5; state[n.id] = 'hit'; stack[stack.length-1].name = String(before); } else state[n.id] = 'seen';
+    snap({type:'check', node:n, cond, before, after:vals[n.id], line: cond ? [2,4,6] : [2,4]});
+    stack[stack.length-1].at = 'left';  rec(n.l, n, 'left');
+    stack[stack.length-1].at = 'right'; rec(n.r, n, 'right');
+    stack[stack.length-1].at = 'done';
+    snap({type:'return', node:n, line:[9,11]});
+    stack.pop();
+  }
+  if (!tree.root){ stack.push({name:'NULL', at:'ret'}); snap({type:'null', parent:null, line:[2,11]}); }
+  else rec(tree.root, null, null);
+  return steps;
+}
+
+let tree, steps, view, pos = 0;
+
+function rebuildView(){
+  const cur = view ? view[pos] : 0;
+  view = steps.map((s,i) => i).filter(i => $('shownull').checked || steps[i].type !== 'null');
+  if (!view.length) view = steps.map((s,i) => i);
+  let p = view.findIndex(i => i >= cur); pos = p < 0 ? view.length-1 : p;
+}
+
+function setTree(str){
+  tree = parse(str); layout(tree); steps = trace(tree); view = null; pos = 0; rebuildView();
+  const hits = steps.filter(s => s.type === 'check' && s.cond);
+  $('jumps').innerHTML = '<button data-j="0">Start</button>' +
+    hits.map((s,k) => `<button class="red" data-j="${steps.indexOf(s)}">+5 #${k+1}: ${esc(s.before)} → ${esc(s.after)}</button>`).join('') +
+    `<button data-j="${steps.length-1}">Final tree</button>`;
+  $('res').innerHTML = hits.length
+    ? `<b>Changed:</b> ${hits.map(s => `${esc(s.before)} → ${esc(s.after)}`).join(', ')}. ${steps.length} steps in total (${steps.filter(s=>s.type==='null').length} are NULL calls).`
+    : `<b>No node has only a right child</b>, so nothing changes. ${steps.length} step${steps.length === 1 ? '' : 's'}.`;
+  render();
+}
+
+function draw(){
+  const svg = $("svg"), W = $("fig").clientWidth, H = $("fig").clientHeight;
+  if (!W || !tree) return;
+  const s = steps[view[pos]];
+  if (!tree.root){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" font-size="16">Empty tree: Q1(NULL) returns at once.</text>`; return; }
+  const R = Math.max(13, Math.min(22, W / (tree.n * 2.6)));
+  const px = n => (n.x + .5) / tree.n * W, py = d => 34 + d * ((H - 70) / Math.max(1, tree.maxD));
+  let out = '';
+  tree.nodes.forEach(n => [n.l, n.r].forEach(c => { if (c) out += `<line x1="${px(n)}" y1="${py(n.d)}" x2="${px(c)}" y2="${py(c.d)}" stroke="currentColor" stroke-width="2"/>`; }));
+  if (s.type === 'null' && s.parent){
+    const p = s.parent, dx = Math.min(W / tree.n * .5, 46) * (s.side === 'left' ? -1 : 1);
+    const x = px(p) + dx, y = py(p.d) + Math.min(56, (H - 70) / Math.max(1, tree.maxD) * .8);
+    out += `<line x1="${px(p)}" y1="${py(p.d)}" x2="${x}" y2="${y-9}" stroke="#e4002b" stroke-width="2" stroke-dasharray="4 3"/>
+      <rect x="${x-24}" y="${y-10}" width="48" height="20" fill="var(--bg)" stroke="#e4002b" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#e4002b">NULL</text>`;
+  }
+  const curId = s.node ? s.node.id : null;
+  const onStack = new Set(s.stack.filter(f => f.id !== undefined).map(f => f.id));
+  tree.nodes.forEach(n => {
+    const st = s.state[n.id], x = px(n), y = py(n.d);
+    const fill = st === 'hit' ? '#e4002b' : st === 'seen' ? 'var(--grey)' : 'var(--bg)';
+    const stroke = st === 'hit' ? '#e4002b' : 'currentColor';
+    if (n.id === curId) out += `<circle cx="${x}" cy="${y}" r="${R+6}" fill="none" stroke="currentColor" stroke-width="3"/>`;
+    else if (onStack.has(n.id)) out += `<circle cx="${x}" cy="${y}" r="${R+5}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    out += `<circle class="nd" cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+      <text x="${x}" y="${y+5}" text-anchor="middle" font-size="${R > 16 ? 15 : 12}" font-weight="700" fill="${st === 'hit' ? '#fff' : 'currentColor'}">${esc(s.vals[n.id])}</text>`;
+    if (st === 'hit') out += `<text x="${x+R+4}" y="${y-R+2}" font-size="12" font-weight="800" fill="#e4002b">+5</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function render(){
+  const i = view[pos], s = steps[i];
+  const who = `Q1(${esc(s.stack[s.stack.length-1].name)})`;
+  if (s.type === 'check'){
+    const n = s.node, L = n.l ? `left = ${esc(s.vals[n.l.id])} (not NULL)` : 'left is NULL', Rt = n.r ? `right = ${esc(s.vals[n.r.id])} (not NULL)` : 'right is NULL';
+    $('kind').textContent = `Step ${i+1} · ${who} called, ptr != NULL`;
+    $('title').innerHTML = s.cond ? `<span class="bad">Only a right child → data += 5: ${esc(s.before)} becomes ${esc(s.after)}</span>` : `No change to ${esc(s.before)}`;
+    const why = s.cond ? 'both parts true' : (n.l ? 'first part fails: left is not NULL' : 'second part fails: right is NULL');
+    $('rule').innerHTML = `${L}, ${Rt} → ${why}. Next: call <code>Q1(ptr-&gt;left)</code>.`;
+  } else if (s.type === 'null'){
+    $('kind').textContent = `Step ${i+1} · Q1(NULL) called`;
+    $('title').textContent = s.parent ? `${s.side === 'left' ? 'Left' : 'Right'} child of ${s.vals[s.parent.id]}${s.vals[s.parent.id] !== s.parent.v ? ' (was ' + s.parent.v + ')' : ''} is NULL → return at once` : 'Tree is empty → return at once';
+    $('rule').innerHTML = 'Base case: <code>if (ptr != NULL)</code> is false, so the function does nothing. This is what stops the recursion.';
+  } else {
+    $('kind').textContent = `Step ${i+1} · ${who} finishes`;
+    $('title').textContent = `Both subtrees of ${s.vals[s.node.id]} are done → return`;
+    const parentFrame = s.stack[s.stack.length-2];
+    $('rule').innerHTML = parentFrame ? `Control goes back to Q1(${esc(parentFrame.name)}), which continues with its ${parentFrame.at === 'left' ? '<code>Q1(ptr-&gt;right)</code>' : 'return'}.` : 'This was the first call, Q1(p). The whole tree is finished.';
+  }
+  [...$('code').children].forEach((el,k) => { el.className = s.line.includes(k) ? (k === 6 ? 'hit' : 'on') : ''; });
+  const where = {check:'checking the if', left:'paused at Q1(ptr->left)', right:'paused at Q1(ptr->right)', done:'returning', ret:'returns immediately'};
+  $('stack').innerHTML = s.stack.slice().reverse().map((f,k) =>
+    `<div class="frame${k === 0 ? ' top1' : ''}"><b>Q1(${esc(f.name)})</b><small>${k === 0 ? 'running now: ' : ''}${where[f.at]}</small></div>`).join('') +
+    '<div class="empty">bottom: initial call Q1(p) from main</div>';
+  $('count').textContent = `${pos+1} / ${view.length}`;
+  $('back').disabled = $('first').disabled = pos === 0;
+  $('next').disabled = $('last').disabled = pos === view.length-1;
+  draw();
+}
+
+const go = p => { pos = Math.max(0, Math.min(view.length-1, p)); render(); };
+$('next').onclick = () => go(pos+1); $('back').onclick = () => go(pos-1);
+$('first').onclick = () => go(0); $('last').onclick = () => go(view.length-1);
+$('shownull').onchange = () => { rebuildView(); render(); };
+$('jumps').onclick = e => { const b = e.target.closest('button'); if (!b) return; const j = +b.dataset.j; let p = view.findIndex(i => i >= j); go(p < 0 ? view.length-1 : p); };
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') go(pos+1); if (e.key === 'ArrowLeft') go(pos-1); });
+function load(str){ try { setTree(str); $('err').textContent = ''; $('inp').value = str; } catch(m){ $('err').textContent = typeof m === 'string' ? m : 'Could not read that tree.'; } }
+$('load').onclick = () => load($('inp').value);
+$('inp').onkeydown = e => { if (e.key === 'Enter') load($('inp').value); };
+$('reset').onclick = () => load(EXAM);
+$('rand').onclick = () => {
+  const vals = [Math.floor(Math.random()*20)+1]; let open = 1;
+  while (open && vals.length < 22){ open--; for (let c = 0; c < 2; c++){ const keep = Math.random() < (vals.length < 6 ? .8 : .45); vals.push(keep ? Math.floor(Math.random()*20)+1 : null); if (keep) open++; } }
+  while (vals[vals.length-1] === null) vals.pop();
+  load(vals.map(v => v === null ? 'null' : v).join(','));
+};
+const ro = new ResizeObserver(draw); ro.observe($('fig'));
+load(EXAM);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Fall 2014 A5 – Base Conversion Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#cfcbc1; --line2:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --red:#c62828; --red-soft:#fde7e7; --pad:#9aa1a9;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --red:#ff6b6b; --red-soft:#3a1d1d; --pad:#6b7075; }
+  }
+  :root[data-theme=dark]{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#4a4f56; --line2:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --red:#ff6b6b; --red-soft:#3a1d1d; --pad:#6b7075; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;min-height:38px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.tab.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=text]{font-family:var(--mono);font-size:16px;width:120px;padding:5px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--card);color:var(--ink)}
+  select{font:inherit;font-size:14px;padding:5px;border-radius:7px;border:1px solid var(--line2);background:var(--card);color:var(--ink);min-height:38px}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .jump button{font-size:12.5px;padding:3px 8px;min-height:32px}
+  .explain{min-height:44px}
+  .explain b{font-family:var(--mono)}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .hint{font-size:12px;color:var(--mute);margin-top:4px}
+  .err{color:var(--red)} .ok{color:var(--good)}
+  .hidden{display:none}
+  .digits{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono)}
+  .col{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .dg{font-size:20px;font-weight:700;padding:0 8px;border-radius:6px;border:1px solid transparent}
+  .dg.on{background:var(--accent-soft);border-color:var(--accent)}
+  .bx{border:1px solid var(--line);border-radius:4px;padding:2px 7px;font-size:15px;min-width:52px;text-align:center;color:var(--red);min-height:27px;letter-spacing:1px}
+  .bx.on{background:var(--accent-soft);border-color:var(--accent)}
+  .pts{font-size:11px;font-weight:700;color:#fff;background:var(--red);border-radius:10px;padding:0 7px}
+  .w{font-size:10px;color:var(--mute);letter-spacing:4px}
+  .arrow{color:var(--mute);font-size:12px}
+  .ans{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--red);word-break:break-all}
+  .ans sub{font-size:12px}
+  .lines{font-family:var(--mono);font-size:16px;display:flex;flex-direction:column;gap:6px}
+  .ln{padding:4px 8px;border-radius:6px;opacity:.3;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+  .ln.done{opacity:.85}.ln.on{opacity:1;background:var(--accent-soft)}
+  .term{padding:0 3px;border-radius:4px}
+  .term.on{background:var(--red-soft);color:var(--red);outline:1.5px solid var(--red)}
+  .place{display:grid;grid-template-columns:auto repeat(var(--n),minmax(54px,1fr));gap:2px;font-family:var(--mono);font-size:14px;text-align:center;overflow-x:auto}
+  .place div{padding:4px;border:1px solid var(--line2)}
+  .place .h{color:var(--mute);font-size:12px;border:none;text-align:right;padding-right:8px}
+  .place .on{background:var(--accent-soft);border-color:var(--accent)}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+  .ref{font-family:var(--mono);font-size:12.5px;display:grid;grid-template-columns:repeat(3,auto);gap:2px 14px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fall 2014 · Part A Q5 — Base conversion</h1>
+  <div class="sub">(a) FAC<sub>16</sub> → binary = <b>1111 1010 1100<sub>2</sub></b> · (b) 1235<sub>8</sub> → decimal = <b>669</b></div>
+
+  <div class="card sticky">
+    <div class="row" id="tabs">
+      <button class="tab on" data-p="a">(a) Hex → Binary</button>
+      <button class="tab" data-p="b">(b) Octal → Decimal</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="step">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" id="inA">
+      <select id="dirA"><option value="16" selected>Hex → Binary</option><option value="8">Octal → Binary</option></select>
+      <input id="vA" type="text" value="FAC"> <button id="loadA" class="primary">Load</button> <button id="resetA">Exam</button>
+    </div>
+    <div class="row hidden" id="inB">
+      <input id="vB" type="text" value="1235"> in base <select id="baseB"></select> → decimal
+      <button id="loadB" class="primary">Load</button> <button id="resetB">Exam</button>
+    </div>
+    <div id="verify" class="hint"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card" id="viewA">
+    <div class="lbl" id="lblSrc"></div>
+    <div class="digits" id="srcRow"></div>
+    <div style="margin-top:12px">Answer: <span class="ans" id="ansA">?</span></div>
+  </div>
+
+  <div class="card hidden" id="viewB">
+    <div class="lbl">Place values (rightmost digit is position 0)</div>
+    <div class="place" id="place"></div>
+    <div class="lbl" style="margin-top:12px">What to write</div>
+    <div class="lines" id="lines"></div>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the points</summary>
+      <ul class="tips">
+        <li><b>(a)</b> Convert each hex digit straight to 4 bits: 2 pts for F, 2 pts for A, 1 pt for C. Always write all 4 bits (2 → <b>0010</b>, not 10). Going through base 10 also works: 2 pts to reach decimal, 3 to reach binary. Direct is faster.</li>
+        <li><b>(b)</b> 3 pts: the first line, digit × 8<sup>position</sup>, with positions counted from 0 on the right. 2 pts: the arithmetic.</li>
+      </ul>
+      <div class="ref">
+        <span>A = 10 = 1010</span><span>B = 11 = 1011</span><span>C = 12 = 1100</span>
+        <span>D = 13 = 1101</span><span>E = 14 = 1110</span><span>F = 15 = 1111</span>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+{
+const HEX = "0123456789ABCDEF";
+const $ = id => document.getElementById(id);
+const bin = (v, w) => v.toString(2).padStart(w, "0");
+let part = "a", evA = [], evB = [], cur = 0, A = null, B = null, jA = [], jB = [];
+const EXAM_PTS = [2, 2, 1];
+
+function buildA(str, base) {
+  const w = base === 16 ? 4 : 3, ws = w === 4 ? [8,4,2,1] : [4,2,1];
+  const ds = str.toUpperCase().split("").map(c => HEX.indexOf(c));
+  const grp = ds.map(d => bin(d, w));
+  const exam = str.toUpperCase() === "FAC" && base === 16;
+  A = { str: str.toUpperCase(), base, w, ws, ds, grp, exam, ans: grp.join("") };
+  const ev = []; jA = [];
+  ev.push({ s: "start", msg: `Convert <b>${A.str}<sub>${base}</sub></b> to binary. Since ${base} = 2<sup>${w}</sup>, each digit becomes exactly <b>${w} bits</b>. No base 10 needed.` });
+  jA.push(["start", 0]);
+  ds.forEach((d, i) => {
+    const b = grp[i], parts = ws.filter((x, k) => b[k] === "1");
+    ev.push({ s: "grp", i, msg: `Digit <b>${HEX[d]}</b>${d >= 10 ? ` = ${d}` : ""} = ${parts.length ? parts.join(" + ") : "0"} → <b>${b}</b>.` +
+      (b[0] === "0" ? ` Keep the leading zero${b.startsWith("00") ? "s" : ""}: it must be ${w} bits.` : "") +
+      (exam ? ` <span class="pts">${EXAM_PTS[i]} pt${EXAM_PTS[i] > 1 ? "s" : ""}</span>` : "") });
+    jA.push([`digit ${HEX[d]}`, ev.length - 1]);
+  });
+  ev.push({ s: "done", final: true, msg: `Put the groups side by side: <b>${grp.join(" ")}<sub>2</sub></b>. Check: ${A.str}<sub>${base}</sub> = ${parseInt(A.str, base)} and ${A.ans}<sub>2</sub> = ${parseInt(A.ans, 2)} ✓` });
+  jA.push(["answer", ev.length - 1]);
+  return ev;
+}
+
+function buildB(str, base) {
+  const ds = str.toUpperCase().split("").map(c => HEX.indexOf(c));
+  const n = ds.length;
+  const terms = ds.map((d, i) => ({ d, p: n - 1 - i, pw: base ** (n - 1 - i), v: d * base ** (n - 1 - i) }));
+  const total = terms.reduce((a, t) => a + t.v, 0);
+  B = { str: str.toUpperCase(), base, ds, terms, total, exam: str === "1235" && base === 8 };
+  const ev = []; jB = [];
+  ev.push({ k: -1, line: -1, msg: `Each digit is worth digit × ${base}<sup>position</sup>. Count positions from <b>0 on the right</b>.` });
+  jB.push(["start", 0]);
+  terms.forEach((t, i) => {
+    ev.push({ k: i, line: 0, msg: `Digit <b>${HEX[t.d]}</b> is in position ${t.p} → write <b>${t.d} × ${base}<sup>${t.p}</sup></b>` + (t.p === 0 ? ` (${base}<sup>0</sup> = 1, so just ${t.d}).` : ".") });
+    if (i === 0) jB.push(["line 1", ev.length - 1]);
+  });
+  ev.push({ k: -1, line: 0, msg: `Line 1 done: that's the definition breakdown${B.exam ? ' <span class="pts">3 pts</span>' : ""}.` });
+  terms.forEach((t, i) => {
+    ev.push({ k: i, line: 1, msg: `${t.d} × ${base}<sup>${t.p}</sup> = ${t.d} × ${t.pw} = <b>${t.v}</b>.` });
+    if (i === 0) jB.push(["arithmetic", ev.length - 1]);
+  });
+  ev.push({ k: -1, line: 2, final: true, msg: `Add them up: ${terms.map(t => t.v).join(" + ")} = <b>${total}</b>${B.exam ? ' <span class="pts">2 pts</span>' : ""}. Check: ${B.str}<sub>${base}</sub> = ${parseInt(B.str, base)}<sub>10</sub> ✓` });
+  jB.push(["answer", ev.length - 1]);
+  return ev;
+}
+
+function renderA(e) {
+  const step = evA.indexOf(e);
+  $("lblSrc").innerHTML = `Each base-${A.base} digit → ${A.w} bits <span style="text-transform:none;letter-spacing:0">(weights ${A.ws.join(" ")})</span>`;
+  $("srcRow").innerHTML = A.ds.map((d, i) => {
+    const on = e.s === "grp" && e.i === i;
+    const done = step >= evA.findIndex(x => x.s === "grp" && x.i === i);
+    return `<div class="col"><span class="dg${on ? " on" : ""}">${HEX[d]}</span><span class="arrow">↓</span>` +
+      `<span class="w">${A.ws.join("")}</span><span class="bx${on ? " on" : ""}">${done ? A.grp[i] : ""}</span>` +
+      (A.exam ? `<span class="pts">${EXAM_PTS[i]} pt${EXAM_PTS[i] > 1 ? "s" : ""}</span>` : "") + `</div>`;
+  }).join("");
+  $("ansA").innerHTML = e.s === "done" ? `${A.grp.join(" ")}<sub>2</sub>` : "?";
+}
+
+function renderB(e) {
+  const T = B.terms, n = T.length;
+  $("place").style.setProperty("--n", n);
+  let h = `<div class="h">digit</div>` + T.map((t, i) => `<div class="${e.k === i ? "on" : ""}"><b>${HEX[t.d]}</b></div>`).join("");
+  h += `<div class="h">position</div>` + T.map((t, i) => `<div class="${e.k === i ? "on" : ""}">${t.p}</div>`).join("");
+  h += `<div class="h">${B.base}<sup>pos</sup></div>` + T.map((t, i) => `<div class="${e.k === i ? "on" : ""}">${t.pw}</div>`).join("");
+  $("place").innerHTML = h;
+  const step = evB.indexOf(e);
+  const shown = (line, i) => { const f = evB.findIndex(x => x.line === line && x.k === i); return f >= 0 && step >= f; };
+  const lineState = L => e.line === L ? "on" : e.line > L ? "done" : "";
+  const l0 = T.map((t, i) => shown(0, i) ? `<span class="term${e.line === 0 && e.k === i ? " on" : ""}">${t.d} × ${B.base}<sup>${t.p}</sup></span>` : "").filter(Boolean).join(" + ");
+  const l1 = T.map((t, i) => shown(1, i) ? `<span class="term${e.line === 1 && e.k === i ? " on" : ""}">${t.v}</span>` : "").filter(Boolean).join(" + ");
+  $("lines").innerHTML =
+    `<div class="ln ${lineState(0)}">= ${l0 || "…"}${B.exam ? ' <span class="pts">3 pts</span>' : ""}</div>` +
+    `<div class="ln ${lineState(1)}">= ${l1 || "…"}</div>` +
+    `<div class="ln ${lineState(2)}">= ${e.line === 2 ? `<b class="ans">${B.total}</b>` : "…"}${B.exam ? ' <span class="pts">2 pts</span>' : ""}</div>`;
+}
+
+const events = () => part === "a" ? evA : evB;
+function render() {
+  const ev = events(), e = ev[cur];
+  $("counter").textContent = `step ${cur + 1} / ${ev.length}`;
+  $("slider").max = ev.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === ev.length - 1;
+  $("explain").innerHTML = e.msg;
+  $("explain").classList.toggle("final", !!e.final);
+  if (part === "a") renderA(e); else renderB(e);
+}
+function setVerify() {
+  if (part === "a") {
+    const native = parseInt(A.str, A.base).toString(2);
+    let m = (native === A.ans.replace(/^0+(?=.)/, "") ? `<span class="ok">✓ matches a direct conversion</span>` : `<span class="err">✗ direct says ${native}</span>`);
+    if (A.exam) m += ` · <span class="ok">✓ answer key: 1111 1010 1100</span>`;
+    $("verify").innerHTML = m;
+  } else {
+    let m = `<span class="ok">✓ matches a direct conversion (${parseInt(B.str, B.base)})</span>`;
+    if (B.exam) m += ` · <span class="ok">✓ answer key: 669</span>`;
+    $("verify").innerHTML = m;
+  }
+}
+function setPart(p) {
+  part = p; cur = 0;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  $("viewA").classList.toggle("hidden", p !== "a"); $("inA").classList.toggle("hidden", p !== "a");
+  $("viewB").classList.toggle("hidden", p !== "b"); $("inB").classList.toggle("hidden", p !== "b");
+  const J = p === "a" ? jA : jB;
+  $("jumps").innerHTML = J.map(([l, i]) => `<button data-i="${i}">${l}</button>`).join("");
+  setVerify(); render();
+}
+function loadA(s, base) {
+  s = s.trim();
+  const re = base === 16 ? /^[0-9a-fA-F]{1,8}$/ : /^[0-7]{1,10}$/;
+  if (!re.test(s)) { $("verify").innerHTML = `<span class="err">${base === 16 ? "Hex digits only (0–9, A–F), up to 8." : "Octal digits only (0–7), up to 10."}</span>`; return; }
+  evA = buildA(s, base);
+  $("tabs").querySelector('[data-p="a"]').textContent = base === 16 ? "(a) Hex → Binary" : "(a) Octal → Binary";
+  setPart("a");
+}
+function loadB(s, base) {
+  s = s.trim().toUpperCase();
+  const ok = s.length >= 1 && s.length <= 8 && s.split("").every(c => { const v = HEX.indexOf(c); return v >= 0 && v < base; });
+  if (!ok) { $("verify").innerHTML = `<span class="err">Use 1–8 digits that are valid in base ${base} (0–${HEX[base - 1]}).</span>`; return; }
+  evB = buildB(s, base);
+  $("tabs").querySelector('[data-p="b"]').innerHTML = `(b) Base ${base} → Decimal`;
+  setPart("b");
+}
+$("baseB").innerHTML = Array.from({ length: 15 }, (_, i) => i + 2).map(b => `<option${b === 8 ? " selected" : ""}>${b}</option>`).join("");
+$("jumps").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { cur = +b.dataset.i; render(); } };
+$("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => setPart(b.dataset.p));
+$("loadA").onclick = () => loadA($("vA").value, +$("dirA").value);
+$("resetA").onclick = () => { $("vA").value = "FAC"; $("dirA").value = "16"; loadA("FAC", 16); };
+$("loadB").onclick = () => loadB($("vB").value, +$("baseB").value);
+$("resetB").onclick = () => { $("vB").value = "1235"; $("baseB").value = "8"; loadB("1235", 8); };
+$("vA").addEventListener("keydown", ev => { if (ev.key === "Enter") $("loadA").click(); });
+$("vB").addEventListener("keydown", ev => { if (ev.key === "Enter") $("loadB").click(); });
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < events().length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "text") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+evA = buildA("FAC", 16); evB = buildB("1235", 8);
+setPart("a");
+}
+</script>
+</body>
+</html>

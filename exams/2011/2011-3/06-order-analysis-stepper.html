@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Analysis Stepper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="katex.min.css">
+<style>
+/* VOICE: calm study tool, exam-sheet precise
+   IDEA: the exam's code fragment, marked up in pen: loop bounds boxed, every * circled, the count written beside it
+   PICTURE: the annotated code block + the result written large in the answer box
+   COLOUR and TYPE: land #fbfbf2, sea panels, magenta marks what this step looks at, brown for traps; Overpass + Overpass Mono + KaTeX
+   LAYOUT: code | answer box side by side (stacked on phones), controls + rule, then the number check, then try your own */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eef1);--sea:light-dark(#bfe3ee,#143643);
+ --sea2:light-dark(#e3f3f8,#10293a);--brown:light-dark(#a8551b,#e09a5f);--mag:light-dark(#d6127e,#ff5aac);
+ --mute:light-dark(#5f7179,#8ea3ab);--line:light-dark(#13242e33,#e4eef133);--node:light-dark(#ffffff,#16303c);--ok:light-dark(#1d7a3a,#6fd48f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:70ch}
+.tabs{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.map{background:var(--sea);border-radius:14px;padding:14px;margin-top:8px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:820px){.map{grid-template-columns:minmax(0,1fr)}}
+.code{background:var(--node);border-radius:10px;padding:10px 0;font:14px/1.7 'Overpass Mono',monospace;overflow-x:auto}
+.cl{padding:0 14px;white-space:pre;display:grid;grid-template-columns:var(--cw) max-content;gap:14px;width:max-content;min-width:100%}
+.cl.on{background:color-mix(in srgb,var(--mag) 14%,transparent);box-shadow:inset 4px 0 var(--mag)}
+.cl .side{font:600 13px/1.9 Overpass,sans-serif;color:var(--mag)}
+.mk{border:2px solid var(--mag);border-radius:50%;padding:0 3px;margin:0 -1px;color:var(--mag);font-weight:600}
+.bx{outline:2px solid var(--mag);outline-offset:1px;border-radius:3px}
+.ans{background:var(--node);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.ans .lbl{font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pts{background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 10px;font-size:13px}
+.big{min-height:120px;display:grid;place-items:center;overflow-x:auto;font-size:clamp(16px,2.4vw,22px)}
+.big .chg{color:var(--mag)}
+.why{font-size:15px;color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+button.cur{border-color:var(--mag);box-shadow:inset 0 -3px var(--mag)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.count{font:600 14px 'Overpass Mono',monospace;color:var(--mute);margin-left:auto}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.jumps button{font-size:14px;min-height:40px;border-color:var(--line)}
+.explain{margin-top:14px;background:var(--sea2);border-left:4px solid var(--mag);border-radius:8px;padding:12px 16px;font-size:17px;max-width:920px}
+.trap{margin-top:8px;background:color-mix(in srgb,var(--brown) 14%,transparent);border-left:4px solid var(--brown);border-radius:8px;padding:10px 16px;font-size:15px;max-width:920px}
+.trap:empty{display:none}
+h2{font-size:19px;margin:26px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--node);border-radius:10px;overflow:hidden}
+td,th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;font-family:'Overpass Mono',monospace;white-space:nowrap}
+th{font-family:Overpass,sans-serif;font-size:14px;color:var(--mute);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--brown);font-weight:600}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px}
+label{font-size:14px;font-weight:600;display:grid;gap:4px}
+input,select{font:16px 'Overpass Mono',monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--ink);background:var(--node);color:var(--ink);width:100%}
+.out{margin-top:12px;background:var(--sea2);border-radius:10px;padding:12px 14px}
+.out .big{min-height:80px}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.err{color:var(--brown);font-weight:600}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Order analysis: read the loops</h1>
+  <p class="sub">Fall 2011, Part B Q1 (10 pts). (a) Nested independent loops: multiply the iteration counts. (b) Count multiplications: one Σ per loop, with its exact first and last values.</p>
+
+  <div class="tabs" id="tabs"><button data-p="a">Part (a) Big-O</button><button data-p="b">Part (b) Summation</button></div>
+  <div class="map">
+    <div class="code" id="code"></div>
+    <div class="ans">
+      <div class="lbl"><span id="phase"></span><span class="pts" id="pts"></span></div>
+      <div class="big" id="big"></div>
+      <div class="why" id="checkline"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="back">&larr; Back</button>
+    <button id="nextb" class="pri">Next &rarr;</button>
+    <button id="reset">Reset</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="trap" id="trap"></div>
+
+  <h2 id="numTitle">Check with real numbers</h2>
+  <div class="scroll"><table id="nums"></table></div>
+  <p class="note" id="numNote"></p>
+
+  <h2>Try your own two-loop fragment (part b style)</h2>
+  <div class="form">
+    <label>Outer: i starts at<input id="o0" value="19"></label>
+    <label>Outer condition<select id="oc"><option>&lt;</option><option>&lt;=</option></select></label>
+    <label>…than<input id="o1" value="n + 292"></label>
+    <label>* in outer body<input id="om" value="2" inputmode="numeric"></label>
+    <label>Inner: j starts at<input id="i0" value="i - 3"></label>
+    <label>Inner condition<select id="ic"><option>&lt;</option><option>&lt;=</option></select></label>
+    <label>…than<input id="i1" value="i + i + 19"></label>
+    <label>* in inner body<input id="im" value="3" inputmode="numeric"></label>
+    <label>Check at n =<input id="tn" value="10" inputmode="numeric"></label>
+  </div>
+  <div class="controls"><button id="build" class="pri">Build summation</button><button id="exam">Exam values</button></div>
+  <div class="out"><div class="big" id="yourSum"></div><div id="yourCheck"></div></div>
+  <p class="note">Bounds may use n, i, numbers, + − * and parentheses. Count each * in a body line yourself (conditions like i + i + 19 have none).</p>
+</div>
+
+<script src="katex.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tex=(s,el)=>{try{katex.render(s,el,{displayMode:true,trust:true,strict:false,throwOnError:false});}catch(e){el.textContent=s;}};
+const Hc=s=>`\\htmlClass{chg}{${s}}`;
+const fmt=x=>x.toLocaleString('en-US');
+
+/* ---------- code listings with markup slots ---------- */
+const CA=[
+ ['int i, j, k, someValue = 0;'],
+ ['for(i = 1; i < {14*n*n}; i++) {','o'],
+ ['    for(j = 1; j < {42*n*n*n*n*n}; j++) {','m'],
+ ['        for(k = 1; k < {n*n*n}; k++) {','i'],
+ ['            someValue = someValue + 7;','b'],
+ ['        }'],['    }'],['}']];
+const CB=[
+ ['weirdSum = 0;'],
+ ['for(i = {19}; i < {n + 292}; i++) {','o'],
+ ['    weirdSum = weirdSum [*] 5 - i [*] 2;','b1'],
+ ['    for(j = {i - 3}; j < {i + i + 19}; j++) {','i'],
+ ['        weirdSum = weirdSum [*] n - j [*] 3 + i [*] j;','b2'],
+ ['    }'],['}']];
+function codeHTML(L,s){
+  const cw=Math.max(...L.map(([t])=>t.replace(/[{}]|\[|\]/g,'').length))+6;$('code').style.setProperty('--cw',cw+'ch');
+  return L.map(([t,tag])=>{const on=s.hl.includes(tag);
+    let h=esc(t).replace(/\{([^}]*)\}/g,(_,x)=>on&&s.box?`<span class="bx">${x}</span>`:x).replace(/\[\*\]/g,on&&s.stars?'<span class="mk">*</span>':'*');
+    const side=on&&s.side&&s.side[tag]?`<span class="side">${esc(s.side[tag])}</span>`:'';
+    return `<div class="cl${on?' on':''}"><span>${h}</span>${side||'<span></span>'}</div>`;}).join('');
+}
+
+/* ---------- part (a) and (b) steps ---------- */
+const A=[
+ {ph:'Start',tex:'\\text{count the loops, inside out or outside in}',why:'Three nested loops. Do their bounds depend on each other? No: each one only uses n. So each loop runs a fixed number of times, and we can multiply.',hl:[]},
+ {ph:'Outer loop',tex:`${Hc('14n^2')}\\text{ iterations}`,why:'i goes from 1 while i < 14n², so it runs 14n² − 1 times, which is about 14n². Write it as "iterates 14n² times".',hl:['o'],box:1,side:{o:'≈ 14n²'}},
+ {ph:'Middle loop',tex:`14n^2\\cdot ${Hc('42n^5')}`,why:'j goes from 1 while j < 42·n·n·n·n·n = 42n⁵. It does not depend on i, so every outer iteration runs it 42n⁵ times.',hl:['m'],box:1,side:{m:'≈ 42n⁵'}},
+ {ph:'Inner loop',tex:`14n^2\\cdot 42n^5\\cdot ${Hc('n^3')}`,why:'k goes from 1 while k < n³: about n³ times, again independent of i and j.',hl:['i'],box:1,side:{i:'≈ n³'}},
+ {ph:'Loop body',tex:`14n^2\\cdot 42n^5\\cdot n^3\\cdot ${Hc('O(1)')}`,why:'someValue = someValue + 7 is one constant-time operation per innermost iteration.',hl:['b'],side:{b:'O(1)'}},
+ {ph:'Answer (a)',pts:'4 pts',tex:`= 588\\,n^{10} = ${Hc('O(n^{10})')}`,why:'Multiply: 2 + 5 + 3 = 10 for the exponent. Constants (588) drop out of Big-O. Write the three loop counts as your explanation, or you only get 1 point.',hl:['o','m','i'],box:1,side:{o:'14n²',m:'42n⁵',i:'n³'},trap:'The explanation is worth 3 of the 4 points: state how many times each loop runs and that the body is constant.'}
+];
+const B=[
+ {ph:'Start',tex:'\\text{multiplications only}',why:'We are counting the * operations, not iterations. First find every * that actually runs.',hl:[]},
+ {ph:'Find the *s',tex:`\\text{outer body: } ${Hc('2')},\\quad \\text{inner body: } ${Hc('3')}`,why:'weirdSum*5 and i*2 → 2 per outer iteration. weirdSum*n, j*3 and i*j → 3 per inner iteration.',hl:['b1','b2'],stars:1,side:{b1:'2 ×',b2:'3 ×'},trap:'The inner condition j < i + i + 19 is only additions, so it adds no multiplications. Count only real * symbols that run.'},
+ {ph:'Outer bounds',tex:`\\sum_{${Hc('i=19')}}^{${Hc('n+291')}}`,why:'i starts at 19. The condition is i < n + 292, so the last value that runs is n + 291. A Σ always uses the first and last values that actually run.',hl:['o'],box:1,side:{o:'19 … n+291'},trap:'Strict < means subtract 1: the top limit is n + 291, not n + 292.'},
+ {ph:'Outer body',tex:`\\sum_{i=19}^{n+291}\\left(${Hc('2')}+\\dots\\right)`,why:'Every outer iteration does its 2 multiplications once, before the inner loop. That is the "2 +" inside the outer sum.',hl:['b1'],stars:1,side:{b1:'2 each time'}},
+ {ph:'Inner bounds',tex:`\\sum_{i=19}^{n+291}\\left(2+\\sum_{${Hc('j=i-3')}}^{${Hc('2i+18')}}\\dots\\right)`,why:'j starts at i − 3. The condition j < i + i + 19 = 2i + 19, so the last j is 2i + 18. The inner limits depend on i, which is fine: the inner Σ goes inside the outer one.',hl:['i'],box:1,side:{i:'i−3 … 2i+18'}},
+ {ph:'Answer (b)',pts:'6 pts',tex:`\\sum_{i=19}^{n+291}\\left(2+\\sum_{j=i-3}^{2i+18}${Hc('3')}\\right)`,why:'Each inner iteration does 3 multiplications. Done: the question says do NOT solve it, so stop here.',hl:['o','b1','i','b2'],box:1,stars:1,side:{b2:'3 each time'}}
+];
+
+/* ---------- number checks ---------- */
+function aRows(){let r=`<tr><th>n</th><th>exact (14n²−1)(42n⁵−1)(n³−1)</th><th>588·n¹⁰</th><th>ratio</th></tr>`;
+  for(const n of [2,3,5,10,20]){const ex=(14*n*n-1)*(42*n**5-1)*(n**3-1),ap=588*n**10;r+=`<tr><td>${n}</td><td>${ex.toExponential(3)}</td><td>${ap.toExponential(3)}</td><td>${(ex/ap).toFixed(3)}</td></tr>`;}
+  return r;}
+function runB(n){let m=0;for(let i=19;i<n+292;i++){m+=2;for(let j=i-3;j<i+i+19;j++)m+=3;}return m;}
+function sumB(n){let t=0;for(let i=19;i<=n+291;i++){let s=0;for(let j=i-3;j<=2*i+18;j++)s+=3;t+=2+s;}return t;}
+function bRows(){let r=`<tr><th>n</th><th>run the code, count *</th><th>evaluate the Σ</th><th></th></tr>`;
+  for(const n of [0,1,5,10,50]){const a=runB(n),b=sumB(n);r+=`<tr><td>${n}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td class="${a===b?'ok':'bad'}">${a===b?'✓':'✗'}</td></tr>`;}
+  return r;}
+
+let part='a',i=0;
+function render(){
+  const S=part==='a'?A:B,s=S[i];
+  $('code').innerHTML=codeHTML(part==='a'?CA:CB,s);
+  $('phase').textContent=s.ph;$('pts').textContent=s.pts||'';$('pts').style.visibility=s.pts?'visible':'hidden';
+  tex(s.tex,$('big'));
+  $('explain').textContent=s.why;$('trap').textContent=s.trap||'';
+  $('count').textContent=`Step ${i+1} / ${S.length}`;
+  $('back').disabled=i===0;$('nextb').disabled=i===S.length-1;
+  const J=S.map((st,k)=>[st.ph,k]);
+  $('jumps').innerHTML=J.map(([l,k])=>`<button data-j="${k}" class="${k===i?'cur':''}">${esc(l)}</button>`).join('');
+  [...$('tabs').children].forEach(b=>b.classList.toggle('cur',b.dataset.p===part));
+  if(part==='a'){$('numTitle').textContent='Check (a) with real numbers';$('nums').innerHTML=aRows();$('checkline').textContent='The exact count divided by 588n¹⁰ heads to 1 as n grows, so the growth is n¹⁰.';$('numNote').textContent='The "−1"s from the strict < only matter for tiny n; Big-O ignores them.';}
+  else{$('numTitle').textContent='Check (b) with real numbers';$('nums').innerHTML=bRows();$('checkline').textContent=`At n = 10: running the code does ${fmt(runB(10))} multiplications; the summation gives ${fmt(sumB(10))}.`;$('numNote').textContent='Left column actually executes the loops and counts every *. Right column adds up the summation term by term. They agree for every n.';}
+}
+
+/* ---------- polynomial parser for "try your own" ---------- */
+function parsePoly(str){
+  const t=str.replace(/\s+/g,'').match(/\d+|[ni]|[-+*()]/g)||[];if(t.join('')!==str.replace(/\s+/g,''))throw Error(`Can't read "${str}"`);
+  let p=0;const add=(a,b,s=1)=>{const r={...a};for(const k in b)r[k]=(r[k]||0)+s*b[k];return r;};
+  const mul=(a,b)=>{const r={};for(const x in a)for(const y in b){const [a1,b1]=x.split(',').map(Number),[a2,b2]=y.split(',').map(Number),k=`${a1+a2},${b1+b2}`;r[k]=(r[k]||0)+a[x]*b[y];}return r;};
+  const atom=()=>{const x=t[p++];if(x===undefined)throw Error(`"${str}" ends too early`);
+    if(x==='(' ){const v=expr();if(t[p++]!==')')throw Error(`Missing ")" in "${str}"`);return v;}
+    if(x==='-')return mul({'0,0':-1},atom());
+    if(x==='n')return{'0,1':1};if(x==='i')return{'1,0':1};if(/\d/.test(x))return{'0,0':+x};throw Error(`Unexpected "${x}" in "${str}"`);};
+  const term=()=>{let v=atom();while(t[p]==='*'){p++;v=mul(v,atom());}return v;};
+  const expr=()=>{let v=term();while(t[p]==='+'||t[p]==='-'){const o=t[p++];v=add(v,term(),o==='+'?1:-1);}return v;};
+  const v=expr();if(p<t.length)throw Error(`Extra "${t[p]}" in "${str}"`);return v;
+}
+const evalP=(P,i,n)=>Object.entries(P).reduce((s,[k,c])=>{const [a,b]=k.split(',').map(Number);return s+c*i**a*n**b;},0);
+function texP(P){
+  const ks=Object.keys(P).filter(k=>P[k]!==0).sort((x,y)=>{const [a1,b1]=x.split(',').map(Number),[a2,b2]=y.split(',').map(Number);return (a2+b2)-(a1+b1)||b2-b1;});
+  if(!ks.length)return '0';
+  return ks.map((k,idx)=>{const c=P[k],[a,b]=k.split(',').map(Number);const v=(b?'n'+(b>1?`^{${b}}`:''):'')+(a?'i'+(a>1?`^{${a}}`:''):'');
+    const ac=Math.abs(c),cs=(v&&ac===1)?'':String(ac);const sign=c<0?'-':(idx?'+':'');return sign+cs+v;}).join('');
+}
+function build(){
+  const out=$('yourCheck');
+  try{
+    let O0=parsePoly($('o0').value),O1=parsePoly($('o1').value),I0=parsePoly($('i0').value),I1=parsePoly($('i1').value);
+    for(const P of [O0,O1])for(const k in P)if(k.split(',')[0]!=='0'&&P[k])throw Error('Outer bounds cannot use i.');
+    const om=+$('om').value||0,imv=+$('im').value||0,n=Math.round(+$('tn').value);
+    if(!Number.isFinite(n))throw Error('n must be a number.');
+    if($('oc').value==='<')O1={...O1,'0,0':(O1['0,0']||0)-1};
+    if($('ic').value==='<')I1={...I1,'0,0':(I1['0,0']||0)-1};
+    const inner=imv?`\\sum_{j=${texP(I0)}}^{${texP(I1)}}${imv}`:'';
+    const body=om&&inner?`\\left(${om}+${inner}\\right)`:om?`${om}`:inner||'0';
+    tex(`\\sum_{i=${texP(O0)}}^{${texP(O1)}}${body}`,$('yourSum'));
+    // run the loops directly from the original conditions
+    const lo0=evalP(parsePoly($('o0').value),0,n),hi0=evalP(parsePoly($('o1').value),0,n),strO=$('oc').value==='<',strI=$('ic').value==='<';
+    let run=0,steps=0;
+    for(let i=lo0;strO?i<hi0:i<=hi0;i++){run+=om;const a=evalP(parsePoly($('i0').value),i,n),b=evalP(parsePoly($('i1').value),i,n);for(let j=a;strI?j<b:j<=b;j++){run+=imv;if(++steps>3e7)throw Error('Too many iterations to check; try a smaller n.');}}
+    let sm=0;for(let i=evalP(O0,0,n);i<=evalP(O1,0,n);i++){sm+=om;const a=evalP(I0,i,n),b=evalP(I1,i,n);for(let j=a;j<=b;j++)sm+=imv;}
+    out.innerHTML=`At n = ${n}: running the loops gives <b>${fmt(run)}</b> multiplications, the summation gives <b>${fmt(sm)}</b> <span class="${run===sm?'ok':'bad'}">${run===sm?'✓ match':'✗'}</span>`;
+  }catch(e){out.innerHTML=`<span class="err">${esc(e.message)}</span>`;$('yourSum').textContent='';}
+}
+
+$('nextb').onclick=()=>{const S=part==='a'?A:B;if(i<S.length-1){i++;render();}};
+$('back').onclick=()=>{if(i>0){i--;render();}};
+$('reset').onclick=()=>{i=0;render();};
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){i=+b.dataset.j;render();}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){part=b.dataset.p;i=0;render();}};
+$('build').onclick=build;
+$('exam').onclick=()=>{$('o0').value='19';$('oc').value='<';$('o1').value='n + 292';$('om').value='2';$('i0').value='i - 3';$('ic').value='<';$('i1').value='i + i + 19';$('im').value='3';$('tn').value='10';build();};
+for(const id of ['o0','o1','om','i0','i1','im','tn'])$(id).onkeydown=e=>{if(e.key==='Enter')build();};
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')$('back').click();});
+render();build();
+}
+</script>
+</body>
+</html>

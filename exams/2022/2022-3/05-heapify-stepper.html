@@ -1,0 +1,398 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heapify Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#E9EEF2; --panel:#F8FAFB; --ink:#17202B; --muted:#5F6B79; --line:#C6D0DA;
+  --stack:#4B3FA8; --stack-soft:#E7E4FA;
+  --heap:#0B6F62; --heap-soft:#D8F0EA;
+  --pop:#C2561A; --pop-soft:#FBE6D6;
+  --hl:#FFE9A8; --bad:#9A2F2F; --na:#8A96A3;
+  --btn:#17202B; --btn-ink:#F8FAFB;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+    --stack:#AFA5FF; --stack-soft:#262246;
+    --heap:#55D3BE; --heap-soft:#123A34;
+    --pop:#F2A365; --pop-soft:#3A2617;
+    --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+    --btn:#E3E9EF; --btn-ink:#10161D;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#10161D; --panel:#18212B; --ink:#E3E9EF; --muted:#94A1AF; --line:#2E3B49;
+  --stack:#AFA5FF; --stack-soft:#262246;
+  --heap:#55D3BE; --heap-soft:#123A34;
+  --pop:#F2A365; --pop-soft:#3A2617;
+  --hl:#3D3616; --bad:#FF8A8A; --na:#6F7C8A;
+  --btn:#E3E9EF; --btn-ink:#10161D;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 4px;border-radius:4px;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header h1{font-size:1.35rem;margin:0 0 2px;font-weight:600}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.rubric{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chunk{flex:1 0 auto;min-width:100px;text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.chunk .pips{display:flex;gap:3px;margin-top:4px}
+.chunk .pip{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--heap)}
+.chunk.earned .pip{background:var(--heap)}
+.chunk[aria-current="step"]{border-color:var(--ink)}
+.chunk.cp{border-style:dashed;border-color:var(--stack)}
+.chunk:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--stack);outline-offset:2px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.count{margin-left:auto;font-size:.88rem;color:var(--muted)}
+.score{font-weight:600;color:var(--heap)}
+
+.grid{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"explain" "tree" "snaps"}
+@media (min-width:880px){
+  .grid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-areas:"explain tree" "snaps snaps";align-items:start}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel > h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.explain{grid-area:explain}.tree{grid-area:tree}.snaps{grid-area:snaps}
+.explain h2{font-size:1.05rem}
+.explain .what{margin:0 0 10px}
+.phase{display:inline-block;font-size:.8rem;font-weight:600;color:var(--stack);background:var(--stack-soft);border-radius:999px;padding:2px 10px;margin-bottom:8px}
+.cmp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font:600 1.1rem "JetBrains Mono",ui-monospace,monospace}
+.cmp .p{padding:2px 10px;border-radius:6px;border:2px solid var(--pop);background:var(--pop-soft);color:var(--pop)}
+.cmp .c{padding:2px 10px;border-radius:6px;border:1.5px solid var(--line)}
+.cmp .c.min{border-color:var(--heap);background:var(--heap-soft);color:var(--heap)}
+.cmp small{font:400 .8rem "IBM Plex Sans",system-ui,sans-serif;color:var(--muted)}
+.rule{border-left:4px solid var(--stack);background:var(--stack-soft);padding:7px 10px;border-radius:0 6px 6px 0;font-size:.93rem}
+.gain{display:inline-block;margin-top:10px;font-weight:600;color:var(--heap);font-size:.9rem}
+
+svg.t{display:block;width:100%;height:auto;max-height:340px}
+svg text{font-family:"JetBrains Mono",ui-monospace,monospace}
+.edge{stroke:var(--line);stroke-width:2}
+.edge.swap{stroke:var(--pop);stroke-width:3.5}
+.nd circle{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.nd text{fill:var(--ink);font-size:15px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.nd .ix{fill:var(--na);font-size:10px;font-weight:400}
+.nd.done circle{stroke:var(--heap)}
+.nd.par circle{stroke:var(--pop);stroke-width:3;fill:var(--pop-soft)}
+.nd.kid circle{stroke:var(--stack);stroke-dasharray:4 3}
+.nd.min circle{stroke:var(--heap);stroke-width:3;fill:var(--heap-soft);stroke-dasharray:none}
+.nd.swp circle{fill:var(--hl);stroke:var(--pop);stroke-width:3}
+.key{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+
+.arr{display:flex;gap:0;overflow-x:auto;margin-top:10px;padding-bottom:4px}
+.cell{display:flex;flex-direction:column;align-items:center;min-width:36px}
+.cell b{display:block;width:100%;text-align:center;border:1.5px solid var(--ink);border-left-width:0;padding:4px 0;font:600 .95rem "JetBrains Mono",ui-monospace,monospace}
+.cell:first-child b{border-left-width:1.5px}
+.cell small{color:var(--na);font-size:.72rem}
+.cell.par b{background:var(--pop-soft);color:var(--pop)}
+.cell.min b{background:var(--heap-soft);color:var(--heap)}
+.cell.swp b{background:var(--hl)}
+
+.snaprow{display:flex;gap:16px;flex-wrap:wrap}
+.snap{flex:1 1 260px;min-width:0}
+.snap h3{font-size:.88rem;margin:0 0 4px;font-weight:600}
+.snap.wait svg{opacity:.25}
+.snap .chk{font-size:.85rem;font-weight:600;color:var(--heap)}
+.snap .chk.no{color:var(--bad)}
+.snap svg .nd circle{stroke:var(--bad)}
+.snap svg .nd text{fill:var(--bad)}
+
+.own{margin-top:16px}
+.own .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.own label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:4px;flex:1 1 auto}
+.own label.k{flex:0 0 auto}
+.own input{font:14px "JetBrains Mono",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.own input.kk{width:6em}
+.own p.help{margin:0 0 8px;font-size:.88rem;color:var(--muted)}
+.err{color:var(--bad);font-weight:600;margin:8px 0 0;min-height:1.2em}
+.ok{color:var(--heap);font-weight:600;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Make Heap (heapify) into a min heap</h1>
+    <p>Foundation Exam, ALG question 2 (10 pts). Use Next/Back or the arrow keys. Tap a rubric block or a checkpoint to jump to it.</p>
+  </header>
+
+  <div class="bar">
+    <div class="rubric" id="rubric"></div>
+    <div class="controls">
+      <button class="btn ghost" id="startBtn">Start over</button>
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn" id="nextBtn">Next</button>
+      <span class="count"><span id="count"></span> · <span class="score" id="score"></span></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel explain" aria-live="polite">
+      <span class="phase" id="phase"></span>
+      <h2 id="title"></h2>
+      <div class="cmp" id="cmp"></div>
+      <p class="what" id="what"></p>
+      <div class="rule" id="rule"></div>
+      <div class="gain" id="gain"></div>
+    </section>
+
+    <section class="panel tree">
+      <h2>The heap</h2>
+      <div id="draw"></div>
+      <div class="arr" id="arr" aria-label="Array view"></div>
+      <p class="key">Orange: node percolating down. Dashed: its children. Green: smaller child. Yellow: just swapped. Small grey numbers are array indices.</p>
+    </section>
+
+    <section class="panel snaps">
+      <h2>Your answer sheet</h2>
+      <div class="snaprow" id="snaps"></div>
+    </section>
+  </div>
+
+  <section class="panel own">
+    <h2>Try your own values</h2>
+    <p class="help">Values in array order (index 1 first), 2–15 whole numbers. Checkpoint (a) snapshots the heap after that many swaps.</p>
+    <div class="row">
+      <label>Values<input id="input" spellcheck="false"></label>
+      <label class="k">Snapshot after<input class="kk" id="kInput" inputmode="numeric"></label>
+      <button class="btn" id="loadBtn">Load values</button>
+      <button class="btn ghost" id="resetBtn">Back to exam question</button>
+    </div>
+    <p class="err" id="msg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const SAMPLE = [16,3,9,4,1,10,6,8,2,14,5], SAMPLE_K = 3;
+const KEY_A = [16,1,6,2,3,10,9,8,4,14,5], KEY_B = [1,2,6,4,3,10,9,8,16,14,5];
+
+let vals = [], K = 3, steps = [], cur = 0, isSample = true, chunks = [], snapA = null, snapB = null;
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+
+function build(v, k){
+  const a = [null].concat(v), n = v.length, out = [];
+  let swaps = 0;
+  const swapList = [];
+  const push = o => out.push(Object.assign({par:null, kids:[], min:null, swp:[], done:[]}, o, {a:a.slice(), swaps}));
+  const doneSet = new Set();
+  const last = Math.floor(n/2);
+  push({phase:"Setup", title:"Start: the values as given",
+    what:"This is just the array drawn as a complete tree. Leaves (indices "+(last+1)+"–"+n+") are already tiny heaps, so we start at the last non-leaf, index n/2 = "+n+"/2 = "+last+", and work backward to the root.",
+    rule:"Heapify = percolate down at i = n/2, n/2−1, …, 1. Never start at the root."});
+  let cpA = null;
+  for(let i=last;i>=1;i--){
+    let j = i;
+    push({phase:"percolateDown("+i+")", title:"Percolate down at index "+i+" (value "+a[i]+")", par:j, done:[...doneSet],
+      what:"Everything below index "+i+" is already a valid heap. Now push "+a[i]+" down until it’s smaller than both of its children.",
+      rule:"Work from index n/2 down to 1, one node at a time.", heapStart:i});
+    while(true){
+      const l = 2*j, r = 2*j+1;
+      if(l > n){
+        push({phase:"percolateDown("+i+")", title:a[j]+" is now a leaf: stop", par:j, done:[...doneSet],
+          what:"Index "+j+" has no children, so "+a[j]+" can’t move further down.",
+          rule:"Percolation stops at a leaf or when the parent is smaller than both children."});
+        break;
+      }
+      const m = (r <= n && a[r] < a[l]) ? r : l;
+      const kids = r <= n ? [l,r] : [l];
+      const kidTxt = kids.map(x => a[x]).join(" and ");
+      if(a[m] < a[j]){
+        push({phase:"percolateDown("+i+")", title:"Compare "+a[j]+" with "+kidTxt+": swap with "+a[m], par:j, kids, min:m, done:[...doneSet],
+          cmp:{p:a[j], kids:kids.map(x => ({v:a[x], min:x===m}))},
+          what:"The smaller child is "+a[m]+(kids.length>1?" (pick the smaller of the two, not just any smaller one)":"")+". "+a[m]+" &lt; "+a[j]+", so they swap.",
+          rule:"Min heap: swap with the <strong>smaller</strong> child, otherwise the other child would end up below a bigger parent."});
+        const pv = a[j], cv = a[m];
+        [a[j],a[m]] = [a[m],a[j]]; swaps++;
+        swapList.push({id:"s"+swaps, label:"Swap "+pv+"↔"+cv, n:swaps});
+        push({phase:"percolateDown("+i+")", title:"Swap #"+swaps+": "+pv+" ↔ "+cv, swp:[j,m], done:[...doneSet], swapId:"s"+swaps,
+          what:cv+" moves up to index "+j+", "+pv+" moves down to index "+m+"."+(2*m<=n?" "+pv+" may still be bigger than its new children, so keep checking.":""),
+          rule:"After a swap, keep percolating the same value from its new spot."});
+        if(swaps === k){
+          cpA = out.length;
+          push({phase:"Checkpoint (a)", title:"(a) After the first "+k+" swaps: draw this heap", done:[...doneSet], cp:"a",
+            what:"This is the picture for part (a). "+(isSampleVals(v,k)?"The algorithm then checks 3 against its new children 14 and 5; 3 is smaller, so no more swaps here.":"Draw it exactly as shown, then continue."),
+            rule:"Count swaps, not percolate calls: a call with no swap (like index 5’s value 1 here) adds nothing."});
+        }
+        j = m;
+      } else {
+        push({phase:"percolateDown("+i+")", title:"Compare "+a[j]+" with "+kidTxt+": no swap", par:j, kids, min:m, done:[...doneSet],
+          cmp:{p:a[j], kids:kids.map(x => ({v:a[x], min:x===m}))},
+          what:a[j]+" is already smaller than "+(kids.length>1?"both children":"its child")+", so this percolation stops here.",
+          rule:"Stop as soon as the parent is ≤ its smaller child."});
+        break;
+      }
+    }
+    for(let x=i;x<=n;x++) if(isSubHeap(a,x,n)) doneSet.add(x);
+  }
+  push({phase:"Done", title:"(b) Final min heap: "+swaps+" swap"+(swaps===1?"":"s")+" total", done:[...Array(n).keys()].map(x=>x+1), cp:"b",
+    what:"Every parent is smaller than its children. This is the picture for part (b).",
+    rule:"Check: the root is the minimum, and every parent ≤ both children."});
+  return {out, swapList, swaps};
+}
+function isSubHeap(a,i,n){
+  const l=2*i,r=2*i+1;
+  if(l<=n && (a[l]<a[i] || !isSubHeap(a,l,n))) return false;
+  if(r<=n && (a[r]<a[i] || !isSubHeap(a,r,n))) return false;
+  return true;
+}
+function isSampleVals(v,k){ return v.join(",")===SAMPLE.join(",") && k===SAMPLE_K; }
+
+function treeSVG(a, s, small){
+  const n = a.length-1, depth = Math.floor(Math.log2(n))+1;
+  const W = 480, DY = small?56:64, PAD = small?22:26, R = small?15:18;
+  const H = PAD*2 + (depth-1)*DY;
+  const pos = i => { const d = Math.floor(Math.log2(i)), k = i - 2**d, slots = 2**d; return {x: (k+.5)*W/slots, y: PAD + d*DY}; };
+  let h = '<svg class="t" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Heap drawn as a tree">';
+  for(let i=2;i<=n;i++){
+    const p = pos(Math.floor(i/2)), c = pos(i);
+    const sw = s && s.swp.includes(i) && s.swp.includes(Math.floor(i/2));
+    h += '<line class="edge'+(sw?' swap':'')+'" x1="'+p.x+'" y1="'+p.y+'" x2="'+c.x+'" y2="'+c.y+'"/>';
+  }
+  for(let i=1;i<=n;i++){
+    const p = pos(i);
+    let cls = "";
+    if(s){
+      if(s.swp.includes(i)) cls = "swp";
+      else if(i===s.par) cls = "par";
+      else if(i===s.min) cls = "min";
+      else if(s.kids.includes(i)) cls = "kid";
+    }
+    h += '<g class="nd '+cls+'"><circle cx="'+p.x+'" cy="'+p.y+'" r="'+R+'"/><text x="'+p.x+'" y="'+p.y+'">'+esc(a[i])+'</text>'+
+      (small?'':'<text class="ix" x="'+(p.x+R+7)+'" y="'+(p.y-R+2)+'">'+i+'</text>')+'</g>';
+  }
+  return h+'</svg>';
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("phase").textContent = s.phase;
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("what").innerHTML = s.what;
+  document.getElementById("rule").innerHTML = "<strong>Rule:</strong> "+s.rule;
+  const cmp = document.getElementById("cmp");
+  if(s.cmp){
+    cmp.style.display = "flex";
+    cmp.innerHTML = '<span class="p">'+s.cmp.p+'</span><small>vs</small>'+s.cmp.kids.map(k => '<span class="c'+(k.min?' min':'')+'">'+k.v+'</span>').join("")+'<small>(smaller child in green)</small>';
+  } else cmp.style.display = "none";
+  document.getElementById("draw").innerHTML = treeSVG(s.a, s, false);
+  document.getElementById("arr").innerHTML = s.a.slice(1).map((v,ix) => {
+    const i = ix+1;
+    const cls = s.swp.includes(i) ? "swp" : i===s.par ? "par" : i===s.min ? "min" : "";
+    return '<div class="cell '+cls+'"><b>'+esc(v)+'</b><small>'+i+'</small></div>';
+  }).join("");
+
+  // answer sheet
+  const reachedA = snapA && cur >= snapA.idx, reachedB = cur === steps.length-1;
+  let sh = "";
+  if(snapA){
+    const ok = isSample ? snapA.a.slice(1).join(",")===KEY_A.join(",") : null;
+    sh += '<div class="snap'+(reachedA?'':' wait')+'"><h3>(a) After '+K+' swap'+(K===1?'':'s')+'</h3>'+treeSVG(snapA.a, null, true)+
+      (reachedA && ok!==null ? '<span class="chk'+(ok?'':' no')+'">'+(ok?'Matches the answer key.':'Doesn’t match the key.')+'</span>' : '')+'</div>';
+  }
+  const ok2 = isSample ? snapB.slice(1).join(",")===KEY_B.join(",") : null;
+  sh += '<div class="snap'+(reachedB?'':' wait')+'"><h3>(b) Final min heap</h3>'+treeSVG(snapB, null, true)+
+    (reachedB && ok2!==null ? '<span class="chk'+(ok2?'':' no')+'">'+(ok2?'Matches the answer key.':'Doesn’t match the key.')+'</span>' : '')+'</div>';
+  document.getElementById("snaps").innerHTML = sh;
+
+  // rubric
+  const r = document.getElementById("rubric");
+  let pts = 0, total = 0;
+  r.innerHTML = chunks.map(c => {
+    const earned = c.earned(s); total += c.pts; if(earned) pts += c.pts;
+    const here = c.isHere(s);
+    return '<button class="chunk'+(earned?' earned':'')+(c.cp?' cp':'')+'" data-id="'+c.id+'"'+(here?' aria-current="step"':'')+
+      ' aria-label="Jump to '+esc(c.label)+'">'+esc(c.label)+(c.pts?'<span class="pips">'+Array.from({length:c.pts},()=>'<span class="pip"></span>').join("")+'</span>':'')+'</button>';
+  }).join("");
+  r.querySelectorAll(".chunk").forEach(b => b.onclick = () => {
+    const c = chunks.find(x => x.id === b.dataset.id); cur = c.jump; render();
+  });
+  document.getElementById("score").textContent = pts+" / "+total+" pts";
+  const g = chunks.find(c => c.gainAt === cur);
+  document.getElementById("gain").textContent = g ? g.gainText : "";
+  document.getElementById("count").textContent = "Step "+(cur+1)+" of "+steps.length;
+  document.getElementById("backBtn").disabled = cur===0;
+  document.getElementById("startBtn").disabled = cur===0;
+  document.getElementById("nextBtn").disabled = cur===steps.length-1;
+}
+
+function load(v, k){
+  isSample = isSampleVals(v,k);
+  const b = build(v, k);
+  vals = v; K = k; steps = b.out; cur = 0;
+  const aIdx = steps.findIndex(x => x.cp==="a");
+  snapA = aIdx>=0 ? {idx:aIdx, a:steps[aIdx].a} : null;
+  snapB = steps[steps.length-1].a;
+  const finalIdx = steps.length-1;
+  chunks = [];
+  b.swapList.slice(0, Math.min(k, b.swapList.length)).forEach(sw => {
+    const idx = steps.findIndex(x => x.swapId===sw.id);
+    chunks.push({id:sw.id, label:sw.label, pts:2, jump:idx, gainAt:idx, gainText:"+2 pts (swap in picture a)",
+      earned:s => s.swaps >= sw.n, isHere:s => s.swapId===sw.id});
+  });
+  if(snapA) chunks.push({id:"cpa", label:"(a) picture", pts:0, cp:true, jump:aIdx, earned:()=>false, isHere:s => s.cp==="a"});
+  // values whose position changes after (a)
+  const moved = [];
+  if(snapA){ for(let i=1;i<snapB.length;i++) if(snapB[i]!==snapA.a[i]) moved.push(snapB[i]); }
+  else moved.push(...snapB.slice(1).filter((x,i)=>x!==v[i]));
+  moved.sort((x,y)=>x-y);
+  chunks.push({id:"cpb", label:"(b) place "+(moved.length?moved.join(", "):"—"), pts:moved.length, cp:true, jump:finalIdx, gainAt:finalIdx,
+    gainText: moved.length ? "+"+moved.length+" pts (1 per value placed: "+moved.join(", ")+")" : "", earned:s => s.cp==="b", isHere:s => s.cp==="b"});
+  if(b.swaps < k){
+    document.getElementById("msg").className = "err";
+    document.getElementById("msg").textContent = "Only "+b.swaps+" swap"+(b.swaps===1?"":"s")+" happen in total, so there’s no picture (a) after "+k+".";
+  }
+  render();
+}
+
+function loadFromInputs(){
+  const msg = document.getElementById("msg");
+  const raw = document.getElementById("input").value.trim().split(/[\s,]+/).filter(Boolean);
+  if(raw.length < 2 || raw.length > 15){ msg.className="err"; msg.textContent="Enter between 2 and 15 values."; return; }
+  if(!raw.every(t => /^-?\d{1,3}$/.test(t))){ msg.className="err"; msg.textContent="Use whole numbers up to 3 digits."; return; }
+  const kt = document.getElementById("kInput").value.trim();
+  if(!/^\d+$/.test(kt) || +kt < 1){ msg.className="err"; msg.textContent="“Snapshot after” must be a whole number of swaps, 1 or more."; return; }
+  msg.className="ok"; msg.textContent = isSampleVals(raw.map(Number), +kt) ? "" : "Loaded. Stepping through your values from the start.";
+  load(raw.map(Number), +kt);
+}
+
+document.getElementById("nextBtn").onclick = () => {if(cur<steps.length-1){cur++; render();}};
+document.getElementById("backBtn").onclick = () => {if(cur>0){cur--; render();}};
+document.getElementById("startBtn").onclick = () => {cur=0; render();};
+document.getElementById("loadBtn").onclick = loadFromInputs;
+document.querySelectorAll(".own input").forEach(x => x.addEventListener("keydown", e => { if(e.key==="Enter") loadFromInputs(); }));
+document.getElementById("resetBtn").onclick = () => {
+  document.getElementById("input").value = SAMPLE.join(" "); document.getElementById("kInput").value = SAMPLE_K;
+  document.getElementById("msg").textContent = ""; load(SAMPLE, SAMPLE_K);
+};
+document.addEventListener("keydown", e => {
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight") document.getElementById("nextBtn").click();
+  if(e.key==="ArrowLeft") document.getElementById("backBtn").click();
+});
+document.getElementById("input").value = SAMPLE.join(" ");
+document.getElementById("kInput").value = SAMPLE_K;
+load(SAMPLE, SAMPLE_K);
+</script>
+</body>
+</html>
+
+</body></html>

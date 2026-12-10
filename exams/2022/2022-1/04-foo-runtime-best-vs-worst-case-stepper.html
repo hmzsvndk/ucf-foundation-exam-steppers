@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>foo() Runtime — Best vs Worst Case Stepper</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#d9d9d4;--acc:#2f5bd3;--accbg:#e9effc;--hl:#fff1b8;--hlb:#d9a900;--bad:#c62828;--ok:#1f8a4c;--okbg:#e7f6ee;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1d1d20;--ink:#ececef;--mute:#9a9aa2;--line:#3a3a40;--acc:#7da2ff;--accbg:#1f2a44;--hl:#4a3d0a;--hlb:#d6a800;--bad:#ff6b6b;--ok:#4cc27f;--okbg:#173225}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;font-weight:600}
+code{font-family:var(--mono);font-size:.92em}
+.key{border-left:3px solid var(--acc);padding-left:10px;font-size:14px}
+.code{font:12.5px/1.7 var(--mono);overflow-x:auto}
+.ln{padding:0 6px;border-radius:5px;white-space:pre;min-width:max-content;border:1px solid transparent}
+.ln.on{background:var(--accbg);border-color:var(--acc)}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.count{color:var(--mute);font-size:13px;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{font-size:12.5px;padding:3px 9px}
+.btns button.cur{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.exp h2{font-size:16px;margin:0 0 4px}
+.exp p{margin:0}
+.arr{display:flex;flex-wrap:wrap;row-gap:4px;margin-top:4px}
+.cell{display:flex;flex-direction:column;align-items:center;margin-right:-1.5px}
+.cell .c{width:34px;height:32px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line);font:600 13px var(--mono);background:var(--card)}
+.cell .i{font:10.5px var(--mono);color:var(--mute);height:15px}
+.cell .p{font:700 11px var(--mono);color:var(--hlb);height:15px}
+.cell.cur .c{background:var(--hl);border-color:var(--hlb)}
+.cell.found .c{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.cell.visited .c{border-color:var(--acc)}
+.vars{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-family:var(--mono);font-size:13px;border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.chip span{color:var(--mute);margin-right:6px}
+.chip.hl{background:var(--hl);border-color:var(--hlb)}
+.jl{font:13px var(--mono);margin-top:10px;color:var(--mute)}
+.jl b{color:var(--ink)}
+.result{margin-top:10px;font-weight:600;padding:7px 10px;border-radius:7px;background:var(--okbg);color:var(--ok)}
+table{border-collapse:collapse;font:13px var(--mono);width:100%;max-width:420px}
+td,th{border-bottom:1px solid var(--line);padding:4px 8px;text-align:right}
+th{font:600 11px system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+td:first-child,th:first-child{text-align:left}
+tr.now td{background:var(--hl)}
+.ans p{margin:4px 0}
+.ans b.g{color:var(--ok)}
+.try input{font:13px var(--mono);width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);margin:3px 0 8px}
+.try label{font-size:13px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.row2{display:flex;gap:10px}.row2>div{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>foo() — best vs worst case</h1>
+  <div class="sub">FE Spring 2022 · Section C Q1 (ANL Algorithm Analysis, 5 pts) · checked against the answer key · ← / → keys work</div>
+
+  <div class="card ans">
+    <div class="label">What to write (5 pts)</div>
+    <p><b class="g">Best case O(1)</b> (1 pt): if <code>value == arr[0]</code>, the very first iteration hits <code>return cur</code> — a fixed number of simple statements. (1 pt)</p>
+    <p><b class="g">Worst case O(log n)</b> (1 pt): if it never returns early, the loop runs until jump hits 0. jump starts at n/2 and halves every pass: n/2 → n/4 → … → 1, so it runs about log₂n times, with O(1) work each time. (2 pts)</p>
+  </div>
+
+  <div class="card">
+    <div class="label">Scenario</div>
+    <div class="btns" id="scen"></div>
+  </div>
+
+  <div class="card">
+    <div class="bar">
+      <button id="back">◀ Back</button>
+      <span class="count" id="count"></span>
+      <button id="next" class="pri">Next ▶</button>
+    </div>
+    <div class="btns" id="jumps"></div>
+  </div>
+
+  <div class="card exp" id="exp"></div>
+
+  <div class="card">
+    <div class="label" id="arrLabel">arr</div>
+    <div class="arr" id="arr"></div>
+    <div class="vars" id="vars"></div>
+    <div class="jl" id="jl"></div>
+    <div id="result"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Code</div>
+    <div class="code" id="code"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Worst case: iterations vs n (doubling n adds just 1)</div>
+    <table id="growth"></table>
+  </div>
+
+  <div class="card try">
+    <div class="label">Try your own</div>
+    <div class="row2">
+      <div><label>n (2–32) — arr = 3, 6, 9, …</label><input id="inN" value="16"></div>
+      <div><label>value</label><input id="inV" value="100"></div>
+    </div>
+    <button id="load" class="pri">Load</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+const CODE = [
+  "int foo(int *arr, int n, int value) {",
+  "    int cur = 0, jump = n/2;",
+  "    while (jump > 0) {",
+  "        if (value > arr[cur])",
+  "            cur += jump;",
+  "        else if (value == arr[cur])",
+  "            return cur;",
+  "        jump = jump/2;",
+  "    }",
+  "    return cur;",
+  "}"
+];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mkArr = n => Array.from({length: n}, (_, i) => 3 * (i + 1));
+
+let n = 16, arr = mkArr(16), value = 3, steps = [], cur = 0, scenIdx = 0;
+const SCEN = [
+  {label: "Best case: value = arr[0]", n: 16, v: () => 3},
+  {label: "Worst case: value > everything", n: 16, v: a => a[a.length - 1] + 100},
+  {label: "Worst case, n = 32", n: 32, v: a => a[a.length - 1] + 100},
+  {label: "Found in the middle", n: 16, v: a => a[12]}
+];
+
+function build(){
+  const S = []; let c = 0, j = Math.floor(n / 2), it = 0; const jumps = [j];
+  const visited = new Set();
+  const snap = o => S.push(Object.assign({cur: c, jump: j, it, visited: [...visited], jumps: jumps.slice(), found: null, ret: null, tag: null}, o));
+  snap({line: 1, title: "Start", text: `<code>cur = 0</code>, <code>jump = n/2 = ${n}/2 = ${j}</code>. The loop runs while jump &gt; 0 — jump is the only thing that decides how long it runs (unless it returns early).`, tag: "Start"});
+  while (true){
+    if (!(j > 0)){
+      snap({line: 2, title: "jump = 0 → loop ends", text: `The loop ran <b>${it}</b> time${it === 1 ? "" : "s"}. log₂(${n}) ≈ ${Math.log2(n).toFixed(2)} — that's the worst case: <b>O(log n)</b>.`, tag: "end"});
+      snap({line: 9, title: `return ${c}`, text: `Never found an exact match, so it fell out of the loop. Total iterations: ${it}.`, ret: c});
+      break;
+    }
+    it++;
+    visited.add(c);
+    const a = arr[c];
+    if (value > a){
+      const old = c; c += j;
+      snap({line: 4, title: `Iteration ${it}: ${value} > arr[${old}] = ${a}`, text: `Go right: <code>cur += jump</code> → ${old} + ${j} = ${c}.`, tag: `it ${it}`});
+      if (c >= n){ snap({line: 4, title: "cur is past the array", text: `cur = ${c} ≥ n. (The exam assumes value fits the array; the analysis is the same either way — the loop count only depends on jump.)`}); break; }
+    } else if (value === a){
+      snap({line: 6, title: `Iteration ${it}: ${value} == arr[${c}] → return ${c}`, text: it === 1
+        ? `Found on the <b>very first</b> iteration. Only a few simple statements ran, no matter how big n is → <b>best case O(1)</b>.`
+        : `Found after ${it} iterations — returns early.`, found: c, ret: c, tag: `it ${it}`});
+      return S;
+    } else {
+      snap({line: 5, title: `Iteration ${it}: ${value} < arr[${c}] = ${a}`, text: `Neither branch moves cur — only jump changes.`, tag: `it ${it}`});
+    }
+    j = Math.floor(j / 2); jumps.push(j);
+    snap({line: 7, title: `jump = ${jumps[jumps.length - 2]}/2 = ${j}`, text: `jump halves every iteration. That halving is what makes the loop logarithmic.`});
+  }
+  return S;
+}
+
+function render(){
+  const s = steps[cur];
+  document.getElementById("count").textContent = `Step ${cur+1} / ${steps.length}`;
+  document.getElementById("back").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === steps.length - 1;
+  document.getElementById("exp").innerHTML = `<h2>${s.title}</h2><p>${s.text}</p>`;
+  document.getElementById("code").innerHTML = CODE.map((c, k) => `<div class="ln${k === s.line ? " on" : ""}">${esc(c)}</div>`).join("");
+  document.getElementById("arrLabel").textContent = `arr (n = ${n}), value = ${value}`;
+  document.getElementById("arr").innerHTML = arr.map((v, i) => {
+    let cls = s.found === i ? "found" : (i === s.cur && s.cur < n) ? "cur" : s.visited.includes(i) ? "visited" : "";
+    return `<div class="cell ${cls}"><div class="p">${i === s.cur ? "cur" : ""}</div><div class="c">${v}</div><div class="i">${i}</div></div>`;
+  }).join("");
+  document.getElementById("vars").innerHTML =
+    `<div class="chip"><span>cur</span>${s.cur}</div><div class="chip hl"><span>jump</span>${s.jump}</div><div class="chip"><span>iterations</span>${s.it}</div>`;
+  document.getElementById("jl").innerHTML = `jump values: ${s.jumps.map(x => `<b>${x}</b>`).join(" → ")}`;
+  document.getElementById("result").innerHTML = s.ret !== null ? `<div class="result">returns ${s.ret} after ${s.it} iteration${s.it === 1 ? "" : "s"}</div>` : "";
+  let tagIdx = 0;
+  steps.forEach((x, k) => { if (x.tag && k <= cur) tagIdx = k; });
+  document.querySelectorAll("#jumps button").forEach(b => b.classList.toggle("cur", +b.dataset.k === tagIdx));
+}
+
+function growth(){
+  let h = "<tr><th>n</th><th>jump values</th><th>loops</th><th>log₂ n</th></tr>";
+  for (const m of [2, 4, 8, 16, 32, 64, 1024, 1048576]){
+    const js = []; for (let j = Math.floor(m / 2); j > 0; j = Math.floor(j / 2)) js.push(j);
+    const show = js.length > 5 ? `${js.slice(0, 3).join(", ")}, …, 1` : js.join(", ");
+    h += `<tr class="${m === n ? "now" : ""}"><td>${m}</td><td>${show}</td><td>${js.length}</td><td>${Math.log2(m)}</td></tr>`;
+  }
+  document.getElementById("growth").innerHTML = h;
+}
+
+function load(){
+  steps = build(); cur = 0;
+  document.getElementById("jumps").innerHTML = steps.map((s, k) => s.tag ? `<button data-k="${k}">${esc(s.tag)}</button>` : "").join("");
+  document.querySelectorAll("#jumps button").forEach(b => b.onclick = () => { cur = +b.dataset.k; render(); });
+  document.querySelectorAll("#scen button").forEach((b, k) => b.classList.toggle("cur", k === scenIdx));
+  growth();
+  render();
+}
+
+document.getElementById("scen").innerHTML = SCEN.map(s => `<button>${esc(s.label)}</button>`).join("");
+document.querySelectorAll("#scen button").forEach((b, k) => b.onclick = () => {
+  scenIdx = k; n = SCEN[k].n; arr = mkArr(n); value = SCEN[k].v(arr);
+  document.getElementById("inN").value = n; document.getElementById("inV").value = value;
+  load();
+});
+document.getElementById("next").onclick = () => { if (cur < steps.length-1){ cur++; render(); } };
+document.getElementById("back").onclick = () => { if (cur > 0){ cur--; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") document.getElementById("next").click();
+  if (e.key === "ArrowLeft") document.getElementById("back").click();
+});
+document.getElementById("load").onclick = () => {
+  const err = document.getElementById("err");
+  const nn = parseInt(document.getElementById("inN").value, 10), vv = parseInt(document.getElementById("inV").value, 10);
+  if (!(nn >= 2 && nn <= 32)) return err.textContent = "n must be 2–32.";
+  if (isNaN(vv)) return err.textContent = "value must be a whole number.";
+  err.textContent = ""; scenIdx = -1;
+  n = nn; arr = mkArr(n); value = vv;
+  load(); window.scrollTo({top:0, behavior:"smooth"});
+};
+document.querySelectorAll("#scen button")[0].click();
+</script>
+</body>
+</html>

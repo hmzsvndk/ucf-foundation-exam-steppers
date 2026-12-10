@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>areIdentical Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study tool, exam-paper precise, no decoration
+   IDEA: a grader tracing the recursion on the answer sheet, pen in hand
+   PICTURE: the two trees side by side, the pair being compared ringed in both
+   COLOUR and TYPE: deep exam-blue band, paper white, green 1 / red 0 like a grader's pen; IBM Plex Sans + Mono
+   LAYOUT: trees + explanation + controls left, exam code + call stack right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#13151a);--card:light-dark(#fff,#1c1f26);--ink:light-dark(#1a1d24,#e8e8e3);
+--mut:light-dark(#5c6170,#a2a7b2);--line:light-dark(#d8d6cc,#333845);
+--blue:light-dark(#1f5fd6,#78a3ff);--wait:light-dark(#dbe6ff,#243659);
+--ok:light-dark(#1b7d45,#55c785);--okbg:light-dark(#d9f1e3,#163826);
+--bad:light-dark(#c5302a,#ff6c63);--badbg:light-dark(#fbdfdc,#4a1e1c);
+--hl:light-dark(#fff1a8,#4a4120);--band:#0e2a5e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+.band h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.08;text-wrap:balance}
+.band p{margin:6px 0 0;color:#c9d6f2;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.presets span{color:var(--mut);font-size:14px;margin-right:4px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.trees{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){.trees{grid-template-columns:minmax(0,1fr)}}
+.tree{text-align:center}.tree b{display:block;font-size:15px;margin-bottom:2px}
+.tree svg{width:100%;height:auto;display:block;margin:0 auto}
+.ed{stroke:var(--line);stroke-width:2}
+.nd circle{fill:var(--card);stroke:var(--ink);stroke-width:2}
+.nd text{font:600 15px "IBM Plex Mono",monospace;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.nl rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5;stroke-dasharray:3 2}
+.nl text{font:600 11px "IBM Plex Mono",monospace;fill:var(--mut);text-anchor:middle;dominant-baseline:central}
+.s-wait circle,.s-wait rect{fill:var(--wait);stroke:var(--blue)}
+.s-ok circle,.s-ok rect{fill:var(--okbg);stroke:var(--ok);stroke-dasharray:none}
+.s-bad circle,.s-bad rect{fill:var(--badbg);stroke:var(--bad);stroke-dasharray:none}
+.s-skip{opacity:.35}.s-skip circle{stroke-dasharray:4 3}
+.nd .ring,.nl .ring{fill:none;stroke:var(--blue);stroke-width:3.5;stroke-dasharray:none}
+.bdg circle{stroke:none}.bdg text{font:700 11px "IBM Plex Sans",sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
+.bdg.b1 circle{fill:var(--ok)}.bdg.b0 circle{fill:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px;border:2px solid}
+.why{margin-top:14px;min-height:150px}
+.msg{font-size:17px;margin:0}
+.rule{margin:8px 0 0;color:var(--mut);font-size:15px}.rule b{color:var(--ink)}
+.chip{display:inline-block;font:700 14px "IBM Plex Sans";padding:2px 10px;border-radius:99px;margin-left:6px;vertical-align:1px}
+.chip.r1{background:var(--okbg);color:var(--ok)}.chip.r0{background:var(--badbg);color:var(--bad)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl .cnt{font:600 15px "IBM Plex Mono",monospace;color:var(--mut);margin:0 6px;white-space:nowrap}
+.ctl input[type=range]{flex:1 1 140px;accent-color:var(--blue);min-height:44px}
+.jumps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jumps button{font-size:14px;padding:0 12px}
+.jumps small{font-weight:400;color:var(--mut);margin-left:4px}
+pre{overflow-x:auto;margin:0;font:13.5px/1.6 "IBM Plex Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 0}
+.ln{display:block;padding:0 12px;border-left:4px solid transparent}
+.ln.cm{color:var(--mut)}
+.ln.on{background:var(--hl);border-left-color:var(--blue)}
+.stack{list-style:none;margin:0;padding:0;font:14px/1.4 "IBM Plex Mono",monospace}
+.stack li{padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:var(--bg)}
+.stack li.top{border-color:var(--blue);border-width:2px}
+.stack li span{display:block;font:13px "IBM Plex Sans",sans-serif;color:var(--mut);margin-top:2px}
+.stack .empty{color:var(--mut);font:14px "IBM Plex Sans";border-style:dashed}
+.side{display:grid;gap:16px}
+.own{margin-top:16px}
+.own p{margin:0 0 10px;color:var(--mut);font-size:15px}
+.own .row{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+@media(max-width:600px){.own .row{grid-template-columns:minmax(0,1fr)}}
+.own label{font-size:14px;font-weight:600}
+.own input{display:block;width:100%;font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+.err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:1em}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+@media(prefers-reduced-motion:no-preference){.ring{transition:opacity .2s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Are the two trees identical?</h1>
+  <p>FE Summer 2011 · Part A, Q1 · Recursion (10 pts) — trace of the answer-key code, one step at a time</p>
+</header>
+<div class="wrap">
+  <div class="presets" id="presets"><span>Examples:</span></div>
+  <div class="main">
+    <div>
+      <section class="card">
+        <div class="trees">
+          <div class="tree"><b>Tree a</b><div id="ta"></div></div>
+          <div class="tree"><b>Tree b</b><div id="tb"></div></div>
+        </div>
+        <div class="legend">
+          <span><i style="border-color:var(--blue);border-width:3px"></i>current call</span>
+          <span><i style="background:var(--wait);border-color:var(--blue)"></i>values equal, waiting on children</span>
+          <span><i style="background:var(--okbg);border-color:var(--ok)"></i>returned 1</span>
+          <span><i style="background:var(--badbg);border-color:var(--bad)"></i>returned 0</span>
+          <span><i style="border-style:dashed;border-color:var(--mut)"></i>never compared</span>
+        </div>
+      </section>
+      <section class="card why" aria-live="polite">
+        <p class="msg" id="msg"></p>
+        <p class="rule" id="rule"></p>
+      </section>
+      <div class="ctl">
+        <button id="first" aria-label="First step">⏮</button>
+        <button id="back">◀ Back</button>
+        <button id="next" class="on">Next ▶</button>
+        <span class="cnt" id="cnt"></span>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+      </div>
+      <div class="jumps" id="jumps"></div>
+    </div>
+    <div class="side">
+      <section class="card"><h2>Answer key code (the line running now is highlighted)</h2><pre id="code"></pre></section>
+      <section class="card"><h2>Call stack (top = running now)</h2><ul class="stack" id="stack"></ul></section>
+    </div>
+  </div>
+  <section class="card own">
+    <h2>Try your own trees</h2>
+    <p>Type each tree in level order, left to right, using <b>_</b> for an empty spot. Example: <code>5,3,8,_,4</code> means 5 is the root, 3 and 8 its children, 3 has no left child and 4 as its right child. Leave a box blank for an empty tree.</p>
+    <form class="row" id="form">
+      <label>Tree a<input id="ia" autocomplete="off" spellcheck="false"></label>
+      <label>Tree b<input id="ib" autocomplete="off" spellcheck="false"></label>
+      <button type="submit" class="on">Trace it</button>
+    </form>
+    <p class="err" id="err"></p>
+    <p class="note">Keyboard: ← and → step through. Up to 15 nodes per tree, 5 levels deep.</p>
+  </section>
+</div>
+<script>
+{
+const CODE=[
+'int areIdentical(struct tree_node *a,',
+'                 struct tree_node *b) {',
+'  // 1. both empty -> return 1       (2 pts)',
+'  if (a==NULL && b==NULL)',
+'      return(1);',
+'  // 2. both non-empty -> compare    (6 pts)',
+'  else if (a!=NULL && b!=NULL) {',
+'      return(a->data == b->data &&',
+'             areIdentical(a->left, b->left) &&',
+'             areIdentical(a->right, b->right));',
+'  }',
+'  // 3. one NULL, other not -> 0    (2 pts)',
+'  else',
+'      return(0);',
+'}'];
+const PRESETS=[
+ {name:'Identical',a:'5,3,8,1,4,_,9',b:'5,3,8,1,4,_,9'},
+ {name:'Value differs',a:'5,3,8,1,4',b:'5,3,8,1,6'},
+ {name:'Shape differs',a:'5,3,8,1',b:'5,3,8,_,1'},
+ {name:'Both empty',a:'',b:''},
+ {name:'One empty',a:'7',b:''}];
+const JUMPS=[['case1','Case 1: both NULL'],['case2','Case 2: compare'],['case3','Case 3: one NULL'],['final','Final answer']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+let steps=[],cur=0,A=null,B=null,LA=null,LB=null;
+
+function parse(str){
+  const t=str.split(/[\s,]+/).filter(Boolean);
+  const isNul=x=>/^(_|null|n|x|#|-)$/i.test(x);
+  for(const x of t) if(!isNul(x)&&!/^-?\d{1,4}$/.test(x)) throw `"${x}" isn't a number or _`;
+  if(!t.length||isNul(t[0])) return null;
+  let count=0;
+  const mk=v=>{count++;return {v:parseInt(v,10),l:null,r:null}};
+  const root=mk(t[0]),q=[root];let i=1;
+  while(q.length&&i<t.length){
+    const n=q.shift();
+    if(i<t.length){if(!isNul(t[i])){n.l=mk(t[i]);q.push(n.l)}i++}
+    if(i<t.length){if(!isNul(t[i])){n.r=mk(t[i]);q.push(n.r)}i++}
+  }
+  if(count>15) throw 'Keep it to 15 nodes or fewer';
+  const depth=n=>n?1+Math.max(depth(n.l),depth(n.r)):0;
+  if(depth(root)>5) throw 'Keep it to 5 levels or fewer';
+  return root;
+}
+const where=p=>p==='R'?'the root':'root→'+p.slice(1).split('').map(c=>c==='L'?'left':'right').join('→');
+
+function build(a0,b0){
+  const out=[],st={},stack=[];
+  const lbl=n=>n?String(n.v):'NULL';
+  const snap=o=>out.push(Object.assign(o,{st:Object.assign({},st),stack:stack.map(f=>Object.assign({},f))}));
+  function rec(a,b,p){
+    const f={a:lbl(a),b:lbl(b),p,note:'just called'};stack.push(f);
+    snap({lines:[0,1],cur:p,msg:`Call <b>areIdentical(${f.a}, ${f.b})</b> at ${where(p)}.`,rule:'Each call compares the same position in both trees.'});
+    if(!a&&!b){
+      st[p]='ok';f.note='returns 1';
+      snap({lines:[3,4],cur:p,tag:'case1',ret:1,msg:'a and b are both NULL → <b>Case 1</b>.',rule:'<b>Rule:</b> two empty trees are identical. This base case is what stops the recursion.'});
+      stack.pop();return 1;
+    }
+    if(a&&b){
+      f.note='both non-empty';
+      snap({lines:[6],cur:p,tag:'case2',msg:'Neither a nor b is NULL → <b>Case 2</b>: compare them.',rule:'<b>Rule:</b> both nodes exist, so reading a->data and b->data is safe now.'});
+      if(a.v!==b.v){
+        st[p]='bad';st[p+'L']='skip';st[p+'R']='skip';f.note='returns 0';
+        snap({lines:[7],cur:p,ret:0,msg:`a->data == b->data → ${a.v} == ${b.v} is <b>false</b>.`,rule:'<b>Rule:</b> &amp;&amp; short-circuits. The first part is false, so C never makes the two recursive calls below it.'});
+        stack.pop();return 0;
+      }
+      st[p]='wait';f.note='values equal → calling left';
+      snap({lines:[7,8],cur:p,msg:`${a.v} == ${b.v} is <b>true</b>, so &amp;&amp; moves on to the left subtrees.`,rule:'<b>Rule:</b> same value here is not enough; the left and right subtrees must match too.'});
+      const l=rec(a.l,b.l,p+'L');
+      if(!l){
+        st[p]='bad';st[p+'R']='skip';f.note='returns 0';
+        snap({lines:[8],cur:p,ret:0,msg:`Back at ${where(p)}: the left call returned <b>0</b>.`,rule:'<b>Rule:</b> &amp;&amp; short-circuits. The right subtrees are never compared.'});
+        stack.pop();return 0;
+      }
+      f.note='left returned 1 → calling right';
+      snap({lines:[8,9],cur:p,msg:`Back at ${where(p)}: the left subtrees match (returned 1). Now compare the right subtrees.`,rule:'<b>Rule:</b> all three parts of the &amp;&amp; must be true.'});
+      const r=rec(a.r,b.r,p+'R');
+      st[p]=r?'ok':'bad';f.note='returns '+r;
+      snap({lines:[9],cur:p,ret:r,msg:r?`Back at ${where(p)}: value, left and right all match.`:`Back at ${where(p)}: the right call returned <b>0</b>.`,rule:r?'<b>Rule:</b> 1 &amp;&amp; 1 &amp;&amp; 1 = 1, so this subtree is identical.':'<b>Rule:</b> one false part makes the whole &amp;&amp; false.'});
+      stack.pop();return r;
+    }
+    st[p]='bad';f.note='returns 0';
+    snap({lines:[12,13],cur:p,tag:'case3',ret:0,msg:`${a?'b':'a'} is NULL but ${a?'a':'b'} is not → <b>Case 3</b>.`,rule:'<b>Rule:</b> one tree has a node where the other has nothing, so the shapes differ.'});
+    stack.pop();return 0;
+  }
+  const res=rec(a0,b0,'R');
+  snap({lines:[],cur:null,tag:'final',ret:res,msg:`Final answer: areIdentical returns <b>${res}</b>. The trees are ${res?'':'<b>not</b> '}structurally identical.`,rule:res?'Every position matched: same values, same shape.':'One mismatch anywhere is enough, and the recursion stops as soon as it finds it.'});
+  return out;
+}
+
+function lay(root){
+  const items=[];let x=0,D=0;
+  (function go(n,p,d){
+    D=Math.max(D,d);
+    if(!n){items.push({p,nul:true,x:x++,d});return}
+    go(n.l,p+'L',d+1);items.push({p,v:n.v,x:x++,d});go(n.r,p+'R',d+1);
+  })(root,'R',0);
+  return {items,W:x,D};
+}
+function stOf(s,p){
+  for(let k=1;k<p.length;k++) if(s.st[p.slice(0,k)]==='skip') return 'skip';
+  return s.st[p]||'';
+}
+function draw(L,s){
+  const sw=27,lh=62,pad=26,W=L.W*sw+32,H=L.D*lh+pad*2;
+  const pos={};for(const it of L.items) pos[it.p]={x:it.x*sw+sw/2+16,y:pad+it.d*lh};
+  let e='',n='';
+  for(const it of L.items){
+    const c=pos[it.p];
+    if(!it.nul) for(const k of ['L','R']){const q=pos[it.p+k];if(q) e+=`<line class="ed" x1="${c.x}" y1="${c.y}" x2="${q.x}" y2="${q.y}"/>`}
+    const st=stOf(s,it.p),isCur=s.cur===it.p;
+    let g=it.nul?`<g class="nl s-${st}" transform="translate(${c.x},${c.y})"><rect x="-18" y="-10" width="36" height="20" rx="5"/><text>NULL</text>`
+                :`<g class="nd s-${st}" transform="translate(${c.x},${c.y})"><circle r="17"/><text>${Number(it.v)}</text>`;
+    if(isCur) g+=it.nul?'<rect class="ring" x="-23" y="-15" width="46" height="30" rx="8"/>':'<circle class="ring" r="23"/>';
+    if(st==='ok'||st==='bad') g+=`<g class="bdg b${st==='ok'?1:0}" transform="translate(${it.nul?18:16},${it.nul?-12:-16})"><circle r="8"/><text>${st==='ok'?1:0}</text></g>`;
+    n+=g+'</g>';
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W*1.5)}px" role="img" aria-label="tree">${e}${n}</svg>`;
+}
+function render(){
+  const s=steps[cur];
+  $('ta').innerHTML=draw(LA,s);$('tb').innerHTML=draw(LB,s);
+  $('msg').innerHTML=s.msg+(s.ret!==undefined?`<span class="chip r${s.ret}">${s.tag==='final'?'answer':'returns'} ${s.ret}</span>`:'');
+  $('rule').innerHTML=s.rule;
+  $('code').innerHTML=CODE.map((l,i)=>`<span class="ln${l.trim().startsWith('//')?' cm':''}${s.lines.includes(i)?' on':''}">${esc(l)||' '}</span>`).join('');
+  const fr=s.stack.slice().reverse();
+  $('stack').innerHTML=fr.length?fr.map((f,i)=>`<li class="${i===0?'top':''}">areIdentical(${esc(f.a)}, ${esc(f.b)})<span>${esc(where(f.p))} · ${esc(f.note)}</span></li>`).join(''):'<li class="empty">Empty: every call has returned.</li>';
+  $('cnt').textContent=`Step ${cur+1} / ${steps.length}`;
+  $('scrub').value=cur;
+  $('back').disabled=$('first').disabled=cur===0;$('next').disabled=cur===steps.length-1;
+}
+function jumps(){
+  $('jumps').innerHTML=JUMPS.map(([t,l])=>{const c=steps.filter(s=>s.tag===t).length;return `<button data-t="${t}" ${c?'':'disabled'}>${l}${t==='final'?'':`<small>${c}×</small>`}</button>`}).join('');
+}
+function load(a,b,presetIdx){
+  try{A=parse(a);B=parse(b)}catch(m){$('err').textContent=m;return}
+  $('err').textContent='';$('ia').value=a;$('ib').value=b;
+  LA=lay(A);LB=lay(B);steps=build(A,B);cur=0;
+  $('scrub').max=steps.length-1;
+  document.querySelectorAll('#presets button').forEach((x,i)=>x.classList.toggle('on',i===presetIdx));
+  jumps();render();
+}
+$('presets').insertAdjacentHTML('beforeend',PRESETS.map((p,i)=>`<button data-i="${i}">${esc(p.name)}</button>`).join(''));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const p=PRESETS[+b.dataset.i];load(p.a,p.b,+b.dataset.i)}});
+$('next').onclick=()=>{if(cur<steps.length-1){cur++;render()}};
+$('back').onclick=()=>{if(cur>0){cur--;render()}};
+$('first').onclick=()=>{cur=0;render()};
+$('scrub').oninput=e=>{cur=+e.target.value;render()};
+$('jumps').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const t=b.dataset.t;let i=steps.findIndex((s,k)=>k>cur&&s.tag===t);
+  if(i<0) i=steps.findIndex(s=>s.tag===t);
+  if(i>=0){cur=i;render()}
+});
+$('form').addEventListener('submit',e=>{e.preventDefault();load($('ia').value.trim(),$('ib').value.trim(),-1)});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}
+});
+load(PRESETS[1].a,PRESETS[1].b,1);
+}
+</script>
+</body>
+</html>

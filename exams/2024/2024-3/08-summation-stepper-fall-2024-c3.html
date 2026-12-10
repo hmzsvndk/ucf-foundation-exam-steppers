@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summation stepper (Fall 2024 C3)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4ef; --panel:#ffffff; --ink:#1e2621; --muted:#5b665f; --line:#cfd6cc;
+  --code:#f7f8f5; --ptr:#1f5fbf; --ptr-bg:#e3ecfa; --ok:#1b7a52; --ok-bg:#e1f3e9;
+  --trap:#b42318; --trap-bg:#fde8e6; --hl:#fff1b8; --sq:#8a4fbf;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+    --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+    --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --sq:#c39af0; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141916; --panel:#1c2320; --ink:#e4ebe5; --muted:#9aa79e; --line:#33403a;
+  --code:#18201c; --ptr:#8db2f2; --ptr-bg:#1d2a40; --ok:#5ccf98; --ok-bg:#163327;
+  --trap:#ff8a7a; --trap-bg:#3a1d1a; --hl:#4a4020; --sq:#c39af0; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);}
+.wrap{max-width:660px;margin:0 auto;padding:14px 14px 40px;}
+h1{font-size:1.25rem;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 8px;}
+h2{font-size:.95rem;margin:0 0 8px;font-weight:600;}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);}
+button{font:inherit;cursor:pointer;}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ptr);outline-offset:2px;}
+.nav{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);}
+.nav.next{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.nav:disabled{opacity:.4;cursor:default;}
+.count{margin-left:auto;font-size:.85rem;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+.row .lbl{font-size:.82rem;color:var(--muted);margin-right:2px;}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.82rem;}
+.chip[aria-pressed="true"]{background:var(--ptr-bg);border-color:var(--ptr);color:var(--ptr);}
+.chip.trap[aria-pressed="true"]{background:var(--trap-bg);border-color:var(--trap);color:var(--trap);}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;}
+.step-title{font-weight:600;margin:0 0 4px;font-size:.95rem;}
+.what{margin:0;}
+.rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--ok-bg);border-radius:0 6px 6px 0;font-size:.92rem;}
+.rule.bad{border-color:var(--trap);background:var(--trap-bg);}
+.math{font-family:"IBM Plex Serif",Georgia,serif;font-size:1.05rem;}
+.work{background:var(--code);border-radius:8px;padding:6px 0;overflow-x:auto;}
+.ml{display:flex;align-items:center;gap:4px;padding:4px 12px;border-left:3px solid transparent;white-space:nowrap;min-height:44px;}
+.ml.on{background:var(--hl);border-left-color:var(--ink);}
+.ml.final{font-weight:600;}
+.sig{display:inline-flex;flex-direction:column;align-items:center;line-height:1;margin:0 2px;vertical-align:middle;}
+.sig .s{font-size:1.5rem;line-height:1;}
+.sig .b{font-size:.62rem;font-family:"IBM Plex Mono",monospace;}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;}
+.fr .nu{border-bottom:1px solid var(--ink);padding:0 3px;font-size:.92rem;}
+.fr .de{font-size:.92rem;}
+i.v{font-style:italic;}
+.p1{color:var(--ptr);} .p0{color:var(--ok);} .p2{color:var(--sq);}
+.chart{overflow-x:auto;}
+.chart svg{display:block;max-width:100%;height:auto;}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted);margin-top:4px;}
+.sw{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin-right:4px;}
+.nrow{display:flex;align-items:center;gap:8px;font-size:.88rem;margin-bottom:6px;}
+.nrow input{width:140px;}
+.check{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.88rem;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+.check.ok{background:var(--ok-bg);}
+.check.bad{background:var(--trap-bg);}
+ul.rub{list-style:none;margin:0;padding:0;font-size:.88rem;}
+ul.rub li{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--muted);}
+ul.rub li:last-child{border-bottom:none;}
+ul.rub li.got{color:var(--ink);}
+ul.rub li.lost{color:var(--trap);}
+ul.rub li .pts{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace;}
+ul.rub li .mk{width:1em;flex:none;}
+.total{margin-top:6px;font-weight:600;font-size:.9rem;}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;font-size:.85rem;}
+.form label{display:grid;gap:3px;}
+input[type=number]{font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:100%;}
+.preview{margin-top:8px;font-size:.9rem;}
+.load{margin-top:10px;padding:7px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);}
+.err{color:var(--trap);font-size:.85rem;margin-top:6px;}
+.hint{font-size:.82rem;color:var(--muted);margin:0 0 8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Summation: closed form step by step</h1>
+  <p class="sub">Fall 2024, Section C Q3 (5 pts). Use ← / → keys or the buttons.</p>
+
+  <div class="bar">
+    <button class="nav" id="back">Back</button>
+    <button class="nav next" id="next">Next</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="row" id="modes">
+    <span class="lbl">Version:</span>
+    <button class="chip" data-mode="ok">Correct</button>
+    <button class="chip trap" data-mode="nvar">Trap: n instead of 3n</button>
+    <button class="chip trap" data-mode="const">Trap: Σ5 = 5</button>
+  </div>
+  <div class="row" id="jumps"><span class="lbl">Jump to:</span></div>
+
+  <div class="panel">
+    <p class="step-title" id="title"></p>
+    <p class="what" id="what"></p>
+    <div class="rule" id="rule"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Your work</h2>
+    <div class="work math" id="work"></div>
+    <div id="check"></div>
+  </div>
+
+  <div class="panel">
+    <h2>What the sum adds up</h2>
+    <div class="nrow"><label for="nSlide">n = <b id="nVal">2</b></label><input type="range" id="nSlide" min="1" max="4" value="2"></div>
+    <div class="chart" id="chart"></div>
+    <div class="legend" id="legend"></div>
+    <div class="check" id="numcheck"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Points so far</h2>
+    <ul class="rub" id="rub"></ul>
+    <div class="total" id="total"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Try your own summation</h2>
+    <p class="hint">Sum from i = L to kn + m of (c·i² + a·i + b). Whole numbers only.</p>
+    <div class="form">
+      <label>c (i²) <input type="number" id="ic" value="0"></label>
+      <label>a (i) <input type="number" id="ia" value="2"></label>
+      <label>b (const) <input type="number" id="ib" value="5"></label>
+      <label>L (lower) <input type="number" id="iL" value="1" min="0"></label>
+      <label>k (upper kn+m) <input type="number" id="ik" value="3" min="1"></label>
+      <label>m <input type="number" id="im" value="0"></label>
+    </div>
+    <div class="preview math" id="preview"></div>
+    <button class="load" id="loadBtn">Solve it</button>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RUBRIC = [
+    {k:"split", t:"split the sum", p:1},
+    {k:"si",    t:"apply the sum of i (here Σ2i)", p:2},
+    {k:"sc",    t:"apply the sum of a constant (here Σ5)", p:1},
+    {k:"simp",  t:"simplify to standard form", p:1}
+  ];
+  let P = {c:0, a:2, b:5, L:1, k:3, m:0}, mode = "ok", steps = [], cur = 0, nShow = 2;
+  const $ = id => document.getElementById(id);
+  const isExam = () => P.c === 0 && P.a === 2 && P.b === 5 && P.L === 1 && P.k === 3 && P.m === 0;
+
+  // rationals
+  const g = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+  const Q = (n, d = 1) => { if (d < 0) { n = -n; d = -d; } const k = g(n, d); return [n/k, d/k]; };
+  const qa = (x, y) => Q(x[0]*y[1] + y[0]*x[1], x[1]*y[1]), qm = (x, y) => Q(x[0]*y[0], x[1]*y[1]);
+  // polynomials in n: arrays of rationals
+  const padd = (p, r) => { const o = []; for (let i = 0; i < Math.max(p.length, r.length); i++) o.push(qa(p[i] || [0,1], r[i] || [0,1])); return o; };
+  const pmul = (p, r) => { const o = []; p.forEach((x, i) => r.forEach((y, j) => { o[i+j] = qa(o[i+j] || [0,1], qm(x, y)); })); return o; };
+  const psc = (p, s) => p.map(x => qm(x, s));
+  const pc = v => [Q(v)];
+  function pstr(p){
+    const parts = [];
+    for (let d = p.length - 1; d >= 0; d--) {
+      const [nu, de] = p[d] || [0,1]; if (!nu) continue;
+      const neg = nu < 0, an = Math.abs(nu);
+      let coef = de === 1 ? (an === 1 && d > 0 ? "" : String(an)) : `(${an}/${de})`;
+      const v = d === 0 ? "" : d === 1 ? "<i class=v>n</i>" : `<i class=v>n</i><sup>${d}</sup>`;
+      parts.push({neg, s: coef + v});
+    }
+    if (!parts.length) return "0";
+    return parts.map((t, i) => i === 0 ? (t.neg ? "−" : "") + t.s : (t.neg ? " − " : " + ") + t.s).join("");
+  }
+  const peval = (p, n) => p.reduce((acc, x, d) => acc + x[0]/x[1]*Math.pow(n, d), 0);
+
+  const lin = (k, m) => { const kk = k === 1 ? "" : k; const mm = m ? (m > 0 ? `+${m}` : `−${-m}`) : ""; return `${kk}<i class=v>n</i>${mm}`; };
+  const sig = (lo, hi, body) => `<span class="sig"><span class="b">${hi}</span><span class="s">Σ</span><span class="b">i=${lo}</span></span>${body}`;
+  const fr = (a, b) => `<span class="fr"><span class="nu">${a}</span><span class="de">${b}</span></span>`;
+  const coefS = v => v === 1 ? "" : v === -1 ? "−" : String(v);
+
+  function build(){
+    const {c, a, b, L} = P;
+    const k = mode === "nvar" ? 1 : P.k, m = mode === "nvar" ? 0 : P.m;
+    const Ureal = lin(P.k, P.m), U = lin(k, m);
+    const Up = [Q(m), Q(k)], U1 = [Q(m+1), Q(k)], U21 = [Q(2*m+1), Q(2*k)];
+    const S1 = psc(pmul(Up, U1), Q(1,2)), S2 = psc(pmul(pmul(Up, U1), U21), Q(1,6));
+    const l1 = L - 1, s1L = l1*(l1+1)/2, s2L = l1*(l1+1)*(2*l1+1)/6;
+    const cnt = mode === "const" ? pc(1) : padd([Q(P.m), Q(P.k)], pc(1 - L));
+    const piece2 = padd(psc(S2, Q(c)), pc(-c*s2L)), piece1 = padd(psc(S1, Q(a)), pc(-a*s1L)), piece0 = psc(cnt, Q(b));
+    const total = padd(padd(piece2, piece1), piece0);
+    const body = [c ? `${coefS(c)}<i class=v>i</i><sup>2</sup>` : "", a ? `${coefS(a)}<i class=v>i</i>` : "", b ? String(b) : ""].filter(Boolean).join(" + ").replace(/\+ −/g, "− ") || "0";
+    const out = [], lines = [];
+    const earned = new Set();
+    const push = o => out.push({...o, lines:lines.slice(), earned:[...earned]});
+    const lead = `${sig(L, Ureal, `(${body})`)}`;
+    const termsAll = [];
+    if (c) termsAll.push({tag:"p2", html: sig(L, Ureal, `${coefS(c)}<i class=v>i</i><sup>2</sup>`)});
+    if (a) termsAll.push({tag:"p1", html: sig(L, Ureal, `${coefS(a)}<i class=v>i</i>`)});
+    if (b) termsAll.push({tag:"p0", html: sig(L, Ureal, String(b))});
+
+    lines.push(lead);
+    push({title:"The sum", what:`Add (${body.replace(/<[^>]+>/g, "")}) for every i from ${L} up to ${Ureal.replace(/<[^>]+>/g, "")}. The upper limit is ${Ureal.replace(/<[^>]+>/g, "")}, not n.`,
+      rule:"Plan: split it, use a formula on each piece, then multiply out and combine like terms."});
+
+    lines[0] = `${lead} = ${termsAll.map(t => `<span class="${t.tag}">${t.html}</span>`).join(" + ")}`;
+    earned.add("split");
+    push({title:"Split the sum", what:"A sum of a sum is the sum of each part, all with the same limits.", rule:"1 pt. Keep the limits on every piece."});
+
+    // apply formulas
+    const parts = [];
+    const S1txt = (coef) => {
+      let t = `${coef === 1 ? "" : coef}${fr(`(${U})(${lin(k, m+1)})`, "2")}`;
+      if (L > 1) t += ` − ${coef === 1 ? "" : coef}${fr(`(${l1})(${L})`, "2")}`;
+      return t;
+    };
+    const S2txt = (coef) => {
+      let t = `${coef === 1 ? "" : coef}${fr(`(${U})(${lin(k, m+1)})(${lin(2*k, 2*m+1)})`, "6")}`;
+      if (L > 1) t += ` − ${coef === 1 ? "" : coef}${fr(`(${l1})(${L})(${2*l1+1})`, "6")}`;
+      return t;
+    };
+    const cntTxt = mode === "const" ? "" : (L === 1 ? `(${Ureal})` : `(${Ureal} − ${L} + 1)`);
+    const rest = (upto) => termsAll.slice(upto).map(t => `<span class="${t.tag}">${t.html}</span>`);
+    let done = [];
+    if (c) {
+      done.push(`<span class="p2">${S2txt(c)}</span>`);
+      lines.push(`= ${done.concat(rest(1)).join(" + ")}`);
+      push({title:"Apply the sum of i²", what:`Σ i² from 1 to N is N(N+1)(2N+1)/6. Here N = ${U.replace(/<[^>]+>/g, "")}.`,
+        rule:"Pull the constant out, then use the formula with N = the upper limit." + (L > 1 ? ` The sum starts at ${L}, so subtract the terms from 1 to ${l1}.` : "")});
+    }
+    if (a) {
+      done.push(`<span class="p1">${S1txt(a)}</span>`);
+      const restT = rest(done.length);
+      const line = `= ${done.concat(restT).join(" + ")}`;
+      if (c) lines[lines.length - 1] = line; else lines.push(line);
+      earned.add("si");
+      push({title:`Apply the sum of i`, what:`Σ i from 1 to N is N(N+1)/2. Plug in N = ${U.replace(/<[^>]+>/g, "")} for every N.` + (mode === "nvar" ? " Here N was replaced by n, but the upper limit is 3n." : ""),
+        rule: mode === "nvar" ? "The n in the formula is just a variable. Replace it with the actual upper limit, 3n." : `2 pts. Pull the ${a} out front, then use the formula with N = the upper limit.` + (L > 1 ? ` The sum starts at ${L}, so subtract the terms from 1 to ${l1}.` : ""),
+        bad: mode === "nvar"});
+    }
+    if (b) {
+      done.push(`<span class="p0">${b}${cntTxt}</span>`);
+      const line = `= ${done.join(" + ")}`;
+      if (c || a) lines[lines.length - 1] = line; else lines.push(line);
+      earned.add("sc");
+      push({title:"Apply the sum of a constant", what: mode === "const" ? `Here Σ${b} was written as just ${b}. But ${b} is added once for every i.` : `Adding ${b} once for each i gives ${b} × (number of terms). There are ${L === 1 ? Ureal.replace(/<[^>]+>/g, "") : `${Ureal.replace(/<[^>]+>/g, "")} − ${L} + 1`} terms.`,
+        rule: mode === "const" ? "Σ of a constant = constant × (upper − lower + 1). Never just the constant." : "1 pt. Number of terms = upper − lower + 1.", bad: mode === "const"});
+    }
+
+    // simplify
+    const pieces = [c ? piece2 : null, a ? piece1 : null, b ? piece0 : null].filter(Boolean);
+    if (isExam() && mode === "ok") lines.push(`= 3<i class=v>n</i>(3<i class=v>n</i>+1) + 15<i class=v>n</i>`);
+    lines.push(`= ${pieces.map(p => pstr(p)).join(" + ").replace(/\+ −/g, "− ")}`);
+    push({title:"Multiply out each piece", what:"Expand each piece on its own before combining.", rule: isExam() && mode === "ok" ? "The 2 cancels the /2: 2 · (3n)(3n+1)/2 = 3n(3n+1) = 9n² + 3n." : "Cancel the denominators first if you can."});
+    lines.push(`= ${pstr(total)}`);
+    lines.final = true;
+    earned.add("simp");
+    // checks
+    const brute = n => { let s = 0; for (let i = L; i <= P.k*n + P.m; i++) s += c*i*i + a*i + b; return s; };
+    const ok = [1,2,3].every(n => Math.abs(brute(n) - peval(total, n)) < 1e-9);
+    const keyOk = isExam() ? pstr(total) === pstr([Q(0), Q(18), Q(9)]) : null;
+    push({title:"Combine like terms", what:`Standard polynomial form, highest power first, not factored.`,
+      rule: ok ? "1 pt. Check with n = 1: plug into both the sum and your answer." : "Your answer and the real sum disagree. Check the n = 1 test below.",
+      bad: !ok, final:true, ok, keyOk, total});
+    out.total = total; out.brute = brute; out.pieces = {piece2, piece1, piece0};
+    return out;
+  }
+
+  function render(){
+    const st = steps[cur];
+    $("count").textContent = `Step ${cur+1} of ${steps.length}`;
+    $("back").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    $("title").textContent = st.title;
+    $("what").textContent = st.what;
+    const r = $("rule"); r.textContent = st.rule; r.className = "rule" + (st.bad ? " bad" : "");
+    $("work").innerHTML = st.lines.map((l, j) => `<div class="ml${j === st.lines.length - 1 ? " on" : ""}${st.final && j === st.lines.length - 1 ? " final" : ""}">${l}</div>`).join("");
+    const c = $("check");
+    if (st.final) {
+      const good = st.ok && (st.keyOk === null || st.keyOk);
+      c.className = "check " + (good ? "ok" : "bad");
+      c.textContent = st.keyOk === null ? (st.ok ? "✓ Matches the real sum for n = 1, 2, 3." : "✗ Doesn’t match the real sum.") : (st.keyOk ? "✓ Matches the answer key: 9n² + 18n." : "✗ The answer key is 9n² + 18n.");
+    } else { c.className = ""; c.textContent = ""; }
+    renderChart();
+
+    if (!isExam()) { $("rub").innerHTML = ""; $("total").textContent = "The point breakdown applies to the exam’s summation."; return; }
+    const got = new Set(st.earned);
+    let sum = 0;
+    const lostK = mode === "nvar" ? ["si"] : mode === "const" ? ["sc"] : [];
+    $("rub").innerHTML = RUBRIC.map(rr => { const has = got.has(rr.k), lost = has && (lostK.includes(rr.k) || (rr.k === "simp" && mode !== "ok")); if (has && !lost) sum += rr.p;
+      return `<li class="${has ? "got" : ""}${lost ? " lost" : ""}"><span class="mk">${has ? (lost ? "✗" : "✓") : ""}</span><span>${rr.t}</span><span class="pts">${has ? (lost ? 0 : rr.p) : "–"}/${rr.p}</span></li>`; }).join("");
+    $("total").textContent = `${sum} / 5 so far`;
+  }
+
+  function renderChart(){
+    const {c, a, b, L, k, m} = P, n = nShow, U = k*n + m;
+    $("nVal").textContent = n;
+    const terms = []; for (let i = L; i <= U; i++) terms.push({i, sq:c*i*i, li:a*i, co:b});
+    const brute = terms.reduce((s, t) => s + t.sq + t.li + t.co, 0);
+    const formula = peval(steps.total, n);
+    const nc = $("numcheck");
+    nc.className = "check " + (Math.abs(brute - formula) < 1e-9 ? "ok" : "bad");
+    nc.textContent = `n = ${n}: adding the ${terms.length} terms gives ${brute}. Your closed form gives ${+formula.toFixed(4)}. ${Math.abs(brute - formula) < 1e-9 ? "✓ Same." : "✗ Different."}`;
+    const allPos = terms.every(t => t.sq >= 0 && t.li >= 0 && t.co >= 0);
+    if (!terms.length || !allPos || terms.length > 40) { $("chart").innerHTML = `<div class="hint">${terms.length ? "Terms: " + terms.map(t => t.sq + t.li + t.co).join(" + ") : "No terms for this n."}</div>`; $("legend").innerHTML = ""; return; }
+    const maxV = Math.max(...terms.map(t => t.sq + t.li + t.co), 1);
+    const bw = 26, W = terms.length*bw + 20, H = 170, sc = 130 / maxV;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="Each term as a bar">`;
+    terms.forEach((t, j) => {
+      const x = 10 + j*bw; let y = 140;
+      [[t.co, "--ok"], [t.li, "--ptr"], [t.sq, "--sq"]].forEach(([v, col]) => { if (!v) return; const h = v*sc; y -= h; s += `<rect x="${x+2}" y="${y}" width="${bw-4}" height="${h}" style="fill:var(${col});opacity:.8"/>`; });
+      s += `<text x="${x+bw/2}" y="${y-3}" text-anchor="middle" style="fill:var(--ink);font:10px 'IBM Plex Mono',monospace">${t.sq+t.li+t.co}</text>`;
+      s += `<text x="${x+bw/2}" y="156" text-anchor="middle" style="fill:var(--muted);font:10px 'IBM Plex Mono',monospace">${t.i}</text>`;
+    });
+    s += `<line x1="8" y1="140" x2="${W-8}" y2="140" style="stroke:var(--line)"/></svg>`;
+    $("chart").innerHTML = s;
+    const lg = [];
+    if (c) lg.push(`<span><span class="sw" style="background:var(--sq)"></span>${c}i² part</span>`);
+    if (a) lg.push(`<span><span class="sw" style="background:var(--ptr)"></span>${a}i part: a triangle, ${a} × N(N+1)/2</span>`);
+    if (b) lg.push(`<span><span class="sw" style="background:var(--ok)"></span>${b} part: a rectangle, ${b} × number of terms</span>`);
+    lg.push(`<span>i along the bottom</span>`);
+    $("legend").innerHTML = lg.join("");
+  }
+
+  function buildJumps(){
+    const wrap = $("jumps");
+    wrap.querySelectorAll("button").forEach(b => b.remove());
+    const add = (label, idx) => { if (idx < 0) return; const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.addEventListener("click", () => { cur = idx; render(); }); wrap.appendChild(b); };
+    const first = k => steps.findIndex(s => s.earned.includes(k));
+    add("Split", first("split")); add("Sum of i", first("si")); add("Sum of constant", first("sc")); add("Answer", steps.length - 1);
+  }
+
+  function rebuild(keep){
+    steps = build();
+    cur = keep ? Math.min(cur, steps.length - 1) : 0;
+    document.querySelectorAll("#modes .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"));
+    $("modes").style.display = isExam() ? "" : "none";
+    buildJumps(); render();
+  }
+
+  function readForm(){
+    const v = id => Number($(id).value);
+    return {c:v("ic"), a:v("ia"), b:v("ib"), L:v("iL"), k:v("ik"), m:v("im")};
+  }
+  function preview(){
+    const p = readForm();
+    if (Object.values(p).some(x => !Number.isInteger(x))) { $("preview").textContent = ""; return; }
+    const body = [p.c ? `${coefS(p.c)}<i class=v>i</i><sup>2</sup>` : "", p.a ? `${coefS(p.a)}<i class=v>i</i>` : "", p.b ? String(p.b) : ""].filter(Boolean).join(" + ").replace(/\+ −/g, "− ") || "0";
+    $("preview").innerHTML = sig(p.L, lin(Math.max(1, p.k), p.m), `(${body})`);
+  }
+  ["ic","ia","ib","iL","ik","im"].forEach(id => $(id).addEventListener("input", preview));
+
+  $("back").addEventListener("click", () => { if (cur > 0) { cur--; render(); } });
+  $("next").addEventListener("click", () => { if (cur < steps.length - 1) { cur++; render(); } });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight" && cur < steps.length - 1) { cur++; render(); }
+    if (e.key === "ArrowLeft" && cur > 0) { cur--; render(); }
+  });
+  $("nSlide").addEventListener("input", e => { nShow = Number(e.target.value); renderChart(); });
+  document.querySelectorAll("#modes .chip").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; rebuild(true); }));
+  $("loadBtn").addEventListener("click", () => {
+    const p = readForm(), err = $("err"); err.textContent = "";
+    if (Object.values(p).some(x => !Number.isInteger(x))) { err.textContent = "Use whole numbers in every box."; return; }
+    if (Object.values(p).some(x => Math.abs(x) > 50)) { err.textContent = "Keep every number between −50 and 50."; return; }
+    if (p.L < 0) { err.textContent = "Start the sum at 0 or higher."; return; }
+    if (p.k < 1) { err.textContent = "k must be at least 1."; return; }
+    if (!p.a && !p.b && !p.c) { err.textContent = "Give the term at least one nonzero coefficient."; return; }
+    if (p.k + p.m < p.L) { err.textContent = "With n = 1 the upper limit is below the lower limit. Raise k or m."; return; }
+    P = p; mode = "ok"; rebuild(false); window.scrollTo({top:0, behavior:"smooth"});
+  });
+  preview();
+  rebuild(false);
+})();
+</script>
+</body>
+</html>

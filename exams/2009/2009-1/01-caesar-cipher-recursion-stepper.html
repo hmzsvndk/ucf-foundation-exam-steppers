@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caesar Cipher Recursion Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and exact
+   IDEA a Caesar cipher disk beside the exam's answer boxes
+   PICTURE the char array as boxes + a live cipher wheel, call stack beside the code
+   COLOUR white / near-black, Roman red for the current step, gold for wrap-around
+   TYPE Archivo 800 titles, Inter text, JetBrains Mono for code and cells
+   LAYOUT red title band; array full width, then explanation+wheel left, code+stack right; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#151515,#ececec);--mut:light-dark(#62636a,#a1a2a8);--line:light-dark(#dcdde1,#33343a);--pan:light-dark(#f6f6f7,#1b1c20);--red:light-dark(#b3202a,#ff5a62);--redbg:light-dark(#fbe7e8,#3a1619);--band:#8f1d24;--gold:light-dark(#9a6b00,#f2b632);--goldbg:light-dark(#fff3d1,#3a2d0c);--done:light-dark(#1f4fbf,#7ea2ff);--donebg:light-dark(#e8eefc,#18223d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,36px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--band);color:#fff}
+.top h1{font:800 clamp(30px,4.4vw,46px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.top p{margin:0;opacity:.9;max-width:62ch}
+.wrap{max-width:1240px;margin:0 auto}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:18px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.word{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.word label{font-weight:600}
+input{font:500 16px "JetBrains Mono",monospace;height:44px;width:11.5em;padding:0 12px;border:1px solid var(--mut);border-radius:10px;background:var(--bg);color:var(--ink)}
+.pre{background:transparent;border-style:dashed;font-weight:500}
+.arrp{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px clamp(10px,2vw,20px) 12px;margin-bottom:18px}
+.arr{display:grid;grid-template-columns:repeat(var(--n),minmax(0,58px));gap:6px}
+.cell{display:grid;grid-template-rows:20px auto 22px;text-align:center}
+.cell .ptr{font:700 13px "JetBrains Mono",monospace;color:var(--red)}
+.cell b{display:grid;place-items:center;height:clamp(40px,6vw,56px);border:2px solid var(--ink);border-radius:6px;background:var(--bg);font:700 clamp(16px,2.6vw,24px) "JetBrains Mono",monospace;transition:background .25s,color .25s}
+.cell i{font:500 13px "JetBrains Mono",monospace;color:var(--mut);font-style:normal;border-top:4px solid transparent;margin-top:4px}
+.cell.inv i{border-top-color:var(--mut)}
+.cell.done b{background:var(--donebg);color:var(--done);border-color:var(--done)}
+.cell.cur b{background:var(--red);color:#fff;border-color:var(--red)}
+.cell.over b{background:var(--gold);color:#fff;border-color:var(--gold)}
+.cell.nul b{color:var(--mut);font-size:clamp(13px,2vw,18px)}
+.cap{font-size:14px;color:var(--mut);margin-top:6px}
+.cap b{color:var(--ink)}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.msg{font-size:18px;line-height:1.5;min-height:6.2em;padding:16px 18px;border-left:5px solid var(--red);background:var(--redbg);border-radius:0 12px 12px 0}
+.msg.wrapx{border-color:var(--gold);background:var(--goldbg)}
+.msg code,.note code{font:500 15px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.rub{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.rub span{font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mut)}
+.rub span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-family:"JetBrains Mono",monospace;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+.fig .in{fill:var(--mut)}
+.fig .hon,.fig .hin{fill:#fff;font-weight:700}
+.disk{fill:var(--pan);stroke:var(--line)}
+.disk2{fill:var(--bg);stroke:var(--line)}
+.wedge{fill:var(--red)}
+.wedge.g{fill:var(--gold)}
+.ctr{font-family:Archivo,sans-serif!important;font-weight:800}
+h2{font:800 18px/1.2 Archivo,sans-serif;margin:0 0 8px}
+.code{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 0;overflow-x:auto;margin-bottom:12px}
+.code div{font:500 14.5px/1.9 "JetBrains Mono",monospace;white-space:pre;padding:0 16px;border-left:5px solid transparent}
+.code div.hl{background:var(--redbg);border-left-color:var(--red);font-weight:700}
+.note{font-size:14px;color:var(--mut);margin:0 0 16px}
+.stack{display:flex;flex-direction:column;gap:6px}
+.fr{font:500 14px "JetBrains Mono",monospace;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--pan);overflow-wrap:anywhere}
+.fr:first-child{border:2px solid var(--red);font-weight:700}
+.empty{color:var(--mut);font-size:14px}
+.bar{position:sticky;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px max(5vw,16px);z-index:2}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.nav{display:flex;gap:8px;align-items:center}
+#next{background:var(--red);color:#fff;border-color:var(--red);min-width:96px}
+#cnt{font:500 14px "JetBrains Mono",monospace;white-space:nowrap;color:var(--mut);min-width:7.5em;text-align:center}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.jumps button{font-weight:500;font-size:14px;padding:0 12px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.jumps{margin-left:0}.msg{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.cell b{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Caesar cipher, recursively</h1>
+<p>FE Question 1 (11 points). Step through both answer-key solutions one line at a time and watch the array, the call stack and the cipher wheel change.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="ctl">
+  <div class="seg" role="group" aria-label="Solution">
+    <button id="s1" aria-pressed="true">Solution 1: back to front</button>
+    <button id="s2" aria-pressed="false">Solution 2: pointer + 1</button>
+  </div>
+  <form class="word" id="wf">
+    <label for="w">Word</label>
+    <input id="w" value="computer" maxlength="12" autocomplete="off" spellcheck="false">
+    <button type="submit">Load</button>
+    <button type="button" class="pre" data-w="computer">computer (exam)</button>
+    <button type="button" class="pre" data-w="xyz">xyz</button>
+    <button type="button" class="pre" data-w="zebra">zebra</button>
+  </form>
+</div>
+
+<section class="arrp" aria-label="The char array">
+  <div class="arr" id="arr"></div>
+  <div class="cap" id="cap"></div>
+</section>
+
+<div class="main">
+  <div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="rub" id="rub">
+      <span data-r="base">Base case · 3 pts</span>
+      <span data-r="char">Shifting a character · 4 pts</span>
+      <span data-r="call">Recursive call · 4 pts</span>
+    </div>
+    <h2>Cipher wheel</h2>
+    <div class="fig"><svg id="wheel" role="img" aria-label="Cipher wheel: outer ring plain letter, inner ring encrypted letter"></svg></div>
+  </div>
+  <div>
+    <h2>Code</h2>
+    <div class="code" id="code"></div>
+    <p class="note" id="note"></p>
+    <h2>Call stack (top = running now)</h2>
+    <div class="stack" id="stack"></div>
+  </div>
+</div>
+</div></main>
+
+<nav class="bar" aria-label="Stepping"><div class="wrap">
+  <div class="nav">
+    <button id="back" aria-label="Back one step">Back</button>
+    <span id="cnt"></span>
+    <button id="next" aria-label="Next step">Next</button>
+  </div>
+  <div class="jumps">
+    <button data-j="start">Start</button>
+    <button data-j="wrap">First wrap</button>
+    <button data-j="base">Base case</button>
+    <button data-j="unwind">Unwinding</button>
+    <button data-j="done">Done</button>
+  </div>
+</div></nav>
+
+<script>
+{
+// BUILD-START
+const CODE={
+1:["void caesar_cipher(char* str, int length) {","    if(length <= 0)","        return;","    str[length - 1] += 3;","    if(str[length - 1] > 'z')","        str[length - 1] -= 26;","    caesar_cipher(str, length - 1);","}"],
+2:["void caesar_cipher(char* str, int length) {","    if(str[0] == '\\0')","        return;","    str[0] = ((str[0] - 'a') + 3) % 26 + 'a';","    caesar_cipher(str + 1, length - 1);","}"]};
+const cc=c=>c.charCodeAt(0);
+const q=c=>c==='\0'?"'\\0'":"'"+c+"'";
+const enc=w=>[...w].map(c=>String.fromCharCode((cc(c)-97+3)%26+97)).join('');
+function build(word,sol){
+  const S=[],a=[...word,'\0'],st=[],n=word.length;
+  const snap=o=>S.push(Object.assign({arr:a.slice(),stack:st.slice(),cell:null,view:null,ptr:null,rub:null,tag:null,wheel:null},o));
+  if(sol===1){
+    for(let L=n;;L--){
+      st.push(`caesar_cipher(str, ${L})`);
+      const v=[0,L];
+      snap({line:0,view:v,msg:L===n?`First call, <b>length = ${L}</b>. This call is responsible for str[0] … str[${L-1}].`:L===0?`New call with <b>length = 0</b>. There is nothing left for it to handle.`:`New call with <b>length = ${L}</b>. It only sees str[0] … str[${L-1}].`});
+      if(L<=0){
+        snap({line:1,view:v,rub:'base',tag:'base',msg:`<code>length &lt;= 0</code>: 0 &lt;= 0 is <b>true</b>. Base case reached.`});
+        snap({line:2,view:v,rub:'base',msg:`<code>return;</code> No more recursive calls. Every letter has been shifted.`});
+        break;
+      }
+      const k=L-1,ch=a[k];
+      snap({line:1,view:v,cell:k,msg:`<code>length &lt;= 0</code>? ${L} &lt;= 0 is false, so this isn't the base case. This call handles the <b>last</b> letter it sees: str[${k}] = ${q(ch)}.`});
+      const raw=cc(ch)+3;a[k]=String.fromCharCode(raw);
+      snap({line:3,view:v,cell:k,rub:'char',wheel:{from:ch,off:raw>122},msg:`<code>str[${k}] += 3</code>: ${q(ch)} is ${cc(ch)}, plus 3 = ${raw}, which is ${q(a[k])}.${raw>122?' That is not a letter yet.':''}`});
+      if(raw>122){
+        snap({line:4,view:v,cell:k,rub:'char',tag:'wrap',wheel:{from:ch,off:true},msg:`${q(a[k])} (${raw}) &gt; 'z' (122)? <b>Yes</b>, it ran past the end of the alphabet.`});
+        a[k]=String.fromCharCode(raw-26);
+        snap({line:5,view:v,cell:k,rub:'char',wheel:{from:ch},msg:`<code>-= 26</code>: ${raw} − 26 = ${raw-26}, which is ${q(a[k])}. The letter wrapped around to the start.`});
+      }else snap({line:4,view:v,cell:k,rub:'char',wheel:{from:ch},msg:`${q(a[k])} (${raw}) &gt; 'z' (122)? No, so no wrap needed.`});
+      snap({line:6,view:v,cell:k,rub:'call',msg:`<code>caesar_cipher(str, ${L-1})</code>: same string, length one smaller. str[${k}] is finished; the next call handles the rest.`});
+    }
+  }else{
+    for(let p=0;;p++){
+      st.push(p?`caesar_cipher(str+${p}, ${n-p})`:`caesar_cipher(str, ${n})`);
+      const v=[p,n+1];
+      snap({line:0,view:v,ptr:p,msg:p===0?`First call. <b>str</b> points at index 0, so str[0] is ${q(a[0])}.`:`New call. Its <b>str</b> points at original index ${p}, so inside this call str[0] means the original str[${p}] = ${q(a[p])}.`});
+      if(a[p]==='\0'){
+        snap({line:1,view:v,ptr:p,cell:p,rub:'base',tag:'base',msg:`<code>str[0] == '\\0'</code>? <b>Yes</b>, this is the null terminator. Base case.`});
+        snap({line:2,view:v,ptr:p,cell:p,rub:'base',msg:`<code>return;</code> No more recursive calls. Every letter has been shifted.`});
+        break;
+      }
+      const ch=a[p],d=cc(ch)-97,w=d+3>=26;
+      snap({line:1,view:v,ptr:p,cell:p,msg:`<code>str[0] == '\\0'</code>? It's ${q(ch)}, so no. Not the base case.`});
+      a[p]=String.fromCharCode((d+3)%26+97);
+      snap({line:3,view:v,ptr:p,cell:p,rub:'char',tag:w?'wrap':null,wheel:{from:ch},msg:`${q(ch)} − 'a' = ${d} → + 3 = ${d+3} → % 26 = ${(d+3)%26} → + 'a' = ${q(a[p])}.${w?' The <b>% 26</b> does the wrap-around.':''}`});
+      snap({line:4,view:v,ptr:p,cell:p,rub:'call',msg:`<code>caesar_cipher(str + 1, length - 1)</code>: move the pointer one letter right. The next call starts at original index ${p+1}.`});
+    }
+  }
+  const end=CODE[sol].length-1;st.pop();let first=true;
+  while(st.length){
+    snap({line:end,tag:first?'unwind':null,msg:`Back in <code>${st[st.length-1]}</code>. The recursive call was its last statement, so nothing is left to do: it reaches <code>}</code> and returns.`});
+    st.pop();first=false;
+  }
+  const out=a.slice(0,n).join(''),exp=enc(word);
+  snap({line:null,tag:'done',msg:`All calls have returned. str now holds <b>"${out}"</b>. ${word==='computer'?'Answer key':'Expected'}: "${exp}" ${out===exp?'✓ match':'✗ mismatch'}.`,out});
+  return S;
+}
+// BUILD-END
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sol=1,word='computer',steps=[],i=0;
+const NOTE={1:"Works from the end of the string toward the front. The if/−26 pair handles x, y, z.",2:"The key calls this base case “a little iffy” because it ignores length and relies on '\\0'. It is accepted; length <= 0 is the safer check."};
+const wv=$('wheel');
+function drawWheel(){
+  const s=steps[i]||{},W=wv.clientWidth,H=wv.clientHeight;if(!W||!H)return;
+  const R=Math.min(W,H)/2-4,cx=W/2,cy=H/2,w=s.wheel,fi=w?cc(w.from)-97:-1,fs=Math.max(13,Math.min(17,R/8.5));
+  const pt=(ang,r)=>[cx+Math.cos(ang)*r,cy+Math.sin(ang)*r];
+  let h=`<circle cx="${cx}" cy="${cy}" r="${R}" class="disk"/><circle cx="${cx}" cy="${cy}" r="${R*0.7}" class="disk2"/>`;
+  if(fi>=0){
+    const a0=(fi-0.5)/26*2*Math.PI-Math.PI/2,a1=(fi+0.5)/26*2*Math.PI-Math.PI/2,r0=R*0.4;
+    const [x0,y0]=pt(a0,R),[x1,y1]=pt(a1,R),[x2,y2]=pt(a1,r0),[x3,y3]=pt(a0,r0);
+    h+=`<path class="wedge${w.off?' g':''}" d="M${x0},${y0}A${R},${R} 0 0 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 0 0 ${x3},${y3}Z"/>`;
+  }
+  for(let k=0;k<26;k++){
+    const ang=k/26*2*Math.PI-Math.PI/2,on=k===fi,[x1,y1]=pt(ang,R*0.85),[x2,y2]=pt(ang,R*0.55);
+    h+=`<text x="${x1}" y="${y1}" font-size="${fs}" class="${on?'hon':''}">${String.fromCharCode(97+k)}</text>`;
+    h+=`<text x="${x2}" y="${y2}" font-size="${fs*0.9}" class="in ${on?'hin':''}">${w&&w.off&&on?'?':String.fromCharCode(97+(k+3)%26)}</text>`;
+  }
+  const ct=w?(w.off?`${w.from} + 3 = ?`:`${w.from} → ${enc(w.from)}`):'shift 3';
+  h+=`<text x="${cx}" y="${cy}" font-size="${Math.max(15,R/6)}" class="ctr">${esc(ct)}</text>`;
+  wv.innerHTML=h;
+}
+const ro=new ResizeObserver(drawWheel);ro.observe(wv);
+function render(){
+  const s=steps[i],n=word.length;
+  $('arr').style.setProperty('--n',n+1);
+  $('arr').innerHTML=s.arr.map((c,j)=>{
+    const inV=s.view&&j>=s.view[0]&&j<s.view[1],over=/[{|}]/.test(c);
+    const cls=['cell',inV?'inv':'',c==='\0'?'nul':'',over?'over':j===s.cell?'cur':(c!=='\0'&&c!==word[j]?'done':'')].join(' ');
+    return `<div class="${cls}"><span class="ptr">${s.ptr===j?'str↓':''}</span><b>${c==='\0'?'\\0':esc(c)}</b><i>${j}</i></div>`;
+  }).join('');
+  let cap='';
+  if(s.tag==='done')cap=`Result: <b>${esc(s.out)}</b>`;
+  else if(!s.view)cap='Calls are returning; the array no longer changes.';
+  else if(sol===1)cap=s.view[1]?`Underlined: the part this call sees, str[0] … str[${s.view[1]-1}] (length = ${s.view[1]}). Blue = already encrypted.`:'This call sees nothing (length = 0).';
+  else cap=`Underlined: the string as this call sees it, starting at original index ${s.ptr}. Blue = already encrypted.`;
+  $('cap').innerHTML=cap;
+  $('msg').innerHTML=s.msg;
+  $('msg').classList.toggle('wrapx',s.tag==='wrap'||(s.wheel&&s.wheel.off)||false);
+  for(const r of $('rub').children)r.classList.toggle('on',r.dataset.r===s.rub);
+  $('code').innerHTML=CODE[sol].map((l,k)=>`<div class="${k===s.line?'hl':''}">${esc(l)}</div>`).join('');
+  $('note').textContent=NOTE[sol];
+  $('stack').innerHTML=s.stack.length?s.stack.slice().reverse().map(f=>`<div class="fr">${esc(f)}</div>`).join(''):'<div class="empty">Empty. Back in main().</div>';
+  $('cnt').textContent=`Step ${i+1} / ${steps.length}`;
+  $('back').disabled=i===0;$('next').disabled=i===steps.length-1;
+  for(const b of document.querySelectorAll('[data-j]'))b.disabled=find(b.dataset.j)<0;
+  drawWheel();
+}
+function find(t){if(t==='start')return 0;if(t==='done')return steps.length-1;return steps.findIndex(s=>s.tag===t)}
+function load(){steps=build(word,sol);i=0;render()}
+function setSol(v){sol=v;$('s1').setAttribute('aria-pressed',v===1);$('s2').setAttribute('aria-pressed',v===2);load()}
+function setWord(v){const c=String(v).toLowerCase().replace(/[^a-z]/g,'').slice(0,12);if(!c){$('w').value=word;return}word=c;$('w').value=c;load()}
+$('s1').addEventListener('click',()=>setSol(1));
+$('s2').addEventListener('click',()=>setSol(2));
+$('wf').addEventListener('submit',e=>{e.preventDefault();setWord($('w').value)});
+for(const b of document.querySelectorAll('.pre'))b.addEventListener('click',()=>setWord(b.dataset.w));
+$('back').addEventListener('click',()=>{if(i>0){i--;render()}});
+$('next').addEventListener('click',()=>{if(i<steps.length-1){i++;render()}});
+for(const b of document.querySelectorAll('[data-j]'))b.addEventListener('click',()=>{const k=find(b.dataset.j);if(k>=0){i=k;render()}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&i<steps.length-1){i++;render()}if(e.key==='ArrowLeft'&&i>0){i--;render()}});
+load();
+}
+</script>
+</body>
+</html>

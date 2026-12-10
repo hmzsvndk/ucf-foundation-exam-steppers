@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FE Spring 2015 A3 – printTrace Queue (Level-Order) Stepper</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --mute:#6b7075; --line:#e2dfd7;
+    --accent:#2f6fde; --accent-soft:#e6eefc; --good:#1f8a4c; --good-soft:#e3f4ea;
+    --bad:#c2410c; --bad-soft:#fdeee5; --wait:#8a6d00; --wait-soft:#fff6d6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --card:#1f2226; --ink:#e7e9ec; --mute:#9aa1a9; --line:#33373d;
+      --accent:#6ea0ff; --accent-soft:#1f2e4a; --good:#5cc98a; --good-soft:#173324;
+      --bad:#ff8a5c; --bad-soft:#3a2219; --wait:#e8c547; --wait-soft:#3a3214; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:6px;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button,select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  input[type=text]{font-family:var(--mono);font-size:14px;flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  input[type=range]{width:100%;margin:8px 0 2px}
+  .counter{font-family:var(--mono);font-size:13px;color:var(--mute);margin-left:auto}
+  .sticky{position:sticky;top:0;z-index:5}
+  .explain{font-size:15px;min-height:44px}
+  .explain b{font-family:var(--mono);font-weight:700}
+  .final{background:var(--good-soft);border-color:var(--good)}
+  .note{font-size:12px;color:var(--mute);margin-top:6px}
+  .jump button{font-size:12.5px;padding:4px 8px}
+  .verify{font-size:13px;margin-top:6px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  details summary{cursor:pointer;font-weight:600;font-size:14px}
+  ul.tips{margin:6px 0 0;padding-left:18px;font-size:14px}
+  pre.code{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;overflow-x:auto}
+  .cl{padding:0 6px;border-radius:5px;white-space:pre}
+  .cl.on{background:var(--accent-soft);outline:1px solid var(--accent)}
+  /* tree */
+  svg{display:block;width:100%;height:auto}
+  .edge{stroke:var(--mute);stroke-width:1.4;fill:none}
+  .nd circle{fill:var(--card);stroke:var(--ink);stroke-width:1.4}
+  .nd text{font-family:var(--mono);font-size:14px;font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  .nd.inq circle{fill:var(--wait-soft);stroke:var(--wait);stroke-width:2}
+  .nd.done circle{fill:var(--good-soft);stroke:var(--good);stroke-width:2}
+  .nd.cur circle{fill:var(--accent-soft);stroke:var(--accent);stroke-width:3.5}
+  .nd.add circle{stroke:var(--accent);stroke-width:3;stroke-dasharray:4 3}
+  .lvl{font-family:var(--mono);font-size:10px;fill:var(--mute)}
+  .key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid;vertical-align:-2px;margin-right:4px}
+  /* queue */
+  .q{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:46px}
+  .qend{font-size:10.5px;font-family:var(--mono);color:var(--mute);text-transform:uppercase;writing-mode:horizontal-tb}
+  .qb{width:38px;height:38px;border:1.5px solid var(--wait);background:var(--wait-soft);color:var(--ink);border-radius:6px;
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:16px}
+  .qb.new{border-color:var(--accent);background:var(--accent-soft);border-style:dashed}
+  .qb.gone{border-color:var(--line);background:none;color:var(--mute);text-decoration:line-through;opacity:.7}
+  .qempty{color:var(--mute);font-size:13px;font-style:italic}
+  /* output slots */
+  .out{display:flex;flex-wrap:wrap;gap:0;border:1.5px solid var(--ink);width:max-content;max-width:100%}
+  .slot{width:42px;height:40px;border-right:1px solid var(--ink);display:flex;align-items:center;justify-content:center;
+    font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:20px;color:var(--bad)}
+  .slot:last-child{border-right:none}
+  .slot.newest{background:var(--accent-soft)}
+  .slot .ix{font-size:9px;color:var(--mute);font-family:var(--mono);position:absolute}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Spring 2015 · Part A Q3 — <code>printTrace</code> with a queue</h1>
+  <div class="sub">Dequeue, print, enqueue left child, then right child. Repeat until the queue is empty. Result: the tree printed <b>level by level, left to right</b>.</div>
+
+  <div class="card">
+    <div class="lbl">Input tree</div>
+    <div class="row">
+      <select id="mode">
+        <option value="lvl">Level order (– = no child)</option>
+        <option value="bst">BST: insert in this order</option>
+      </select>
+      <input id="inTree" type="text" spellcheck="false">
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="load" class="primary">Load</button>
+      <button id="reset">Exam tree</button>
+      <button id="rand">Random tree</button>
+    </div>
+    <div class="note">Level order: list each node's left then right child, row by row, using – for a missing child. The exam tree is <code>E C N M S O – C O – P – I</code>. Max 31 nodes, one character each.</div>
+    <div id="verify" class="verify"></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="row">
+      <button id="back">◀ Back</button>
+      <button id="next" class="primary">Next ▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0">
+    <div class="row jump" id="jumps"></div>
+  </div>
+
+  <div class="card explain" id="explain"></div>
+
+  <div class="card">
+    <div class="lbl">Queue</div>
+    <div class="q" id="queue"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Output (exam answer boxes)</div>
+    <div style="overflow-x:auto"><div class="out" id="out"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Tree</div>
+    <div id="tree"></div>
+    <div class="key">
+      <span><span class="sw" style="border-color:var(--ink)"></span>not reached yet</span>
+      <span><span class="sw" style="border-color:var(--wait);background:var(--wait-soft)"></span>waiting in queue</span>
+      <span><span class="sw" style="border-color:var(--accent);background:var(--accent-soft)"></span>just dequeued</span>
+      <span><span class="sw" style="border-color:var(--good);background:var(--good-soft)"></span>printed</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Code (current line highlighted)</div>
+    <pre class="code" id="code"></pre>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>What earns the 10 points</summary>
+      <ul class="tips">
+        <li>1 pt per letter, and each letter must be in the right box.</li>
+        <li>A queue is first in, first out, so this prints the tree <b>level by level, left to right</b>: E | C N | M S O | C O P I.</li>
+        <li>On the exam you don't need to trace the queue. Read each row left to right and skip the gaps.</li>
+        <li>Trap: in the bottom row, read by <b>position</b>, not by parent. P (under S) comes before I (under O) because S is left of O.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const EXAM = "E C N M S O - C O - P - I", EXAM_ANS = "ECNMSOCOPI";
+const CODE = [
+  "queue* myQueue = malloc(sizeof(queue));",   // 0
+  "initialize(myQueue);",                       // 1
+  "enqueue(myQueue, root);",                    // 2
+  "",                                           // 3
+  "while (!empty(myQueue)) {",                  // 4
+  "  treenode* next = dequeue(myQueue);",       // 5
+  "  printf(\"%c\", next->letter);",            // 6
+  "  if (next->left != NULL)",                  // 7
+  "    enqueue(myQueue, next->left);",          // 8
+  "  if (next->right != NULL)",                 // 9
+  "    enqueue(myQueue, next->right);",         // 10
+  "}"                                           // 11
+];
+
+let nodes = [], root = null, steps = [], cur = 0, jumps = [];
+
+function tokens(s) {
+  s = s.trim();
+  if (!s) return [];
+  const parts = /[\s,]/.test(s) ? s.split(/[\s,]+/).filter(Boolean) : [...s];
+  return parts.map(t => (t === "-" || t === "–" || t === "_" || t.toLowerCase() === "null") ? null : t);
+}
+
+function parseLevel(s) {
+  const t = tokens(s);
+  if (!t.length || t[0] === null) throw "The first entry (the root) can't be empty.";
+  if (t.some(x => x !== null && x.length !== 1)) throw "Each node must be a single character.";
+  nodes = [];
+  const mk = ch => { const n = { id: nodes.length, ch, left: null, right: null, depth: 0 }; nodes.push(n); return n; };
+  const r = mk(t[0]);
+  const q = [r]; let i = 1;
+  while (q.length && i < t.length) {
+    const p = q.shift();
+    if (i < t.length) { if (t[i] !== null) { p.left = mk(t[i]); q.push(p.left); } i++; }
+    if (i < t.length) { if (t[i] !== null) { p.right = mk(t[i]); q.push(p.right); } i++; }
+  }
+  if (i < t.length) throw "Too many entries — some nodes have no parent.";
+  return r;
+}
+
+function parseBST(s) {
+  const t = tokens(s).filter(x => x !== null);
+  if (!t.length) throw "Enter at least one character.";
+  if (t.some(x => x.length !== 1)) throw "Each node must be a single character.";
+  nodes = [];
+  let r = null;
+  for (const ch of t) {
+    const n = { id: nodes.length, ch, left: null, right: null, depth: 0 };
+    nodes.push(n);
+    if (!r) { r = n; continue; }
+    let p = r;
+    for (;;) {
+      if (ch < p.ch) { if (!p.left) { p.left = n; break; } p = p.left; }
+      else { if (!p.right) { p.right = n; break; } p = p.right; }
+    }
+  }
+  return r;
+}
+
+function layout(r) {
+  let i = 0, maxD = 0;
+  (function walk(n, d) {
+    if (!n) return;
+    n.depth = d; maxD = Math.max(maxD, d);
+    walk(n.left, d + 1); n.x = i++; walk(n.right, d + 1);
+  })(r, 0);
+  return maxD;
+}
+
+function build() {
+  steps = [];
+  const q = [], out = [];
+  const snap = (o) => steps.push(Object.assign({ q: q.slice(), out: out.slice() }, o));
+  q.push(root);
+  snap({ line: 2, cur: null, added: [root.id], gone: null,
+    msg: `Make an empty queue and enqueue the root <b>${root.ch}</b>.` });
+  while (q.length) {
+    const n = q.shift();
+    out.push(n.ch);
+    const kids = [n.left, n.right].filter(Boolean);
+    snap({ line: 6, cur: n.id, added: [], gone: n.ch, lvl: n.depth,
+      msg: `Queue not empty → dequeue from the <b>front</b>: <b>${n.ch}</b>. Print it → output slot ${out.length}.` +
+           (kids.length ? "" : ` Both children are NULL, so nothing gets enqueued.`) });
+    if (n.left) {
+      q.push(n.left);
+      snap({ line: 8, cur: n.id, added: [n.left.id], gone: null,
+        msg: `${n.ch}'s <b>left</b> child is <b>${n.left.ch}</b> → enqueue it at the <b>back</b>.` });
+    } else if (n.right) {
+      // mention NULL left when there is a right child
+    }
+    if (n.right) {
+      q.push(n.right);
+      snap({ line: 10, cur: n.id, added: [n.right.id], gone: null,
+        msg: (n.left ? "" : `${n.ch} has no left child. `) + `${n.ch}'s <b>right</b> child is <b>${n.right.ch}</b> → enqueue it at the <b>back</b>.` });
+    } else if (n.left) {
+      steps[steps.length - 1].msg += ` Right child is NULL, so skip it.`;
+    }
+  }
+  snap({ line: 4, cur: null, added: [], gone: null, end: true,
+    msg: `Queue is empty → the loop stops. ✅ Output: <b>${out.join(" ")}</b>` });
+  // jumps: end of each level
+  jumps = [];
+  const lastOfLevel = {};
+  steps.forEach((s, i) => { if (s.lvl !== undefined) lastOfLevel[s.lvl] = i; });
+  // end of a level = the step right before the first node of the next level is dequeued
+  const firstOf = {};
+  steps.forEach((s, i) => { if (s.lvl !== undefined && firstOf[s.lvl] === undefined) firstOf[s.lvl] = i; });
+  const levels = Object.keys(firstOf).map(Number).sort((a, b) => a - b);
+  levels.forEach(L => {
+    const end = firstOf[L + 1] !== undefined ? firstOf[L + 1] - 1 : steps.length - 1;
+    jumps.push([`Row ${L + 1} printed`, end]);
+  });
+  return out.join("");
+}
+
+function render() {
+  const s = steps[cur];
+  $("counter").textContent = `step ${cur + 1} / ${steps.length}`;
+  $("slider").max = steps.length - 1; $("slider").value = cur;
+  $("back").disabled = cur === 0; $("next").disabled = cur === steps.length - 1;
+  $("explain").innerHTML = s.msg;
+  $("explain").classList.toggle("final", !!s.end);
+  $("code").innerHTML = CODE.map((c, i) => {
+    const on = i === s.line || (s.line === 6 && i === 5);
+    return `<div class="cl${on ? " on" : ""}">${(c || " ").replace(/</g, "&lt;")}</div>`;
+  }).join("");
+
+  // queue
+  let qh = `<span class="qend">front →</span>`;
+  if (s.gone) qh += `<div class="qb gone" title="just dequeued">${s.gone}</div>`;
+  if (!s.q.length) qh += `<span class="qempty">(empty)</span>`;
+  qh += s.q.map(n => `<div class="qb${s.added.includes(n.id) ? " new" : ""}">${n.ch}</div>`).join("");
+  qh += `<span class="qend">← back</span>`;
+  $("queue").innerHTML = qh;
+
+  // output slots
+  const total = nodes.length;
+  let oh = "";
+  for (let i = 0; i < total; i++) {
+    const ch = s.out[i] || "";
+    const newest = ch && i === s.out.length - 1 && s.gone;
+    oh += `<div class="slot${newest ? " newest" : ""}">${ch}</div>`;
+  }
+  $("out").innerHTML = oh;
+
+  // tree
+  const inq = new Set(s.q.map(n => n.id));
+  const printed = new Set();
+  for (let k = 0; k <= cur; k++) if (steps[k].gone) printed.add(steps[k].cur);
+  const cols = nodes.length, maxD = Math.max(...nodes.map(n => n.depth));
+  const dx = 46, dy = 62, R = 16, padX = 30, padY = 26;
+  const W = Math.max(300, padX * 2 + (cols - 1) * dx), H = padY * 2 + maxD * dy;
+  const offX = (W - (cols - 1) * dx) / 2;
+  const px = n => offX + n.x * dx, py = n => padY + n.depth * dy;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W}px"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor" style="color:var(--mute)"/></marker></defs>`;
+  for (const n of nodes) for (const c of [n.left, n.right]) {
+    if (!c) continue;
+    const x1 = px(n), y1 = py(n), x2 = px(c), y2 = py(c);
+    const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+    svg += `<line class="edge" x1="${x1 + ux * R}" y1="${y1 + uy * R}" x2="${x2 - ux * (R + 2)}" y2="${y2 - uy * (R + 2)}" marker-end="url(#ar)"/>`;
+  }
+  for (const n of nodes) {
+    let cls = "nd";
+    if (n.id === s.cur && s.gone) cls += " cur";
+    else if (printed.has(n.id)) cls += " done";
+    else if (inq.has(n.id)) cls += " inq" + (s.added.includes(n.id) ? " add" : "");
+    svg += `<g class="${cls}"><circle cx="${px(n)}" cy="${py(n)}" r="${R}"/><text x="${px(n)}" y="${py(n)}">${n.ch.replace(/</g, "&lt;")}</text></g>`;
+  }
+  svg += `</svg>`;
+  $("tree").innerHTML = svg;
+}
+
+function renderJumps() {
+  $("jumps").innerHTML = jumps.map(([lab, i]) => `<button data-i="${i}">${lab}</button>`).join("");
+  $("jumps").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; render(); });
+}
+
+// independent check: group nodes by depth, left to right by x
+function byRows() {
+  return nodes.slice().sort((a, b) => a.depth - b.depth || a.x - b.x).map(n => n.ch).join("");
+}
+
+function load() {
+  const v = $("verify");
+  try {
+    root = $("mode").value === "lvl" ? parseLevel($("inTree").value) : parseBST($("inTree").value);
+    if (nodes.length > 31) throw "Keep it to 31 nodes or fewer.";
+  } catch (e) { v.innerHTML = `<span class="err">${e}</span>`; return; }
+  layout(root);
+  const ans = build();
+  const rows = byRows();
+  let msg = `${nodes.length} nodes · output <b>${ans}</b> · ` +
+    (ans === rows ? `<span class="ok">✓ same as reading the tree row by row</span>` : `<span class="err">✗ row reading says ${rows}</span>`);
+  if ($("mode").value === "lvl" && tokens($("inTree").value).map(t => t ?? "-").join(" ") === EXAM)
+    msg += ` · ` + (ans === EXAM_ANS ? `<span class="ok">✓ answer key: E C N M S O C O P I</span>` : `<span class="err">✗ key says ${EXAM_ANS}</span>`);
+  v.innerHTML = msg;
+  cur = 0; renderJumps(); render();
+}
+
+function randomTree() {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  for (let i = letters.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [letters[i], letters[j]] = [letters[j], letters[i]]; }
+  const k = 8 + Math.floor(Math.random() * 5);
+  $("mode").value = "bst";
+  $("inTree").value = letters.slice(0, k).join(" ");
+  load();
+}
+
+$("load").onclick = load;
+$("inTree").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+$("reset").onclick = () => { $("mode").value = "lvl"; $("inTree").value = EXAM; load(); };
+$("rand").onclick = randomTree;
+$("back").onclick = () => { if (cur > 0) { cur--; render(); } };
+$("next").onclick = () => { if (cur < steps.length - 1) { cur++; render(); } };
+$("slider").oninput = () => { cur = +$("slider").value; render(); };
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  if (ev.key === "ArrowRight") $("next").click();
+  if (ev.key === "ArrowLeft") $("back").click();
+});
+$("inTree").value = EXAM; load();
+</script>
+</body>
+</html>

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>doTheThing crash stepper (Spring 2019 A2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f1f4; --panel:#ffffff; --ink:#1c1f2a; --muted:#5e6374; --line:#cdd1db;
+  --code:#f5f6f9; --hl:#ffe88a; --hl-ink:#3a2e00;
+  --mem:#2f62c0; --mem-bg:#e2eafa; --cmp:#9a4c16; --cmp-bg:#fbe9db; --cap:#1e7a4c; --cap-bg:#dff2e7;
+  --bad:#b5382b; --bad-bg:#fbe5e2; --gone:#9aa0ae;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12141b; --panel:#1a1d27; --ink:#e3e5ed; --muted:#9a9fb2; --line:#2f3342;
+    --code:#161922; --hl:#57490f; --hl-ink:#fff1c0;
+    --mem:#93b4f4; --mem-bg:#1e2a44; --cmp:#f3ad7d; --cmp-bg:#3b2618; --cap:#69d39d; --cap-bg:#163327;
+    --bad:#ff8b7d; --bad-bg:#3b1f1c; --gone:#5d6374;
+    color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Sora",system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,.codebox{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+header{max-width:1040px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:1.4rem;margin:0 0 4px;line-height:1.25}
+header p{margin:0;color:var(--muted);max-width:72ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar-in{max-width:1040px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--mem);border-color:var(--mem);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mem);outline-offset:2px}
+.count{color:var(--muted);min-width:4.5em;font-size:.85rem}
+.jumps{display:flex;flex-wrap:wrap;gap:6px}
+.jumps button{padding:4px 10px;font-size:.85rem}
+.jumps button.on{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;font-size:.9rem}
+.opts input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel);width:11em;font-family:"IBM Plex Mono",monospace;font-size:.85rem}
+.opts .pre{padding:4px 10px;font-size:.82rem}
+.msg{color:var(--bad);font-size:.85rem}
+main{max-width:1040px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.full{grid-column:1/-1}
+.panel h2{font-size:1rem;margin:0 0 10px;color:var(--muted);font-weight:600}
+.explain h3{margin:0 0 6px;font-size:1.12rem;line-height:1.3}
+.explain p{margin:0 0 10px;max-width:72ch}
+.rule{border-left:4px solid var(--mem);background:var(--mem-bg);padding:6px 10px;border-radius:0 6px 6px 0}
+.rule b{margin-right:6px}
+.explain.trap .rule{border-color:var(--bad);background:var(--bad-bg)}
+.explain.win .rule{border-color:var(--cap);background:var(--cap-bg)}
+.evalbox{font-family:"IBM Plex Mono",monospace;font-size:.95rem;margin:0 0 10px;padding:6px 10px;border-radius:6px;background:var(--code);display:inline-block}
+.evalbox .yes{color:var(--cap);font-weight:700}
+.evalbox .no{color:var(--muted);font-weight:700}
+code{font-family:"IBM Plex Mono",monospace;font-size:.9em;background:var(--code);padding:0 4px;border-radius:4px}
+.codebox{background:var(--code);border-radius:8px;padding:8px 0;overflow-x:auto;font-size:.72rem}
+.ln{white-space:pre;padding:1px 12px}
+.ln.cur{background:var(--hl);color:var(--hl-ink);font-weight:600}
+.ln.trapl{background:var(--bad-bg);color:var(--bad);font-weight:600}
+.ln.winl{background:var(--cap-bg);color:var(--cap);font-weight:600}
+/* list */
+.list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0;row-gap:16px;margin:4px 0 6px}
+.nd{display:flex;flex-direction:column;align-items:center;width:78px}
+.box{display:flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;font-family:"IBM Plex Mono",monospace}
+.box .d{width:36px;text-align:center;padding:6px 0;font-weight:700}
+.box .p{width:18px;border-left:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:.7rem}
+.nd.cmp .box{border-color:var(--cmp);background:var(--cmp-bg)}
+.nd.cmp .box .p{border-color:var(--cmp)}
+.nd.curn .box{box-shadow:0 0 0 3px var(--hl)}
+.arrow{width:22px;text-align:center;padding-top:6px;color:var(--muted);font-family:"IBM Plex Mono",monospace}
+.lbl{font-family:"IBM Plex Mono",monospace;font-size:.66rem;color:var(--muted);text-align:center;margin-top:4px;line-height:1.2}
+.curtag{font-size:.7rem;font-weight:700;color:var(--hl-ink);background:var(--hl);border-radius:999px;padding:0 6px;margin-top:4px}
+.nullbox{font-family:"IBM Plex Mono",monospace;padding-top:6px;font-size:.85rem;color:var(--muted)}
+.nullbox.curn{color:var(--hl-ink);background:var(--hl);border-radius:4px;padding:6px 4px 2px}
+.legend{font-size:.78rem;color:var(--muted);margin-top:6px}
+.legend .sw{display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-2px;margin:0 4px 0 10px}
+/* stack */
+.stack{display:flex;flex-direction:column-reverse;gap:4px;margin-top:12px}
+.fr{font-family:"IBM Plex Mono",monospace;font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--panel)}
+.fr.top{border-color:var(--mem);background:var(--mem-bg)}
+.fr.rep{border:2px solid var(--bad);background:var(--bad-bg);color:var(--bad)}
+.fr.same{border:2px dashed var(--bad)}
+.fr .n{color:var(--muted);margin-right:6px}
+.stackh{font-size:.82rem;color:var(--muted);margin-top:14px}
+/* sheet */
+.sheet .row{font-family:"IBM Plex Mono",monospace;font-size:.9rem;padding:4px 0}
+.sheet .row b{font-family:"Sora",sans-serif;font-size:.85rem;color:var(--muted);font-weight:600;display:inline-block;min-width:7.5em}
+.ok{color:var(--cap);font-weight:600}
+.badc{color:var(--bad);font-weight:600}
+.note{font-size:.88rem;color:var(--muted);margin-top:6px;max-width:80ch}
+</style>
+</head>
+<body>
+<header>
+  <h1>doTheThing: make the 2nd node = 3rd node + 10</h1>
+  <p>Spring 2019, Part A, Q2 (10 pts, ALG). Called as <code>doTheThing(head, head)</code>. Only <code>current</code> changes, so if the same call shows up twice, it repeats forever.</p>
+</header>
+
+<div class="bar"><div class="bar-in">
+  <button id="back" aria-label="Previous step">Back</button>
+  <button id="next" class="primary" aria-label="Next step">Next</button>
+  <span class="count mono" id="count"></span>
+  <div class="jumps" id="jumps"></div>
+  <div class="opts">
+    <label for="vals">Your list</label>
+    <input id="vals" value="1 18 8 3" aria-label="Node values separated by spaces">
+    <button id="apply">Run</button>
+    <span>Try:</span>
+    <button class="pre" data-v="1 18 8 3">Key: 1 18 8 3</button>
+    <button class="pre" data-v="1 18 8 17">Gotcha: 1 18 8 17</button>
+    <button class="pre" data-v="1 9 8 3">+1 mistake: 1 9 8 3</button>
+    <button class="pre" data-v="1 5 9 2">Random: 1 5 9 2</button>
+    <button class="pre" data-v="1 18 8">3 nodes</button>
+    <span class="msg" id="msg"></span>
+  </div>
+</div></div>
+
+<main>
+  <section class="panel explain full" id="explain" aria-live="polite"></section>
+  <section class="panel">
+    <h2>Code</h2>
+    <div class="codebox" id="code"></div>
+  </section>
+  <section class="panel">
+    <h2>Linked list and call stack</h2>
+    <div class="list" id="list"></div>
+    <div class="legend"><span class="sw" style="background:var(--hl)"></span>current<span class="sw" style="background:var(--cmp-bg);border:1px solid var(--cmp)"></span>node being compared</div>
+    <div class="stackh">Call stack (newest on top)</div>
+    <div class="stack" id="stack"></div>
+  </section>
+  <section class="panel full sheet">
+    <h2>Your answer sheet</h2>
+    <div id="sheet"></div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const CODE=[
+ ['c0','void doTheThing(node *head, node *current) {'],
+ ['c1','    if (current == NULL)'],
+ ['c2','        return;'],
+ ['c3','    else if (current == head->next) {'],
+ ['c4','        if (current->data == head->next->next->data)'],
+ ['c5','            doTheThing(head, head->next->next->next);'],
+ ['c6','        else if (current->data == head->next->next->next->data + 1)'],
+ ['c7','            doTheThing(head, head->next->next->next->next);'],
+ ['c8','        else if (current->data == head->next->next->data + 5)'],
+ ['c9','            doTheThing(head, current->next->next->next);'],
+ ['c10','        else if (current->data == head->next->next->data + 10)'],
+ ['c11','            doTheThing(head, head->next);'],
+ ['c12','        else'],
+ ['c13','            doTheThing(head, current->next);'],
+ ['c14','    }'],
+ ['c15','    else'],
+ ['c16','        doTheThing(head, current->next);'],
+ ['c17','}']];
+const LBL=['head','head->next','head->next<br>->next','head->next<br>->next->next','(5th)','(6th)'];
+let V=[], S=[], k=0, RESULT=null;
+
+function simulate(vals){
+  const m=vals.length, out=[], stack=[];
+  const norm=i=>(i===null||i>=m)?null:i;
+  const nm=i=>i===null?'NULL':`node ${i+1} (${vals[i]})`;
+  const push=o=>out.push(Object.assign({cp:null,trap:false,win:false,hl:[],cls:'cur',cur:null,cmp:[],stack:stack.slice(),rep:false,evalh:''},o));
+  let result=null, firstSecond=true, firstCall=true;
+  push({cp:'start',title:'Plan: get the call doTheThing(head, head->next) to happen from inside itself',
+    text:`Your list: ${vals.join(' → ')} → NULL. The only call that doesn't move <code>current</code> forward is <code>doTheThing(head, head->next)</code>. If that call ever makes itself again, it never ends.`,
+    rule:'Same arguments + no change in between = same call again, forever.'});
+  function call(i){
+    if(result) return;
+    i=norm(i);
+    const rep = i!==null && stack.includes(i);
+    stack.push(i);
+    if(rep){
+      push({cp:'result',trap:true,hl:['c0'],cls:'trapl',cur:i,rep:true,
+        title:'Same call again: infinite recursion → stack overflow',
+        text:`This is <code>doTheThing(head, ${nm(i)})</code>, exactly the same as frame ${stack.indexOf(i)+1}. The list hasn't changed, so it will make the same checks, take the same branch and call itself again. Every call adds a stack frame until the stack runs out.`,
+        rule:'Crash by stack overflow. This is the answer the question wants.'});
+      result='inf'; return;
+    }
+    push({cp:firstCall?'call1':null,hl:['c0'],cur:i,title:`Call doTheThing(head, ${nm(i)})`,
+      text: firstCall?'First call: <code>current</code> starts at the head.':`<code>current</code> is now ${nm(i)}.`,
+      rule:'head never changes. Only current moves.'});
+    firstCall=false;
+    if(i===null){
+      push({cp:'result',win:false,hl:['c1','c2'],cur:null,
+        title:'current == NULL → return: the function ends normally',
+        text:'The base case is reached. Nothing runs after any of the recursive calls, so every frame just returns. No segfault, no infinite loop, so this list <b>doesn\'t</b> answer the question.',
+        rule:'If you ever reach NULL, the list fails the question.'});
+      result='ok'; return;
+    }
+    if(!(m>=2 && i===1)){
+      push({hl:['c1','c3'],cur:i,evalh:`current == NULL? <span class="no">no</span> &nbsp; current == head->next? <span class="no">no</span>`,
+        title:`${nm(i)} is not the 2nd node → go to the outer else`,
+        text:'Not NULL and not the 2nd node, so it skips the whole big block.',rule:'Outside the 2nd node, it just moves to current->next.'});
+      push({hl:['c15','c16'],cur:i,title:'doTheThing(head, current->next)',text:`Move one node forward to ${nm(norm(i+1))}.`,rule:'Normal step forward.'});
+      call(i+1); return;
+    }
+    push({cp:firstSecond?'second':null,hl:['c1','c3'],cur:i,cmp:[1],
+      evalh:`current == head->next? <span class="yes">yes</span>`,
+      title:'current is the 2nd node → check the four ifs, in order',
+      text:`Only here can things go wrong. The 2nd node's value (${vals[1]}) gets compared with the 3rd and 4th nodes. The first true condition wins, so <b>order matters</b>.`,
+      rule:'In an if / else-if chain, only the first true branch runs.'});
+    firstSecond=false;
+    const b=vals[1];
+    const seg=(line,what)=>{push({cp:'result',trap:true,hl:[line],cls:'trapl',cur:i,
+      title:'Segmentation fault: dereferencing NULL',
+      text:`${what} is NULL, but the code reads <code>->data</code> from it. The program crashes. (This needs a list shorter than 4 nodes, so it's not allowed here: the question requires exactly four.)`,
+      rule:'A list with exactly 4 nodes never segfaults here.'}); result='seg';};
+    // cond1
+    if(m<3){seg('c4','head->next->next (3rd node)');return;}
+    const c=vals[2];
+    let t=b===c;
+    push({cp:'decide',hl:['c4'],cls:t?'winl':'cur',cur:i,cmp:[1,2],evalh:`${b} == ${c}? <span class="${t?'yes':'no'}">${t?'yes':'no'}</span>`,
+      title:'if #1: 2nd == 3rd?',text:'<code>head->next->next</code> is the 3rd node.',rule:'Want this false.'});
+    if(t){push({hl:['c5'],cur:i,title:'Jump to the 4th node',text:`Calls doTheThing(head, ${nm(norm(3))}). That's moving forward, toward NULL.`,rule:'Branch #1 moves forward, so no crash.'});call(3);return;}
+    // cond2
+    if(m<4){seg('c6','head->next->next->next (4th node)');return;}
+    const d=vals[3];
+    t=b===d+1;
+    push({hl:['c6'],cls:t?'winl':'cur',cur:i,cmp:[1,3],evalh:`${b} == ${d} + 1? <span class="${t?'yes':'no'}">${t?'yes':'no'}</span>`,
+      title:'if #2: 2nd == 4th + 1?',text:'<code>head->next->next->next</code> is the <b>4th</b> node, not the 3rd.',rule:'Want this false. Watch out: the 4th node can\'t equal (2nd − 1).'});
+    if(t){push({hl:['c7'],cur:i,trap:true,title:'Calls with head->next->next->next->next = NULL',text:`It goes past the 4th node, which is NULL. That's not a crash: the next call hits the base case. Your 4th value (${d}) is exactly ${b} − 1, so this branch took over before the +10 check.`,rule:'Pick a 4th value that is not 2nd − 1.'});call(4);return;}
+    // cond3
+    t=b===c+5;
+    push({hl:['c8'],cls:t?'winl':'cur',cur:i,cmp:[1,2],evalh:`${b} == ${c} + 5? <span class="${t?'yes':'no'}">${t?'yes':'no'}</span>`,
+      title:'if #3: 2nd == 3rd + 5?',text:'The 3rd node again.',rule:'Want this false.'});
+    if(t){push({hl:['c9'],cur:i,title:'current->next->next->next = the 5th node = NULL',text:'It goes forward 3 nodes to NULL. That hits the base case, so no crash.',rule:'Moving forward → no crash.'});call(i+3);return;}
+    // cond4
+    t=b===c+10;
+    push({hl:['c10'],cls:t?'winl':'cur',cur:i,cmp:[1,2],win:t,evalh:`${b} == ${c} + 10? <span class="${t?'yes':'no'}">${t?'yes':'no'}</span>`,
+      title:t?'if #4: 2nd == 3rd + 10? YES':'if #4: 2nd == 3rd + 10?',text:t?'This is the trap branch.':'Missed the trap branch.',rule:'This is the one you want true.'});
+    if(t){push({cp:'trapcall',hl:['c11'],cls:'trapl',trap:true,cur:i,title:'doTheThing(head, head->next): current goes back to the 2nd node',
+      text:'The new call gets the <b>same</b> current (the 2nd node). It does not move forward.',rule:'Same arguments as the call we\'re already in.'});call(1);return;}
+    push({hl:['c12','c13'],cur:i,title:'None matched → else: move forward to the 3rd node',text:`Calls doTheThing(head, ${nm(norm(2))}).`,rule:'Moving forward → eventually NULL.'});
+    call(2);
+  }
+  call(0);
+  return {steps:out,result};
+}
+
+function rubric(v){
+  if(v.length!==4) return {pts:0,why:'The question requires exactly four nodes.'};
+  const [a,b,c,d]=v;
+  if(b===c+10) return {pts:10,why:'2nd = 3rd + 10'};
+  if(b===c-10) return {pts:10,why:'2nd = 3rd − 10 (the key accepts this, but it doesn\'t actually crash)'};
+  if(b===c+1||b===c-1) return {pts:5,why:'2nd = 3rd ± 1 (the "next best" partial credit)'};
+  return {pts:2,why:'Four integer nodes, but the wrong relationship'};
+}
+
+function render(){
+  const s=S[k];
+  $('explain').className='panel explain full'+(s.trap?' trap':s.win?' win':'');
+  $('explain').innerHTML=`<h3>${s.title}</h3>${s.evalh?`<div class="evalbox">${s.evalh}</div>`:''}<p>${s.text}</p><div class="rule"><b>Rule</b>${s.rule}</div>`;
+  $('code').innerHTML=CODE.map(([id,t])=>`<div class="ln${s.hl.includes(id)?' '+(s.trap&&s.cls==='cur'?'trapl':s.cls):''}">${esc(t)}</div>`).join('');
+  let h='';
+  V.forEach((x,i)=>{
+    const cur=s.cur===i, cmp=s.cmp.includes(i);
+    h+=`<div class="nd${cmp?' cmp':''}${cur?' curn':''}"><div class="box"><span class="d">${esc(x)}</span><span class="p">●</span></div><div class="lbl">${LBL[i]||''}</div>${cur?'<span class="curtag">current</span>':''}</div><div class="arrow">→</div>`;
+  });
+  const nullCur = s.cur===null && s.stack.length && s.stack[s.stack.length-1]===null;
+  h+=`<div class="nullbox${nullCur?' curn':''}">NULL</div>`;
+  $('list').innerHTML=h;
+  $('stack').innerHTML=s.stack.length?s.stack.map((f,j)=>{
+    const top=j===s.stack.length-1;
+    const name=f===null?'NULL':`node ${f+1} (${V[f]})`;
+    let c='fr'; if(top) c+= s.rep?' rep':' top'; else if(s.rep && f===s.stack[s.stack.length-1]) c+=' same';
+    return `<div class="${c}"><span class="n">#${j+1}</span>doTheThing(head, ${name})${top&&s.rep?' ← same as #'+(s.stack.indexOf(f)+1):''}</div>`;
+  }).join('')+(s.rep?'<div class="fr rep">… forever, until the stack overflows</div>':''):'<div class="fr">(empty)</div>';
+  // sheet
+  const r=rubric(V), done=s.cp==='result';
+  const beh = RESULT==='inf'?'<span class="ok">infinite recursion → stack overflow ✓</span>'
+    : RESULT==='seg'?'<span class="badc">segfault (but the list doesn\'t have exactly 4 nodes)</span>'
+    : '<span class="badc">returns normally ✗</span>';
+  let sh=`<div class="row"><b>List drawn</b>${V.map(esc).join(' → ')} → NULL</div>`;
+  if(done){
+    sh+=`<div class="row"><b>What happens</b>${beh}</div>`;
+    sh+=`<div class="row"><b>Rubric</b><span class="${r.pts===10?'ok':'badc'}">${r.pts} / 10</span> &nbsp;(${r.why})</div>`;
+    if(r.pts===10 && RESULT!=='inf') sh+=`<div class="note">The key gives full credit here, but the code doesn't actually crash. On the exam, write 2nd = 3rd + 10 and make the 4th ≠ 2nd − 1.</div>`;
+    if(RESULT==='inf') sh+=`<div class="note">Safe pattern: any 1st value, <b>2nd = 3rd + 10</b>, and a 4th value that isn't 2nd − 1. Draw a normal list ending in NULL, not a circular one (circular lists get at most 2 pts).</div>`;
+  } else sh+='<div class="row"><b>What happens</b><span style="color:var(--muted)">step to the end to see</span></div>';
+  $('sheet').innerHTML=sh;
+  $('count').textContent=`${k+1} / ${S.length}`;
+  $('back').disabled=k===0; $('next').disabled=k===S.length-1;
+  $('jumps').querySelectorAll('button').forEach(bt=>bt.classList.toggle('on',s.cp===JUMPS[+bt.dataset.i].cp));
+}
+const JUMPS=[{label:'Start',cp:'start'},{label:'1st call',cp:'call1'},{label:'2nd node',cp:'second'},{label:'The ifs',cp:'decide'},{label:'Trap call',cp:'trapcall'},{label:'Result',cp:'result'}];
+function renderJumps(){
+  $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-i="${i}">${j.label}</button>`).join('');
+  $('jumps').querySelectorAll('button').forEach(bt=>bt.onclick=()=>{
+    const idx=S.findIndex(s=>s.cp===JUMPS[+bt.dataset.i].cp);
+    if(idx>=0){k=idx;render();}
+  });
+}
+function load(){
+  const t=$('vals').value.trim().split(/[\s,]+/).filter(Boolean);
+  if(t.length<1||t.length>6||!t.every(x=>/^-?\d{1,6}$/.test(x))){$('msg').textContent='Enter 1 to 6 whole numbers separated by spaces.';return;}
+  $('msg').textContent='';
+  V=t.map(Number);
+  const r=simulate(V); S=r.steps; RESULT=r.result; k=0; render();
+  $('jumps').querySelectorAll('button').forEach(bt=>bt.disabled=!S.some(s=>s.cp===JUMPS[+bt.dataset.i].cp));
+}
+$('back').onclick=()=>{if(k>0){k--;render();}};
+$('next').onclick=()=>{if(k<S.length-1){k++;render();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('back').click();
+});
+$('apply').onclick=load;
+$('vals').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+document.querySelectorAll('.pre').forEach(b=>b.onclick=()=>{$('vals').value=b.dataset.v;load();});
+renderJumps(); load();
+</script>
+</body>
+</html>

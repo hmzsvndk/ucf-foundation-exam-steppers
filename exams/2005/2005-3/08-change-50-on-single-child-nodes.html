@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>change(): +50 on Single-Child Nodes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm study tool, graded like the real exam key
+   IDEA: the exam's tree drawing, re-inked node by node with the grader's red pen
+   PICTURE: the binary tree as circles; single-child nodes get +50 in red with the old value struck out
+   COLOUR and TYPE: white ruled paper, blue-black ink, red pen accent; Atkinson UI, mono code
+   LAYOUT: one narrow column: tree, call stack + code, rule card, controls, try-your-own */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#10141c);--paper:light-dark(#ffffff,#181d28);--rule:light-dark(#dbe6f3,#243044);
+--ink:light-dark(#18203a,#e4e9f4);--mute:light-dark(#5d6782,#97a2bb);--red:light-dark(#c8102e,#ff5d6c);
+--hi:light-dark(#fff4d6,#2c2716);--btn:light-dark(#18203a,#e4e9f4);--btxt:light-dark(#fff,#10141c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,12px) 48px}
+h1{font:600 30px/1.1 "STIX Two Text",serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--btn);color:var(--btxt)}
+button:disabled{opacity:.35;cursor:default}
+.paper{background:var(--paper);border-radius:14px;padding:12px;box-shadow:0 8px 24px -16px #0004}
+.fig{position:relative;height:290px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;margin-top:12px}
+.box{background:var(--paper);border-radius:12px;padding:10px 12px}
+.box h3{margin:0 0 6px;font-size:13px;color:var(--mute)}
+.stack div{font:14px/1.5 "JetBrains Mono",monospace;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow-x:auto}
+.stack div:last-child{background:var(--hi);font-weight:600}
+pre{margin:0;font:12.5px/1.5 "JetBrains Mono",monospace;overflow-x:auto}
+pre span{display:block;padding:0 4px;border-radius:4px;opacity:.5}
+pre span.on{opacity:1;background:var(--hi);font-weight:600}
+pre em{font-style:normal;color:var(--red)}
+.card{margin-top:12px;background:var(--paper);border-radius:14px;padding:14px 16px;border-left:5px solid var(--red)}
+.card h2{font:600 20px/1.2 "STIX Two Text",serif;margin:0 0 6px}
+.card p{margin:6px 0}
+.mono{font:15px "JetBrains Mono",monospace}
+.r{color:var(--red);font-weight:700}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctl .n{color:var(--mute);font-size:14px;margin-left:auto}
+.jumps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jumps button{font-size:13px;min-height:36px;padding:0 10px;border-color:var(--red);color:var(--red)}
+.jumps button.on{background:var(--red);color:#fff}
+details{margin-top:14px;background:var(--paper);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px;margin:10px 0}
+input{font:16px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+table{border-collapse:collapse;font-size:14px;width:100%}
+td,th{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left}
+td.mono{font-size:13.5px}
+.err{color:var(--red);font-size:14px}
+@media(max-width:600px){.split{grid-template-columns:minmax(0,1fr)}.fig{height:230px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Add 50 to every node with exactly one child</h1>
+  <p class="sub">Q4 (12 pts: 10 for the recursive function, 2 for the Big-O). Sample tree; change it at the bottom. Call: <span class="mono">change(root)</span></p>
+
+  <div class="paper"><div class="fig" id="fig"><svg id="svg" role="img" aria-label="binary tree"></svg></div></div>
+
+  <div class="split">
+    <div class="box"><h3>Call stack (top = running now)</h3><div class="stack" id="stack"></div></div>
+    <div class="box"><h3>Code: current lines lit</h3><pre id="code"></pre></div>
+  </div>
+
+  <div class="card" id="rule"></div>
+
+  <div class="ctl">
+    <button id="back">← Back</button>
+    <button id="next" class="pri">Next →</button>
+    <span class="n" id="cnt"></span>
+  </div>
+  <div class="jumps" id="jumps"></div>
+
+  <details open>
+    <summary>The one-child test in 3 rows</summary>
+    <table>
+      <tr><th>Node</th><th>left == NULL</th><th>right == NULL</th><th>!= ?</th></tr>
+      <tr><td>leaf</td><td>1</td><td>1</td><td class="mono">1 != 1 → no</td></tr>
+      <tr><td>two children</td><td>0</td><td>0</td><td class="mono">0 != 0 → no</td></tr>
+      <tr><td>one child</td><td>1 / 0</td><td>0 / 1</td><td class="mono r">different → +50</td></tr>
+    </table>
+    <p class="sub" style="margin-top:8px">Same thing written out: <span class="mono">(p->left == NULL &amp;&amp; p->right != NULL) || (p->left != NULL &amp;&amp; p->right == NULL)</span>. Either version earns the points.</p>
+  </details>
+
+  <details>
+    <summary>Try your own tree</summary>
+    <label>Values, inserted into a BST in this order (up to 15)<input id="vals" type="text"></label>
+    <p class="err" id="err"></p>
+    <button id="reset">Reset to sample</button>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF='50 30 70 20 45 80 15 40 90';
+const CODE=[
+ ['h','struct treenode * change(struct treenode *p) {'],
+ ['n','    if (p == NULL)'],
+ ['n','        return NULL;'],
+ ['t','    if ((p->left == NULL) != (p->right == NULL))'],
+ ['a','        p->data = p->data + 50;'],
+ ['c','    change(p->left);'],
+ ['c','    change(p->right);'],
+ ['r','    return p;               <em>// the key forgot this</em>'],
+ ['h','}']];
+let T=null,steps=[],cur=0;
+
+function build(list){let root=null,id=0;const nodes=[];
+  for(const v of list){const n={id:id++,v,old:v,l:null,r:null,d:0};nodes.push(n);
+    if(!root){root=n;continue}let p=root,d=1;
+    for(;;){if(v<p.v){if(!p.l){p.l=n;break}p=p.l}else{if(!p.r){p.r=n;break}p=p.r}d++}n.d=d}
+  let i=0;const io=n=>{if(!n)return;io(n.l);n.x=i++;io(n.r)};io(root);
+  return {root,nodes,count:i,depth:Math.max(0,...nodes.map(n=>n.d))};}
+
+function trace(root){
+  const out=[],stack=[],vals=new Map();let nulls=0;
+  const go=(n,from)=>{if(!n){nulls++;return}
+    stack.push(n.old);
+    const ln=!n.l,rn=!n.r,one=ln!==rn;
+    if(one)vals.set(n.id,n.old+50);
+    out.push({node:n,ln,rn,one,from,stack:stack.slice(),vals:new Map(vals)});
+    go(n.l,{parent:n.old,dir:'left'});go(n.r,{parent:n.old,dir:'right'});
+    stack.pop()};
+  go(root,null);return {out,nulls};}
+
+let NULLS=0;
+function setup(){
+  const list=$('vals').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if(!list.length||list.some(x=>!Number.isInteger(x))||list.length>15){$('err').textContent='Use 1 to 15 whole numbers.';return}
+  if(new Set(list).size!==list.length){$('err').textContent='Values must be distinct.';return}
+  $('err').textContent='';
+  T=build(list);const r=trace(T.root);steps=r.out;NULLS=r.nulls;cur=0;render();}
+
+function draw(){
+  const s=$('svg'),W=s.clientWidth||600,H=s.clientHeight||290,fin=cur>=steps.length,st=steps[Math.min(cur,steps.length-1)];
+  const R=Math.max(15,Math.min(21,W/(T.count*2.6))),px=n=>R+6+(n.x+.5)*(W-2*R-12)/T.count,py=n=>R+10+n.d*((H-2*R-24)/Math.max(1,T.depth));
+  const vals=st.vals,seen=new Set(steps.slice(0,fin?steps.length:cur+1).map(x=>x.node.id));let e='',c='';
+  for(const n of T.nodes)for(const k of[n.l,n.r])if(k)e+=`<line x1="${px(n)}" y1="${py(n)}" x2="${px(k)}" y2="${py(k)}" stroke="var(--ink)" stroke-width="1.4"/>`;
+  for(const n of T.nodes){const ch=vals.has(n.id),on=!fin&&st.node.id===n.id,x=px(n),y=py(n),vis=seen.has(n.id);
+    c+=`<circle cx="${x}" cy="${y}" r="${R}" fill="${on?'var(--hi)':'var(--paper)'}" stroke="${ch?'var(--red)':'var(--ink)'}" stroke-width="${on?3:1.6}" opacity="${vis||on?1:.55}"/>`;
+    c+=`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="${R*.72}" font-weight="700" fill="${ch?'var(--red)':'var(--ink)'}" font-family="Atkinson Hyperlegible" opacity="${vis||on?1:.55}">${ch?vals.get(n.id):n.old}</text>`;
+    if(ch)c+=`<text x="${x+R+3}" y="${y-R+6}" font-size="11" fill="var(--mute)" text-decoration="line-through" font-family="Atkinson Hyperlegible">${n.old}</text>`;}
+  if(T.root)c+=`<text x="${px(T.root)-R-8}" y="${py(T.root)+4}" text-anchor="end" font-size="12" fill="var(--mute)" font-family="JetBrains Mono">p →</text>`;
+  s.innerHTML=e+c;}
+
+function render(){
+  const fin=cur>=steps.length,st=steps[Math.min(cur,steps.length-1)];
+  draw();
+  $('stack').innerHTML=fin?'<div>(all calls returned → return root)</div>':st.stack.map(v=>`<div>change(${v})</div>`).join('');
+  const lit=fin?['r']:['t',...(st.one?['a']:[]),'c'];
+  $('code').innerHTML=CODE.map(([t,l])=>`<span class="${lit.includes(t)?'on':''}">${l.replace(/&/g,'&amp;').replace(/<(?!\/?em>)/g,'&lt;').replace(/->/g,'-&gt;')}</span>`).join('');
+  const changed=steps[steps.length-1].vals;
+  if(fin){$('rule').innerHTML=`<h2>Done. Part (b): O(n)</h2>
+    <p>${changed.size} of ${steps.length} nodes had exactly one child and got +50: <span class="mono">${[...changed].map(([id,v])=>`${T.nodes[id].old}→<span class="r">${v}</span>`).join(' · ')}</span></p>
+    <p>Every node was visited <b>once</b>, with constant work each (one test, maybe one add). There were also ${NULLS} calls on NULL (always n + 1), each returning at once. Total calls: ${steps.length} + ${NULLS} = 2n + 1 → <b class="r">O(n)</b> (2 pts).</p>
+    <p>Finish with <span class="mono">return p;</span>: the question says “returns the tree”. The key leaves it out, but writing it is correct.</p>`}
+  else{const f=st.from,ln=st.ln?1:0,rn=st.rn?1:0;
+    $('rule').innerHTML=`<h2>Visit ${st.node.old}</h2>
+    <p>${f?`Reached from ${f.parent} as its <b>${f.dir}</b> child.`:'First call: p is the root.'} p isn't NULL, so go on.</p>
+    <p class="mono">left == NULL → ${ln}, right == NULL → ${rn} &nbsp; ${ln} != ${rn} → ${st.one?'<span class="r">true</span>':'false'}</p>
+    <p>${st.one?`Exactly one child (${st.ln?'only right':'only left'}) → data = ${st.node.old} + 50 = <span class="r">${st.node.old+50}</span>`:st.ln?'Leaf (no children) → no change.':'Two children → no change.'}</p>
+    <p>Then <span class="mono">change(left)</span> ${st.node.l?`→ ${st.node.l.old}`:'→ NULL, returns at once'}, then <span class="mono">change(right)</span> ${st.node.r?`→ ${st.node.r.old}`:'→ NULL, returns at once'}.</p>`}
+  $('back').disabled=cur===0;$('next').disabled=fin;
+  $('cnt').textContent=fin?`Final (${steps.length+1} of ${steps.length+1})`:`Visit ${cur+1} of ${steps.length}`;
+  $('jumps').innerHTML=steps.map((s,i)=>s.one?`<button data-i="${i}" class="${i===cur?'on':''}">${s.node.old}→${s.node.old+50}</button>`:'').join('')+`<button data-i="${steps.length}" class="${fin?'on':''}">Final + Big-O</button>`;}
+
+const go=d=>{cur=Math.max(0,Math.min(steps.length,cur+d));render()};
+$('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
+$('jumps').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}};
+$('vals').addEventListener('input',setup);
+$('reset').onclick=()=>{$('vals').value=DEF;setup()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+const ro=new ResizeObserver(()=>{if(T)draw()});ro.observe($('fig'));
+$('vals').value=DEF;setup();
+}
+</script>
+</body>
+</html>

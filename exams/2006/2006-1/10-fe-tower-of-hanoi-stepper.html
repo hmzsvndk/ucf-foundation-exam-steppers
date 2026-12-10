@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FE Tower of Hanoi Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a grader's answer key — exact, calm, red pen only where points are earned.
+   IDEA: the three pegs, played move by move, with each move tagged by which part of the recursion it belongs to.
+   PICTURE: pegs A B C with disks; the moved disk highlighted, the big disk's single move in red; then T(31) as two T(30) blocks + 1.
+   COLOUR and TYPE: white paper, black ink, grading-pen red, highlighter yellow; Plex Mono for numbers, Plex Sans for text.
+   LAYOUT: checkpoint chips, pegs | move counter, step card, recurrence calculator. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141518);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#5d6168,#a3a7ad);--red:light-dark(#d4271b,#ff6455);--hl:light-dark(#fff07a,#6b5e00);--line:light-dark(#e1e1dd,#2d2f34);--soft:light-dark(#f5f5f2,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+button,input{font:inherit;color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{min-height:40px;padding:0 12px;border:1px solid var(--line);background:var(--soft);border-radius:20px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--ink);background:var(--hl)}
+.chip em{font-style:normal;color:var(--red);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}
+@media(max-width:800px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px}
+.gt{font-size:13px;color:var(--mut);margin-bottom:6px}
+#svg{width:100%;height:auto;display:block}
+.blocks{display:grid;gap:8px;font:14px "IBM Plex Mono",monospace}
+.blk{border:2px solid var(--ink);border-radius:6px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.blk.one{border-color:var(--red);color:var(--red);font-weight:600}
+.blk.hl{background:var(--hl)}
+.blk b{white-space:nowrap}
+.phases{display:grid;gap:6px;font:14px "IBM Plex Mono",monospace}
+.ph{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.ph.on{background:var(--hl);border-color:var(--ink)}
+.ph.big{color:var(--red)}
+.ph b{white-space:nowrap}
+.tot{margin-top:10px;padding-top:8px;border-top:2px solid var(--ink);font:600 16px "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+.math{font:18px/1.9 "IBM Plex Mono",monospace;white-space:pre;overflow-x:auto}
+.math:empty{display:none}
+.card{margin-top:16px;border:2px solid var(--ink);border-radius:10px;padding:16px clamp(14px,3vw,24px)}
+.ctop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.ctop h3{margin:0;font-size:19px}
+.pts{color:var(--red);border:2px solid var(--red);border-radius:16px;padding:0 10px;font-weight:600;font-size:14px;white-space:nowrap}
+.txt{margin:8px 0}
+.trap{margin-top:8px;padding:8px 12px;border-left:4px solid var(--red);background:var(--soft);font-size:15px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nb{min-height:44px;min-width:96px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+.nb.pr{background:var(--ink);color:var(--bg)}
+.nb:disabled{opacity:.35;cursor:default}
+.ctr{color:var(--mut);font-size:14px;margin-left:auto}
+.try{background:var(--soft);border-top:1px solid var(--line)}
+.cols{display:grid;gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}}
+.fl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;font:15px "IBM Plex Mono",monospace}
+.fl input{min-height:44px;font-size:16px;padding:4px 8px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);font-family:"IBM Plex Mono",monospace}
+#tk{width:min(16em,100%)}#kk{width:5em}
+.res{font:16px/1.8 "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+.res b{color:var(--red)}
+.scroll{overflow-x:auto;max-height:360px;overflow-y:auto}
+table{border-collapse:collapse;background:var(--bg)}
+td,th{border:1px solid var(--line);padding:5px 10px;text-align:right;font:14px "IBM Plex Mono",monospace;white-space:nowrap}
+tr.on td{background:var(--hl);font-weight:600}
+</style></head><body>
+<div class="band">
+  <h1>Q4 Tower of Hanoi: from T(30) to T(31)</h1>
+  <p class="sub">First see why T(n) = 2T(n−1) + 1 by playing 3 disks, then use it on the exam's numbers. ← → keys work too.</p>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <div class="panel" id="left"></div>
+    <div class="panel" id="right"></div>
+  </div>
+  <div class="card">
+    <div class="ctop"><h3 id="st"></h3><span class="pts" id="pts"></span></div>
+    <p class="txt" id="txt"></p>
+    <div class="math" id="math"></div>
+    <div class="trap" id="trap"></div>
+    <div class="nav"><button class="nb" id="back">← Back</button><button class="nb pr" id="next">Next →</button><span class="ctr" id="ctr"></span></div>
+  </div>
+</div>
+<div class="try"><div class="band">
+  <div class="cols">
+    <div>
+      <h2>Next value from any T(k)</h2>
+      <p class="sub">Type a T(k) the exam gives you. Big numbers are fine.</p>
+      <div class="fl"><label>k = <input id="kk" type="number" value="30" min="0"></label><label>T(k) = <input id="tk" value="1073741823"></label></div>
+      <div class="res" id="res"></div>
+      <h2 style="margin-top:22px">Play n disks</h2>
+      <div class="fl"><label>n = <input id="nd" type="number" value="4" min="1" max="7" style="width:5em"></label><span style="font-size:14px;color:var(--mut)">The stepper above replays it.</span></div>
+    </div>
+    <div><h2>T(n) by the recurrence</h2><div class="scroll"><table id="tab"></table></div></div>
+  </div>
+</div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=b=>b.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");
+const T30=1073741823n,T31=2n*T30+1n;
+function moves(n){const M=[];(function h(k,a,b,c,ph){if(!k)return;h(k-1,a,c,b,ph??1);M.push({d:k,from:a,to:c,ph:ph??(k===n?2:0)});h(k-1,b,a,c,ph??3)})(n,0,1,2,null);
+  // tag phases for top level: moves before the big disk are phase 1, after are phase 3
+  const bi=M.findIndex(m=>m.d===n);M.forEach((m,i)=>m.ph=i<bi?1:i===bi?2:3);return M}
+let N=3,S=[],cur=0;
+function build(){const M=moves(N),pegs=[[...Array(N)].map((_,i)=>N-i),[],[]];S=[];
+  const t1=2**(N-1)-1;
+  S.push({k:"p",pegs:pegs.map(p=>[...p]),mv:null,ph:0,i:0,ck:0,t:`${N} disks on A → move them all to C`,txt:`Rules: one disk at a time, never a bigger disk on a smaller one. Recursive plan for n disks: (1) move the top n−1 to B, (2) move the biggest to C, (3) move the n−1 from B onto it.`});
+  M.forEach((m,i)=>{const d=pegs[m.from].pop();pegs[m.to].push(d);
+    S.push({k:"p",pegs:pegs.map(p=>[...p]),mv:m,ph:m.ph,i:i+1,ck:0,t:`Move ${i+1}: disk ${m.d}, ${"ABC"[m.from]} → ${"ABC"[m.to]}`,
+      txt:m.ph===1?`Part 1: move the top ${N-1} disks out of the way (A → B). That's a whole ${N-1}-disk puzzle, T(${N-1}) = ${t1} moves.`:m.ph===2?`Part 2: the biggest disk moves once, A → C. That's the "+1".`:`Part 3: move the ${N-1} disks from B onto the big disk, another T(${N-1}) = ${t1} moves.`+(i===M.length-1?` Total: ${t1} + 1 + ${t1} = ${M.length}.`:"")})});
+  S.push({k:"r",ck:1,t:"The recurrence",pt:"",txt:"Each n-disk puzzle is two (n−1)-disk puzzles plus one move of the biggest disk.",m:"T(n) = 2 T(n−1) + 1\nT(1) = 1"});
+  S.push({k:"e",ck:2,hl:1,t:"Plug in n = 31",txt:"The exam gives T(30), so you don't need to know 2^n − 1. Use the recurrence once.",m:"T(31) = 2 T(30) + 1\n      = 2 · (1,073,741,823) + 1"});
+  S.push({k:"e",ck:3,hl:2,t:"Answer",pt:"4 pts",txt:"Double it and add one. Check: it's 2³¹ − 1.",m:"      = 2,147,483,646 + 1\n      = 2,147,483,647",tr:"Write the recurrence line. The key gives 4 pts only for using T(n) = 2T(n−1) + 1. The right number by another route (like 2³¹ − 1) gets just 1 pt."});
+}
+const CKS=[["Why 2T(n−1)+1",""],["Recurrence",""],["T(31) = 2T(30)+1",""],["Answer","4 pts"]];
+function pegsSVG(s){const W=360,H=200,px=[60,180,300],base=176,dh=Math.min(22,120/N),maxw=104;
+  let h=`<rect x="10" y="${base}" width="${W-20}" height="8" fill="var(--ink)" rx="2"/>`;
+  px.forEach((x,i)=>{h+=`<rect x="${x-3}" y="${base-130}" width="6" height="130" fill="var(--ink)"/><text x="${x}" y="${base+24}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" font-weight="600" fill="var(--ink)">${"ABC"[i]}</text>`});
+  s.pegs.forEach((p,pi)=>p.forEach((d,j)=>{const w=28+(maxw-28)*(N===1?1:(d-1)/(N-1)),y=base-(j+1)*dh,last=s.mv&&s.mv.to===pi&&j===p.length-1;
+    h+=`<rect x="${px[pi]-w/2}" y="${y}" width="${w}" height="${dh-2}" rx="4" fill="${last?(s.mv.ph===2?"var(--red)":"var(--hl)"):"var(--bg)"}" stroke="${d===N?"var(--red)":"var(--ink)"}" stroke-width="2"/>`
+      +(dh>14?`<text x="${px[pi]}" y="${y+dh/2+4}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="600" fill="${last&&s.mv.ph===2?"var(--bg)":"var(--ink)"}">${d}</text>`:"")}));
+  if(s.mv){const a=px[s.mv.from],b=px[s.mv.to];h+=`<path d="M${a} 34 Q ${(a+b)/2} 4 ${b} 34" fill="none" stroke="var(--red)" stroke-width="2" marker-end="url(#ah)"/>`}
+  return`<svg id="svg" viewBox="0 0 ${W} ${H+10}" role="img" aria-label="three pegs"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>${h}</svg>`}
+function render(){const s=S[cur];
+  $("chips").innerHTML=CKS.map(([t,p],i)=>`<button class="chip${i===s.ck?" on":""}" data-c="${i}">${t}${p?` <em>${p}</em>`:""}</button>`).join("");
+  const t1=2**(N-1)-1,tot=2**N-1;
+  if(s.k==="p"){
+    $("left").innerHTML=`<div class="gt">pegs (moved disk highlighted; the biggest disk's one move in red)</div>`+pegsSVG(s);
+    const c1=Math.min(s.i,t1),c2=s.i>t1?1:0,c3=Math.max(0,s.i-t1-1);
+    $("right").innerHTML=`<div class="gt">moves so far</div><div class="phases">
+      <div class="ph${s.ph===1?" on":""}"><span>1. top ${N-1} → B</span><b>${c1} / ${t1}</b></div>
+      <div class="ph big${s.ph===2?" on":""}"><span>2. disk ${N} → C</span><b>${c2} / 1</b></div>
+      <div class="ph${s.ph===3?" on":""}"><span>3. ${N-1} disks → C</span><b>${c3} / ${t1}</b></div></div>
+      <div class="tot">${s.i} of ${tot} = 2·${t1} + 1</div>`}
+  else{
+    $("left").innerHTML=`<div class="gt">${s.k==="r"?"any n":"n = 31"}: two copies of the smaller puzzle + one move</div><div class="blocks">
+      <div class="blk${s.hl?" hl":""}"><span>move top ${s.k==="r"?"n−1":"30"} disks A → B</span><b>${s.k==="r"?"T(n−1)":fmt(T30)}</b></div>
+      <div class="blk one"><span>move disk ${s.k==="r"?"n":"31"} A → C</span><b>1</b></div>
+      <div class="blk${s.hl?" hl":""}"><span>move ${s.k==="r"?"n−1":"30"} disks B → C</span><b>${s.k==="r"?"T(n−1)":fmt(T30)}</b></div></div>`;
+    $("right").innerHTML=`<div class="gt">total</div><div class="tot" style="border:0;margin:0;padding:0">${s.k==="r"?"T(n) = 2T(n−1) + 1":s.hl===2?fmt(T31):"2 · "+fmt(T30)+" + 1"}</div>`}
+  $("st").textContent=s.t;$("txt").textContent=s.txt;$("math").textContent=s.m||"";
+  $("pts").textContent=s.pt||"";$("pts").style.display=s.pt?"":"none";
+  $("trap").textContent=s.tr?"Watch out: "+s.tr:"";$("trap").style.display=s.tr?"":"none";
+  $("back").disabled=cur===0;$("next").disabled=cur===S.length-1;$("ctr").textContent=`step ${cur+1} of ${S.length}`}
+const go=i=>{cur=Math.max(0,Math.min(S.length-1,i));render()};
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b)go(S.findIndex(s=>s.ck===+b.dataset.c))});
+$("back").addEventListener("click",()=>go(cur-1));$("next").addEventListener("click",()=>go(cur+1));
+document.addEventListener("keydown",e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+$("nd").addEventListener("change",()=>{let v=Math.trunc(+$("nd").value);if(!(v>=1))v=1;if(v>7)v=7;$("nd").value=v;N=v;build();cur=0;render();window.scrollTo({top:0,behavior:"smooth"})});
+function calc(){const k=Math.trunc(+$("kk").value),raw=$("tk").value.replace(/[,\s]/g,"");
+  if(!/^\d{1,200}$/.test(raw)||!(k>=0)){$("res").textContent="Enter k ≥ 0 and T(k) as a whole number.";return}
+  const t=BigInt(raw),nx=2n*t+1n,exp=(1n<<BigInt(k))-1n;
+  $("res").innerHTML=`T(${k+1}) = 2 · ${fmt(t)} + 1<br>= <b>${fmt(nx)}</b>`+(k<=400?`<br><span style="color:var(--mut);font-size:14px">${t===exp?`✓ matches 2^${k} − 1`:`note: 2^${k} − 1 = ${fmt(exp)}, so your T(${k}) isn't a real Hanoi count`}</span>`:"");
+  let rows="";let v=0n;for(let n=1;n<=64;n++){v=2n*v+1n;rows+=`<tr class="${n===30||n===31?"on":""}"><td>${n}</td><td>${fmt(v)}</td></tr>`}
+  $("tab").innerHTML=`<tr><th>n</th><th>T(n) = 2T(n−1)+1</th></tr>`+rows}
+["kk","tk"].forEach(i=>$(i).addEventListener("input",calc));
+build();render();calc();
+}
+</script>
+</body></html>
