@@ -4,7 +4,13 @@
 
 Each page takes one real exam question and walks through the official solution one step at a time: Next / Back controls, the data structure drawn the way the exam's answer boxes look, the rule applied at every step, jump buttons to the grading checkpoints, and an input box to try your own examples.
 
-> **Browse it live:** open [`index.html`](index.html) (or the GitHub Pages site, if enabled) to search and filter all 721 steppers by exam, section and topic.
+### [▶ Open the live catalog](https://raw.githack.com/hmzsvndk/ucf-foundation-exam-steppers/main/index.html)
+
+Search and filter all 721 steppers by exam, section and topic, and click any card to open it right in your browser. No download needed.
+
+| [![Catalog](docs/screenshots/catalog.png)](https://raw.githack.com/hmzsvndk/ucf-foundation-exam-steppers/main/index.html) | [![Stepper](docs/screenshots/stepper-dma.png)](https://raw.githack.com/hmzsvndk/ucf-foundation-exam-steppers/main/exams/2026/2026-3/02-dma-stepper-fall-2026-q1-freeing-the-enemies.html) |
+|---|---|
+| [![Stepper](docs/screenshots/stepper-avl.png)](https://raw.githack.com/hmzsvndk/ucf-foundation-exam-steppers/main/exams/2026/2026-3/07-fall-2026-avl-delete-stepper.html) | [![Stepper](docs/screenshots/stepper-postfix.png)](https://raw.githack.com/hmzsvndk/ucf-foundation-exam-steppers/main/exams/2026/2026-3/04-fall-2026-infix-stepper.html) |
 
 ## At a glance
 
@@ -163,7 +169,7 @@ cd ucf-foundation-exam-steppers
 open index.html        # macOS  (Linux: xdg-open, Windows: start)
 ```
 
-Or just open any file under `exams/` directly in a browser. Some pages load a web font from Google Fonts; everything else runs offline.
+Or just open any file under `exams/` directly in a browser. In the exam READMEs, every title links to the live page. Some pages load a web font from Google Fonts; everything else runs offline.
 
 ## About
 
